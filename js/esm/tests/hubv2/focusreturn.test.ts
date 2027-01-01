@@ -77,6 +77,7 @@ describe('an answer that comes later', () => {
             // A layer hangs from the page's body.
             + '<div role="dialog" data-region="link-search"><input id="find"><button id="hit">x</button></div>'
             + '<div role="dialog" data-region="made-list"><button id="made">x</button></div>'
+            + '<div role="dialog" data-region="sim-list"><button id="parent">x</button></div>'
             + '<div role="dialog" data-region="line-list"><button id="pair">x</button></div>';
         document.getElementById(id)?.focus();
         const workspace = document.getElementById('work');
@@ -92,6 +93,10 @@ describe('an answer that comes later', () => {
 
     it('knows the list of a line\'s relations, and leaves it with who is in it', () => {
         expect(from('pair')).toEqual(['list', false]);
+    });
+
+    it('leaves it with who reads what follows from the marks of a simulation', () => {
+        expect(from('parent')).toEqual(['list', false]);
     });
 
     it('knows what links two, over the map too, and leaves it with who asks for the next pair there', () => {

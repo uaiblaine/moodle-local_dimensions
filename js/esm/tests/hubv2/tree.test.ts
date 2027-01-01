@@ -23,7 +23,7 @@
 import {
     ROOT, ancestors, branchCount, branchHas, childrenOf, countOn, createTree, expandPath, failBranch, followMove, forgetBranch,
     hasBranch, insertChildren, isBranchOld, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, putFresh,
-    removeNode, replaceNode, setExpanded, settleMove, visibleItems,
+    removeNode, replaceNode, setExpanded, settleMove, unreadOf, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 import {levelsOf, pageOf, treeOf} from './trees';
@@ -192,6 +192,14 @@ describe('how many children a competency has', () => {
         expect(childrenOf(tree, ROOT)).toBe(2);
         // An older server told none.
         expect(childrenOf(tree, 2)).toBeNull();
+    });
+});
+
+describe('how many of a competency\'s children are not loaded', () => {
+    it('are all of them until its branch is, then those of the pages to come, and none where nobody told', () => {
+        const top = createTree({items: [{...node(1, ROOT, true), childcount: 3}, node(2)], total: 2});
+        const some = insertChildren(top, 1, {items: [node(11, 1), node(12, 1)], total: 5});
+        expect([unreadOf(top, 1), unreadOf(some, 1), unreadOf(some, 2), unreadOf(some, 99)]).toEqual([3, 3, 0, 0]);
     });
 });
 

@@ -256,6 +256,15 @@ describe('what changes under the marks', () => {
         expect(seen.said).toHaveLength(1);
     });
 
+    it('is heard too when it is the rule of whoever was pressed that does something else, and nothing above them', () => {
+        stage({'1': every(), '2': every(OUTCOME.recommend)});
+        begin();
+        press(11, 12, 13, 2, 2);
+        seen.said = [];
+        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[2], ...every(OUTCOME.evidence), readat: 2})));
+        expect(seen.said).toEqual(['“P” itself: its rule only adds evidence (3 of 3 children). “G”: 0 of 2 children so far.']);
+    });
+
     it('is not heard when only a name arrives, nor as marks are taken off', () => {
         stage({'2': every()});
         begin();
@@ -335,16 +344,14 @@ describe('a mark', () => {
 });
 
 describe('how each item looks', () => {
-    it('tells what is marked and what a rule completes, and what a press would do', () => {
+    it('tells what a press would do of what is marked and of what a rule completes', () => {
         stage({'2': every()});
         begin();
         press(11, 12, 13);
         const look = (id: number) => simulation.looks?.(id);
-        expect([11, 2, 3, ROOT].map((id) => [look(id)?.part, look(id)?.words, look(id)?.look])).toEqual([
-            ['Marked', 'Press to take the mark off', 'told'],
-            ['Completed by its rule', 'Its rule completes it already', 'told'],
-            [undefined, 'Press to mark as proficient', 'open'],
-            [undefined, 'Only competencies can be marked', 'refused'],
+        expect([11, 2, 3, ROOT].map((id) => [look(id)?.words, look(id)?.look])).toEqual([
+            ['Press to take the mark off', 'told'], ['Its rule completes it already', 'told'],
+            ['Press to mark as proficient', 'open'], ['Only competencies can be marked', 'refused'],
         ]);
         // One object for all that look the same: a press draws again the cards it changes alone.
         expect(look(11)).toBe(look(12));

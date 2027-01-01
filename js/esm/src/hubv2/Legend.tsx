@@ -33,6 +33,7 @@ import type {CardStep} from './cardstep';
 import {useHeldFocus} from './heldfocus';
 import type {LegendEntry, LegendView} from './legendview';
 import type {Reach} from './lenses';
+import SimSign from './SimSign';
 import type {Labels} from './strings';
 
 /** A line's sign, by how it is drawn; each class written whole. */
@@ -132,6 +133,9 @@ export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolea
  * @returns {ReactNode} The sign, nothing for an entry whose rows show a number.
  */
 const Sign = ({entry, tree, step}: {entry: LegendEntry, tree: boolean, step: CardStep}): ReactNode => {
+    if (entry.sign) {
+        return <SimSign sign={entry.sign} />;
+    }
     if (tree) {
         if (entry.row?.dashed) {
             return <span className="local-dimensions-hubv2-ometa-unused" aria-hidden="true" />;
@@ -159,7 +163,7 @@ const Sign = ({entry, tree, step}: {entry: LegendEntry, tree: boolean, step: Car
  * @returns {ReactNode} The list, or nothing.
  */
 const Entries = ({entries, tree, step}: {entries: LegendEntry[], tree: boolean, step: CardStep}): ReactNode => {
-    const shown = entries.filter((entry) => !tree || entry.row !== null);
+    const shown = entries.filter((entry) => !tree || entry.row !== null || entry.sign);
     return shown.length === 0 ? null : (
         <ul className="local-dimensions-hubv2-legend-entries list-unstyled mb-0">
             {shown.map((entry) => (

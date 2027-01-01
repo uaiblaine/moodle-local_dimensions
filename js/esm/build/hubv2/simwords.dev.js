@@ -2,7 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
  * What a simulation says, for every place that says something of it: the sentence that is drawn (SimCapsule.tsx) and the one that
- * is heard, which is also the drawn one's tooltip.
+ * is heard, which is also the drawn one's tooltip; the line of a card and the end of a row (simmarks.ts); and what the list
+ * (SimList.tsx) and the panel (SimPanel.tsx) say of one rule.
  *
  * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
  * place cuts each by itself: nothing else of a sentence is ever what is cut first. What is heard goes up the whole chain, a
@@ -31,9 +32,10 @@ const countOf = /* @__PURE__ */ __name((labels, { of, have, need }) => {
   const key = need === 1 ? `${COUNTS[of]}_one` : COUNTS[of];
   return plain(compose(labels[key], { have: String(have), need: String(need) }));
 }, "countOf");
+const isLacking = /* @__PURE__ */ __name(({ state, have, need, missing }) => state === "waits" && missing.length > 0 && have >= need, "isLacking");
 const lacks = /* @__PURE__ */ __name((labels, standing, nameOf) => {
-  const { state, have, need, missing } = standing;
-  if (state !== "waits" || missing.length === 0 || have < need) {
+  const { missing } = standing;
+  if (!isLacking(standing)) {
     return null;
   }
   const name = missing.length === 1 ? nameOf(missing[0]) : "";
@@ -52,16 +54,17 @@ const UNKNOWN = {
   children: "hubv2_sim_unknown_children",
   scale: "hubv2_sim_unknown_scale"
 };
+const unknownOf = /* @__PURE__ */ __name(({ unknown, outcome }) => unknown === "rule" && outcome !== "complete" ? "hubv2_sim_unknown_met" : UNKNOWN[unknown ?? "rule"], "unknownOf");
 const COUNTED = ["completes", "weak", "review", "evidence", "never"];
 const doesOf = /* @__PURE__ */ __name((labels, standing, nameOf) => {
-  const { state, unknown, value } = standing;
+  const { state, value } = standing;
   const count = countOf(labels, standing);
   if (state === "waits") {
     const lacking = lacks(labels, standing, nameOf);
     return compose(labels.hubv2_sim_does_wait, { count: lacking ? [{ text: count, name: false }, ...lacking] : count });
   }
   if (state === "unjudged") {
-    return [{ text: labels[UNKNOWN[unknown ?? "rule"]], name: false }];
+    return [{ text: labels[unknownOf(standing)], name: false }];
   }
   const does = compose(labels[DOES[state]], { value: named(value) });
   return COUNTED.includes(state) ? [...does, { text: ` (${count})`, name: false }] : does;
@@ -138,15 +141,58 @@ const hintWords = /* @__PURE__ */ __name((labels, name, keys) => {
   }
   return compose(keys ? labels.hubv2_sim_startofkeys : labels.hubv2_sim_startof, { name: named(name) });
 }, "hintWords");
+const LEADS = {
+  completes: "hubv2_sim_card_complete",
+  review: "hubv2_sim_card_review",
+  evidence: "hubv2_sim_card_evidence",
+  nothing: "hubv2_sim_card_nothing",
+  never: "hubv2_lens_rule_cannotfire",
+  unjudged: "hubv2_sim_card_unknown"
+};
+const leadOf = /* @__PURE__ */ __name((labels, standing) => {
+  const { state, value } = standing;
+  if (state === "waits") {
+    return isLacking(standing) ? labels.hubv2_sim_card_lacks : "";
+  }
+  return state === "weak" ? fill(labels.hubv2_sim_card_weak, value) : labels[LEADS[state]];
+}, "leadOf");
+const cardWords = /* @__PURE__ */ __name((labels, standing) => {
+  const { state, of, have, need, marked } = standing;
+  const counts = state !== "unjudged" && need > 0;
+  const count = counts ? countOf(labels, standing) : "";
+  const lead = marked ? labels.hubv2_sim_card_marked : leadOf(labels, standing);
+  const kept = of === "points" ? fill(labels.hubv2_sim_pointsunit, `${have}/${need}`) : `${have}/${need}`;
+  const far = of === "points" && lead === "" ? fill(labels.hubv2_sim_card_sofar, count) : count;
+  const own = marked ? fill(labels.hubv2_sim_card_rule, count) : far;
+  return { line: [lead, count === "" ? "" : own].filter((part) => part !== ""), lead, kept: counts ? kept : "" };
+}, "cardWords");
+const stateWords = /* @__PURE__ */ __name((labels, standing) => {
+  const { line, lead } = cardWords(labels, standing);
+  return standing.marked || standing.state === "completes" ? line.filter((part) => part !== lead) : line;
+}, "stateWords");
+const NAMED = 5;
+const itsWords = /* @__PURE__ */ __name((labels, standing, nameOf) => {
+  const names = standing.missing.map(nameOf);
+  const told = names.length === 1 && isLacking(standing);
+  const list = names.length > 0 && names.length <= NAMED && !names.includes("") && !told && standing.state !== "nothing";
+  return inTurn([
+    compose(labels.hubv2_sim_its, { does: doesOf(labels, standing, nameOf) }),
+    list ? compose(labels.hubv2_sim_lacking, { names: names.flatMap((name, at) => [...at === 0 ? [] : [{ text: ", ", name: false }], { text: `\u201C${name}\u201D`, name: true }]) }) : null
+  ]);
+}, "itsWords");
 export {
+  cardWords,
   chainWords,
   countOf,
   doesOf,
   drawnOf,
   heardOf,
   hintWords,
+  isLacking,
+  itsWords,
   keptWords,
   plain,
-  resultOf
+  resultOf,
+  stateWords
 };
 //# sourceMappingURL=simwords.dev.js.map

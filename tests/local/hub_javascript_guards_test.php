@@ -1309,6 +1309,31 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * While a rule is simulated the cards, the rows, the lines and the legend show what follows from the marks and not what the
+     * lens says, by one simulation; the rule's window is offered by the registry, for the competency asked about; and whatever a
+     * press means then, the map gives its cards back as what says so comes to lie over it. What each shows is Jest's
+     * (simmarks.test.ts, SimList.test.tsx, useuncovered.test.tsx), wired as this holds it.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: draw the lens's marks, its lines or its legend meanwhile; offer
+     * the rule by the right to the structure; leave the modes that link two with their cards covered.
+     *
+     * @return void
+     */
+    public function test_a_simulation_is_shown_by_what_follows_from_it(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertMatchesRegularExpression('/if \(sim\) \{\s*return simMarks\(/', $hub);
+        $this->assertMatchesRegularExpression('/\bsim \? \{[^}]*entries: simEntries\(labels, sim\)/', $hub);
+        $decor = $this->between($hub, 'const decor = useMemo(', "\n    }), [");
+        $this->assertStringContainsString('flowsUp(sim, child)', $decor);
+        $this->assertMatchesRegularExpression('/counts: [^?]*!sim\b/', $decor);
+        $this->assertStringContainsString('simulated={sim &&', $hub);
+        $list = $this->between($hub, 'const simulatedList = (', "\n    });");
+        $this->assertStringContainsString("mayset: (id) => actionState('rule', contextFor(id)) === 'enabled',", $list);
+        $this->assertStringContainsString("onRule: (id) => runAction('rule', id),", $list);
+        $this->assertStringContainsString('useUncovered(liesOver(', $hub);
+    }
+
+    /**
      * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the item with which
      * the mode begins in which a press links two. Either can come long after it was asked for, once a move was written or a branch
      * was read, and the person may have opened the commands or the list of the keys meanwhile.

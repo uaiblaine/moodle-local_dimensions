@@ -99,10 +99,14 @@ describe('a reader', () => {
         ]);
     });
 
-    it('offers no action on an item nor the structure while a rule is simulated, but for what leaves that', () => {
+    it('offers of an item its rule alone while one is simulated, to who manages it and in no menu', () => {
         const during = (over: Partial<ActionContext> = {}): ActionContext => context({simulating: true, ...over});
         const scopes: Parameters<typeof offered>[0] = ['node', 'framework', 'link'];
-        expect(offered(scopes, during())).toEqual([]);
+        expect(offered(scopes, during())).toEqual(['rule']);
+        expect(menuActionsFor(during())).toEqual([]);
+        expect(menuActionsFor(context()).length).toBeGreaterThan(5);
+        expect(offered(scopes, during({node: node({canmanage: false})}))).toEqual([]);
+        expect(offered(['node'], context({linking: LINKS}))).toEqual([]);
         expect(offered(scopes, during({node: null}))).toEqual([]);
         // The control: the same without it.
         expect(offered(scopes, context()).length).toBeGreaterThan(5);

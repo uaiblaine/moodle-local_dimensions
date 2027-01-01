@@ -36,7 +36,7 @@ import type {LinkLook} from './linkmode';
 import {simLooks} from './simmarks';
 import type {Simulating} from './simmode';
 import {follow, lookupIn, simulate} from './simulation';
-import type {Lookup, Simulation, Step} from './simulation';
+import type {Lookup, Simulation, Standing, Step} from './simulation';
 import {chainWords, drawnOf, heardOf, keptWords, plain, resultOf} from './simwords';
 import type {Words} from './simwords';
 import type {Labels} from './strings';
@@ -61,6 +61,8 @@ export type SimHost = SimSource & {
 export type SimulationOf = {
     // What is drawn, null while it is off. `says` is null while there is nothing to say but what to do; `whole` is all of it.
     drawn: {sim: Simulation, says: Words | null, whole: string} | null,
+    // What follows from the marks, the same object for as long as that is so; null while it is off.
+    sim: Simulation | null,
     // How each item looks, null while it is off.
     looks: ((id: number) => LinkLook) | null,
     // Whether the rules complete a competency with these marks, and what is heard of the mode as it is, as of now.
@@ -95,13 +97,14 @@ const runner = (): ((source: SimSource, marks: readonly number[]) => Run) => {
 };
 
 /**
- * What tells one way up from another: whom it goes through, and what comes of each rule.
+ * What tells one way up from another: whom it goes through, and what comes of each rule, that of whoever was pressed among them.
  *
  * @param {Array} steps The way.
+ * @param {object|null} own How far the rule of whoever was pressed is, null without one.
  * @returns {string} It.
  */
-const wayOf = (steps: Step[]): string => steps.map(({kind, id, marked, standing}) =>
-    `${id} ${kind} ${marked} ${standing?.state ?? ''}`).join('|');
+const wayOf = (steps: Step[], own: Standing | null): string => [own?.state ?? '', ...steps.map(({kind, id, marked, standing}) =>
+    `${id} ${kind} ${marked} ${standing?.state ?? ''}`)].join('|');
 
 /**
  * The simulation.
@@ -119,7 +122,7 @@ export const useSimulation = (labels: Labels, host: SimHost): SimulationOf => {
     const sim = now?.sim ?? null;
     const last = mode?.last ?? null;
     const steps = now && last && now.at(last.id) ? follow(now.sim, last.id, now.at) : null;
-    const way = steps && wayOf(steps);
+    const way = steps && last && sim && wayOf(steps, sim.standingOf(last.id));
     // What was last said, by the press it came from.
     const said = useRef<{last: unknown, way: string | null}>({last: null, way: null});
     useEffect(() => {
@@ -176,5 +179,5 @@ export const useSimulation = (labels: Labels, host: SimHost): SimulationOf => {
         const kept = mode.marks.length > 0 ? keptWords(labels, mode.marks.length, sim.marked.size) : null;
         return {sim, says: kept, whole: kept ? plain(kept) : ''};
     };
-    return {...acts, drawn: drawn(), looks};
+    return {...acts, drawn: drawn(), sim, looks};
 };

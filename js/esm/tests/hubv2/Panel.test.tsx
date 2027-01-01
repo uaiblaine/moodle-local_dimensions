@@ -25,10 +25,13 @@ import {createRef} from 'react';
 import {IDLE, indexInsights} from '../../src/hubv2/insights';
 import Panel from '../../src/hubv2/Panel';
 import type {PanelActions, PanelProps} from '../../src/hubv2/Panel';
+import {lookupIn, simulate} from '../../src/hubv2/simulation';
 import type {Labels} from '../../src/hubv2/strings';
 import type {Framework, Insights, StructureNode, UsageAccess} from '../../src/hubv2/types';
 import {startUsage} from '../../src/hubv2/usage';
 import type {UsageCell, UsageState} from '../../src/hubv2/usage';
+import {shipped} from './shipped';
+import {OUTCOME, every, planted, points, scaleOf} from './simplant';
 
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 jest.mock('../../src/hubv2/repository', () => ({readUsage: jest.fn()}));
@@ -222,6 +225,33 @@ describe('a competency, for a manager', () => {
             rerender(panel(props));
             expect(screen.queryByRole('button', {name: 'hubv2_sim'})).toBeNull();
         });
+    });
+
+    it('tells right under that what a simulation makes of it, by its own rule, and where the chain stops what gets past it', () => {
+        const words = shipped('en');
+        const of = (marks: number[], rules: Record<number, Partial<StructureNode>>, id: number): (string | null)[] => {
+            const tree = planted(rules);
+            const sim = simulate(marks, lookupIn(tree, null, scaleOf()));
+            const {container, unmount} = render(panel({labels: words, node: node(tree.nodes[id]),
+                simulated: {sim, nameOf: (one) => tree.nodes[one]?.shortname ?? ''}}));
+            const section = container.querySelector('[data-region="simulation"]') as HTMLElement;
+            expect(section.previousElementSibling).toHaveAttribute('data-region', 'completion');
+            const told = [section.querySelector('[data-sign]')?.getAttribute('data-sign') ?? null,
+                ...[...section.querySelectorAll('p')].map((line) => line.textContent)];
+            unmount();
+            return told;
+        };
+        const five = points(5, [[11, 3, 1], [12, 2, 0], [13, 3, 0]]);
+        expect(of([11, 12], {'2': five}, 2)).toEqual(['byrule', 'Completed by its rule', 'Its rule completes it (5 of 5 points).']);
+        expect(of([2, 11], {'2': every()}, 2)).toEqual(['marked', 'Marked as proficient', 'Its rule has 1 of 3 children.']);
+        expect(of([11], {'2': every()}, 12)).toEqual(['open', 'Not proficient']);
+        expect(of([12, 13], {'2': five}, 2)).toEqual(
+            ['lacks', 'Not proficient', 'Its rule has 5 of 5 points, but “A” is required.']);
+        expect(of([11, 12, 13], {'2': every(OUTCOME.recommend)}, 2)).toEqual(['stops', 'Not proficient',
+            'Its rule asks for a review (3 of 3 children).',
+            'The chain stops here. Mark it to see what follows once a person rates it proficient.']);
+        render(panel());
+        expect(document.querySelector('[data-region="simulation"]')).toBeNull();
     });
 
     it('lists the values of its own scale, and the framework\'s when it uses that one', () => {

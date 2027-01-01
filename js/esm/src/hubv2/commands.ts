@@ -357,7 +357,9 @@ const aloneState = ({id, haschildren}: StructureNode, {only}: ActionContext): Ac
  */
 const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const {node} = context;
-    if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
+    // Whoever sees a chain stop wants to change why: the marks stay under the rule's window.
+    const taken = isTaken(context) && (spec.id !== 'rule' || context.linking !== null);
+    if (!node || !(node.canmanage || spec.looks) || taken || isElsewhere(spec, context)) {
         return 'hidden';
     }
     switch (spec.id) {
@@ -658,7 +660,9 @@ export const actionsFor = (scopes: Scope[], context: ActionContext): ActionView[
  */
 export const menuActionsFor = (context: ActionContext): ActionView[] => {
     if (context.node) {
-        return !context.node.canmanage ? [] : actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
+        // A press marks in a simulation: what is offered then is in the list of what follows, and in the palette.
+        return !context.node.canmanage || context.simulating ? []
+            : actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
     }
     return actionsFor(['framework'], context).flatMap((view) => {
         if (view.spec.id === 'fwedit') {

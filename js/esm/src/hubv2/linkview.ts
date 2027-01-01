@@ -25,6 +25,7 @@
  */
 
 import type {InsightsIndex} from './insights';
+import type {Rect} from './keynav';
 import type {LinkFacts} from './linkmode';
 import type {Pair} from './relationlines';
 import {isWithin} from './tree';
@@ -93,6 +94,35 @@ export const linkView = (linking: boolean, stacked: boolean, panes: Panes, room:
         place, head: place === 'map' ? room : 0, lower: place === 'strip' ? `${room}px` : undefined,
         stays: stacked || place === 'strip', pressed: {outline: panes.outline, map: panes.map},
     };
+};
+
+/** How far a card's sign in a simulation stands over the card (styles.css, -card-disc), in pixels. */
+export const SIGN_STANDS = 9;
+
+/**
+ * A card's box with the room of what stands over its edge, which nothing is to lie on.
+ *
+ * @param {object} box The card.
+ * @param {number} over How much stands over it, in pixels.
+ * @returns {object} The box.
+ */
+export const withOver = (box: Rect, over: number): Rect =>
+    (over === 0 ? box : {...box, y: box.y - over, height: box.height + over});
+
+/**
+ * What lies over the map once it is measured: under its headings, or on a narrow page at its foot.
+ *
+ * @param {object} view Where it stands.
+ * @param {number} foot How much is covered at the workspace's foot, in pixels.
+ * @param {boolean} simulating Whether it says that a press marks, and not that it links two.
+ * @returns {string|null} It, null for nothing.
+ */
+export const liesOver = ({place, head, pressed}: LinkView, foot: number, simulating: boolean): 'marks' | 'pairs' | null => {
+    const covered = place === 'foot' && pressed.map ? foot : head;
+    if (covered <= 0) {
+        return null;
+    }
+    return simulating ? 'marks' : 'pairs';
 };
 
 /**

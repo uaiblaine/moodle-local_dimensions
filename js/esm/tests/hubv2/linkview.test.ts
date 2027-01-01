@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {linkNote, linkView, placesIn} from '../../src/hubv2/linkview';
+import {liesOver, linkNote, linkView, placesIn, withOver} from '../../src/hubv2/linkview';
 import {ROOT, createTree, insertChildren} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -39,6 +39,21 @@ describe('its place', () => {
         expect(linkView(false, stacked, panes, 50)).toEqual({place: null, head: 0, lower: undefined, stays: stacked,
             pressed: {outline: false, map: false}});
     });
+});
+
+it('lies over the map once it is measured, under its headings or at a narrow page\'s foot, and never over the tree alone', () => {
+    const at = (stacked: boolean, panes: typeof MAP, head: number, foot: number, simulating: boolean) =>
+        liesOver(linkView(true, stacked, panes, head), foot, simulating);
+    expect([at(false, MAP, 50, 0, false), at(false, MAP, 50, 0, true), at(false, MAP, 0, 99, true)])
+        .toEqual(['pairs', 'marks', null]);
+    expect([at(true, MAP, 0, 130, true), at(true, MAP, 0, 130, false), at(true, MAP, 0, 0, true)])
+        .toEqual(['marks', 'pairs', null]);
+    expect([at(true, TREE, 0, 130, true), at(false, BOTH, 50, 60, true)]).toEqual([null, null]);
+});
+
+it('gives what stands over a card its room', () => {
+    const card = {x: 1, y: 20, width: 5, height: 7};
+    expect([withOver(card, 9), withOver(card, 0)]).toEqual([{x: 1, y: 11, width: 5, height: 16}, card]);
 });
 
 it('tells whose child each is, null for one nobody read, and who is in whose branch, itself among them', () => {

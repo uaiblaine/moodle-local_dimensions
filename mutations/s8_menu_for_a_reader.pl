@@ -1,1 +1,1 @@
-s/!context\.node\.canmanage \? \[\] : actionsFor/actionsFor/;
+s/!context\.node\.canmanage \|\| context\.simulating \? \[\]/context.simulating ? []/;

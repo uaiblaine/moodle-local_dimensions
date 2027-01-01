@@ -1,1 +1,1 @@
-s/const scant = useScantMap\(box\) && /const scant = !useScantMap && /;
+s/const scant = shallow && /const scant = !shallow \&\& /;

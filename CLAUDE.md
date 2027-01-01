@@ -741,6 +741,19 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **"Move to" opens on its title for a finger** (`isTouch()` of `MoveDialog.tsx`), as a list of the bar does: a phone's keyboard lay over the tree it is for.
 - **The parent is "pai" in Portuguese, everywhere** (`hub_terms_test`): two words for it on one page were read as two things. Gates of these
   eighty-seven: `mutations/hub_relate.conf`.
+- **What follows in a simulation is `simulate()`'s alone** (`simulation.ts`), held by `core_simulation_cases.json`, which core runs as well
+  (`core_simulation_facts_test`): a case that core answers otherwise is mended here. A rule is read by `ruleAt()` alone, for the panel too, and what a child gives by
+  `partOf()`, never by the lens's index: with two readings a card said three points where its parent counted two.
+- **It writes nothing and is in no address and no preference**: no module `sim*` may import what reaches the server or the browser's store
+  (`hub_javascript_guards_test` finds them in the tree). *Set the rule* from its list is the registry's own action, and the one an item has then, with no menu and no toolbar.
+- **A press marks and never selects**, or nobody could look at a parent without marking it. What a press means is asked by `link.on()`, whether it marks
+  by `link.marking()`, and what belongs to two that are linked by `pairing`.
+- **Ask `standing.stops` before saying that a chain stops, and never the state**: whoever is marked goes on whatever the rule does. And it stops only where something is done
+  (`touched`), or a rule that does nothing would be a stop before anything is pressed (`simmarks.ts`).
+- **A look of a simulation is a sign first** (`SimSign.tsx`, one shape each), which a row, the legend, the list and the panel have too. *Done* is the one thing on a lens in
+  the success tone: it is a state and no value of the lens.
+- **What comes over the map gives the cards back what it covers** (`useuncovered.ts`), once, for each of the modes; what stands over a card's edge is part of its
+  box then (`withOver()`), or the capsule lies on the sign. Gates of these: `mutations/hub_simulate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.
 - **React Flow's own rules stand between `rtl:begin:ignore` and `rtl:end:ignore`**: flipped, they put the whole map outside its

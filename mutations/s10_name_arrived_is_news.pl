@@ -1,1 +1,1 @@
-s/const way = steps && wayOf\(steps\);/const way = steps \&\& wayOf(steps) + steps.map((one) => nameOf(one.id ?? 0));/;
+s/(const way = [^;]*sim\.standingOf\(last\.id\)\));/$1 + steps.map((one) => nameOf(one.id ?? 0));/;

@@ -47,7 +47,8 @@ export const CAPSULE = '[data-region="link-capsule"], [data-region="sim-capsule"
  * A list of relations (LineTools.tsx), or what says that a press links two, or marks, and the search it opens (LinkCapsule.tsx):
  * what is done there is told with the key that undoes it, and an answer leaves the focus there, where the next one is asked for.
  */
-const LIST = `[data-region="line-list"], [data-region="made-list"], ${CAPSULE}, [data-region="link-search"]`;
+const LIST = `[data-region="line-list"], [data-region="made-list"], ${CAPSULE}, [data-region="link-search"], `
+    + '[data-region="sim-list"]';
 
 /** One of the two panes. */
 export type Pane = 'outline' | 'map';

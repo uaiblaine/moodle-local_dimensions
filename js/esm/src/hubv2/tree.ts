@@ -201,6 +201,16 @@ export const childrenOf = (tree: Tree, id: number): number | null =>
     tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null;
 
 /**
+ * How many of a competency's direct children are not loaded.
+ *
+ * @param {object} tree The tree.
+ * @param {number} id The competency.
+ * @returns {number} The number, 0 when nobody told how many it has.
+ */
+export const unreadOf = (tree: Tree, id: number): number =>
+    Math.max(0, (childrenOf(tree, id) ?? 0) - (tree.branches[id]?.ids.length ?? 0));
+
+/**
  * How many competencies the tree tells of: each parent's children, whether they were read or not. There may be more, under one
  * that nobody opened.
  *

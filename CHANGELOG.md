@@ -18,15 +18,28 @@ Version `2026100587`.
   value named when that is not proficient. A screen reader hears the whole chain.
 - It begins on the current competency, whose branch is opened when it has a rule, and turns the Rules lens on. Another lens, *Relate competencies* or one
   Escape ends it, and the marks are back when it begins again in the same visit.
+- **Each card and row shows what came of it by a sign of its own shape**: marked, completed by its rule, where the chain stops, a required child missing, or none of
+  these. The card's line says how far its rule is, with what came of it first, and the row keeps the numbers, with *pt* after points. A wide line leads from what is done to
+  its parent, and a bar crosses the one above a competency where the chain stops. The legend counts what is marked, what a rule completed and where chains stop.
+- ***What follows*** lists the parents the marks have reached, a chain after another: what came of each rule, which required children are missing and how many are not loaded.
+  It leads to each, marks the one where a chain stops as rated by a person, and opens the window of its rule for whoever manages it.
+- The panel tells it of the selected competency under *In the simulation*.
 - Ctrl+Z takes no move back meanwhile.
 
 ### Changed
 
 Version `2026100587`.
 
-- The panel says what a rule does as the platform does it: it completes the competency only for whoever has no rating yet; and one that adds an evidence or asks
+- The panel says what a rule does as the platform does it: it completes the competency only for whoever has no rating yet; and one that adds evidence or asks
   for a review says that it does not complete it.
 - A competency that is read again with another number of children than its branch has them read again, wherever that happens.
+
+### Fixed
+
+Version `2026100587`.
+
+- What says that a press relates two, or gives a competency another parent, no longer lies over the current card of the map. In a low window, and on a narrow page whose map
+  is mostly out of sight, the page goes to the map as it begins.
 
 ### Added: the network of relations
 

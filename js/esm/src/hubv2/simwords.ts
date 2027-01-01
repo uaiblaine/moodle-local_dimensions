@@ -15,7 +15,8 @@
 
 /**
  * What a simulation says, for every place that says something of it: the sentence that is drawn (SimCapsule.tsx) and the one that
- * is heard, which is also the drawn one's tooltip.
+ * is heard, which is also the drawn one's tooltip; the line of a card and the end of a row (simmarks.ts); and what the list
+ * (SimList.tsx) and the panel (SimPanel.tsx) say of one rule.
  *
  * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
  * place cuts each by itself: nothing else of a sentence is ever what is cut first. What is heard goes up the whole chain, a
@@ -102,6 +103,15 @@ export const countOf = (labels: Labels, {of, have, need}: Pick<Standing, 'of' | 
 };
 
 /**
+ * Whether a rule has enough points and lacks a required child.
+ *
+ * @param {object} standing The standing.
+ * @returns {boolean} Whether it does.
+ */
+export const isLacking = ({state, have, need, missing}: Standing): boolean =>
+    state === 'waits' && missing.length > 0 && have >= need;
+
+/**
  * What a rule that has enough points still lacks: a required child, by its name where there is one and somebody told it.
  *
  * @param {object} labels The labels.
@@ -110,8 +120,8 @@ export const countOf = (labels: Labels, {of, have, need}: Pick<Standing, 'of' | 
  * @returns {Array|null} The words, null where no required child is what it waits for.
  */
 const lacks = (labels: Labels, standing: Standing, nameOf: NameOf): Words | null => {
-    const {state, have, need, missing} = standing;
-    if (state !== 'waits' || missing.length === 0 || have < need) {
+    const {missing} = standing;
+    if (!isLacking(standing)) {
         return null;
     }
     const name = missing.length === 1 ? nameOf(missing[0]) : '';
@@ -130,6 +140,16 @@ const UNKNOWN: Record<NonNullable<Standing['unknown']>, string> = {
     rule: 'hubv2_sim_unknown_rule', children: 'hubv2_sim_unknown_children', scale: 'hubv2_sim_unknown_scale',
 };
 
+/**
+ * What is not known of a rule, and what is known all the same: one of another plugin that is not set to complete does not complete,
+ * met or not.
+ *
+ * @param {object} standing The standing.
+ * @returns {string} The string.
+ */
+const unknownOf = ({unknown, outcome}: Standing): string => (unknown === 'rule' && outcome !== 'complete' ? 'hubv2_sim_unknown_met'
+    : UNKNOWN[unknown ?? 'rule']);
+
 /** The states whose rule was met, or can never be: how far it is stands after what it does. */
 const COUNTED: State[] = ['completes', 'weak', 'review', 'evidence', 'never'];
 
@@ -142,14 +162,14 @@ const COUNTED: State[] = ['completes', 'weak', 'review', 'evidence', 'never'];
  * @returns {Array} The words.
  */
 export const doesOf = (labels: Labels, standing: Standing, nameOf: NameOf): Words => {
-    const {state, unknown, value} = standing;
+    const {state, value} = standing;
     const count = countOf(labels, standing);
     if (state === 'waits') {
         const lacking = lacks(labels, standing, nameOf);
         return compose(labels.hubv2_sim_does_wait, {count: lacking ? [{text: count, name: false}, ...lacking] : count});
     }
     if (state === 'unjudged') {
-        return [{text: labels[UNKNOWN[unknown ?? 'rule']], name: false}];
+        return [{text: labels[unknownOf(standing)], name: false}];
     }
     const does = compose(labels[DOES[state]], {value: named(value)});
     return COUNTED.includes(state) ? [...does, {text: ` (${count})`, name: false}] : does;
@@ -303,4 +323,83 @@ export const hintWords = (labels: Labels, name: string | null, keys: boolean): W
         return [{text: keys ? labels.hubv2_sim_startkeys : labels.hubv2_sim_start, name: false}];
     }
     return compose(keys ? labels.hubv2_sim_startofkeys : labels.hubv2_sim_startof, {name: named(name)});
+};
+
+/** What a card says first of its rule, once that did something or can do nothing: the end of its line is what is cut. */
+const LEADS: Record<Exclude<State, 'waits' | 'weak'>, string> = {
+    completes: 'hubv2_sim_card_complete', review: 'hubv2_sim_card_review', evidence: 'hubv2_sim_card_evidence',
+    nothing: 'hubv2_sim_card_nothing', never: 'hubv2_lens_rule_cannotfire', unjudged: 'hubv2_sim_card_unknown',
+};
+
+/**
+ * What came of a rule, in the fewest words.
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @returns {string} The words, '' while it waits for more children or points.
+ */
+const leadOf = (labels: Labels, standing: Standing): string => {
+    const {state, value} = standing;
+    if (state === 'waits') {
+        return isLacking(standing) ? labels.hubv2_sim_card_lacks : '';
+    }
+    return state === 'weak' ? fill(labels.hubv2_sim_card_weak, value) : labels[LEADS[state]];
+};
+
+/** What a card and a row say of a competency's own rule: the line, in parts; what of it gives way on a row, and what stays. */
+export type CardWords = {line: string[], lead: string, kept: string};
+
+/**
+ * What a card and a row say of a competency's own rule. Over one the person marked it is how far that is alone, with who marked it:
+ * the mark would hide that the rule was not met.
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @returns {object} The words.
+ */
+export const cardWords = (labels: Labels, standing: Standing): CardWords => {
+    const {state, of, have, need, marked} = standing;
+    const counts = state !== 'unjudged' && need > 0;
+    const count = counts ? countOf(labels, standing) : '';
+    const lead = marked ? labels.hubv2_sim_card_marked : leadOf(labels, standing);
+    const kept = of === 'points' ? fill(labels.hubv2_sim_pointsunit, `${have}/${need}`) : `${have}/${need}`;
+    const far = of === 'points' && lead === '' ? fill(labels.hubv2_sim_card_sofar, count) : count;
+    const own = marked ? fill(labels.hubv2_sim_card_rule, count) : far;
+    return {line: [lead, count === '' ? '' : own].filter((part) => part !== ''), lead, kept: counts ? kept : ''};
+};
+
+/**
+ * What an item's name says of its own rule, after what the item is.
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @returns {Array} The words.
+ */
+export const stateWords = (labels: Labels, standing: Standing): string[] => {
+    const {line, lead} = cardWords(labels, standing);
+    return standing.marked || standing.state === 'completes' ? line.filter((part) => part !== lead) : line;
+};
+
+/** How many required children are named at the most: of more, how many they are says enough. */
+const NAMED = 5;
+
+/**
+ * What is said of one competency's rule where the competency itself is named beside it: in the list of what follows, and in the
+ * panel. The required children that are missing are named, where that sentence does not name them.
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array} The words.
+ */
+export const itsWords = (labels: Labels, standing: Standing, nameOf: NameOf): Words => {
+    const names = standing.missing.map(nameOf);
+    const told = names.length === 1 && isLacking(standing);
+    // Some of them alone would read as all there are.
+    const list = names.length > 0 && names.length <= NAMED && !names.includes('') && !told && standing.state !== 'nothing';
+    return inTurn([
+        compose(labels.hubv2_sim_its, {does: doesOf(labels, standing, nameOf)}),
+        list ? compose(labels.hubv2_sim_lacking, {names: names.flatMap((name, at): Words =>
+            [...at === 0 ? [] : [{text: ', ', name: false}], {text: `“${name}”`, name: true}])}) : null,
+    ]);
 };

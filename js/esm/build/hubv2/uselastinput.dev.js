@@ -16,7 +16,7 @@ import { CAPSULE } from "./focusreturn";
 import { isTextField } from "./gestures";
 const HELD = ["Shift", "Control", "Alt", "Meta"];
 const GOES = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Tab", "Enter", "Escape"];
-const SHOWS = `${CAPSULE}, [data-region="link-search"], [data-region="made-list"]`;
+const SHOWS = `${CAPSULE}, [data-region="link-search"], [data-region="made-list"], [data-region="sim-list"]`;
 const useLastInput = /* @__PURE__ */ __name(() => {
   const [store] = useState(() => {
     let keys = false;

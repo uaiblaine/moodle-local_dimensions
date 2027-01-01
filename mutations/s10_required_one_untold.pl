@@ -1,1 +1,1 @@
-s/\|\| have < need\) \{/|| true) {/;
+s/missing\.length > 0 && have >= need;/false;/;

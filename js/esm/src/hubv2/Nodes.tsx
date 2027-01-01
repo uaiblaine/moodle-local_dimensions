@@ -30,7 +30,8 @@
  * A lens's mark (lenses.ts) adds a class to a card (a stepped ground with its own ink, a dashed edge, a quieter
  * card) and gives it the line under the name; while the checker is open a card with findings carries a warning mark
  * and their count at that line's end; while a dialogue confirms a change, the cards it touches carry the impact
- * mark. Each is said in the node's name (graph.ts), never by the drawing alone.
+ * mark; and in a simulation it has the sign of what it is there on its corner. Each is said in the node's name (graph.ts), never by
+ * the drawing alone.
  *
  * React Flow wraps each card in an element (role group, named by graph.ts) that the workspace's
  * keyboard (keynav.ts) moves the focus between; the card holds the one control a node has of its
@@ -78,6 +79,7 @@ import type {ItemMark} from './lenses';
 import type {Viewport} from './keynav';
 import type {LinkKind, LinkLook} from './linkmode';
 import type {MoreWords} from './morewords';
+import SimSign from './SimSign';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
@@ -678,6 +680,7 @@ const RowSigns = ({data}: {data: CompetencyData}): ReactNode => {
                 <span className="local-dimensions-hubv2-card-sign" aria-hidden="true">
                     {meta.dashed ? <span className="local-dimensions-hubv2-ometa-unused" /> : null}
                     {meta.icon ? <i className={`fa ${meta.icon}`} /> : null}
+                    {meta.sign ? <SimSign sign={meta.sign} /> : null}
                     {rowMark(meta).kept}
                 </span>
             ) : null}
@@ -733,6 +736,36 @@ const FarSigns = ({data}: {data: CompetencyData}): ReactNode => {
     );
 };
 
+/** The disc of a sign: one of what is done, stops or lacks somebody is as large on the screen at any zoom; the empty one is not. */
+const DISC = 'local-dimensions-hubv2-card-disc';
+const DISC_KEEPS = 'local-dimensions-hubv2-card-disc local-dimensions-hubv2-card-disc--keeps';
+
+/**
+ * What a card is in a simulation: its sign on the corner, but on a row of a board read whole, which has it at its end; and, where a
+ * line leads to its parent, a bar across that where the chain stops.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The two, or nothing.
+ */
+const SimCorner = ({data}: {data: CompetencyData}): ReactNode => {
+    const step = useStep(data);
+    const sign = data.mark?.meta?.sign;
+    if (!sign) {
+        return null;
+    }
+    const open = sign === 'open';
+    const inrow = data.place === 'row';
+    return (
+        <>
+            {inrow && (open || step === 'whole') ? null : (
+                <span className={open ? DISC : DISC_KEEPS} aria-hidden="true"><SimSign sign={sign} /></span>
+            )}
+            {sign === 'stops' && !data.place && !data.top && data.depth > 1
+                ? <span className="local-dimensions-hubv2-card-ends" aria-hidden="true" /> : null}
+        </>
+    );
+};
+
 /**
  * A competency's card: its colour, its name, the line under it, and the button that opens its children.
  *
@@ -778,6 +811,7 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
             <CardWhat data={data as CompetencyData} />
             <RowSigns data={data as CompetencyData} />
             <FarSigns data={data as CompetencyData} />
+            <SimCorner data={data as CompetencyData} />
             {opens ? <OpenButton data={data as CompetencyData} /> : null}
         </div>
     );

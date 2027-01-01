@@ -286,6 +286,22 @@ describe('a row', () => {
     });
 });
 
+describe('a row in a simulation', () => {
+    it('keeps its sign and the numbers of its rule, whose reason is in the tooltip, and lets the words go', () => {
+        const mark: ItemMark = {...lensmark(MARK_CLASSES.done), full: 'Required one missing · 5 of 5 points', ruled: true,
+            said: 'Required one missing',
+            meta: {text: 'WORDS', icon: '', dashed: false, sign: 'lacks', kept: '5/5 pt'}};
+        draw({marks: new Map([[1, mark]])});
+        const kept = row('c1').querySelector('.local-dimensions-hubv2-olens') as HTMLElement;
+        expect([kept.textContent, kept.title, kept.querySelector('[data-sign]')?.getAttribute('data-sign')])
+            .toEqual(['5/5 pt', 'Required one missing · 5 of 5 points', 'lacks']);
+        expect(row('c1').querySelector('.local-dimensions-hubv2-oend')?.firstElementChild?.textContent).toBe('WORDS');
+        // The rule is said, and its own icon is not drawn beside the sign.
+        expect([said('c1').includes('rule: All children'), row('c1').querySelector('.fa-diagram-project')]).toEqual([true, null]);
+        expect(said('c1')).toContain('Required one missing');
+    });
+});
+
 describe('the rule\'s display option', () => {
     const off = {idnumber: false, taxonomy: false, rule: false};
 

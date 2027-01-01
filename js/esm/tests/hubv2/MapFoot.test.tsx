@@ -52,17 +52,18 @@ let resized: (() => void)[] = [];
  * @returns {ReactNode} The foot.
  */
 const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false, opens,
-    low, folds, note, now = 'columns',
+    low, folds, pressing, note, now = 'columns',
     tools = {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}}:
-    {drawn?: boolean, lens?: boolean, low?: boolean, folds?: boolean, note?: MapNote, now?: Drawn, stacked?: boolean, far?: boolean,
-        line?: boolean, overview?: boolean, opens?: ToolOpens, tools?: ItemTools | null}): ReactNode => {
+    {drawn?: boolean, lens?: boolean, low?: boolean, folds?: boolean, pressing?: boolean, note?: MapNote, now?: Drawn,
+        stacked?: boolean, far?: boolean, line?: boolean, overview?: boolean, opens?: ToolOpens, tools?: ItemTools | null}
+    ): ReactNode => {
     const [minimap, setMinimap] = useState(shown);
     const lensRef = createRef<HTMLButtonElement>();
     return drawn ? (
         <div>
             <MapFoot labels={labels} rtl={false}
                 facts={{stacked, arrange: {now, usable: true}, relate: {on: false, usable: true}}} low={low} folds={folds}
-                note={note}
+                note={note} pressing={pressing}
                 read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () => undefined} onRun={onRun} minimap={minimap}
                 onMinimap={setMinimap} onRoom={onRoom}
                 far={far ? {name: 'Resources', menuopen: false, onPress, tools, opens} : null}
@@ -403,4 +404,19 @@ it('folds the legend of a wide map while cards are pressed on a low one, and let
     expect(screen.getByText('A notice')).toBeInTheDocument();
     rerender(<Canvas />);
     expect(screen.getByText('A notice')).toBeInTheDocument();
+});
+
+it('folds it too where the size of the page\'s text leaves it no height, while cards are pressed and not at rest', () => {
+    jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() =>
+        ({top: 0, left: 0, right: width, bottom: 500, width, height: 500} as DOMRect));
+    const of = (pressing: boolean): ReactNode =>
+        <div className="local-dimensions-hubv2-canvas"><Canvas pressing={pressing} /></div>;
+    const {rerender} = render(of(true));
+    expect(screen.getByText('A notice')).toBeInTheDocument();
+    document.documentElement.style.fontSize = '32px';
+    rerender(of(false));
+    expect(screen.getByText('A notice')).toBeInTheDocument();
+    rerender(of(true));
+    expect(screen.queryByText('A notice')).toBeNull();
+    document.documentElement.style.fontSize = '';
 });

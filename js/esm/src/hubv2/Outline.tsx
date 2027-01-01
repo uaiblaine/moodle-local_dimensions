@@ -69,6 +69,7 @@ import type {Dragged} from './usetreedrag';
 import {rowIndent, rowMeta} from './outlinerows';
 import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight, overKeyboard} from './scroller';
+import SimSign from './SimSign';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
@@ -385,9 +386,11 @@ const LensMeta = ({mark, findings}: {mark: ItemMark | null, findings: number}): 
     return (
         <>
             {meta ? (
-                <span className="local-dimensions-hubv2-ometa local-dimensions-hubv2-olens" aria-hidden="true">
+                <span className="local-dimensions-hubv2-ometa local-dimensions-hubv2-olens" aria-hidden="true"
+                    title={meta.sign ? mark?.full || undefined : undefined}>
                     {meta.dashed ? <span className="local-dimensions-hubv2-ometa-unused" /> : null}
                     {meta.icon ? <i className={`fa ${meta.icon}`} /> : null}
+                    {meta.sign ? <SimSign sign={meta.sign} /> : null}
                     {kept ? <bdi>{kept}</bdi> : null}
                 </span>
             ) : null}

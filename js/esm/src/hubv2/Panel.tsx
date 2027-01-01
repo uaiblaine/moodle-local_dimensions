@@ -54,6 +54,8 @@ import {InsightsStatus} from './LensPanel';
 import PanelUsage from './PanelUsage';
 import {valuesOf} from './scalefacts';
 import {headingId, toneClass} from './sections';
+import SimPanel from './SimPanel';
+import type {Simulated} from './SimPanel';
 import type {SectionsState} from './sections';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
@@ -126,6 +128,8 @@ export type PanelProps = {
     sections?: SectionsState,
     // Begins to simulate a rule, from how a competency with one is completed; null, or absent, where that is not offered.
     onSimulate?: (() => void) | null,
+    // What a simulation makes of the competency; null, or absent, while none is on.
+    simulated?: Simulated | null,
 };
 
 /**
@@ -597,7 +601,7 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
  */
 const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode => {
     const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, onClose, asrows, astable,
-        nameRef, hideRef, sections, onSimulate} = props;
+        nameRef, hideRef, sections, onSimulate, simulated} = props;
     const values = valuesOf(node, framework.scale.values);
     return (
         <>
@@ -616,6 +620,7 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
                 onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
             <Completion labels={labels} node={node} rule={ruleAt(node, insights.index)} values={values}
                 onSimulate={onSimulate} />
+            {simulated ? <SimPanel labels={labels} id={node.id} simulated={simulated} /> : null}
             <Description labels={labels} html={node.description} />
             <Related labels={labels} related={related} actions={actions} nameRef={nameRef} />
             <ScaleFold labels={labels} name={node.scale} values={values} open={folds.includes('scale')}

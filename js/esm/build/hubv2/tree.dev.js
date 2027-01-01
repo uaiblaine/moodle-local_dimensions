@@ -73,6 +73,7 @@ const failBranch = /* @__PURE__ */ __name((tree, id) => {
   return next;
 }, "failBranch");
 const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
+const unreadOf = /* @__PURE__ */ __name((tree, id) => Math.max(0, (childrenOf(tree, id) ?? 0) - (tree.branches[id]?.ids.length ?? 0)), "unreadOf");
 const knownCount = /* @__PURE__ */ __name((tree) => [ROOT, ...Object.keys(tree.nodes).map(Number)].reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0), "knownCount");
 const branchCount = /* @__PURE__ */ __name((tree, id) => {
   const branch = tree.branches[id];
@@ -235,6 +236,7 @@ export {
   replaceNode,
   setExpanded,
   settleMove,
+  unreadOf,
   visibleItems
 };
 //# sourceMappingURL=tree.dev.js.map

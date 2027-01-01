@@ -33,7 +33,7 @@ const runner = /* @__PURE__ */ __name(() => {
     return last;
   };
 }, "runner");
-const wayOf = /* @__PURE__ */ __name((steps) => steps.map(({ kind, id, marked, standing }) => `${id} ${kind} ${marked} ${standing?.state ?? ""}`).join("|"), "wayOf");
+const wayOf = /* @__PURE__ */ __name((steps, own) => [own?.state ?? "", ...steps.map(({ kind, id, marked, standing }) => `${id} ${kind} ${marked} ${standing?.state ?? ""}`)].join("|"), "wayOf");
 const useSimulation = /* @__PURE__ */ __name((labels, host) => {
   const { mode, tree, index, values, nameOf } = host;
   const [run] = useState(runner);
@@ -43,7 +43,7 @@ const useSimulation = /* @__PURE__ */ __name((labels, host) => {
   const sim = now?.sim ?? null;
   const last = mode?.last ?? null;
   const steps = now && last && now.at(last.id) ? follow(now.sim, last.id, now.at) : null;
-  const way = steps && wayOf(steps);
+  const way = steps && last && sim && wayOf(steps, sim.standingOf(last.id));
   const said = useRef({ last: null, way: null });
   useEffect(() => {
     const before = said.current;
@@ -93,7 +93,7 @@ const useSimulation = /* @__PURE__ */ __name((labels, host) => {
     const kept = mode.marks.length > 0 ? keptWords(labels, mode.marks.length, sim.marked.size) : null;
     return { sim, says: kept, whole: kept ? plain(kept) : "" };
   }, "drawn");
-  return { ...acts, drawn: drawn(), looks };
+  return { ...acts, drawn: drawn(), sim, looks };
 }, "useSimulation");
 export {
   useSimulation

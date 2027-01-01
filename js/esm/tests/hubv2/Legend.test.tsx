@@ -92,6 +92,17 @@ describe('the legend', () => {
         ]);
     });
 
+    it('shows the signs of a simulation alike on the map and in the tree, with no swatch', () => {
+        const sims: LegendView['entries'] = [{key: 'stops', swatch: '', reach: 0, line: null, label: 'The chain stops there',
+            count: 1, row: null, sign: 'stops'}];
+        const {rerender} = render(legend({entries: sims}));
+        const signs = (): (string | null)[] => [...document.querySelectorAll('li [data-sign]')]
+            .map((sign) => sign.getAttribute('data-sign'));
+        expect([signs(), document.querySelector('.local-dimensions-hubv2-swatchbox')]).toEqual([['stops'], null]);
+        rerender(legend({entries: sims}, {place: 'tree'}));
+        expect([signs(), screen.getAllByRole('listitem')[0].textContent]).toEqual([['stops'], 'The chain stops there1']);
+    });
+
     it('gives each swatch the strip its cards have, while the map is so far that they have one', () => {
         const strips = (): (string | null)[] => screen.getAllByRole('listitem').map((item) =>
             (/card-reach-(\d)/).exec(item.querySelector('.local-dimensions-hubv2-swatchbox')?.innerHTML ?? '')?.[1] ?? null);

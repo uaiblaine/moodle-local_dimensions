@@ -183,6 +183,12 @@ final class colour_tokens_test extends \basic_testcase {
     ];
 
     /**
+     * @var array What a card is in a simulation, class suffix => [the ground's token, the ink's]: a state and no value of the lens,
+     *            so what is done has the tone of success. The legend has the sign of each and no swatch.
+     */
+    private const SIMULATION_GROUNDS = ['done' => ['success-tint', 'ink-strong'], 'stops' => ['surface', 'ink-strong']];
+
+    /**
      * @var array The colours a lens is made of on a site with the family's theme, by mode, as its compiled sheet has them for the
      *            Bootstrap names the tokens read. Its dark tones are not core's: there the middle step is a light one.
      */
@@ -2124,6 +2130,12 @@ final class colour_tokens_test extends \basic_testcase {
             $pair = array_map(static fn(string $suffix): string => 'var(' . self::PREFIX . $suffix . ')', $pair);
             $expected[$lens] = ['card' => [$pair], 'swatchbox' => [$pair]];
         }
+        foreach (self::SIMULATION_GROUNDS as $state => $pair) {
+            $expected[$state] = ['card' => [array_map(
+                static fn(string $suffix): string => 'var(' . self::PREFIX . $suffix . ')',
+                $pair
+            )]];
+        }
         ksort($painted);
         ksort($expected);
         $this->assertSame($expected, $painted);
@@ -2137,6 +2149,10 @@ final class colour_tokens_test extends \basic_testcase {
                 $from = $this->contrast($ground, $this->resolve('surface', $mode));
                 $this->assertGreaterThan($off, $from, "{$mode}: {$step} is no further from a card than the step before");
                 [$before, $off] = [$ground, $from];
+            }
+            foreach (self::SIMULATION_GROUNDS as $state => [$ground, $ink]) {
+                $read = $this->contrast($this->resolve($ink, $mode), $this->resolve($ground, $mode));
+                $this->assertGreaterThanOrEqual(4.5, $read, "{$mode}: what is written on a card that is {$state}");
             }
         }
     }

@@ -22,8 +22,9 @@
  */
 
 import {follow, lookupIn, simulate} from '../../src/hubv2/simulation';
-import {drawnOf, heardOf, hintWords, keptWords, plain, resultOf} from '../../src/hubv2/simwords';
+import {drawnOf, heardOf, hintWords, itsWords, keptWords, plain, resultOf} from '../../src/hubv2/simwords';
 import type {Result} from '../../src/hubv2/simwords';
+import type {Standing} from '../../src/hubv2/simulation';
 import type {ScaleValue, StructureNode} from '../../src/hubv2/types';
 import {shipped} from './shipped';
 import {HOUSE, OUTCOME, every, planted, points, scaleOf} from './simplant';
@@ -64,7 +65,7 @@ describe('what is drawn', () => {
         expect(drawn({'2': FIVE}, [11])).toBe('“P”: 3 of 5 points so far.');
         expect(drawn({'2': every()}, [12], 11)).toBe('“P”: 1 of 3 children so far.');
         expect(drawn({'1': points(1, [[3, 1, 0]], OUTCOME.evidence), '2': every()}, [3])).toBe(
-            'Stops at “G”: its rule only adds an evidence (1 of 1 point).');
+            'Stops at “G”: its rule only adds evidence (1 of 1 point).');
     });
 
     it('names the required child that is all there is to wait for, or says how many', () => {
@@ -87,7 +88,7 @@ describe('what is drawn', () => {
 
     it.each<[string, Partial<StructureNode>, ScaleValue[], string]>([
         ['a review', every(OUTCOME.recommend), scaleOf(), 'asks for a review (3 of 3 children)'],
-        ['an evidence', every(OUTCOME.evidence), scaleOf(), 'only adds an evidence (3 of 3 children)'],
+        ['an evidence', every(OUTCOME.evidence), scaleOf(), 'only adds evidence (3 of 3 children)'],
         ['nothing', every(OUTCOME.none), scaleOf(), 'is set to do nothing'],
         ['a value that is not proficient, by its name', every(), scaleOf('In progress', false),
             'gives “In progress”, which is not proficient (3 of 3 children)'],
@@ -189,3 +190,27 @@ describe('in Portuguese', () => {
     });
 });
 
+
+describe('what is said of one rule beside its competency', () => {
+    const its = (rule: Partial<StructureNode>, marks: number[], labels = en, name = (id: number): string => `C${id}`): string => {
+        const sim = simulate(marks, lookupIn(planted({'2': rule}), null, scaleOf()));
+        return plain(itsWords(labels, sim.standingOf(2) as Standing, name));
+    };
+
+    it('names the required ones that are missing where nothing else does, once each', () => {
+        expect(its(FIVE, [12])).toBe('Its rule has 2 of 5 points. Still required: “C11”.');
+        expect(its(FIVE, [12, 13])).toBe('Its rule has 5 of 5 points, but “C11” is required.');
+        expect(its(points(2, [[11, 1, 1], [12, 1, 1], [13, 2, 0]]), [13])).toBe(
+            'Its rule has 2 of 2 points, but 2 required children are missing. Still required: “C11”, “C12”.');
+        // Not some of them as if they were all.
+        expect(its(points(2, [[11, 1, 1], [12, 1, 1], [13, 2, 0]]), [13], en, (id) => (id === 11 ? 'A' : '')))
+            .not.toContain('Still');
+        expect(its(FIVE, [12], pt)).toBe('A regra dela tem 2 de 5 pontos. Ainda falta o que é obrigatório: “C11”.');
+    });
+
+    it('says of another plugin\'s rule that does not complete that it completes nothing, met or not', () => {
+        expect(its({...HOUSE, ruleoutcome: OUTCOME.recommend}, [11])).toBe(
+            'Its rule is of another plugin: whether it is met is not known here, and it completes nothing.');
+        expect(its(HOUSE, [11])).toBe('Its rule is of another plugin, and what it gives is not known here.');
+    });
+});

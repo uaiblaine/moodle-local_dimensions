@@ -26,7 +26,9 @@ import SimCapsule from '../../src/hubv2/SimCapsule';
 import type {SimCapsuleProps} from '../../src/hubv2/SimCapsule';
 import type {Simulating} from '../../src/hubv2/simmode';
 import {useLastInput} from '../../src/hubv2/uselastinput';
+import {lookupIn, simulate} from '../../src/hubv2/simulation';
 import {shipped} from './shipped';
+import {every, planted, scaleOf} from './simplant';
 
 const labels = shipped('en');
 const [onClear, onDone] = [jest.fn(), jest.fn()];
@@ -34,6 +36,16 @@ const NONE: Simulating = {kind: 'simulate', marks: [], last: null};
 const SOME: Simulating = {kind: 'simulate', marks: [1], last: {id: 1, on: true}};
 const SAYS: SimCapsuleProps['says'] = [{text: 'Stops at “', name: false}, {text: '<i>P</i>', name: true},
     {text: '”.', name: false}];
+
+/**
+ * What its list needs, for some marks under a rule of every child.
+ *
+ * @param {Array} marks The marks.
+ * @returns {object} It.
+ */
+const listOf = (marks: number[]): SimCapsuleProps['list'] => ({rtl: false, nameOf: (id) => `C${id}`, parentOf: () => null,
+    unreadOf: () => 0, mayset: () => false, onGo: () => undefined, onMark: () => undefined, onRule: () => undefined,
+    sim: simulate(marks, lookupIn(planted({'2': every()}), null, scaleOf()))});
 
 /**
  * Draw it.
@@ -44,7 +56,7 @@ const SAYS: SimCapsuleProps['says'] = [{text: 'Stops at “', name: false}, {tex
 const draw = (props: Partial<SimCapsuleProps> = {}): ((next: Partial<SimCapsuleProps>) => void) => {
     const {result} = renderHook(() => useLastInput());
     const all: SimCapsuleProps = {labels, place: 'map', mode: NONE, says: null, whole: '', refused: null, of: null, waits: false,
-        low: false, input: result.current, onClear, onDone, onRoom: () => undefined, ...props};
+        low: false, input: result.current, onClear, onDone, onRoom: () => undefined, list: listOf([]), ...props};
     const {rerender} = render(<SimCapsule {...all} />);
     return (next) => rerender(<SimCapsule {...all} {...next} />);
 };
@@ -117,6 +129,15 @@ describe('its buttons', () => {
         expect(screen.getByRole('button', {name: 'Start again'})).toBe(button);
         expect([button.getAttribute('aria-disabled'), button.hasAttribute('disabled'), document.activeElement]).toEqual(
             ['true', false, button]);
+    });
+
+    it('have the list of what follows before them, whose focus goes to the way out as the last mark goes', () => {
+        const again = draw({mode: SOME, says: SAYS, list: listOf([11])});
+        const buttons = (): (string | null)[] => screen.getAllByRole('button').map((one) => one.getAttribute('data-action'));
+        expect(buttons()).toEqual(['sim-list', 'sim-clear', 'link-done']);
+        screen.getByRole('button', {name: 'What follows (1)'}).focus();
+        again({mode: NONE, list: listOf([])});
+        expect([buttons(), document.activeElement?.getAttribute('data-action')]).toEqual([['sim-clear', 'link-done'], 'link-done']);
     });
 
     it('are pressed once by a key that is held', () => {

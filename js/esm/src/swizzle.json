@@ -271,6 +271,18 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/SimList": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/SimPanel": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/SimSign": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Skeleton": {
     "eject": "risky",
     "wrap": "risky"

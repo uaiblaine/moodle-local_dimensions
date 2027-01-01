@@ -195,5 +195,5 @@ Feature: Set the rule of a competency in the Competency hub's workspace
     Then I should not see "which is not proficient" in the "Rule of “Domain A”" "dialogue"
     When I click on "Save changes" "button" in the "Rule of “Domain A”" "dialogue"
     Then I should see "Rule of “Domain A” saved." in the "[data-region='move-toast']" "css_element"
-    And I should see "When met, it adds an evidence and asks for a review. It does not complete it." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
+    And I should see "When met, it adds evidence and asks for a review. It does not complete it." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
     And I should not see "which is not proficient" in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"

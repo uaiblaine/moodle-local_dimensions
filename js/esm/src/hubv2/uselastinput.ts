@@ -36,7 +36,7 @@ const HELD = ['Shift', 'Control', 'Alt', 'Meta'];
 const GOES = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'Escape'];
 
 /** What is drawn by it (LinkCapsule.tsx, SimCapsule.tsx), and what hangs from that. */
-const SHOWS = `${CAPSULE}, [data-region="link-search"], [data-region="made-list"]`;
+const SHOWS = `${CAPSULE}, [data-region="link-search"], [data-region="made-list"], [data-region="sim-list"]`;
 
 /** The last thing pressed. */
 export type LastInput = {

@@ -22,6 +22,8 @@
  * all of it is in the tooltip, and was heard. Why a press marked nobody takes that place until the next one, and so does that the
  * page has something new to show, until something is marked again.
  *
+ * Its buttons are the list of what follows (SimList.tsx), what takes every mark off, and the way out.
+ *
  * The way out never says that anything is completed, which here would read as completing the competency.
  *
  * It says nothing to a screen reader by itself: the workspace's live region says each sentence, once.
@@ -37,6 +39,8 @@ import Capsule, {LOW_CAPSULE} from './Capsule';
 import type {CapsuleProps} from './Capsule';
 import type {Mark, Simulating} from './simmode';
 import {hintWords, plain} from './simwords';
+import SimList from './SimList';
+import type {SimListHost} from './SimList';
 import type {Words} from './simwords';
 import type {Labels} from './strings';
 import {useKeysLast} from './uselastinput';
@@ -60,6 +64,8 @@ export type SimCapsuleProps = Pick<CapsuleProps, 'place' | 'onRoom'> & {
     input: LastInput,
     onClear: () => void,
     onDone: () => void,
+    // What the list of what follows needs.
+    list: SimListHost,
 };
 
 /** The sentence's classes: as ever, on a refusal, and where the page waits. */
@@ -97,7 +103,7 @@ const Sentence = ({words}: {words: Words}): ReactNode => words.map(({text, name}
  * @returns {ReactNode} The capsule.
  */
 const SimCapsule = (props: SimCapsuleProps): ReactNode => {
-    const {labels, place, mode, says, whole, refused, of, waits, low, input, onClear, onDone, onRoom} = props;
+    const {labels, place, mode, says, whole, refused, of, waits, low, input, onClear, onDone, onRoom, list} = props;
     const keys = useKeysLast(input);
     const told = useWaitTold(waits, mode.last);
     const news = refused ?? (told ? labels.hubv2_sim_waiting : null);
@@ -124,6 +130,7 @@ const SimCapsule = (props: SimCapsuleProps): ReactNode => {
                 )}
             </div>
             <div className="local-dimensions-hubv2-capsule-acts">
+                <SimList labels={labels} {...list} />
                 {/* It stays with nothing to take off: it would take the focus along. */}
                 <button type="button" data-action="sim-clear" aria-disabled={none || undefined} title={labels.hubv2_sim_clear}
                     className="btn btn-outline-secondary local-dimensions-hubv2-capsule-find" aria-label={labels.hubv2_sim_clear}

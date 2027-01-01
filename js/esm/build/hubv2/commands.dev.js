@@ -236,7 +236,8 @@ const aloneState = /* @__PURE__ */ __name(({ id, haschildren }, { only }) => {
 }, "aloneState");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
-  if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
+  const taken = isTaken(context) && (spec.id !== "rule" || context.linking !== null);
+  if (!node || !(node.canmanage || spec.looks) || taken || isElsewhere(spec, context)) {
     return "hidden";
   }
   switch (spec.id) {
@@ -381,7 +382,7 @@ const opensSomething = /* @__PURE__ */ __name((id) => !OPENS_NOTHING.includes(id
 const actionsFor = /* @__PURE__ */ __name((scopes, context) => ACTIONS.filter((spec) => scopes.includes(spec.scope)).map((spec) => ({ spec, state: actionState(spec.id, context) })).filter((view) => view.state !== "hidden"), "actionsFor");
 const menuActionsFor = /* @__PURE__ */ __name((context) => {
   if (context.node) {
-    return !context.node.canmanage ? [] : actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
+    return !context.node.canmanage || context.simulating ? [] : actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
   }
   return actionsFor(["framework"], context).flatMap((view) => {
     if (view.spec.id === "fwedit") {

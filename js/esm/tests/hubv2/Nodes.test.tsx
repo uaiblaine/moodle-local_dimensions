@@ -26,7 +26,7 @@ import {memo} from 'react';
 import type {ReactNode} from 'react';
 import type {CompetencyData} from '../../src/hubv2/graph';
 import type {Viewport} from '../../src/hubv2/keynav';
-import type {ItemMark} from '../../src/hubv2/lenses';
+import type {ItemMark, SimSign} from '../../src/hubv2/lenses';
 import type {LinkLook} from '../../src/hubv2/linkmode';
 import type {MoreWords} from '../../src/hubv2/morewords';
 import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode, ToolsContext} from '../../src/hubv2/Nodes';
@@ -269,11 +269,9 @@ describe('a card while a press links two', () => {
         expect(told(pointed)).toBe('Child of it');
     });
 
-    it('has one that is marked in a simulation carry that, with no dot and no look of a link', () => {
-        const card = draw(CompetencyNode, competency({}, {
-            link: {look: 'told', words: 'TAKE OFF', said: 'MARKED', part: 'MARKED'}}));
-        expect(card.querySelector(`${P}card-part`)).toHaveTextContent('MARKED');
-        expect([card.querySelector(`${P}card-dot`), card.querySelector(`${P}card-round`)]).toEqual([null, null]);
+    it('has one that is marked in a simulation carry no dot, no word and no look of a link', () => {
+        const card = draw(CompetencyNode, competency({}, {link: {look: 'told', words: 'TAKE OFF', said: ''}}));
+        expect(['part', 'dot', 'round'].map((name) => card.querySelector(`${P}card-${name}`))).toEqual([null, null, null]);
         expect(card.innerHTML).not.toMatch(/card-link-|undefined/);
     });
 
@@ -283,6 +281,42 @@ describe('a card while a press links two', () => {
         expect(part({...looks.first, part: 'CHILD'})).toHaveTextContent('CHILD');
         expect(part({...looks.first, part: 'CHILD'})).toHaveAttribute('aria-hidden', 'true');
         expect([part(looks.open), part(null)]).toEqual([null, null]);
+    });
+});
+
+describe('a card in a simulation', () => {
+    const marked = (sign: SimSign): ItemMark => ({className: '', line: 'LINE', full: 'LINE', said: '', icon: '', reach: 0,
+        meta: {text: 'WORDS', icon: '', dashed: false, sign, kept: '3/3'}});
+    const signs = (card: HTMLElement, where: string): (string | null)[] =>
+        [...card.querySelectorAll(`${P}${where} [data-sign]`)].map((sign) => sign.getAttribute('data-sign'));
+
+    it('has its sign on the corner, as drawing, the empty one alone going small with the map', () => {
+        (['marked', 'byrule', 'stops', 'lacks', 'open'] as const).forEach((sign) => {
+            const card = draw(CompetencyNode, competency({}, {mark: marked(sign)}));
+            expect(signs(card, 'card-disc')).toEqual([sign]);
+            expect(card.querySelector(`${P}card-disc`)).toHaveAttribute('aria-hidden', 'true');
+            expect([sign, card.querySelector(`${P}card-disc--keeps`) !== null]).toEqual([sign, sign !== 'open']);
+        });
+        expect(signs(draw(CompetencyNode, competency({}, {mark: null})), 'card-disc')).toEqual([]);
+    });
+
+    it('has on a row of a board its sign at the end with the numbers, and from farther off on the corner', () => {
+        const row = (sign: SimSign, step: CanvasActions['step']): (string | null)[][] => {
+            const card = draw(CompetencyNode, competency({}, {mark: marked(sign), place: 'row'}), {step});
+            return [signs(card, 'card-sign'), signs(card, 'card-disc')];
+        };
+        expect([row('stops', 'whole'), row('stops', 'names'), row('open', 'names')]).toEqual(
+            [[['stops'], []], [[], ['stops']], [[], []]]);
+        expect(draw(CompetencyNode, competency({}, {mark: marked('stops'), place: 'row'})).querySelector(`${P}card-sign`))
+            .toHaveTextContent('3/3');
+    });
+
+    it('has a bar across the line to its parent where the chain stops, and nowhere that no such line is', () => {
+        const bar = (data: Partial<CompetencyData>, sign: SimSign = 'stops'): boolean => draw(CompetencyNode, competency({},
+            {depth: 2, mark: marked(sign), ...data})).querySelector(`${P}card-ends`) !== null;
+        expect(bar({})).toBe(true);
+        expect([bar({}, 'byrule'), bar({depth: 1}), bar({top: true}), bar({place: 'card'}), bar({place: 'network'})])
+            .toEqual([false, false, false, false, false]);
     });
 });
 

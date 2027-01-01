@@ -23,7 +23,7 @@ const PLACES = [
   ["map", ".local-dimensions-hubv2-canvas"]
 ];
 const CAPSULE = '[data-region="link-capsule"], [data-region="sim-capsule"]';
-const LIST = `[data-region="line-list"], [data-region="made-list"], ${CAPSULE}, [data-region="link-search"]`;
+const LIST = `[data-region="line-list"], [data-region="made-list"], ${CAPSULE}, [data-region="link-search"], [data-region="sim-list"]`;
 const drawnPane = /* @__PURE__ */ __name((wanted, panes) => {
   if (wanted && panes[wanted]) {
     return wanted;

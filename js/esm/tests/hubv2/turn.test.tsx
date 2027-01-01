@@ -112,9 +112,10 @@ it.each(['link-capsule', 'sim-capsule'])('what says that a press links two, or m
     // And so is what hangs from it, out of the workspace.
     render(<div>
         <div data-region="link-search"><input /></div><div data-region="made-list"><button type="button">C1</button></div>
+        <div data-region="sim-list"><button type="button">C2</button></div>
     </div>);
-    const hung = [document.querySelector(LINK_FIELD), screen.getByRole('button', {name: 'C1'})];
-    expect(hung.map(spotOf)).toEqual(['link', 'link']);
+    const hung = [document.querySelector(LINK_FIELD), ...['C1', 'C2'].map((name) => screen.getByRole('button', {name}))];
+    expect(hung.map(spotOf)).toEqual(['link', 'link', 'link']);
 });
 
 describe('the two toolbars of the map', () => {

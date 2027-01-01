@@ -27,7 +27,7 @@ const SPOTS = [
   ["maptools", ".local-dimensions-hubv2-maptools"],
   ["legend", ".local-dimensions-hubv2-legend"],
   // Over the map, over both panes, or at the workspace's foot.
-  ["link", `${CAPSULE}, [data-region="link-search"], [data-region="made-list"]`],
+  ["link", `${CAPSULE}, [data-region="link-search"], [data-region="made-list"], [data-region="sim-list"]`],
   // It stands on the map or at its foot, and its list in a layer of its own.
   ["line", '[data-region="line-tools"], [data-region="line-list"]'],
   // The toolbar of an item too, which has fewer buttons on a narrow page, and is at the map's foot there.
