@@ -3574,6 +3574,24 @@ class helper {
     }
 
     /**
+     * A scale configuration as core's own dialogue writes and reads it: with the scale's id as text.
+     *
+     * Core's dialogue (tool_lp/scaleconfig) compares that id with a select's value by type: over a number it opens without the
+     * marks, and saves it without them. PHP reads both alike.
+     *
+     * @param string $json The scaleconfiguration JSON ([{scaleid}, {id, scaledefault, proficient}, ...]).
+     * @return string The same configuration; what does not read as one is handed back as it is.
+     */
+    public static function scaleconfig_as_core(string $json): string {
+        $config = json_decode($json);
+        if (!is_array($config) || !is_object($config[0] ?? null) || !is_int($config[0]->scaleid ?? null)) {
+            return $json;
+        }
+        $config[0]->scaleid = (string) $config[0]->scaleid;
+        return json_encode($config);
+    }
+
+    /**
      * Pin the custom SCSS editor field to plain text in a modal form.
      *
      * The SCSS field is a textarea customfield, rendered as an editor that opens in the rich

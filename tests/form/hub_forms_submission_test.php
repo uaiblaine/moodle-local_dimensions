@@ -275,4 +275,40 @@ final class hub_forms_submission_test extends \advanced_testcase {
         $this->assertNotFalse($row, 'The SCSS was saved');
         $this->assertSame((int) FORMAT_PLAIN, (int) $row->valueformat);
     }
+
+    /**
+     * A stored configuration that names its scale by a number is drawn with text, in both forms: core's dialogue reads no other.
+     *
+     * Change that must make it fail: draw what is stored.
+     *
+     * @return void
+     */
+    public function test_a_stored_number_is_drawn_as_text(): void {
+        $category = $this->category();
+        $dg = $this->getDataGenerator();
+        $ccg = $dg->get_plugin_generator('core_competency');
+        $scale = (int) $dg->create_scale()->id;
+        $marks = ['id' => 1, 'scaledefault' => 1, 'proficient' => 1];
+        $stored = ['scaleid' => $scale, 'scaleconfiguration' => json_encode([['scaleid' => $scale], $marks])];
+        $framework = $ccg->create_framework($stored + ['contextid' => $category->id]);
+        $competency = $ccg->create_competency($stored + ['competencyframeworkid' => $framework->get('id')]);
+        $this->assertStringContainsString('"scaleid":' . $scale, $framework->get('scaleconfiguration'), 'Premise: a number');
+        $this->assertStringContainsString('"scaleid":' . $scale, $competency->get('scaleconfiguration'), 'Premise: a number');
+        $forms = [
+            framework_dynamic_form::class => ['id' => (int) $framework->get('id')],
+            competency_dynamic_form::class => [
+                'id' => (int) $competency->get('id'),
+                'competencyframeworkid' => (int) $framework->get('id'),
+            ],
+        ];
+        foreach ($forms as $formclass => $args) {
+            $html = \core_form\external\dynamic_form::execute($formclass, http_build_query($args, '', '&'))['html'];
+            $document = new \DOMDocument();
+            libxml_use_internal_errors(true);
+            $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+            libxml_clear_errors();
+            $value = (new \DOMXPath($document))->evaluate('string(//input[@name="scaleconfiguration"]/@value)');
+            $this->assertSame(json_encode([['scaleid' => (string) $scale], $marks]), $value, $formclass);
+        }
+    }
 }

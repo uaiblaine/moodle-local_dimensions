@@ -229,7 +229,7 @@ class framework_dynamic_form extends \core_form\dynamic_form {
             ],
         ];
         $data->scaleid = (int) $framework->get('scaleid');
-        $data->scaleconfiguration = $framework->get('scaleconfiguration');
+        $data->scaleconfiguration = helper::scaleconfig_as_core((string) $framework->get('scaleconfiguration'));
 
         /* The persistent's getter already returns the per-level array, indexed from level one. Do not
            cast it to a string: the warning that raises becomes an exception under developer
