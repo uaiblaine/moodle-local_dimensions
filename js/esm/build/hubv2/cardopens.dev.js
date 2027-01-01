@@ -18,7 +18,7 @@ import { cardCount } from "./graph";
 import { fill, fillCount } from "./strings";
 const chevron = /* @__PURE__ */ __name((expanded, rtl) => expanded !== rtl ? "fa-chevron-left" : "fa-chevron-right", "chevron");
 const CHEVRON_UNDER = "fa-chevron-down";
-const isOpenable = /* @__PURE__ */ __name(({ node, place, unread, expanded }) => node.haschildren && (place === void 0 || unread === true && !expanded), "isOpenable");
+const isOpenable = /* @__PURE__ */ __name(({ node, place, unread, expanded, top }) => node.haschildren && top !== true && (place === void 0 || unread === true && !expanded), "isOpenable");
 const opensLabel = /* @__PURE__ */ __name((labels, { node, expanded, childcount }) => {
   const count = cardCount(node, childcount);
   const name = fill(labels[expanded ? "hubv2_collapse" : "hubv2_expand"], node.shortname);

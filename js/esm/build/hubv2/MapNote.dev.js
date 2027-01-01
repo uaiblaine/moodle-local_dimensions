@@ -1,6 +1,6 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-import { jsxDEV } from "react/jsx-dev-runtime";
+import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 /**
  * What is written on the map of what it does not show, and why (boardnote.ts).
  *
@@ -16,7 +16,21 @@ import { useState } from "react";
 const MapNote = /* @__PURE__ */ __name(({ note, gives }) => {
   const [opened, setOpened] = useState(false);
   if (!gives || note.brief === "") {
-    return /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-mapnote", "data-region": "map-note", "aria-hidden": note.waits ? true : void 0, children: note.text }, void 0, false, {
+    return /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-mapnote", "data-region": "map-note", "aria-hidden": note.waits ? true : void 0, children: [
+      note.text,
+      note.again ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
+        " ",
+        /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link btn-sm p-0", onClick: note.again.run, children: note.again.words }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
+          lineNumber: 47,
+          columnNumber: 25
+        })
+      ] }, void 0, true, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
+        lineNumber: 45,
+        columnNumber: 21
+      }) : null
+    ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
       lineNumber: 42,
       columnNumber: 13
@@ -36,12 +50,12 @@ const MapNote = /* @__PURE__ */ __name(({ note, gives }) => {
         " ",
         /* @__PURE__ */ jsxDEV("i", { className: `fa ${opened ? "fa-chevron-down" : "fa-chevron-up"}`, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
-          lineNumber: 52,
+          lineNumber: 60,
           columnNumber: 17
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
-        lineNumber: 50,
+        lineNumber: 58,
         columnNumber: 13
       })
     },
@@ -49,7 +63,7 @@ const MapNote = /* @__PURE__ */ __name(({ note, gives }) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
-      lineNumber: 48,
+      lineNumber: 56,
       columnNumber: 9
     }
   );

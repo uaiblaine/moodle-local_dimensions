@@ -9,11 +9,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { EXPAND_ALL_BOUND, visibleCount } from "./expandall";
-import { drawnSet } from "./lenses";
+import { EXPAND_ALL_BOUND } from "./expandall";
 import { readEnds } from "./lineends";
 import { OPENED } from "./whereused";
-const isFull = /* @__PURE__ */ __name((pairs, tree) => pairs.length > 1 && visibleCount(tree) >= EXPAND_ALL_BOUND, "isFull");
+const isFull = /* @__PURE__ */ __name((pairs, drawn) => pairs.length > 1 && drawn >= EXPAND_ALL_BOUND, "isFull");
 const openEnds = /* @__PURE__ */ __name(async (pairs, host) => {
   const first = pairs.slice(0, OPENED);
   const paths = new Map(first.flat().map((id) => [id, host.above(id)]));
@@ -24,7 +23,7 @@ const openEnds = /* @__PURE__ */ __name(async (pairs, host) => {
   }
   const tried = [];
   for (const pair of first) {
-    if (isFull(pairs, host.tree())) {
+    if (isFull(pairs, host.shown().size)) {
       break;
     }
     tried.push(pair);
@@ -40,7 +39,7 @@ const openEnds = /* @__PURE__ */ __name(async (pairs, host) => {
   for (const [id, { pathids }] of found) {
     await host.open(id, pathids ?? []);
   }
-  const drawn = drawnSet(host.tree());
+  const drawn = host.shown();
   return { opened: first.filter((pair) => pair.every((id) => drawn.has(id))).length, gone, unread };
 }, "openEnds");
 export {

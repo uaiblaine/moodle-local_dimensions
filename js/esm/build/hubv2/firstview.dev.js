@@ -7,7 +7,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * On a narrow workspace, and in a low window, it always opens over a domain: as wide as the map has it, and the edge of the next
  * one in sight. Where the columns are one domain's competencies, its card, which heads them all, is in sight with the first.
  *
- * And where a map by columns stands that was not there as the page opened: by the same rule, over the current card.
+ * And where a map by columns stands that was not there as the page opened: by the same rule, over the current card. So does the
+ * network of relations, each time it opens, from a lesser zoom, since its cards have their words there.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -22,6 +23,7 @@ import { ancestors } from "./tree";
 import { HAIR } from "./viewportfeed";
 const WHOLE_FROM = 0.55;
 const OVER_DOMAIN = 0.75;
+const NETWORK_FROM = 0.5;
 const MARGIN = { narrow: 16, wide: 32 };
 const HEAD = 12;
 const boardOpening = /* @__PURE__ */ __name(({ boxes, frames, onedomain }, tree, current, narrow) => {
@@ -77,11 +79,11 @@ const boardView = /* @__PURE__ */ __name(({ boxes, frame, current, narrow, lone 
   const target = current && branchTarget(current, [], opened, view, obstacles, rtl);
   return target ? { x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom } : opened;
 }, "boardView");
-const isAnswered = /* @__PURE__ */ __name((legend, { reading }) => legend?.status !== "reading" && !reading, "isAnswered");
+const isAnswered = /* @__PURE__ */ __name((legend, { reading }, waits = false) => legend?.status !== "reading" && !reading && !waits, "isAnswered");
 const ROUND = 16;
-const lateView = /* @__PURE__ */ __name((boxes, current, map, rtl) => {
+const lateView = /* @__PURE__ */ __name((boxes, current, map, rtl, { from, heads } = { from: WHOLE_FROM, heads: true }) => {
   const { view, obstacles, foot, head } = map;
-  if (!current || wholeZoom(boxes, { ...view, foot, head }) + HAIR >= WHOLE_FROM) {
+  if (!current || wholeZoom(boxes, { ...view, foot, head, heads }) + HAIR >= from) {
     return null;
   }
   const zoom = OVER_DOMAIN;
@@ -112,13 +114,39 @@ const boardFraming = /* @__PURE__ */ __name((plan, facts) => {
     view: /* @__PURE__ */ __name((map) => boardView(boardOpening(plan, tree, current, narrow), map, rtl), "view")
   };
 }, "boardFraming");
+const networkFraming = /* @__PURE__ */ __name((on, boxes, facts) => {
+  const { current, centre = null, stacked, low, rtl } = facts;
+  const over = [current, centre].map((id) => id === null ? void 0 : boxes[competencyKey(id)]).find((box) => box);
+  const all = Object.values(boxes);
+  return on ? {
+    narrow: stacked || low,
+    cards: all.length,
+    /**
+     * Where it opens: nowhere while it has no card, since what is framed then waits for the first of them.
+     *
+     * @param {object} map The map.
+     * @returns {object|null} The view, null for all of it.
+     */
+    view: /* @__PURE__ */ __name((map) => all.length === 0 ? { x: 0, y: 0, zoom: 1 } : lateView(
+      all,
+      over ?? all[0],
+      map,
+      rtl,
+      { from: NETWORK_FROM, heads: false }
+    ), "view")
+  } : null;
+}, "networkFraming");
+const apartFraming = /* @__PURE__ */ __name((plan, network, boxes, facts) => network ? networkFraming(network, boxes, facts) : boardFraming(plan, facts), "apartFraming");
 export {
+  NETWORK_FROM,
   OVER_DOMAIN,
   WHOLE_FROM,
+  apartFraming,
   boardFraming,
   boardOpening,
   boardView,
   isAnswered,
-  lateView
+  lateView,
+  networkFraming
 };
 //# sourceMappingURL=firstview.dev.js.map

@@ -14,10 +14,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { useEffect, useRef, useState } from "react";
 import { fillCount } from "./strings";
 import { ARRANGE_LABELS } from "./toolgroups";
-const useArrangeSaid = /* @__PURE__ */ __name((labels, { chosen, count, reading, note }, say) => {
+const useArrangeSaid = /* @__PURE__ */ __name((labels, { chosen, count, reading, note, told = false }, say) => {
   const said = useRef(chosen);
-  const latest = useRef({ labels, count, say });
-  latest.current = { labels, count, say };
+  const latest = useRef({ labels, count, say, told });
+  latest.current = { labels, count, say, told };
   const [owed, setOwed] = useState(false);
   const [after, setAfter] = useState("");
   useEffect(() => {
@@ -26,7 +26,10 @@ const useArrangeSaid = /* @__PURE__ */ __name((labels, { chosen, count, reading,
     }
     said.current = chosen;
     const now = latest.current;
-    now.say(`${now.labels[ARRANGE_LABELS[chosen]]}. ${fillCount(now.labels, "hubv2_competencies", now.count)}.`);
+    const many = chosen === "network" ? "" : ` ${fillCount(now.labels, "hubv2_competencies", now.count)}.`;
+    if (!now.told) {
+      now.say(`${now.labels[ARRANGE_LABELS[chosen]]}.${many}`);
+    }
     setOwed(true);
   }, [chosen]);
   const text = note?.text ?? "";

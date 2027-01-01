@@ -32,7 +32,8 @@ import { viewMotion } from "./motion";
 import { pageShift } from "./outlinerows";
 import { pageHead, pageSight } from "./scroller";
 import { useHand } from "./usehand";
-const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
+const OVER_MAP = ".local-dimensions-hubv2-capsule--map";
+const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-branchcapsule, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
 const LEAST_SIGHT = CARD.height + 32;
@@ -622,6 +623,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
 }, "useFraming");
 export {
   OVERLAYS,
+  OVER_MAP,
   ZOOM_STEP,
   cardAim,
   coveredFoot,

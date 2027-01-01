@@ -20,6 +20,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { useState } from "react";
 import { keptOf } from "./pickreturn";
 import { ROOT, ancestors } from "./tree";
+const carriedBranch = /* @__PURE__ */ __name((carry) => carry?.only ?? (carry?.view?.only ? { id: carry.view.only, name: "" } : null), "carriedBranch");
 let held = null;
 const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null, picked = [], several = false, view) => {
   const expanded = tree.expanded.filter((id) => tree.nodes[id] !== void 0).map((id) => ({ id, pathids: ancestors(tree, id) })).sort((one, other) => one.pathids.length - other.pathids.length);
@@ -27,6 +28,7 @@ const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null
   Object.entries(tree.branches).forEach(([parent, branch]) => {
     loaded[Number(parent)] = branch.ids.length;
   });
+  const alone = view?.only ?? null;
   return {
     frameworkid,
     expanded,
@@ -35,7 +37,8 @@ const carryOf = /* @__PURE__ */ __name((frameworkid, tree, selected, pane = null
     pane,
     picked: keptOf(tree, picked),
     several,
-    ...view ? { view } : {}
+    ...view ? { view } : {},
+    ...alone !== null && tree.nodes[alone] ? { only: { id: alone, pathids: ancestors(tree, alone), name: tree.nodes[alone].shortname } } : {}
   };
 }, "carryOf");
 const focusIsFree = /* @__PURE__ */ __name((active, workspace) => active === null || active === document.body || active !== workspace && workspace !== null && active.contains(workspace), "focusIsFree");
@@ -52,6 +55,7 @@ const useCarried = /* @__PURE__ */ __name((frameworkid) => {
   return box;
 }, "useCarried");
 export {
+  carriedBranch,
   carryOf,
   focusIsFree,
   hold,

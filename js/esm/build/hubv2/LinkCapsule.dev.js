@@ -72,7 +72,7 @@ const Made = /* @__PURE__ */ __name(({ labels, made, list }) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-        lineNumber: 128,
+        lineNumber: 130,
         columnNumber: 13
       }
     ),
@@ -98,13 +98,13 @@ const Made = /* @__PURE__ */ __name(({ labels, made, list }) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-        lineNumber: 135,
+        lineNumber: 137,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-    lineNumber: 127,
+    lineNumber: 129,
     columnNumber: 9
   });
 }, "Made");
@@ -126,12 +126,12 @@ const Find = /* @__PURE__ */ __name(({ labels, search, onSearch }) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 159,
+            lineNumber: 161,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_link_search }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 160,
+            lineNumber: 162,
             columnNumber: 17
           })
         ]
@@ -140,14 +140,14 @@ const Find = /* @__PURE__ */ __name(({ labels, search, onSearch }) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-        lineNumber: 156,
+        lineNumber: 158,
         columnNumber: 13
       }
     ),
     button && search ? search(button) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-    lineNumber: 155,
+    lineNumber: 157,
     columnNumber: 9
   });
 }, "Find");
@@ -167,7 +167,7 @@ const Places = /* @__PURE__ */ __name(({ labels, child }) => /* @__PURE__ */ jsx
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-      lineNumber: 177,
+      lineNumber: 179,
       columnNumber: 13
     }
   ) : null,
@@ -184,12 +184,12 @@ const Places = /* @__PURE__ */ __name(({ labels, child }) => /* @__PURE__ */ jsx
       children: [
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-folder-tree", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 184,
+          lineNumber: 186,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_cmd_moveto }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 185,
+          lineNumber: 187,
           columnNumber: 13
         })
       ]
@@ -198,19 +198,19 @@ const Places = /* @__PURE__ */ __name(({ labels, child }) => /* @__PURE__ */ jsx
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-      lineNumber: 182,
+      lineNumber: 184,
       columnNumber: 9
     }
   )
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-  lineNumber: 175,
+  lineNumber: 177,
   columnNumber: 5
 }), "Places");
 const PlacesRoom = /* @__PURE__ */ __name(({ labels, place, kind, child }) => place !== "strip" || kind !== "parent" ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
   child?.onRoot ? null : /* @__PURE__ */ jsxDEV("span", { className: "btn btn-outline-secondary local-dimensions-hubv2-capsule-room", "aria-hidden": "true", children: labels.hubv2_moveroot_short }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-    lineNumber: 202,
+    lineNumber: 204,
     columnNumber: 13
   }),
   child ? null : /* @__PURE__ */ jsxDEV(
@@ -221,12 +221,12 @@ const PlacesRoom = /* @__PURE__ */ __name(({ labels, place, kind, child }) => pl
       children: [
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-folder-tree" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 209,
+          lineNumber: 211,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_cmd_moveto }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 210,
+          lineNumber: 212,
           columnNumber: 17
         })
       ]
@@ -235,13 +235,13 @@ const PlacesRoom = /* @__PURE__ */ __name(({ labels, place, kind, child }) => pl
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-      lineNumber: 207,
+      lineNumber: 209,
       columnNumber: 13
     }
   )
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-  lineNumber: 200,
+  lineNumber: 202,
   columnNumber: 5
 }), "PlacesRoom");
 const LESSER = ["many", "board"];
@@ -283,6 +283,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
     onSearch,
     onAgain,
     onRetry,
+    onNetwork = null,
     onDone,
     onRoom
   } = props;
@@ -314,7 +315,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
       children: [
         kinds ? /* @__PURE__ */ jsxDEV(LinkKinds, { labels, rtl, kind, onKind }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 283,
+          lineNumber: 285,
           columnNumber: 22
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-capsule-words", children: [
@@ -322,33 +323,33 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
             refused === null ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-info", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-                lineNumber: 288,
+                lineNumber: 290,
                 columnNumber: 50
               }),
               " "
             ] }, void 0, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-              lineNumber: 288,
+              lineNumber: 290,
               columnNumber: 48
             }),
             /* @__PURE__ */ jsxDEV("span", { children: says }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-              lineNumber: 289,
+              lineNumber: 291,
               columnNumber: 21
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 285,
+            lineNumber: 287,
             columnNumber: 17
           }),
           note === null ? null : /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-capsule-note", "data-note": note, title: notes[note], children: notes[note] }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 292,
+            lineNumber: 294,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 284,
+          lineNumber: 286,
           columnNumber: 13
         }),
         again === null || !offersAgain(props) ? null : /* @__PURE__ */ jsxDEV(
@@ -361,7 +362,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
             onClick: onAgain,
             children: /* @__PURE__ */ jsxDEV("span", { children: fill(labels.hubv2_link_again, again) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-              lineNumber: 298,
+              lineNumber: 300,
               columnNumber: 21
             })
           },
@@ -369,44 +370,74 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 296,
+            lineNumber: 298,
             columnNumber: 17
           }
         ),
         kind === "relate" ? /* @__PURE__ */ jsxDEV(Made, { labels, made, list }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 301,
+          lineNumber: 303,
           columnNumber: 34
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-capsule-acts", children: [
           note === "unread" ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary", onClick: onRetry, children: labels.hubv2_insights_retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 304,
+            lineNumber: 306,
             columnNumber: 21
           }) : null,
+          onNetwork && LESSER.includes(note) ? /* @__PURE__ */ jsxDEV(
+            "button",
+            {
+              type: "button",
+              className: "btn btn-outline-secondary local-dimensions-hubv2-capsule-find",
+              "data-action": "link-network",
+              title: labels.hubv2_network_see,
+              "aria-label": labels.hubv2_network_see,
+              onClick: onNetwork,
+              children: [
+                /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-nodes", "aria-hidden": "true" }, void 0, false, {
+                  fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
+                  lineNumber: 314,
+                  columnNumber: 25
+                }),
+                /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_network_see }, void 0, false, {
+                  fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
+                  lineNumber: 315,
+                  columnNumber: 25
+                })
+              ]
+            },
+            void 0,
+            true,
+            {
+              fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
+              lineNumber: 311,
+              columnNumber: 21
+            }
+          ) : null,
           kind === "relate" ? /* @__PURE__ */ jsxDEV(Find, { labels, search, onSearch }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 308,
+            lineNumber: 318,
             columnNumber: 38
           }) : null,
           /* @__PURE__ */ jsxDEV(PlacesRoom, { labels, place, kind, child }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 309,
+            lineNumber: 319,
             columnNumber: 17
           }),
           child ? /* @__PURE__ */ jsxDEV(Places, { labels, child }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 310,
+            lineNumber: 320,
             columnNumber: 26
           }) : null,
           /* @__PURE__ */ jsxDEV("button", { type: "button", "data-action": "link-done", className: "btn btn-outline-secondary", onClick: onDone, children: labels.hubv2_several_done }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-            lineNumber: 311,
+            lineNumber: 321,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-          lineNumber: 302,
+          lineNumber: 304,
           columnNumber: 13
         })
       ]
@@ -415,7 +446,7 @@ const LinkCapsule = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LinkCapsule.tsx",
-      lineNumber: 281,
+      lineNumber: 283,
       columnNumber: 9
     }
   );

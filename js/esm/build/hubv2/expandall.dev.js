@@ -17,19 +17,19 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { ROOT, hasBranch, isExpanded, setExpanded, visibleItems } from "./tree";
 const EXPAND_ALL_BOUND = 500;
-const visibleCount = /* @__PURE__ */ __name((tree) => visibleItems(tree).filter((item) => item.kind === "competency").length, "visibleCount");
-const expandStep = /* @__PURE__ */ __name((tree, bound, pagesize, lost = /* @__PURE__ */ new Set()) => {
-  const closed = visibleItems(tree).flatMap((item) => item.kind === "competency" && tree.nodes[item.id]?.haschildren && !lost.has(item.id) && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{ id: item.id, depth: item.depth }] : []);
+const visibleCount = /* @__PURE__ */ __name((tree, from = ROOT) => visibleItems(tree, { from }).filter((item) => item.kind === "competency").length, "visibleCount");
+const expandStep = /* @__PURE__ */ __name((tree, bound, pagesize, lost = /* @__PURE__ */ new Set(), from = ROOT) => {
+  const closed = visibleItems(tree, { from }).flatMap((item) => item.kind === "competency" && tree.nodes[item.id]?.haschildren && !lost.has(item.id) && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{ id: item.id, depth: item.depth }] : []);
   if (closed.length === 0) {
     return { open: [], load: [], capped: false };
   }
   const depth = Math.min(...closed.map((item) => item.depth));
   const step = { open: [], load: [], capped: false };
-  let shown = visibleCount(tree);
+  let shown = visibleCount(tree, from);
   let opened = tree;
   for (const item of closed.filter((candidate) => candidate.depth === depth)) {
     const loaded = tree.branches[item.id] !== void 0;
-    const cost = loaded ? visibleCount(setExpanded(opened, item.id, true)) - visibleCount(opened) : pagesize;
+    const cost = loaded ? visibleCount(setExpanded(opened, item.id, true), from) - visibleCount(opened, from) : pagesize;
     if (shown + cost > bound) {
       step.capped = true;
       break;

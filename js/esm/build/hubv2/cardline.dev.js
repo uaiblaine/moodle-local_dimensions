@@ -14,6 +14,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+const networkLine = /* @__PURE__ */ __name(({ idnumber }, domain, whole) => (whole ? [idnumber, domain] : [domain]).filter((part) => part !== "").join(" \xB7 "), "networkLine");
 const MARK_ICONS = {
   rule: "fa-diagram-project",
   relations: "fa-share-nodes"
@@ -36,6 +37,7 @@ const cardLine = /* @__PURE__ */ __name((node, mark, relations, findings) => {
 }, "cardLine");
 export {
   MARK_ICONS,
-  cardLine
+  cardLine,
+  networkLine
 };
 //# sourceMappingURL=cardline.dev.js.map

@@ -1,4 +1,4 @@
-import{ROOT as x,hasBranch as b,isExpanded as m,setExpanded as i,visibleItems as c}from"./tree";/**
+import{ROOT as r,hasBranch as m,isExpanded as E,setExpanded as u,visibleItems as b}from"./tree";/**
  * The outline's "Expand all" and "Collapse all": which closed branches to open next, and where to stop.
  *
  * The tree is lazy, so expanding all is a walk, level by level: each round opens every closed parent
@@ -12,4 +12,4 @@ import{ROOT as x,hasBranch as b,isExpanded as m,setExpanded as i,visibleItems as
  * @module     local_dimensions/hubv2/expandall
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const S=500,s=n=>c(n).filter(d=>d.kind==="competency").length,T=(n,d,h,f=new Set)=>{const a=c(n).flatMap(e=>e.kind==="competency"&&n.nodes[e.id]?.haschildren&&!f.has(e.id)&&(!m(n,e.id)||!b(n,e.id))?[{id:e.id,depth:e.depth}]:[]);if(a.length===0)return{open:[],load:[],capped:!1};const u=Math.min(...a.map(e=>e.depth)),p={open:[],load:[],capped:!1};let l=s(n),o=n;for(const e of a.filter(t=>t.depth===u)){const t=n.branches[e.id]!==void 0,r=t?s(i(o,e.id,!0))-s(o):h;if(l+r>d){p.capped=!0;break}l+=r,t?(o=i(o,e.id,!0),p.open.push(e.id)):p.load.push(e.id)}return p},y=n=>n.expanded.length===0?n:{...n,expanded:[],failed:n.failed.filter(d=>d===x)};export{S as EXPAND_ALL_BOUND,y as collapseAll,T as expandStep,s as visibleCount};
+ */const T=500,i=(n,d=r)=>b(n,{from:d}).filter(s=>s.kind==="competency").length,y=(n,d,s,f=new Set,p=r)=>{const l=b(n,{from:p}).flatMap(e=>e.kind==="competency"&&n.nodes[e.id]?.haschildren&&!f.has(e.id)&&(!E(n,e.id)||!m(n,e.id))?[{id:e.id,depth:e.depth}]:[]);if(l.length===0)return{open:[],load:[],capped:!1};const x=Math.min(...l.map(e=>e.depth)),o={open:[],load:[],capped:!1};let c=i(n,p),t=n;for(const e of l.filter(a=>a.depth===x)){const a=n.branches[e.id]!==void 0,h=a?i(u(t,e.id,!0),p)-i(t,p):s;if(c+h>d){o.capped=!0;break}c+=h,a?(t=u(t,e.id,!0),o.open.push(e.id)):o.load.push(e.id)}return o},g=n=>n.expanded.length===0?n:{...n,expanded:[],failed:n.failed.filter(d=>d===r)};export{T as EXPAND_ALL_BOUND,g as collapseAll,y as expandStep,i as visibleCount};

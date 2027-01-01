@@ -77,7 +77,8 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     }
   }, "run");
   const anything = /* @__PURE__ */ __name(async () => (await browse(frameworkid, ROOT, 0, 1)).total > 0, "anything");
-  const look = /* @__PURE__ */ __name((ids) => whatIsLeft(ids, getNodes, anything).catch(() => null), "look");
+  const readNodes = /* @__PURE__ */ __name((ids) => getNodes(frameworkid, ids), "readNodes");
+  const look = /* @__PURE__ */ __name((ids) => whatIsLeft(ids, readNodes, anything).catch(() => null), "look");
   const forget = /* @__PURE__ */ __name(async (gone, fresh = []) => {
     if (gone.length > 0) {
       const { nodes } = at().tree();
@@ -206,7 +207,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     } catch (error) {
       const said = reasonOf(error) || labels.hubv2_bulk_appearance_unknown;
       const words = isRefusal(error) ? await refused(ids, one, said, isopen) : await at().afterSilence(labels.hubv2_bulk_appearance_unknown, async () => {
-        const left = await whatIsLeft(ids, getNodes, () => Promise.resolve(false));
+        const left = await whatIsLeft(ids, readNodes, () => Promise.resolve(false));
         at().commit((current) => (left?.fresh ?? []).reduce((next, node) => next.nodes[node.id] ? replaceNode(next, node) : next, current));
       });
       if (words !== null && !isopen()) {
