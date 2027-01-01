@@ -41,7 +41,7 @@ import type {FitViewOptions, ReactFlowInstance} from '../../vendor/xyflow/xyflow
 import {CARD} from './graph';
 import {stepOf} from './cardstep';
 import type {BoardFraming, BoardMap} from './firstview';
-import {branchTarget, middleTarget, panTarget, roomTop} from './keynav';
+import {branchTarget, middleTarget, overlaps, panTarget, roomTop} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {openingView} from './openingview';
 import type {Opening} from './openingview';
@@ -284,6 +284,8 @@ export type FramingOptions = {
     later?: (map: BoardMap) => Viewport | null,
     // Where the shape it has now was left, null for one that was not drawn yet.
     was?: () => MapBack | null,
+    // What clears the current card there of what is told over it since, null while nothing is.
+    clears?: () => Aim | null,
     // What more of the foot will be covered once the whole tree is framed, in pixels: what comes with a small zoom (footroom.ts).
     reserve?: () => number,
     // How much stands on the map under its headings, in pixels; none when not said.
@@ -375,6 +377,17 @@ export const cardAim = (card: CardAt, bare: Rect | null, by: 'middle' | 'least')
 };
 
 /**
+ * What brings a card out from under what covers it, or into sight: by the least, and where that has no way round what covers it, to
+ * the middle of what is seen.
+ *
+ * @param {Function} card Its box at a zoom, with the room of its toolbar.
+ * @param {object} bare Its box alone.
+ * @returns {Function} The aim.
+ */
+const outAim = (card: CardAt, bare: Rect): Aim => (from, measure) =>
+    cardAim(card, bare, 'least')(from, measure) ?? cardAim(card, bare, 'middle')(from, measure);
+
+/**
  * What brings a card into sight that gets the focus where the map was put back as it was left: it stays there for as long as none
  * of the card is out of sight or covered, however near to what stands on the map, which was placed clear of it.
  *
@@ -383,9 +396,7 @@ export const cardAim = (card: CardAt, bare: Rect | null, by: 'middle' | 'least')
  * @returns {Function} The aim.
  */
 export const stillAim = (card: CardAt, bare: Rect): Aim => (from, measure) =>
-    (panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null
-        // Where the least move has no way round what covers it, to the middle of what is seen.
-        : cardAim(card, bare, 'least')(from, measure) ?? cardAim(card, bare, 'middle')(from, measure));
+    (panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null : outAim(card, bare)(from, measure));
 
 /** How far under what came over the map's head its first card stands, in pixels: a margin, and a line that it may say later. */
 const UNDER = 12 + 20;
@@ -395,16 +406,23 @@ const UNDER = 12 + 20;
  * what came, with all that follows it. That only where the first one was in sight, or over it by less than what came takes: with
  * more of them there, others would be under it instead. And no further than the current card stays clear.
  *
- * @param {Function} card The current card's box at a zoom.
+ * What came lies on the current card where it lies on its toolbar alone. What was there before may: the map was left so.
+ *
+ * @param {Function} card The current card's box at a zoom, with the room of its toolbar.
  * @param {object} bare Its box alone.
  * @param {Array} boxes Every card's box.
- * @param {object|null} over What came, in pixels from the map's top left corner; null for what does not stand at its head.
+ * @param {object|null} over What came, in pixels from the map's top left corner, with the room it is to have round it; null for
+ *     what does not stand at its head.
  * @returns {Function} The aim.
  */
 export const clearAim = (card: CardAt, bare: Rect, boxes: Rect[], over: Rect | null): Aim => (from, measure) => {
-    const first = stillAim(card, bare)(from, measure);
-    const {view, obstacles} = measure;
+    const {view} = measure;
+    const obstacles = over === null ? measure.obstacles : [...measure.obstacles, over];
     const {zoom} = from;
+    const box = card(zoom);
+    const covered = over !== null && box !== null && overlaps({x: box.x * zoom + from.x, y: box.y * zoom + from.y,
+        width: box.width * zoom, height: box.height * zoom}, over);
+    const first = (covered ? outAim : stillAim)(card, bare)(from, {...measure, obstacles});
     const there = first ? {x: view.width / 2 - first.x * zoom, y: view.height / 2 - first.y * zoom, zoom} : from;
     const tops = over === null ? [] : boxes.filter((box) => box.x * zoom + there.x < over.x + over.width
         && (box.x + box.width) * zoom + there.x > over.x).map((box) => box.y * zoom + there.y);
@@ -1138,7 +1156,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         if (shape === null || stood.current === null) {
             return;
         }
-        const {flow, was} = latest.current;
+        const {flow, was, clears} = latest.current;
         const back = was?.() ?? null;
         /**
          * Take it there, and note what it is framed over when that is a first view.
@@ -1149,11 +1167,17 @@ export const useFraming = (options: FramingOptions): Framing => {
         const go = async(motion: ViewMotion): Promise<void> => {
             if (back) {
                 /**
-                 * Where that is, as the cards are now: another one where it has none of them in sight.
+                 * Where that is, as the cards are now: another one where it has none of them in sight, or has the current one
+                 * under what is told as the map goes there.
                  *
                  * @returns {object} The view.
                  */
-                const again = (): Viewport => viewBack({...back, follow: back.follow || isEmpty(back.view)});
+                const again = (): Viewport => {
+                    const left = viewBack({...back, follow: back.follow || isEmpty(back.view)});
+                    const measure = measureMap(latest.current.canvas.current);
+                    const clear = measure && clears?.()?.(left, measure);
+                    return clear && measure ? viewOf(clear, left.zoom, measure.view) : left;
+                };
                 const to = again();
                 await move({to, again}, motion, () => flow.setViewport(to, motion));
                 // Exactly there: what stands on this shape covers what it did as it was left.
