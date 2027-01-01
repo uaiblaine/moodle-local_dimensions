@@ -1,1 +1,1 @@
-s/\(framework\.canmanage \? \{on: linking/(framework !== null ? {on: linking/;
+s/\(framework\.canmanage \? \{on: pairing/(framework !== null ? {on: pairing/;

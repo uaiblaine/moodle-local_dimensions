@@ -17,9 +17,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 const valuesOf = /* @__PURE__ */ __name((node, framework) => node.scalevalues?.length === 0 ? framework : node.scalevalues ?? [], "valuesOf");
-const weakDefault = /* @__PURE__ */ __name((values) => {
+const givenBy = /* @__PURE__ */ __name((values) => {
   const value = values.find(({ isdefault }) => isdefault);
-  return value && !value.proficient ? value.name : null;
+  if (!value) {
+    return { kind: "unknown" };
+  }
+  return value.proficient ? { kind: "proficient" } : { kind: "weak", value: value.name };
+}, "givenBy");
+const weakDefault = /* @__PURE__ */ __name((values) => {
+  const given = givenBy(values);
+  return given.kind === "weak" ? given.value : null;
 }, "weakDefault");
 const marksOf = /* @__PURE__ */ __name((json, scaleid) => {
   let parts = null;
@@ -43,6 +50,7 @@ const missingMarks = /* @__PURE__ */ __name(({ chosen, proficient }) => [
 const isSameMarks = /* @__PURE__ */ __name((one, other) => one.chosen === other.chosen && [...one.proficient].sort().join() === [...other.proficient].sort().join(), "isSameMarks");
 export {
   configOf,
+  givenBy,
   isSameMarks,
   marksOf,
   missingMarks,

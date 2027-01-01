@@ -42,6 +42,23 @@ import type {ScaleValue, StructureNode} from './types';
 export const valuesOf = (node: Pick<StructureNode, 'scalevalues'>, framework: ScaleValue[]): ScaleValue[] =>
     (node.scalevalues?.length === 0 ? framework : node.scalevalues ?? []);
 
+/** What a rule that completes gives: a value that is proficient, one that is not, or nobody told. */
+export type Gives = {kind: 'proficient'} | {kind: 'weak', value: string} | {kind: 'unknown'};
+
+/**
+ * What completing a competency gives on a scale. A scale nobody told of, or without a default value, is not one that is proficient.
+ *
+ * @param {Array} values The scale's values with their marks.
+ * @returns {object} What it gives.
+ */
+export const givenBy = (values: ScaleValue[]): Gives => {
+    const value = values.find(({isdefault}) => isdefault);
+    if (!value) {
+        return {kind: 'unknown'};
+    }
+    return value.proficient ? {kind: 'proficient'} : {kind: 'weak', value: value.name};
+};
+
 /**
  * The default value of a scale when completing with it completes nothing.
  *
@@ -49,8 +66,8 @@ export const valuesOf = (node: Pick<StructureNode, 'scalevalues'>, framework: Sc
  * @returns {string|null} The value's name, null when it is proficient and when no value is the default.
  */
 export const weakDefault = (values: ScaleValue[]): string | null => {
-    const value = values.find(({isdefault}) => isdefault);
-    return value && !value.proficient ? value.name : null;
+    const given = givenBy(values);
+    return given.kind === 'weak' ? given.value : null;
 };
 
 /** The marks put on a scale's values: the default one's id, 0 for none, and the ids of the proficient ones. */

@@ -77,6 +77,31 @@ beforeEach(() => {
     onMeasure.mockClear();
 });
 
+describe('simulating a rule, in the lens\'s menu', () => {
+    const onSimulate = jest.fn();
+    const item = (): HTMLElement => screen.getByRole('menuitemcheckbox', {name: 'hubv2_sim'});
+
+    it('is a box of its own among the lenses, ticked while it is on, and turns no lens on', () => {
+        const {rerender} = render(lensbutton({simulate: {on: false, usable: true}, onSimulate}));
+        open();
+        expect([item().getAttribute('aria-checked'), choices()[0]]).toEqual(['false', '*None']);
+        fireEvent.click(item());
+        expect([onSimulate.mock.calls.length, onLens.mock.calls.length, onMeasure.mock.calls.length]).toEqual([1, 0, 0]);
+        rerender(lensbutton({lens: 'rules', simulate: {on: true, usable: false}, onSimulate}));
+        open();
+        expect([item().getAttribute('aria-checked'), item().getAttribute('aria-disabled')]).toEqual(['true', null]);
+    });
+
+    it('is there and cannot be pressed in a structure without a rule', () => {
+        onSimulate.mockClear();
+        render(lensbutton({simulate: {on: false, usable: false}, onSimulate}));
+        open();
+        expect(item()).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.click(item());
+        expect(onSimulate).not.toHaveBeenCalled();
+    });
+});
+
 describe('the lens\'s button', () => {
     it('is called after the lens, and once one is on after that one', () => {
         const {rerender, container} = render(lensbutton());

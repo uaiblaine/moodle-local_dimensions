@@ -145,6 +145,22 @@ const cardAim = /* @__PURE__ */ __name((card, bare, by) => (from, { view, obstac
   return by === "least" ? branchTarget(box, [], from, view, obstacles) : panTarget(box, from, view, obstacles, void 0, bare);
 }, "cardAim");
 const stillAim = /* @__PURE__ */ __name((card, bare) => (from, measure) => panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null : cardAim(card, bare, "least")(from, measure) ?? cardAim(card, bare, "middle")(from, measure), "stillAim");
+const UNDER = 12 + 20;
+const clearAim = /* @__PURE__ */ __name((card, bare, boxes, over) => (from, measure) => {
+  const first = stillAim(card, bare)(from, measure);
+  const { view, obstacles } = measure;
+  const { zoom } = from;
+  const there = first ? { x: view.width / 2 - first.x * zoom, y: view.height / 2 - first.y * zoom, zoom } : from;
+  const tops = over === null ? [] : boxes.filter((box) => box.x * zoom + there.x < over.x + over.width && (box.x + box.width) * zoom + there.x > over.x).map((box) => box.y * zoom + there.y);
+  const top = Math.min(...tops);
+  const foot = over === null ? 0 : over.y + over.height;
+  const down = foot + UNDER - top;
+  if (!Number.isFinite(top) || top < (view.from ?? 0) - foot || down <= UNDER) {
+    return first;
+  }
+  const lower = { ...there, y: there.y + down };
+  return panTarget(bare, lower, view, obstacles, 1) === null ? { x: (view.width / 2 - lower.x) / zoom, y: (view.height / 2 - lower.y) / zoom } : first;
+}, "clearAim");
 const leadAim = /* @__PURE__ */ __name((card, bare) => (from, { view, obstacles }) => {
   const named = stepOf(from.zoom) !== "blocks";
   const zoom = named ? from.zoom : READ_ZOOM;
@@ -673,6 +689,7 @@ export {
   OVER_MAP,
   ZOOM_STEP,
   cardAim,
+  clearAim,
   coveredFoot,
   leadAim,
   measureMap,

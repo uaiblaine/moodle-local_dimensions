@@ -28,7 +28,7 @@ const actionItem = /* @__PURE__ */ __name(({ labels, stateOf }, id) => {
   const [spec, state] = [specOf(id), stateOf(id)];
   return state === "hidden" ? [] : [{ id, label: labels[spec.label], icon: spec.icon, turns: spec.turns, disabled: state === "disabled" }];
 }, "actionItem");
-const lensItems = /* @__PURE__ */ __name(({ labels, lens, measure }, lenses) => [
+const lensItems = /* @__PURE__ */ __name(({ labels, lens, measure, simulate }, lenses) => [
   ...lenses.map((value) => ({
     id: value,
     label: labels[LENS_LABELS[value]],
@@ -42,7 +42,15 @@ const lensItems = /* @__PURE__ */ __name(({ labels, lens, measure }, lenses) => 
     radio: "measure",
     checked: lens === "usage" && value === measure,
     separator: index === 0
-  }))
+  })),
+  ...simulate ? [{
+    id: "simulate",
+    label: labels.hubv2_sim,
+    checkbox: true,
+    checked: simulate.on,
+    disabled: !simulate.on && !simulate.usable,
+    separator: true
+  }] : []
 ], "lensItems");
 const lensGroups = /* @__PURE__ */ __name((labels) => ({
   lens: { label: labels.hubv2_lens, heading: false },

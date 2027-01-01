@@ -109,6 +109,10 @@ describe('a stored rule', () => {
             {id: 1, points: 3, required: true}, {id: 2, points: 2, required: false}, {id: 3, points: 2, required: false},
         ]});
         expect([readRule(EVERY).type, readRule(HOUSE).type, readRule(NO_RULE).type]).toEqual(['all', 'competency_rule_house', '']);
+        // Another plugin's class may have the name of one of core's.
+        const [all, points] = ['all', 'points'].map((name) =>
+            readRule({...FIVE, ruletype: `local_house\\competency_rule_${name}`}));
+        expect([all.type, points.type, points.listed]).toEqual(['competency_rule_all', 'competency_rule_points', []]);
         ['{', 'null', '5', '{"competencies": 5}', '{"base": 1, "competencies": [null, 4]}', ''].forEach((ruleconfig) =>
             expect(readRule({ruletype: POINTS, ruleoutcome: 2, ruleconfig})).toEqual({type: 'points', outcome: 2, needed: 0,
                 listed: []}));

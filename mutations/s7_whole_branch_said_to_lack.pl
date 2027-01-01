@@ -1,1 +1,1 @@
-s/ \|\| branch\.ids\.length >= branch\.total//;
+s/\n +\|\| \(!branch\.stale && branch\.ids\.length >= branch\.total\)//;

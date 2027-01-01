@@ -27,6 +27,7 @@ import {BOARD} from '../../src/hubv2/boardlayout';
 import {ROW_OPENS_FROM} from '../../src/hubv2/cardstep';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
+import {SIGN_STANDS} from '../../src/hubv2/linkview';
 import {bandOf} from '../../src/hubv2/Outline';
 import {BAND_FRAME, BOX_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
@@ -362,6 +363,74 @@ describe('a card of the map', () => {
         // After what a lens and a pick paint, which weigh the same.
         expect(css.indexOf(`\n${P}card${P}selected {`)).toBeGreaterThan(css.indexOf(`\n${P}card${P}card-picked {`));
         expect(css.indexOf(`\n${P}card${P}selected {`)).toBeGreaterThan(css.indexOf(`${P}swatchbox${P}lens-quiet {`));
+    });
+});
+
+describe('what came of a card in a simulation', () => {
+    const P = '.local-dimensions-hubv2-';
+    const EDGE = '--local-dimensions-hubv2-card-edge-colour';
+
+    it('is told by its edge and its ground, the current one keeping its own edge over that', () => {
+        const [done, stops] = [says(`${P}card${P}lens-done`), says(`${P}card${P}lens-stops`)];
+        expect(done).toContain(`${EDGE}: var(--local-dimensions-success-ink);`);
+        expect(done).toContain('background-color: var(--local-dimensions-success-tint);');
+        // Where the chain stops is no card with a rule that waits, whose ground is the lens's.
+        expect(stops).toContain('background-color: var(--local-dimensions-surface);');
+        [done, stops].forEach((look) =>
+            expect(look).toContain('card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px)'));
+        [`${P}card${P}lens-done {`, `${P}card${P}lens-stops {`].forEach((look) =>
+            expect(css.lastIndexOf(`\n${look}`)).toBeLessThan(css.indexOf(`\n${P}card${P}selected {`)));
+        expect(css).not.toMatch(/swatchbox\.local-dimensions-hubv2-lens-(done|stops)/);
+    });
+
+    it('has a sign that takes no press and no room, and a way that is told from the rest by its width', () => {
+        expect(rule(`${P}card-disc`)).toMatchObject({'position': 'absolute', 'top': '-9px', 'inset-inline-end': '-9px',
+            'width': '1.25rem', 'pointer-events': 'none'});
+        expect(Number(/(\d+)px/.exec(rule(`${P}card-disc`).top)?.[1])).toBe(
+            SIGN_STANDS);
+        const width = (line: string): number =>
+            Number(/[\d.]+/.exec(rule(`.local-dimensions-hubv2 ${line}.react-flow__edge-path`)['stroke-width'])?.[0]);
+        expect(width(`${P}edge-done `) / width('')).toBeGreaterThanOrEqual(2);
+        // An edge, which forced colours keep.
+        expect(rule(`${P}card-ends`)).toMatchObject({'border-inline-start': '3px solid var(--local-dimensions-info-ink)'});
+    });
+
+    it('keeps the name of a board\'s row from under its sign, as large as that is at each zoom', () => {
+        const name = rule(`${P}card-signed${P}card-names ${P}card-title`);
+        expect(name['--local-dimensions-hubv2-disc']).toBe(rule(`${P}card-disc--keeps`)['--local-dimensions-hubv2-disc']);
+        // Half of the sign.
+        const reach = parseFloat(rule(`${P}card-disc`).width) / 2;
+        expect(name['margin-inline-end']).toBe(`calc(${reach}rem * var(--local-dimensions-hubv2-disc) - 2px)`);
+    });
+
+    it('drops a second sentence that has not the room for all of it beside the first, before a name of that is cut', () => {
+        [`${P}capsule--strip `, `${P}capsule--sim${P}capsule--low `].forEach((place) => {
+            expect(says(`${place}${P}capsule-follows`)).toMatch(/flex-wrap: wrap;[^]*height: 1\.25rem;/);
+            expect(says(`${place}${P}capsule-sentence`)).toContain('max-width: 100%;');
+        });
+    });
+
+    it('has a name by its weight, and in few words drops it whole where no letters of it have room', () => {
+        expect(rule(`${P}capsule-name`)['font-weight']).toBe('600');
+        const low = `${P}capsule--sim${P}capsule--low`;
+        // To a second line of the sentence, which is as tall as one and shows no other.
+        expect(says(`${low} ${P}capsule-sentence`)).toContain('flex-wrap: wrap;');
+        expect(rule(`${low}\n${P}capsule-sentence > ${P}capsule-whose`)).toMatchObject(
+            {flex: '1 0 5.5rem', 'max-width': 'max-content'});
+    });
+
+    it('shows a refusal to the keyboard but where the mode put that, and to the pointer always', () => {
+        const names = rules.flatMap((one) => one.names).filter((one) => one.includes('card-link-refused'));
+        const [keys, pointer] = [':focus-visible', ':hover'].map((state) => names.filter((one) => one.includes(state)));
+        expect([keys.length, pointer.length].every((many) => many > 0)).toBe(true);
+        expect(keys.filter((one) => !one.includes(`:not(${P}card-link-quiet)`))).toEqual([]);
+        expect(pointer.filter((one) => one.includes('quiet'))).toEqual([]);
+    });
+
+    it('takes no ground in the tree, where a ground is the current row\'s', () => {
+        expect(rules.filter(({names, body}) => names.some((name) => /orow/.test(name) && /simsign|lens-done|lens-stops/.test(name))
+            && /background/.test(body))).toEqual([]);
+        expect(outline).not.toContain('mark.className');
     });
 });
 

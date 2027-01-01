@@ -54,7 +54,8 @@ export type ActionId =
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
     | 'arrangecolumns' | 'arrangeboard' | 'arrangenetwork' | 'wholetree' | 'expandall' | 'collapseall'
     | 'addtop' | 'pickagain' | 'relatemode' | 'reparentmode' | 'summary' | 'refresh'
-    | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
+    | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'simulate' | 'simulatedone'
+    | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
     | 'fwnew' | 'fwimport' | 'shortcuts'
     | 'bulkappearance' | 'bulkmove' | 'bulkdelete';
@@ -130,6 +131,10 @@ export type ActionContext = {
     // for the whole structure.
     arrangement?: Drawn,
     only?: number | null,
+    // Whether a press marks in a simulation (simmode.ts); it does not when not said. And how many rules the insights tell, null or
+    // not said before they are read.
+    simulating?: boolean,
+    rules?: number | null,
     // The lens shown; none when not said.
     lens?: Lens,
     // How much usage the insights tell the viewer, null before they are read.
@@ -226,6 +231,8 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'lensusage', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensusage', icon: 'fa-chart-column'},
     {id: 'lensrules', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensrules', icon: 'fa-diagram-project'},
     {id: 'lensrelations', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensrelations', icon: 'fa-share-nodes'},
+    {id: 'simulate', scope: 'workspace', group: 4, label: 'hubv2_sim', icon: 'fa-flask', looks: true},
+    {id: 'simulatedone', scope: 'workspace', group: 4, label: 'hubv2_sim_leave', icon: 'fa-xmark', looks: true},
     {id: 'check', scope: 'workspace', group: 5, label: 'hubv2_cmd_check', icon: 'fa-list-check'},
     {id: 'nextfinding', scope: 'workspace', group: 5, label: 'hubv2_cmd_nextfinding', icon: 'fa-arrow-down',
         shortcut: {key: 'F8'}},
@@ -308,7 +315,7 @@ export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.
  * @param {object} context What the decision reads.
  * @returns {boolean} Whether it does.
  */
-const isTaken = ({linking}: ActionContext): boolean => linking !== null;
+const isTaken = ({linking, simulating}: ActionContext): boolean => linking !== null || simulating === true;
 
 /**
  * Whether an action is for a view that is not drawn.
@@ -350,7 +357,9 @@ const aloneState = ({id, haschildren}: StructureNode, {only}: ActionContext): Ac
  */
 const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const {node} = context;
-    if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
+    // Whoever sees a chain stop wants to change why: the marks stay under the rule's window.
+    const taken = isTaken(context) && (spec.id !== 'rule' || context.linking !== null);
+    if (!node || !(node.canmanage || spec.looks) || taken || isElsewhere(spec, context)) {
         return 'hidden';
     }
     switch (spec.id) {
@@ -479,6 +488,19 @@ const linkState = (id: ActionId, {frameworkcanmanage, linking}: ActionContext): 
     return frameworkcanmanage && offered ? 'enabled' : 'hidden';
 };
 
+/**
+ * Whether simulating a rule is offered, to whoever sees the structure: once it holds a competency, unless it is known to have no
+ * rule; or its end, while it is on.
+ *
+ * @param {string} id Which of the two.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const simulateState = (id: 'simulate' | 'simulatedone', {simulating, empty, rules}: ActionContext): ActionState => {
+    const offered = id === 'simulatedone' ? simulating : !simulating && !empty && rules !== 0;
+    return offered ? 'enabled' : 'hidden';
+};
+
 /** What decides on those of the workspace's actions that come by twos. */
 const OF_TWO: Partial<Record<ActionId, (context: ActionContext) => ActionState>> = {
     expandview: coverState.bind(null, 'expandview'), restoreview: coverState.bind(null, 'restoreview'),
@@ -486,6 +508,7 @@ const OF_TWO: Partial<Record<ActionId, (context: ActionContext) => ActionState>>
     arrangenetwork: arrangeState.bind(null, 'network'),
     expandall: wholeState.bind(null, 'expandall'), collapseall: wholeState.bind(null, 'collapseall'),
     relatemode: beginsState.bind(null, 'relate'), reparentmode: beginsState.bind(null, 'parent'),
+    simulate: simulateState.bind(null, 'simulate'), simulatedone: simulateState.bind(null, 'simulatedone'),
 };
 
 /**
@@ -637,7 +660,9 @@ export const actionsFor = (scopes: Scope[], context: ActionContext): ActionView[
  */
 export const menuActionsFor = (context: ActionContext): ActionView[] => {
     if (context.node) {
-        return !context.node.canmanage ? [] : actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
+        // A press marks in a simulation: what is offered then is in the list of what follows, and in the palette.
+        return !context.node.canmanage || context.simulating ? []
+            : actionsFor(['node'], context).filter((view) => !view.spec.offmenu);
     }
     return actionsFor(['framework'], context).flatMap((view) => {
         if (view.spec.id === 'fwedit') {

@@ -18,7 +18,8 @@
  *
  * On the map it is a capsule at the foot, with the swatches of the cards, which have their strip while the cards do: the key is
  * read where it is needed. A narrow map folds it to its title, a button that opens it, and the list's button, without its word.
- * With the tree alone it is the last part of the tree's column, with the signs the rows use, and covers no row.
+ * With the tree alone it is the last part of the tree's column, with the signs the rows use, and covers no row; in a window too low
+ * for the two it folds there too, while rows are pressed one after another (TreeLegend).
  *
  * It is no live region: the workspace says a lens once it is on (uselenssaid.ts).
  *
@@ -27,12 +28,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useId} from 'react';
+import {useEffect, useId, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import type {CardStep} from './cardstep';
 import {useHeldFocus} from './heldfocus';
 import type {LegendEntry, LegendView} from './legendview';
 import type {Reach} from './lenses';
+import SimSign from './SimSign';
 import type {Labels} from './strings';
 
 /** A line's sign, by how it is drawn; each class written whole. */
@@ -73,6 +75,8 @@ export type LegendProps = {
     onList: () => void,
     // Shows who is related to whom as a network; null, or absent, where that is not offered.
     onNetwork?: (() => void) | null,
+    // Begins to simulate a rule; null, or absent, where that is not offered.
+    onSimulate?: (() => void) | null,
     onRetry: () => void,
     // Takes the focus of a control that goes with its own press: the lens's button, which opened this.
     lensRef: RefObject<HTMLElement | null>,
@@ -85,8 +89,8 @@ const SWATCHES: Record<CardStep, string> = {
     blocks: 'local-dimensions-hubv2-swatchbox local-dimensions-hubv2-swatchbox-far local-dimensions-hubv2-swatchbox-block',
 };
 
-/** The button that shows the relations as a network, beside the list's. */
-const NETWORK_BUTTON = 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-legend-list local-dimensions-hubv2-legend-network';
+/** A button beside the list's: what shows the relations as a network, or simulates a rule. */
+const BESIDE_BUTTON = 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-legend-list local-dimensions-hubv2-legend-network';
 
 /**
  * The button that shows the relations as a network.
@@ -96,7 +100,7 @@ const NETWORK_BUTTON = 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-le
  */
 const NetworkButton = ({labels, folded, onNetwork = null}: Pick<LegendProps, 'labels' | 'onNetwork'> & {folded: boolean}
 ): ReactNode => (onNetwork ? (
-    <button type="button" className={folded ? `${NETWORK_BUTTON} local-dimensions-tip` : NETWORK_BUTTON}
+    <button type="button" className={folded ? `${BESIDE_BUTTON} local-dimensions-tip` : BESIDE_BUTTON}
         data-action="legend-network" aria-label={labels.hubv2_network_see}
         data-dim-tip={folded ? labels.hubv2_network_see : undefined} onClick={onNetwork}>
         <i className="fa fa-circle-nodes" aria-hidden="true" />
@@ -104,8 +108,24 @@ const NetworkButton = ({labels, folded, onNetwork = null}: Pick<LegendProps, 'la
     </button>
 ) : null);
 
-/** Where it stands: on the map, whose fold a narrow one has, or in the tree. */
-export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolean, toggle: () => void} | null};
+/**
+ * The button that begins to simulate a rule.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} It, or nothing where it is not offered.
+ */
+const SimulateButton = ({labels, folded, onSimulate = null}: Pick<LegendProps, 'labels' | 'onSimulate'> & {folded: boolean}
+): ReactNode => (onSimulate ? (
+    <button type="button" className={folded ? `${BESIDE_BUTTON} local-dimensions-tip` : BESIDE_BUTTON}
+        data-action="legend-simulate" aria-label={labels.hubv2_sim} data-dim-tip={folded ? labels.hubv2_sim : undefined}
+        onClick={onSimulate}>
+        <i className="fa fa-flask" aria-hidden="true" />
+        {folded ? null : <span>{labels.hubv2_sim_go}</span>}
+    </button>
+) : null);
+
+/** Where it stands, and its fold where it has one. */
+export type LegendPlace = {place: 'tree' | 'map', fold: {folded: boolean, toggle: () => void} | null};
 
 /**
  * What stands before an entry's words: the look of the map's cards and lines, or the sign of the tree's rows.
@@ -114,6 +134,9 @@ export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolea
  * @returns {ReactNode} The sign, nothing for an entry whose rows show a number.
  */
 const Sign = ({entry, tree, step}: {entry: LegendEntry, tree: boolean, step: CardStep}): ReactNode => {
+    if (entry.sign) {
+        return <SimSign sign={entry.sign} />;
+    }
     if (tree) {
         if (entry.row?.dashed) {
             return <span className="local-dimensions-hubv2-ometa-unused" aria-hidden="true" />;
@@ -141,7 +164,7 @@ const Sign = ({entry, tree, step}: {entry: LegendEntry, tree: boolean, step: Car
  * @returns {ReactNode} The list, or nothing.
  */
 const Entries = ({entries, tree, step}: {entries: LegendEntry[], tree: boolean, step: CardStep}): ReactNode => {
-    const shown = entries.filter((entry) => !tree || entry.row !== null);
+    const shown = entries.filter((entry) => !tree || entry.row !== null || entry.sign);
     return shown.length === 0 ? null : (
         <ul className="local-dimensions-hubv2-legend-entries list-unstyled mb-0">
             {shown.map((entry) => (
@@ -164,7 +187,8 @@ const Entries = ({entries, tree, step}: {entries: LegendEntry[], tree: boolean, 
  */
 const classOf = (tree: boolean, folds: boolean): string => {
     if (tree) {
-        return 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-tree';
+        return folds ? 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-tree local-dimensions-hubv2-legend-folds'
+            : 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-tree';
     }
     return folds ? 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-folds' : 'local-dimensions-hubv2-legend';
 };
@@ -176,11 +200,11 @@ const classOf = (tree: boolean, folds: boolean): string => {
  * @returns {ReactNode} The legend.
  */
 const Legend = (props: LegendProps & LegendPlace): ReactNode => {
-    const {labels, view, step = 'whole', listed, listRef, onList, onNetwork, onRetry, lensRef} = props;
+    const {labels, view, step = 'whole', listed, listRef, onList, onNetwork, onSimulate, onRetry, lensRef} = props;
     const about = useId();
     const held = useHeldFocus(() => lensRef.current);
     const tree = props.place === 'tree';
-    const fold = props.place === 'map' ? props.fold : null;
+    const {fold} = props;
     const folded = fold !== null && fold.folded;
     // What went wrong is never folded away, and there is nothing to say before the answer.
     const open = view.status === 'failed' || (!folded && view.status === 'ready');
@@ -220,6 +244,7 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
                 </div>
             ) : null}
             <NetworkButton labels={labels} folded={folded} onNetwork={onNetwork} />
+            <SimulateButton labels={labels} folded={folded} onSimulate={onSimulate} />
             {view.list ? (
                 <button
                     ref={listRef}
@@ -237,6 +262,28 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
             ) : null}
         </div>
     );
+};
+
+/**
+ * The legend in the tree.
+ *
+ * @param {object} props The legend's, and whether it is one that folds: it is folded then, until somebody opens it.
+ * @returns {ReactNode} The legend.
+ */
+export const TreeLegend = ({folds, ...props}: LegendProps & {folds: boolean}): ReactNode => {
+    const [folded, setFolded] = useState(true);
+    useEffect(() => {
+        if (folds) {
+            setFolded(true);
+        }
+    }, [folds]);
+    /**
+     * Open it, or fold it.
+     *
+     * @returns {void}
+     */
+    const toggle = (): void => setFolded(!folded);
+    return <Legend {...props} place="tree" fold={folds ? {folded, toggle} : null} />;
 };
 
 export default Legend;

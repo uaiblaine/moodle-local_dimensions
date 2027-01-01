@@ -26,6 +26,7 @@
  */
 
 import {useEffect, useState, useSyncExternalStore} from 'react';
+import {CAPSULE} from './focusreturn';
 import {isTextField} from './gestures';
 
 /** The keys that only change what another does. */
@@ -34,8 +35,8 @@ const HELD = ['Shift', 'Control', 'Alt', 'Meta'];
 /** The keys that go somewhere, or do something, in a text field too; every other one is typed there. */
 const GOES = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'Escape'];
 
-/** What is drawn by it (LinkCapsule.tsx), and what hangs from that. */
-const SHOWS = '[data-region="link-capsule"], [data-region="link-search"], [data-region="made-list"]';
+/** What is drawn by it (LinkCapsule.tsx, SimCapsule.tsx), and what hangs from that. */
+const SHOWS = `${CAPSULE}, [data-region="link-search"], [data-region="made-list"], [data-region="sim-list"]`;
 
 /** The last thing pressed. */
 export type LastInput = {

@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {drawnPane, focusPlace, focusReturn, mayTakeFocus, stayedPut} from '../../src/hubv2/focusreturn';
+import {CAPSULE, drawnPane, focusPlace, focusReturn, mayTakeFocus, stayedPut} from '../../src/hubv2/focusreturn';
 
 const both = {outline: true, map: true};
 const maponly = {outline: false, map: true};
@@ -77,6 +77,7 @@ describe('an answer that comes later', () => {
             // A layer hangs from the page's body.
             + '<div role="dialog" data-region="link-search"><input id="find"><button id="hit">x</button></div>'
             + '<div role="dialog" data-region="made-list"><button id="made">x</button></div>'
+            + '<div role="dialog" data-region="sim-list"><button id="parent">x</button></div>'
             + '<div role="dialog" data-region="line-list"><button id="pair">x</button></div>';
         document.getElementById(id)?.focus();
         const workspace = document.getElementById('work');
@@ -94,10 +95,22 @@ describe('an answer that comes later', () => {
         expect(from('pair')).toEqual(['list', false]);
     });
 
+    it('leaves it with who reads what follows from the marks of a simulation', () => {
+        expect(from('parent')).toEqual(['list', false]);
+    });
+
     it('knows what links two, over the map too, and leaves it with who asks for the next pair there', () => {
         ['done', 'hit', 'made'].forEach((id) => expect(from(id)).toEqual(['list', false]));
         // What is typed is the browser's to undo.
         expect(from('find')).toEqual(['field', false]);
+    });
+
+    it('knows what says that a press marks in a simulation the same way', () => {
+        from('done');
+        document.querySelector('[data-region="link-capsule"]')?.setAttribute('data-region', 'sim-capsule');
+        const workspace = document.getElementById('work');
+        expect([focusPlace, mayTakeFocus].map((ask) => ask(document.activeElement, workspace))).toEqual(['list', false]);
+        expect(document.activeElement?.closest(CAPSULE)).not.toBeNull();
     });
 
     it('leaves it where the person went on to: a field, the panel, the rest of the page', () => {

@@ -105,10 +105,16 @@ export const MARK_CLASSES = {
     counted: 'local-dimensions-hubv2-lens-counted',
     related: 'local-dimensions-hubv2-lens-related',
     quiet: 'local-dimensions-hubv2-lens-quiet',
+    done: 'local-dimensions-hubv2-lens-done',
+    stops: 'local-dimensions-hubv2-lens-stops',
 } as const;
 
-/** The strip of each of these: whole for what the lens is about, none for what it only touches. */
-export const MARK_REACH: Record<keyof typeof MARK_CLASSES, Reach> = {ruled: 3, cannotfire: 3, counted: 0, related: 3, quiet: 0};
+/**
+ * The strip of each of these: whole for what the lens is about, none for what it only touches. What is done or stops in a
+ * simulation has its sign at any zoom, and needs none.
+ */
+export const MARK_REACH: Record<keyof typeof MARK_CLASSES, Reach> = {ruled: 3, cannotfire: 3, counted: 0, related: 3, quiet: 0,
+    done: 0, stops: 0};
 
 /**
  * A count's bucket: unused at 0; under exact counts 1 to 2, 3 to 5, 6 or more; under presence counts, used.
@@ -330,6 +336,12 @@ export const drawnSet = (tree: Tree, items: VisibleItem[] = visibleItems(tree)):
  */
 export type Reach = 0 | 1 | 2 | 3;
 
+/**
+ * What an item is in a simulation (simmarks.ts), as a sign that is told by its shape: the person marked it; its rule completed it;
+ * the chain stops there; its rule has enough points and lacks a required child; or none of these.
+ */
+export type SimSign = 'marked' | 'byrule' | 'stops' | 'lacks' | 'open';
+
 /** What a lens puts on one competency's card and row. */
 export type ItemMark = {
     // The card's class, written whole; '' for none.
@@ -340,12 +352,15 @@ export type ItemMark = {
     full: string,
     // The words in the card's accessible name and the row's description.
     said: string,
-    // The row's quiet meta: short text, an icon, or the dashed mark of an unused competency.
-    meta: {text: string, icon: string, dashed: boolean} | null,
+    // The row's quiet meta: short text, an icon, or the dashed mark of an unused competency. And, in a simulation, its sign, and
+    // what stays beside that whatever gives way: the numbers of its rule.
+    meta: {text: string, icon: string, dashed: boolean, sign?: SimSign, kept?: string} | null,
     // The icon before the card's line, the mark's shape; '' for none.
     icon: string,
     // The strip that says it from far away.
     reach: Reach,
+    // Whether it is of a competency with a rule, in a simulation, where its class tells what came of it.
+    ruled?: boolean,
 };
 
 /** What the marks are computed from besides the lens and the competency. */
@@ -369,7 +384,7 @@ export type MarkContext = {
  * @returns {boolean} Whether it is.
  */
 export const marksRule = (mark: ItemMark | null): boolean =>
-    mark !== null && (mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire);
+    mark !== null && (mark.ruled === true || mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire);
 
 /**
  * What an outline row draws of a lens's mark: the part that always stays (an icon and its number, or the shortest words of a
@@ -380,6 +395,9 @@ export const marksRule = (mark: ItemMark | null): boolean =>
  */
 export const rowMark = (meta: ItemMark['meta']): {kept: string, words: string} => {
     const text = meta?.text ?? '';
+    if (meta?.kept !== undefined) {
+        return {kept: meta.kept, words: text};
+    }
     if ((/^\d*$/).test(text)) {
         return {kept: text, words: ''};
     }
@@ -422,7 +440,7 @@ const usageMark = (id: number, context: MarkContext): ItemMark | null => {
 };
 
 /** A line of a card in its two lengths: as short as it can be said, and with nothing left out. */
-type Words = {line: string[], full: string[]};
+export type LineWords = {line: string[], full: string[]};
 
 /**
  * What a competency's own rule asks, for its card: the points, or "All children" for the rule of all of them; any other rule by
@@ -432,7 +450,7 @@ type Words = {line: string[], full: string[]};
  * @param {object} rule The rule.
  * @returns {object} The words.
  */
-const ownWords = (labels: Labels, rule: InsightRule): Words => {
+const ownWords = (labels: Labels, rule: InsightRule): LineWords => {
     const whole = ruleLine(labels, rule);
     const never = rule.canfire ? [] : [labels.hubv2_lens_rule_cannotfire];
     return {line: [...never, rule.type === 'all' ? labels.hubv2_lens_rule_all : whole], full: [...never, whole]};
@@ -447,7 +465,7 @@ const ownWords = (labels: Labels, rule: InsightRule): Words => {
  * @param {boolean} short Whether it has a rule of its own.
  * @returns {object} The words.
  */
-const givenWords = (labels: Labels, entry: {points: number, required: boolean} | undefined, short: boolean): Words => {
+export const givenWords = (labels: Labels, entry: {points: number, required: boolean} | undefined, short: boolean): LineWords => {
     if (!entry) {
         return {line: short ? [] : [labels.hubv2_lens_rule_counted], full: [labels.hubv2_lens_rule_counted]};
     }
@@ -505,7 +523,7 @@ const rulesMark = (id: number, context: MarkContext): ItemMark => {
     if (!rule && !entry && !counts) {
         return QUIET;
     }
-    const words: Words[] = rule ? [ownWords(labels, rule)] : [];
+    const words: LineWords[] = rule ? [ownWords(labels, rule)] : [];
     const said = rule ? ownSaid(labels, rule) : [];
     if (counts || (entry && !rule)) {
         // A child that a points rule lists with no points says so, on a quiet card.

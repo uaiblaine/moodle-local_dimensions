@@ -103,17 +103,19 @@ beforeEach(() => {
     openmenu = null;
 });
 
-it('what says that a press links two is a spot of its own on the map, and the way out of it is what stands at the foot', () => {
-    render(<div className="local-dimensions-hubv2-canvas"><div data-region="link-capsule">
+it.each(['link-capsule', 'sim-capsule'])('what says that a press links two, or marks, is a spot of its own on the map, and the way'
+    + ' out of it is what stands at the foot: %s', (region) => {
+    render(<div className="local-dimensions-hubv2-canvas"><div data-region={region}>
         <button type="button" data-action="link-done">Done</button></div></div>);
     const done = screen.getByRole('button', {name: 'Done'});
     expect([spotOf(done), document.querySelector(LINK_DONE), document.querySelector(FOOT_BUTTON)]).toEqual(['link', done, done]);
     // And so is what hangs from it, out of the workspace.
     render(<div>
         <div data-region="link-search"><input /></div><div data-region="made-list"><button type="button">C1</button></div>
+        <div data-region="sim-list"><button type="button">C2</button></div>
     </div>);
-    const hung = [document.querySelector(LINK_FIELD), screen.getByRole('button', {name: 'C1'})];
-    expect(hung.map(spotOf)).toEqual(['link', 'link']);
+    const hung = [document.querySelector(LINK_FIELD), ...['C1', 'C2'].map((name) => screen.getByRole('button', {name}))];
+    expect(hung.map(spotOf)).toEqual(['link', 'link', 'link']);
 });
 
 describe('the two toolbars of the map', () => {

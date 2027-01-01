@@ -228,8 +228,8 @@ describe('who is told of what', () => {
             'pick', 'pickon', 'pickto', 'picklevel', 'pickarea'];
         expect(ids({canmanage: false}).filter((id) => WRITES.includes(id))).toEqual([]);
         expect(ids({}).filter((id) => WRITES.includes(id)).sort()).toEqual([...WRITES].sort());
-        expect(ids({canmanage: false})).toEqual(['step', 'open', 'close', 'ends', 'blocks', 'letters', 'showspace', 'palette',
-            'nextfinding', 'prevfinding', 'shortcuts', 'zoom', 'resize', 'widest', 'firstwidth', 'hide', 'escape']);
+        expect(ids({canmanage: false})).toEqual(['step', 'open', 'close', 'ends', 'blocks', 'letters', 'showspace', 'mark',
+            'palette', 'nextfinding', 'prevfinding', 'shortcuts', 'zoom', 'resize', 'widest', 'firstwidth', 'hide', 'escape']);
     });
 
     it('has a row for every action with a key, under its own name', () => {

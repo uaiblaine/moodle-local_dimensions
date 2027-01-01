@@ -249,7 +249,11 @@ const useRule = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
       if (found.kind === "gone" && isOpen(asked)) {
         await leaveGone(asked);
       }
-      return found.kind === "read" ? found.reading : null;
+      if (found.kind !== "read") {
+        return null;
+      }
+      at().seen(found.reading.node);
+      return found.reading;
     }, "read"),
     /**
      * Store a rule.

@@ -40,7 +40,7 @@ const labels = new Proxy({
     'managecompetencies_showids': 'ID numbers', 'hubv2_restoreview': 'Restore', 'hubv2_moveroot': 'Top level',
     'hubv2_arrange': 'Map arrangement', 'hubv2_arrange_short': 'Arrangement', 'hubv2_arrange_columns': 'Columns',
     'hubv2_arrange_board': 'Board', 'hubv2_arrange_network': 'Network',
-    'hubv2_sheet_see': 'Details', 'hubv2_several': 'Pick several',
+    'hubv2_sheet_see': 'Details', 'hubv2_several': 'Pick several', 'hubv2_sim': 'Simulate a rule',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 
 /**
@@ -52,7 +52,7 @@ const labels = new Proxy({
  */
 const facts = (extra: Partial<ViewFacts> = {}, states: Partial<Record<ActionId, ActionState>> = {}): ViewFacts => ({
     labels, lens: 'none', measure: 'courses', arrangement: null, findings: 29,
-    display: {idnumber: true, taxonomy: false, rule: true}, several: false,
+    display: {idnumber: true, taxonomy: false, rule: true}, several: false, simulate: {on: false, usable: true},
     stateOf: (id) => states[id] ?? (id === 'restoreview' || id === 'moveroot' ? 'hidden' : 'enabled'),
     context: {name: 'System', icon: 'fa-globe', locked: false}, ...extra,
 });
@@ -178,6 +178,15 @@ describe('the menu of the view options', () => {
         press('Escape');
         expect(screen.queryByRole('menu')).toBeNull();
         expect(button()).toHaveFocus();
+    });
+
+    it('has simulating a rule among the lenses, whose press the workspace takes', () => {
+        render(<Holder />);
+        fireEvent.click(button());
+        fireEvent.click(screen.getByRole('menuitem', {name: 'Lens None'}));
+        fireEvent.click(screen.getByRole('menuitemcheckbox', {name: 'Simulate a rule'}));
+        expect([run.action.mock.calls, run.lens.mock.calls]).toEqual([[['simulate']], []]);
+        expect(screen.queryByRole('menu')).toBeNull();
     });
 
     it('goes back by its first item too', () => {

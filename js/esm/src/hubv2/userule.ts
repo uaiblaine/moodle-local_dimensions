@@ -71,6 +71,8 @@ type Before = Pick<RuleReading, 'rule' | 'children'>;
 export type RuleHost = {
     // Show a competency as it was just read, which may not be as it was, and what is said of the structure with it.
     put: (node: StructureNode) => void,
+    // A window read it, and nothing is written yet.
+    seen: (node: StructureNode) => void,
     // Read a competency again once its rule was written, and what is said of the structure with it. Never rejects.
     reread: (id: number) => Promise<void>,
     // It is not there any more: take it out of the tree and tell it.
@@ -441,7 +443,11 @@ export const useRule = (labels: Labels, frameworkid: number, moves: Moves, host:
             if (found.kind === 'gone' && isOpen(asked)) {
                 await leaveGone(asked);
             }
-            return found.kind === 'read' ? found.reading : null;
+            if (found.kind !== 'read') {
+                return null;
+            }
+            at().seen(found.reading.node);
+            return found.reading;
         },
         /**
          * Store a rule.

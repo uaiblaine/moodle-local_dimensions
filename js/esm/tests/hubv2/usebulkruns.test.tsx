@@ -34,7 +34,7 @@ import type {MoveCall, Place} from '../../src/hubv2/movesteps';
 import {forget} from '../../src/hubv2/pickreturn';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
-import {createTree, followMove, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
+import {childrenOf, createTree, followMove, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {useBulk} from '../../src/hubv2/usebulk';
 import type {BulkHost} from '../../src/hubv2/usebulk';
@@ -128,7 +128,8 @@ const labels = {
 } as unknown as Labels;
 
 let tree: Tree;
-const told = {dropped: [] as number[][], settled: [] as string[], marked: [] as number[][], aside: [] as unknown[]};
+const told = {dropped: [] as number[][], settled: [] as string[], marked: [] as number[][], aside: [] as unknown[],
+    reread: [] as number[][]};
 
 /**
  * Mount the picks, the moves and the runs over a framework: 1 with 11 and 12, open; 2, 3, 4 and 5; and as many more as asked.
@@ -165,7 +166,9 @@ const draw = ({more = 0}: {more?: number} = {}) => {
             tree = parents.filter((parent) => tree.branches[parent])
                 .reduce((next, parent) => insertChildren(next, parent, core.browse(parent, 0, 100)), tree);
         },
-        reread: async() => undefined,
+        reread: async(parents) => {
+            told.reread.push(parents);
+        },
         afterSilence: (words, read) => read().then(() => words, () => `${words} UNREAD`),
         settled: (id) => told.settled.push(id),
         mark: (ids) => told.marked.push(ids),
@@ -280,6 +283,21 @@ describe('the appearance of several', () => {
             await result.current.runs.dress(FIELDS);
         });
         expect(asked).toEqual(['dress 2,3,5', 'dress 2']);
+    });
+
+    it('has the branch read again of one that has more children than it, whether core refused or nobody answered', async() => {
+        told.reread = [];
+        const {result} = await dress([1, 3, 5], () => {
+            core.others.setParent(4, 1);
+            core.others.remove(5);
+        });
+        expect(told.reread).toEqual([[1]]);
+        expect(childrenOf(tree, 1)).toBe(3);
+        expect(result.current.runs.layer).toMatchObject({ids: [1, 3]});
+        // The control: one that has as many as before.
+        told.reread = [];
+        await dress([1, 3, 5], () => core.others.remove(5));
+        expect(told.reread).toEqual([]);
     });
 
     it('goes on with one that somebody moved where the tree has it, which stays picked', async() => {

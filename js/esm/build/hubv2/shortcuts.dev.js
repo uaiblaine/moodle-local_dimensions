@@ -36,6 +36,7 @@ const OTHER_KEYS = [
     who: "reader",
     chords: [{ key: "Enter" }, { key: " " }]
   },
+  { id: "mark", group: "walk", words: "hubv2_keys_mark", heard: "keyAction", chords: [{ key: "Enter" }, { key: " " }] },
   {
     id: "menu",
     group: "item",

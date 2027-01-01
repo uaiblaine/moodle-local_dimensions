@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {linkNote, linkView, placesIn} from '../../src/hubv2/linkview';
+import {standsAt, liesOn, meansIn, linkNote, linkView, placesIn, withOver} from '../../src/hubv2/linkview';
 import {ROOT, createTree, insertChildren} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -39,6 +39,31 @@ describe('its place', () => {
         expect(linkView(false, stacked, panes, 50)).toEqual({place: null, head: 0, lower: undefined, stays: stacked,
             pressed: {outline: false, map: false}});
     });
+});
+
+it('stands over the map once it is measured, under its headings or at a narrow page\'s foot, and beside it anywhere else', () => {
+    const at = (stacked: boolean, panes: typeof MAP, room: number, foot: number) =>
+        standsAt(linkView(true, stacked, panes, room), room, foot);
+    expect([at(false, MAP, 50, 0), at(false, MAP, 0, 99)]).toEqual(['map', null]);
+    expect([at(true, MAP, 0, 130), at(true, MAP, 50, 0)]).toEqual(['map', null]);
+    expect([at(true, TREE, 0, 130), at(false, TREE, 0, 130), at(false, BOTH, 50, 60)]).toEqual(['beside', 'beside', 'beside']);
+    expect([at(false, BOTH, 0, 60), standsAt(linkView(false, false, MAP, 50), 50, 50)]).toEqual([null, null]);
+});
+
+it('is of one thing at a time, and of nothing while a press selects', () => {
+    expect([meansIn(true, false), meansIn(false, true), meansIn(false, false)]).toEqual(['pairs', 'marks', null]);
+});
+
+it('tells what lies on a card: what shares a part of it, and not what only touches it or is not drawn', () => {
+    const box = (top: number, left: number) => ({top, bottom: top + 10, left, right: left + 10});
+    expect([[5, 5], [10, 0], [0, 10], [-9, 9]].map(([top, left]) => liesOn(box(0, 0), box(top, left)))).toEqual(
+        [true, false, false, true]);
+    expect([liesOn(undefined, box(0, 0)), liesOn(box(0, 0), undefined)]).toEqual([false, false]);
+});
+
+it('gives what stands over a card its room', () => {
+    const card = {x: 1, y: 20, width: 5, height: 7};
+    expect([withOver(card, 9), withOver(card, 0)]).toEqual([{x: 1, y: 11, width: 5, height: 16}, card]);
 });
 
 it('tells whose child each is, null for one nobody read, and who is in whose branch, itself among them', () => {

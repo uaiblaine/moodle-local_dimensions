@@ -1,0 +1,1 @@
+s/ \|\| \(failed && branch\.stale\)//;
