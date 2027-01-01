@@ -1,1 +1,1 @@
-s/ \|\| data\.far === true//;
+s/data\.far === true \|\| //;

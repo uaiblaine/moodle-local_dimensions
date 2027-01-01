@@ -1,1 +1,1 @@
-s/line: board \? null : 'solid'/line: 'solid'/;
+s/line: drawn === 'columns' \? 'solid' : null/line: 'solid'/;

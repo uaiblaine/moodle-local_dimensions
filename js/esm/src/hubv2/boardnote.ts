@@ -27,6 +27,7 @@
  */
 
 import type {BoardPlan} from './boardlayout';
+import type {Drawn} from './mapview';
 import {fillObject} from './strings';
 import type {Labels} from './strings';
 
@@ -51,6 +52,8 @@ export type MapNote = {
     brief: string,
     // Whether it is of a wait, which the workspace says by itself.
     waits: boolean,
+    // What can be done about it, and its words; absent for nothing.
+    again?: {words: string, run: () => void},
 };
 
 /**
@@ -102,8 +105,10 @@ export const waitNote = (words: string): MapNote | null => (words === '' ? null 
  * What each card of the map is described by: the keys that go on from it.
  *
  * @param {object} labels The labels.
- * @param {boolean} board Whether the map is a board.
+ * @param {string} drawn How the map is drawn.
  * @returns {string} The words.
  */
-export const walkWords = (labels: Labels, board: boolean): string =>
-    (board ? labels.hubv2_a11y_board : `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`);
+export const walkWords = (labels: Labels, drawn: Drawn): string => ({
+    columns: `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`, board: labels.hubv2_a11y_board,
+    network: labels.hubv2_a11y_network,
+})[drawn];

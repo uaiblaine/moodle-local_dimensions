@@ -71,6 +71,8 @@ export type LegendProps = {
     listed?: boolean,
     listRef?: RefObject<HTMLButtonElement | null>,
     onList: () => void,
+    // Shows who is related to whom as a network; null, or absent, where that is not offered.
+    onNetwork?: (() => void) | null,
     onRetry: () => void,
     // Takes the focus of a control that goes with its own press: the lens's button, which opened this.
     lensRef: RefObject<HTMLElement | null>,
@@ -82,6 +84,25 @@ const SWATCHES: Record<CardStep, string> = {
     names: 'local-dimensions-hubv2-swatchbox local-dimensions-hubv2-swatchbox-far',
     blocks: 'local-dimensions-hubv2-swatchbox local-dimensions-hubv2-swatchbox-far local-dimensions-hubv2-swatchbox-block',
 };
+
+/** The button that shows the relations as a network, beside the list's. */
+const NETWORK_BUTTON = 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-legend-list local-dimensions-hubv2-legend-network';
+
+/**
+ * The button that shows the relations as a network.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} It, or nothing where it is not offered.
+ */
+const NetworkButton = ({labels, folded, onNetwork = null}: Pick<LegendProps, 'labels' | 'onNetwork'> & {folded: boolean}
+): ReactNode => (onNetwork ? (
+    <button type="button" className={folded ? `${NETWORK_BUTTON} local-dimensions-tip` : NETWORK_BUTTON}
+        data-action="legend-network" aria-label={labels.hubv2_network_see}
+        data-dim-tip={folded ? labels.hubv2_network_see : undefined} onClick={onNetwork}>
+        <i className="fa fa-circle-nodes" aria-hidden="true" />
+        {folded ? null : <span>{labels.hubv2_network_see}</span>}
+    </button>
+) : null);
 
 /** Where it stands: on the map, whose fold a narrow one has, or in the tree. */
 export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolean, toggle: () => void} | null};
@@ -155,7 +176,7 @@ const classOf = (tree: boolean, folds: boolean): string => {
  * @returns {ReactNode} The legend.
  */
 const Legend = (props: LegendProps & LegendPlace): ReactNode => {
-    const {labels, view, step = 'whole', listed, listRef, onList, onRetry, lensRef} = props;
+    const {labels, view, step = 'whole', listed, listRef, onList, onNetwork, onRetry, lensRef} = props;
     const about = useId();
     const held = useHeldFocus(() => lensRef.current);
     const tree = props.place === 'tree';
@@ -198,6 +219,7 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
                     {view.notice ? <span className="local-dimensions-hubv2-legend-notice">{view.notice}</span> : null}
                 </div>
             ) : null}
+            <NetworkButton labels={labels} folded={folded} onNetwork={onNetwork} />
             {view.list ? (
                 <button
                     ref={listRef}

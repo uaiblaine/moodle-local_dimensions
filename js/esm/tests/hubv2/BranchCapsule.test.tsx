@@ -23,6 +23,7 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import BranchCapsule from '../../src/hubv2/BranchCapsule';
 import type {BranchCapsuleProps} from '../../src/hubv2/BranchCapsule';
+import type {Rect} from '../../src/hubv2/keynav';
 import {TOLD} from '../../src/hubv2/MoveToast';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
@@ -31,7 +32,7 @@ const labels = {...Object.fromEntries(KEYS.map((key) => [key, key])), 'hubv2_bra
     'hubv2_branch_again': 'only {$a} again', 'core:closebuttontitle': 'close'} as unknown as Labels;
 const [onLeave, onRetry, onBack, onClose, onTold, onRoom] = Array.from({length: 6}, () => jest.fn());
 const ALONE: BranchCapsuleProps['alone'] = {name: '<b>A</b> & co', note: '', onRetry: null, onLeave};
-const LEFT: BranchCapsuleProps['left'] = {text: 'whole again', back: 'only <i>A</i> again', name: '<i>A</i>', onBack, onClose,
+const LEFT: BranchCapsuleProps['left'] = {text: 'whole again', back: 'only <i>A</i> again', of: '<i>A</i>', onBack, onClose,
     onTold};
 
 /**
@@ -91,9 +92,18 @@ describe('while one stands alone', () => {
         expect(onRetry).toHaveBeenCalledTimes(1);
     });
 
+    it('has the way back to a network that gave way while the branch did not', () => {
+        draw({alone: {...ALONE, note: 'B has no relation'} as BranchCapsuleProps['alone'],
+            left: {text: 'B has no relation', back: 'To the network', onBack, onClose, onTold}});
+        fireEvent.click(screen.getByRole('button', {name: 'To the network'}));
+        expect([onBack.mock.calls.length, screen.getAllByText('B has no relation').length]).toEqual([1, 1]);
+        fireEvent.click(screen.getByRole('button', {name: 'hubv2_cmd_wholetree'}));
+        expect([onLeave.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 0]);
+    });
+
     it('leaves the Escape to the workspace, which ends it wherever the focus is', () => {
         draw({left: LEFT});
-        expect(fireEvent.keyDown(screen.getByRole('button'), {key: 'Escape'})).toBe(true);
+        expect(fireEvent.keyDown(screen.getByRole('button', {name: 'hubv2_cmd_wholetree'}), {key: 'Escape'})).toBe(true);
         expect([onClose.mock.calls, onLeave.mock.calls]).toEqual([[], []]);
     });
 });
@@ -139,6 +149,52 @@ describe('where it stands', () => {
         expect([under(), onRoom.mock.lastCall]).toEqual(['', [40]]);
         unmount();
         expect(onRoom.mock.lastCall).toEqual([0]);
+    });
+
+    it('tells what became of it clear of the current card: narrower, or at the map\'s other side, once for each message', () => {
+        jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900);
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(520);
+        jest.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(12);
+        const shuns = jest.fn<Rect | null, []>();
+        const place = (): [string | undefined, string] => [capsule().dataset.side, capsule().style.maxWidth];
+        // It ends at 532 and stands from 40 to 80: 8 px parts them, and no less.
+        const at = (x: number, y: number = 30): void => {
+            shuns.mockReturnValue({x, y, width: 200, height: 80});
+        };
+        const told = (text: string): Partial<BranchCapsuleProps> =>
+            ({alone: null, left: {...LEFT, text} as BranchCapsuleProps['left'], shuns});
+        at(540);
+        const {again} = draw(told('a'));
+        expect(place()).toEqual([undefined, '']);
+        at(539);
+        again(told('b'));
+        expect(place()).toEqual(['start', '519px']);
+        // The map is moved by hand since: nothing jumps.
+        at(100);
+        again(told('b'));
+        expect([place()[1], shuns.mock.calls.length]).toEqual(['519px', 2]);
+        again(told('c'));
+        expect(place()).toEqual(['end', '580px']);
+        // Under it, and where neither side has room, it stays as it was.
+        at(100, 89);
+        again(told('d'));
+        expect(place()).toEqual([undefined, '']);
+        shuns.mockReturnValue({x: 300, y: 30, width: 300, height: 80});
+        again(told('e'));
+        expect(place()).toEqual([undefined, '']);
+        // While a branch stands alone it is where the eye has it.
+        at(539);
+        again({alone: ALONE, left: null, shuns});
+        expect(place()).toEqual([undefined, '']);
+    });
+
+    it('has the sides of the page that is written from right to left', () => {
+        jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900);
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(520);
+        jest.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(368);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({direction: 'rtl'} as CSSStyleDeclaration);
+        draw({alone: null, left: LEFT, shuns: () => ({x: 200, y: 30, width: 200, height: 80})});
+        expect([capsule().dataset.side, capsule().style.maxWidth]).toEqual(['start', '480px']);
     });
 
     it('is beside what links two where both have room, and else under it', () => {

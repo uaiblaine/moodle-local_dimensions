@@ -39,7 +39,8 @@ const labels = new Proxy({
     'managecompetencies_expandall': 'Expand all', 'managecompetencies_collapseall': 'Collapse all',
     'managecompetencies_showids': 'ID numbers', 'hubv2_restoreview': 'Restore', 'hubv2_moveroot': 'Top level',
     'hubv2_arrange': 'Map arrangement', 'hubv2_arrange_short': 'Arrangement', 'hubv2_arrange_columns': 'Columns',
-    'hubv2_arrange_board': 'Board', 'hubv2_sheet_see': 'Details', 'hubv2_several': 'Pick several',
+    'hubv2_arrange_board': 'Board', 'hubv2_arrange_network': 'Network',
+    'hubv2_sheet_see': 'Details', 'hubv2_several': 'Pick several',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 
 /**
@@ -81,10 +82,12 @@ describe('what the view options hold', () => {
     it('has how the map is arranged under the lens while one is drawn, and a page of the ways without the tree\'s actions', () => {
         expect(words(facts({arrangement: 'board'})).slice(1, 4)).toEqual(['| Lens (None)', 'Arrangement (Board)', 'Check (29)']);
         expect(words(facts()).join()).not.toContain('Arrangement');
-        expect(words(facts({arrangement: 'board'}), 'arrange')).toEqual(['Back', '| Columns', 'Board']);
+        expect(words(facts({arrangement: 'board'}), 'arrange')).toEqual(['Back', '| Columns', 'Board', 'Network']);
         const ways = viewItems(facts({arrangement: 'board'}), 'arrange', []).slice(1);
         expect(ways.map(({id, checked, radio}) => [id, checked, radio]))
-            .toEqual([['arrangecolumns', false, 'arrange'], ['arrangeboard', true, 'arrange']]);
+            .toEqual([['arrangecolumns', false, 'arrange'], ['arrangeboard', true, 'arrange'],
+                ['arrangenetwork', false, 'arrange']]);
+        expect(words(facts({arrangement: 'network'})).slice(1, 3)).toEqual(['| Lens (None)', 'Arrangement (Network)']);
     });
 
     it('has picking several for who may pick alone, and says whether it is on', () => {

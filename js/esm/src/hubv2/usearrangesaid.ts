@@ -27,19 +27,21 @@
 
 import {useEffect, useRef, useState} from 'react';
 import type {MapNote} from './boardnote';
-import type {Arrangement} from './mapview';
+import type {Drawn} from './mapview';
 import {fillCount} from './strings';
 import type {Labels} from './strings';
 import {ARRANGE_LABELS} from './toolgroups';
 
 /** What there is to say. */
 export type ArrangeFacts = {
-    // What was chosen, and how many competencies the structure has.
-    chosen: Arrangement,
+    // What was chosen, and how many competencies the structure has, which says nothing of what a network shows.
+    chosen: Drawn,
     count: number,
     // Whether the board is still being read, and what is written on it then.
     reading: boolean,
     note: MapNote | null,
+    // Whether why it is another way is being told, which names it; not when not said.
+    told?: boolean,
 };
 
 /**
@@ -50,11 +52,12 @@ export type ArrangeFacts = {
  * @param {Function} say Says it to assistive technology.
  * @returns {string} What a live region of its own has: what is said of a wait, else what is said after the choice; '' for nothing.
  */
-export const useArrangeSaid = (labels: Labels, {chosen, count, reading, note}: ArrangeFacts, say: (words: string) => void
+export const useArrangeSaid = (labels: Labels, {chosen, count, reading, note, told = false}: ArrangeFacts,
+    say: (words: string) => void
 ): string => {
     const said = useRef(chosen);
-    const latest = useRef({labels, count, say});
-    latest.current = {labels, count, say};
+    const latest = useRef({labels, count, say, told});
+    latest.current = {labels, count, say, told};
     // Whether what is written on it is still to be said, and what was.
     const [owed, setOwed] = useState(false);
     const [after, setAfter] = useState('');
@@ -64,7 +67,10 @@ export const useArrangeSaid = (labels: Labels, {chosen, count, reading, note}: A
         }
         said.current = chosen;
         const now = latest.current;
-        now.say(`${now.labels[ARRANGE_LABELS[chosen]]}. ${fillCount(now.labels, 'hubv2_competencies', now.count)}.`);
+        const many = chosen === 'network' ? '' : ` ${fillCount(now.labels, 'hubv2_competencies', now.count)}.`;
+        if (!now.told) {
+            now.say(`${now.labels[ARRANGE_LABELS[chosen]]}.${many}`);
+        }
         setOwed(true);
     }, [chosen]);
     // Read once nothing is waited for any more, when it is of no wait.

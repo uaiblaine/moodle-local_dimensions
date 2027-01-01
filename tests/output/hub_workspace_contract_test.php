@@ -818,18 +818,18 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $told = [
             'the walk of the map is its own' => '/useRoving\(\{\s*order: maporder,/',
             'a key goes by the walk of the pane it is pressed in' => '/keyAction\(stopsOf\(from\),/',
-            'no card carries a toolbar' => '/toolsAway\([^)]*, board\)/',
-            'nor has the room of one over it' => '/toolbarRoom\([^)]*, board\)/',
-            'the lines are those of the current one' => '/drawsAll\([^;]*, board\);/',
+            'no card carries a toolbar' => '/toolsAway\([^)]*, footed\)/',
+            'nor has the room of one over it' => '/toolbarRoom\([^)]*, footed\)/',
+            'the lines are those of the current one' => '/drawsAll\([^;]*, mapway\);/',
             'they lead to what the map draws' => '/useMapLines\(\{[^}]*\bdrawn: mapdrawn,/',
-            'its first view is owed while it is read' => '/settled: isAnswered\(legend, reads\)/',
-            'it is framed as a board' => '/board: boardFraming\(plan,/',
+            'its first view is owed while it is read' => '/settled: isAnswered\(legend, reads, network\.waits\)/',
+            'it is framed as a board' => '/board: apartFraming\(plan,/',
             'each shape has its own view' => '/settled: [^\n]*\bshape: mapshape\b/',
             'what it shows is carried over' => '/carryOf\([^;]*arranged\.chosen\)/',
             'who is led to one has a card to go to' => '/centreOn\.current = lead\(found\) \?/',
             'it is read while it is drawn alone' => '/useBoardReads\(\{\s*active: board,/',
             'what a press opens there is read' => '/\(under \? readUnder : openRead\)\(id\)/',
-            'nothing is done to a tree that nothing shows' => '/arrangement: onboard\(\) \?/',
+            'nothing is done to a tree that nothing shows' => '/arrangement: drawnNow\(\) \?\?/',
             'a rectangle over it is given up as it comes' => '/useArea\([^;]*?\blaid: mapshape\b/',
             'and begun only where the person may pick' => '/useArea\([^;]*?\bmay: [^\n]*\bpicksNow\b/',
             'a view of it is kept only where somebody has the map' => '/useMapLeft\(\{[^;]*?\brests: [^\n]*\bframing\.rests\b/',
@@ -900,7 +900,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
      */
     public function test_an_arrangement_is_chosen_by_one_way(): void {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
-        $this->assertSame(1, preg_match('/const arrangeMap = \(next: Arrangement\): void => \{(.*?)\n    \};/s', $hub, $body));
+        $this->assertSame(1, preg_match('/const arrangeMap = \(next: Drawn\): void => \{(.*?)\n    \};/s', $hub, $body));
         foreach (['linesRef.current?.close();', 'link.closed();', 'arranged.arrange(next);'] as $act) {
             $this->assertStringContainsString($act, $body[1]);
         }
@@ -963,7 +963,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'its view is its own' => '/useMapLeft\(\{[^}]*\bshape: mapshape\b/',
             'and is gone back to' => '/shapeLeft\(framework\.id, mapshape,/',
             'the map is framed under what says it' => '/head: Math\.max\(linkview\.head, headroom\)/',
-            'another arrangement ends what leads back' => '/alone\.close\(\);\s*arranged\.arrange\(next\);/',
+            'another arrangement ends what leads back' => '/alone\.close\(\);[^}]*\barranged\.arrange\(next\);/',
             'its findings are walked first' => '/stepInBranch\(/',
             'relations that all lead out of it lead out' => '/leadOut: \(ids\) =>/',
         ];
@@ -975,6 +975,53 @@ final class hub_workspace_contract_test extends \basic_testcase {
             substr_count($hub, 'removeNode(current, ') + substr_count($hub, 'reduce(removeNode, '),
             substr_count($hub, 'branchGone([') + substr_count($hub, 'branchGone(ids)')
         );
+    }
+
+    /**
+     * The network of relations: the workspace hands on to each part what stands there, and does by it what differs there. What
+     * comes of each is held where it is done: usenetworkmap.test.tsx, usenetworkways.test.tsx, networkview.test.ts,
+     * usemapview.test.tsx, usebranchalone.test.tsx, graph.test.ts, uselines.test.tsx and firstview.test.ts.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out; arrange the network instead of showing
+     * it, which would write it in the viewer's saved display.
+     *
+     * @return void
+     */
+    public function test_the_network_reaches_every_part_of_the_map(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'it is shown and not written, round who is current as it is entered' =>
+                '/arranged\.show\(\{\.\.\.arranged\.chosen, arrangement: next, centre: selectedRef\.current\}\);/',
+            'another one is arranged, and only another' =>
+                '/if \(next !== \'network\'\) \{\s*arranged\.arrange\(next\);\s*return;/',
+            'and the relations are asked for at once' => '/centre: selectedRef\.current\}\);\s*ensureInsights\(\)/',
+            'whoever gives another parent leaves it' => '/useNoParents\(\[reparents, network\.on\]/',
+            'for the arrangement there was' => '/useNoParents\([^;]*arranged\.kept, leaveNetwork\);/',
+            'and whoever enters it gives nobody one' => '/if \(link\.kindNow\(\) === \'parent\'\) \{\s*link\.end\(\);/',
+            'the map goes back to what was kept' => '/useMapView\(\{[^}]*\bkept: arranged\.kept\}/',
+            'the cards are its own' => '/buildGraph\(\{[^}]*\bnetwork: network\.graph,/',
+            'so are the lines' => '/useMapLines\(\{[^;]*?\bnetwork: network\.pairs,/',
+            'a card the tree lacks waits for it: a press' => '/if \(isUnread\(id, from\)\) \{\s*onceThere\(id, \(\) => activate\(/',
+            'a key' => '/if \(isUnread\(id, from\)\) \{\s*onceThere\(id, \(\) => keyCommand\(/',
+            'a double click' => '/onceThere\(id, \(\) => doubled\(id\)\);/',
+            'its menu' => '/unread \? \(\) => onceThere\(id, open\) : open/',
+            'a click with a key held picks nothing there' => '/\(pane === \'map\' && network\.on\) \|\| !picksNow\(\)/',
+            'nor does a key' => '/!picksNow\(\) \|\| \(stop === mapStop && network\.on\)/',
+            'nor is there a box' => '/const boxes = \[mayPick\(multiselect, linking\), !network\.on\]/',
+            'the sides follow a relation' => '/return stop === mapStop && alongRelation\(event\);/',
+            'its first view is owed until it is read' => '/isAnswered\(legend, reads, network\.waits\)/',
+            'who was led there meanwhile is led again once it is' => '/!network\.waits && !mapdrawn\.has\(waited\)/',
+            'who has no card there has no toolbar at its foot' => '/\(!network\.on \|\| mapdrawn\.has\(id\)\)/',
+            'selecting opens the way in the tree' => '/if \(id !== null && apart\(\)\) \{/',
+            'the button that leads there gives it the focus' =>
+                '/runAction\(\'arrangenetwork\', null\);\s*alone\.owed\.current = STOP;/',
+            'what opens the ends of a line goes by what the map draws' => '/shown: \(\) => new Set\(stopsOf\(/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+        // What the server keeps has no word for it.
+        $this->assertNotContains('network', hub_map::ARRANGEMENTS);
     }
 
     /**

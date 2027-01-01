@@ -79,7 +79,7 @@ const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [num
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
     related?: RelatedState['status'], hidden?: boolean, view?: Pane, open?: number[], pane?: Pane, roots?: number,
     narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean,
-    alone?: number};
+    alone?: number, waits?: {current: boolean}, draws?: number};
 
 /**
  * What the structure's answer says of the relations.
@@ -178,6 +178,9 @@ const Stage = (start: Start): ReactNode => {
             seen.left++;
         },
         undone: (pair) => seen.undone.push(pair),
+        waits: () => start.waits?.current === true,
+        ...start.draws === undefined ? {}
+            : {shown: () => new Set(Array.from({length: start.draws as number}, (nothing, id) => id))},
         leadOut: (ids) => {
             seen.ledout.push(ids);
             setAlone(null);
@@ -441,6 +444,18 @@ describe('walking to the lines by a key', () => {
         expect([bar() !== null, seen.toasts, seen.ledout]).toEqual([true, [], [itemsOf(1).map(({id}) => id)]]);
     });
 
+    it('waits for the cards they hang from, and says nothing of it meanwhile', async() => {
+        const waits = {current: true};
+        await draw({pairs: [[1, 2]], selected: 1, waits});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([bar(), seen.toasts]).toEqual([null, []]);
+        waits.current = false;
+        fireEvent.click(screen.getByText('select 1'));
+        await settle();
+        expect(bar()).not.toBeNull();
+    });
+
     it('says so when there is none', async() => {
         await draw({pairs: [[2, 3]], selected: 1});
         act(() => lines.walkTo(1));
@@ -673,6 +688,14 @@ describe('a line that leads elsewhere', () => {
         await settle();
         expect([bar()?.getAttribute('aria-label'), seen.toasts]).toEqual(['2 relations', ['FULL']]);
         expect(lines.lines.map(({key}) => key)).toEqual(['c1~c3']);
+    });
+
+    it('goes by how many the map draws and not by the tree, where the two are others', async() => {
+        await draw({pairs: [[3, 11], [3, 12]], lens: true, draws: 500});
+        await press('c1~c3');
+        fireEvent.click(screen.getByRole('button', {name: 'Open the branches'}));
+        await settle();
+        expect(seen.toasts).toEqual(['FULL']);
     });
 
     it('says for how many it opened them when the map had room for some, one by its own words', async() => {

@@ -31,13 +31,16 @@ import {notifyError} from './amd';
 import {leftWords} from './branchwords';
 import type {Ended, Left} from './branchwords';
 import {competencyKey} from './graph';
-import type {MapView, Why} from './mapview';
+import type {Arrangement, MapView, Why} from './mapview';
 import {track} from './pending';
 import {fill} from './strings';
 import type {Labels} from './strings';
 import {ROOT, hasBranch, isWithin} from './tree';
 import type {Tree} from './tree';
 import {useAnnouncer} from './useannouncer';
+
+/** What owes the focus to no card of its own: to whichever is the map's Tab stop. */
+export const STOP = 'stop';
 
 /** What it goes by. */
 export type AloneFacts = {
@@ -98,6 +101,8 @@ export type Alone = {
     led: (view: MapView, id: number, why: Why[]) => void,
     // End it for a competency whose card another way will have drawn.
     leaveFor: (name: string) => void,
+    // Leave the network, which draws no parents, for the arrangement there was before it.
+    leaveNetwork: (kept: Arrangement) => void,
     // Some competencies are not there any more: asked before they leave the tree.
     gone: (ids: number[]) => void,
     // Go back to what ended; close what is told of it; read again what could not be.
@@ -189,13 +194,33 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
         owed.current = focus === 'card' && id !== null ? competencyKey(id) : null;
     }, [end]);
 
+    /**
+     * Leave the network, and tell why. A branch that stands alone on it may go on doing so.
+     *
+     * @param {string} how Why.
+     * @param {string} whom The name of whom it was left for, '' for nobody and for the structure.
+     * @param {object} next What the map shows then.
+     * @returns {void}
+     */
+    const leaveFor = useCallback((how: Ended, whom: string, next: MapView): void => {
+        const {view: now, show} = latest.current;
+        host.current?.settle();
+        setLost(false);
+        show(next);
+        tell({how, id: now.only, name: now.only === null ? '' : named.current?.name ?? '', view: now, whom,
+            to: next.arrangement});
+    }, [host, tell]);
+
     const led = useCallback((next: MapView, id: number, why: Why[]): void => {
-        if (why.includes('branch')) {
-            end('led', id === ROOT ? '' : host.current?.nameOf(id) ?? '', next);
+        const whom = id === ROOT ? '' : host.current?.nameOf(id) ?? '';
+        if (why.includes('network')) {
+            leaveFor(why.includes('branch') ? 'both' : 'network', whom, next);
+        } else if (why.includes('branch')) {
+            end('led', whom, next);
         } else {
             latest.current.show(next);
         }
-    }, [end, host]);
+    }, [end, leaveFor, host]);
 
     const gone = useCallback((ids: number[]): void => {
         const {view: {only: id}, treeRef: {current: known}} = latest.current;
@@ -258,7 +283,9 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
         }).catch(notifyError);
     }, [unread, only, host]);
 
-    const outside = only !== null && selected !== null && tree.nodes[only] && !isWithin(tree, selected, only)
+    // A network says by itself why somebody has no card.
+    const told = only !== null && view.arrangement !== 'network' && tree.nodes[only];
+    const outside = told && selected !== null && !isWithin(tree, selected, only)
         ? tree.nodes[selected]?.shortname ?? '' : '';
     useEffect(() => {
         if (outside !== '') {
@@ -268,31 +295,60 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
 
     const again = useCallback((): void => {
         const before = leftRef.current;
-        if (before) {
+        if (before && before.view.arrangement === 'network') {
+            host.current?.settle();
+            named.current = before.id === null ? named.current : {id: before.id, name: before.name};
+            latest.current.show(before.view);
+            tell(null);
+            announce(latest.current.labels.hubv2_arrange_network);
+            owed.current = STOP;
+            host.current?.draw();
+        } else if (before && before.id !== null) {
             enter(before.id, before.view);
         }
-    }, [enter]);
+    }, [enter, host, tell, announce]);
     return {
         on: drawn && only !== null, name, lost: lost && absent, outside, left, said, owed, enter, leave, led, gone, again,
         leaveFor: useCallback((target: string): void => end('led', target), [end]),
+        leaveNetwork: useCallback((kept: Arrangement): void =>
+            leaveFor('parent', '', {arrangement: kept, only: latest.current.view.only}), [leaveFor]),
         close: useCallback((): void => tell(null), [tell]),
         retry: useCallback((): void => setTries((count) => count + 1), []),
     };
 };
 
 /**
- * Give the focus to the card it is owed to, once the map has that: what stands alone, or stood so, has another card then.
+ * Leave the network for as long as somebody gives a competency another parent: it draws none.
+ *
+ * @param {boolean} on Whether the map is the network, and somebody does.
+ * @param {string} kept The arrangement there was before it.
+ * @param {Function} leave Leaves it for that one.
+ * @returns {void}
+ */
+export const useNoParents = (on: boolean, kept: Arrangement, leave: (kept: Arrangement) => void): void => {
+    useEffect(() => {
+        if (on) {
+            leave(kept);
+        }
+    }, [on, kept, leave]);
+};
+
+/**
+ * Give the focus to the card it is owed to, once the map has that: what stands alone, or stood so, has another card then. A network
+ * that has no card for it gives it to its Tab stop.
  *
  * @param {object} owed The card.
  * @param {boolean} drawn Whether the map is drawn.
  * @param {object} boxes Where the cards are.
  * @param {Function} focus Gives it, and brings the card into sight.
+ * @param {Function} stop The map's Tab stop, for what has no card of its own; null where it is to be waited for.
  * @returns {void}
  */
 export const useOwedFocus = (owed: RefObject<string | null>, drawn: boolean, boxes: Record<string, unknown>,
-    focus: (key: string) => void): void => {
+    focus: (key: string) => void, stop: () => string | null = () => null): void => {
     useEffect(() => {
-        const key = owed.current;
+        const asked = owed.current;
+        const key = asked !== null && !boxes[asked] ? stop() : asked;
         if (key !== null && drawn && boxes[key]) {
             owed.current = null;
             focus(key);

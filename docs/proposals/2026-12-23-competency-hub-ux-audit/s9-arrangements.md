@@ -312,7 +312,21 @@ the headings keep the real levels; on the board its children are the columns, or
 - A relation that leads out has no line, and the card says how many are off the map; *Relations on the map* of one whose relations all lead out leads out first.
 - *Expand all* opens the branch, its root in the tree too; the board reads the branch alone, by the same limit of 500.
 
-## 12. The network
+## 12. The network (built)
+
+What was built departs from what follows in these points, each the smallest that keeps its promise:
+
+- **A long group is folded** (`foldedBy()`): with more than seven columns, and more of them than its tallest has cards, steps that follow one another share a column. A chain of forty
+  was whole at 8 % and is at 48.
+- **`viewFor()`** tries another centre of the network before anything gives way; what gave way is told over the map, with *Back to the network* (section 10). Where a branch stands alone and the network alone
+  gave way, its capsule says so under the branch's name and has the way back.
+- **A third line for a lens's words**: a card of 88 px has room for the name, the domain and the lens. Its strip takes the name's second line under 50 %.
+- **A card outside the branch** has a dotted edge as well as `surface-alt`, which is the same colour as `surface` in the light of the family's theme, and says so by ear.
+- **The cards are drawn together the first time**, and from then on each as it is known: a relation made brings its card a moment later, with no wait over the others.
+- **The map is framed as a network once it has a card**: until then it stands where it was, so the cards appear and do not glide from Columns.
+- **Entering the network ends *Change parent***, and beginning that leaves it: whichever came last is what the person wants.
+- **Who selects a competency with *Relations on the map* that is not among the nearest** has the network drawn round it: that is how one asks for another centre.
+
 
 **Who, and where** (`network.ts`, pure): every competency that has a relation, 120 at the most. Past that, those nearest by steps to a centre that is
 fixed as one enters, and changes only when somebody is led to a card that is not there or asks for it. Each group from its most related one outwards, in
@@ -352,7 +366,7 @@ structure beside one of this; 121 beside 120; the same reads for 5 and for 50; e
 | `hubv2_network_reading` | Reading the relations… | Lendo as relações… |
 | `hubv2_a11y_network` | Up and Down go through the related competencies, group by group. Right and Left follow a relation to that side. Page Down and Page Up go to the next and the previous group. Press Enter or Space to select. | As setas para cima e para baixo percorrem as competências relacionadas, grupo a grupo. As setas para os lados seguem uma relação para aquele lado. Page Down e Page Up vão para o grupo seguinte e o anterior. Pressione Enter ou Espaço para selecionar. |
 
-The words of the ways back, and of the notes that are written on the map, are given with the code. **Gates**: `s9_led_out_in_silence`, `s9_request_left_behind`,
+The words of the ways back, and of the notes that are written on the map, are given with the code. *(Built: two sentences say "group 1 of 3" and "related to A, B, C and 4 more" by ear; "is not among them" is for who is related and too far; one sentence says both reasons where both gave way.)* **Gates**: `s9_led_out_in_silence`, `s9_request_left_behind`,
 `s9_row_pressed_leads_out`, `s9_branch_after_the_page`, `s9_branch_root_closes`, `s9_branch_lost_in_a_redraw`, `s9_level_from_one`, `s9_network_by_arrival`,
 `s9_network_line_over_two`, `s9_network_cut_follows_the_press`, `s9_network_unread_is_none`, `s9_network_more_than_120`, `s9_nodes_of_another_structure`,
 `s9_nodes_without_the_right`, `s9_nodes_one_by_one`, `s9_nodes_unbounded`, `s9_parent_picked_in_the_network`.

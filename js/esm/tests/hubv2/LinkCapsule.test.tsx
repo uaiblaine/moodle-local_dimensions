@@ -343,6 +343,22 @@ describe('the one chosen for another parent', () => {
     });
 });
 
+it('leads to the network from the notes that say that not every line is drawn, and from no other', () => {
+    const onNetwork = jest.fn();
+    const next = draw({note: 'many', onNetwork});
+    const button = (): HTMLElement | null => screen.queryByRole('button', {name: 'hubv2_network_see'});
+    fireEvent.click(button() as HTMLElement);
+    expect(onNetwork).toHaveBeenCalledTimes(1);
+    next({note: 'board', onNetwork});
+    expect(button()).not.toBeNull();
+    ([null, 'waits', 'reading', 'unread'] as const).forEach((note) => {
+        next({note, onNetwork});
+        expect(button()).toBeNull();
+    });
+    next({note: 'board', onNetwork: null});
+    expect(button()).toBeNull();
+});
+
 describe('on a narrow page', () => {
     const PAIR: MadePair = {pair: [1, 2], names: ['', 'A', 'B']} as unknown as MadePair;
     const box = (): string => document.querySelector('[data-region="link-capsule"]')?.className ?? '';

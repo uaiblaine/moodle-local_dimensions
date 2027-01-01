@@ -29,6 +29,7 @@ const labels = {
     'hubv2_board_held_small': 'Press one first.', 'hubv2_board_cut': 'Not whole.',
     'hubv2_board_onedomain_short': 'One.', 'hubv2_board_some_short': '{$a->shown}/{$a->total}',
     'hubv2_a11y_node': 'Tree keys.', 'hubv2_a11y_blocks': 'Page keys.', 'hubv2_a11y_board': 'Board keys.',
+    'hubv2_a11y_network': 'Network keys.',
 } as unknown as Labels;
 const facts: NoteFacts = {plan: {onedomain: null}, held: false, shown: 103, total: 2001};
 
@@ -56,7 +57,8 @@ it('folds to how many are there, or else to why the columns are no domains, and 
 });
 
 it('says of a board that nothing closes there, and of both what Page Down does', () => {
-    expect([walkWords(labels, false), walkWords(labels, true)]).toEqual(['Tree keys. Page keys.', 'Board keys.']);
+    expect((['columns', 'board', 'network'] as const).map((drawn) => walkWords(labels, drawn)))
+        .toEqual(['Tree keys. Page keys.', 'Board keys.', 'Network keys.']);
 });
 
 it('says of one branch alone that the rest is not read, and no number of a whole it is not of', () => {

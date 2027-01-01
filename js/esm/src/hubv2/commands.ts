@@ -37,7 +37,7 @@ import {lensOffered} from './insights';
 import type {Lens} from './insights';
 import type {KeyPress} from './keynav';
 import type {LinkKind} from './linkmode';
-import type {Arrangement} from './mapview';
+import type {Drawn} from './mapview';
 import type {Layout} from './selection';
 import {ROOT} from './tree';
 import type {StructureItem, StructureNode, UsageLevel} from './types';
@@ -52,7 +52,7 @@ export type ActionId =
     | 'moveroot' | 'relatedone' | 'reparentdone'
     | 'undomove'
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
-    | 'arrangecolumns' | 'arrangeboard' | 'wholetree' | 'expandall' | 'collapseall'
+    | 'arrangecolumns' | 'arrangeboard' | 'arrangenetwork' | 'wholetree' | 'expandall' | 'collapseall'
     | 'addtop' | 'pickagain' | 'relatemode' | 'reparentmode' | 'summary' | 'refresh'
     | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
@@ -128,7 +128,7 @@ export type ActionContext = {
     cancreate?: boolean,
     // How the map is arranged; in Columns when not said. And the competency whose branch stands alone there, null, or not said,
     // for the whole structure.
-    arrangement?: Arrangement,
+    arrangement?: Drawn,
     only?: number | null,
     // The lens shown; none when not said.
     lens?: Lens,
@@ -212,6 +212,7 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'arrangecolumns', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangecolumns', icon: 'fa-bars-staggered',
         turns: true},
     {id: 'arrangeboard', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangeboard', icon: 'fa-table'},
+    {id: 'arrangenetwork', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangenetwork', icon: 'fa-circle-nodes'},
     {id: 'wholetree', scope: 'workspace', group: 2, label: 'hubv2_cmd_wholetree', icon: 'fa-sitemap'},
     {id: 'expandall', scope: 'workspace', group: 2, label: 'managecompetencies_expandall', icon: 'fa-angles-down'},
     {id: 'collapseall', scope: 'workspace', group: 2, label: 'managecompetencies_collapseall', icon: 'fa-angles-up'},
@@ -268,8 +269,8 @@ export const lensAction = (lens: Lens): ActionId =>
     (Object.keys(LENS_ACTIONS) as ActionId[]).find((id) => LENS_ACTIONS[id] === lens) as ActionId;
 
 /** The ways the map is arranged in, by the action that arranges it so. */
-export const ARRANGE_ACTIONS = {arrangecolumns: 'columns', arrangeboard: 'board'} as const satisfies Partial<Record<ActionId,
-    Arrangement>>;
+export const ARRANGE_ACTIONS = {arrangecolumns: 'columns', arrangeboard: 'board', arrangenetwork: 'network'} as const satisfies
+    Partial<Record<ActionId, Drawn>>;
 
 /** One of those actions. */
 export type ArrangeAction = keyof typeof ARRANGE_ACTIONS;
@@ -280,8 +281,8 @@ export type ArrangeAction = keyof typeof ARRANGE_ACTIONS;
  * @param {string} id The action.
  * @returns {string|undefined} The arrangement, undefined for an action that does something else.
  */
-export const arrangementOf = (id: ActionId): Arrangement | undefined =>
-    (ARRANGE_ACTIONS as Partial<Record<ActionId, Arrangement>>)[id];
+export const arrangementOf = (id: ActionId): Drawn | undefined =>
+    (ARRANGE_ACTIONS as Partial<Record<ActionId, Drawn>>)[id];
 
 /**
  * The action that arranges the map in a way.
@@ -289,7 +290,7 @@ export const arrangementOf = (id: ActionId): Arrangement | undefined =>
  * @param {string} arrangement The arrangement.
  * @returns {string} The action.
  */
-export const arrangeAction = (arrangement: Arrangement): ArrangeAction =>
+export const arrangeAction = (arrangement: Drawn): ArrangeAction =>
     (Object.keys(ARRANGE_ACTIONS) as ArrangeAction[]).find((id) => ARRANGE_ACTIONS[id] === arrangement) as ArrangeAction;
 
 /**
@@ -391,19 +392,20 @@ const lensState = (lens: Lens, context: ActionContext): ActionState => {
  * @param {object} context What the decision reads.
  * @returns {string} The state.
  */
-const arrangeState = (arrangement: Arrangement, {layout, empty, arrangement: current = 'columns'}: ActionContext): ActionState =>
+const arrangeState = (arrangement: Drawn, {layout, empty, arrangement: current = 'columns'}: ActionContext): ActionState =>
     (layout === 'outline' || empty || arrangement === current ? 'hidden' : 'enabled');
 
 /**
  * Whether opening every branch of the tree is offered, or closing them: while there is one, and what it does shows. A board draws
- * what the tree has closed, so without the tree beside it a press would change what is nowhere on the page.
+ * what the tree has closed, and the network nothing of the tree, so without that beside it a press would change what is nowhere on
+ * the page.
  *
  * @param {string} id Which of the two.
  * @param {object} context What the decision reads.
  * @returns {string} The state.
  */
 const wholeState = (id: 'expandall' | 'collapseall', {empty, expanding, layout, arrangement}: ActionContext): ActionState => {
-    if (empty || (layout === 'map' && arrangement === 'board')) {
+    if (empty || (layout === 'map' && arrangement !== undefined && arrangement !== 'columns')) {
         return 'hidden';
     }
     return id === 'expandall' && expanding ? 'disabled' : 'enabled';
@@ -481,6 +483,7 @@ const linkState = (id: ActionId, {frameworkcanmanage, linking}: ActionContext): 
 const OF_TWO: Partial<Record<ActionId, (context: ActionContext) => ActionState>> = {
     expandview: coverState.bind(null, 'expandview'), restoreview: coverState.bind(null, 'restoreview'),
     arrangecolumns: arrangeState.bind(null, 'columns'), arrangeboard: arrangeState.bind(null, 'board'),
+    arrangenetwork: arrangeState.bind(null, 'network'),
     expandall: wholeState.bind(null, 'expandall'), collapseall: wholeState.bind(null, 'collapseall'),
     relatemode: beginsState.bind(null, 'relate'), reparentmode: beginsState.bind(null, 'parent'),
 };

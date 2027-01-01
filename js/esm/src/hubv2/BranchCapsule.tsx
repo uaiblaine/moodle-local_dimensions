@@ -33,6 +33,7 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode, RefObject} from 'react';
 import type {LeftWords} from './branchwords';
+import type {Rect} from './keynav';
 import {TOLD} from './MoveToast';
 import {fill} from './strings';
 import type {Labels} from './strings';
@@ -50,11 +51,15 @@ export type BranchCapsuleProps = {
     // The branch that stands alone, null once none does, with what is written under its name, and what reads it again where it was
     // lost.
     alone: {name: string, note: string, onRetry: (() => void) | null, onLeave: () => void} | null,
-    // What became of one, null for nothing; of no use while one stands alone.
-    left: (LeftWords & {name: string, onBack: () => void, onClose: () => void, onTold: () => void}) | null,
+    // What became of one, or of a network, null for nothing. While a branch stands alone it is of the network it stood on, and what
+    // is told of that is the note under its name.
+    left: (LeftWords & {onBack: () => void, onClose: () => void, onTold: () => void}) | null,
     // Whether the map has headings, under which it stands, and how tall the other capsule is over the map, 0 for none.
     heads: boolean,
     beside: number,
+    // Where the current card will be, in the map's pixels, as what became of a branch is told: that stands clear of it. Null for
+    // nowhere, and where not said.
+    shuns?: () => Rect | null,
     // Told how much of the map's head both take, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
 };
@@ -75,6 +80,36 @@ export const underOf = (box: HTMLElement): number => {
     return clear ? 0 : other.offsetTop + other.offsetHeight + GAP;
 };
 
+/** How narrow what became of a branch may be made for the current card's sake, in pixels. */
+const LEAST = 320;
+
+/** Where it stands beside a card: at which side of the map, and how wide it may be there. */
+export type Beside = {side: 'start' | 'end', width: number};
+
+/**
+ * Where it stands so that it lies over no part of a card: at the map's start, narrower where that is enough, else at its end.
+ *
+ * @param {HTMLElement} box Its box, at the map's start.
+ * @param {object|null} card The card's box, in the map's pixels.
+ * @returns {object|null} The place; null where it is clear as it is, or neither side has room.
+ */
+export const besideOf = (box: HTMLElement, card: Rect | null): Beside | null => {
+    const [width, left, right] = [box.parentElement?.clientWidth ?? 0, box.offsetLeft, box.offsetLeft + box.offsetWidth];
+    const clear = card === null || left >= card.x + card.width + GAP || right + GAP <= card.x
+        || box.offsetTop >= card.y + card.height + GAP || box.offsetTop + box.offsetHeight + GAP <= card.y;
+    if (clear) {
+        return null;
+    }
+    const rtl = window.getComputedStyle(box).direction === 'rtl';
+    const edge = rtl ? width - right : left;
+    const rooms = [card.x - GAP - edge, width - edge - card.x - card.width - GAP];
+    const [start, end] = rtl ? rooms.reverse() : rooms;
+    if (start >= LEAST) {
+        return {side: 'start', width: start};
+    }
+    return end >= LEAST ? {side: 'end', width: end} : null;
+};
+
 /**
  * Place it, and tell what of the map's head is taken.
  *
@@ -82,7 +117,10 @@ export const underOf = (box: HTMLElement): number => {
  * @param {object} props The capsule's props.
  * @returns {void}
  */
-const usePlace = (box: RefObject<HTMLDivElement | null>, {onRoom, beside}: Pick<BranchCapsuleProps, 'onRoom' | 'beside'>): void => {
+const usePlace = (box: RefObject<HTMLDivElement | null>, {onRoom, beside, left, alone, shuns}: BranchCapsuleProps): void => {
+    // Which message stands at which side: decided once for each, or it would jump as somebody moves the map.
+    const sided = useRef<string | null>(null);
+    const message = alone ? null : left?.text ?? null;
     const latest = useRef({onRoom, beside});
     latest.current = {onRoom, beside};
     const place = useRef<() => void>(() => undefined);
@@ -95,6 +133,16 @@ const usePlace = (box: RefObject<HTMLDivElement | null>, {onRoom, beside}: Pick<
         const element = box.current;
         if (!element) {
             return;
+        }
+        if (sided.current !== message) {
+            sided.current = message;
+            delete element.dataset.side;
+            element.style.removeProperty('max-width');
+            const place = message === null ? null : besideOf(element, shuns?.() ?? null);
+            if (place) {
+                element.dataset.side = place.side;
+                element.style.setProperty('max-width', `${Math.floor(place.width)}px`);
+            }
         }
         const under = underOf(element);
         if (under > 0) {
@@ -191,13 +239,17 @@ const BranchCapsule = (props: BranchCapsuleProps): ReactNode => {
                     {labels.hubv2_insights_retry}
                 </button>
             ) : null}
-            {!alone && left && left.back !== null ? (
+            {left && left.back !== null ? (
                 <button type="button" className="local-dimensions-hubv2-branchcapsule-back" data-action="branch-again"
                     title={left.back} aria-label={left.back} onClick={left.onBack}>
                     {/* The name alone is cut: what the button does is said on both sides of it. */}
-                    <span>{before}</span>
-                    <span className="local-dimensions-hubv2-branchcapsule-of">{left.name}</span>
-                    <span>{after}</span>
+                    {left.of === undefined ? <span>{left.back}</span> : (
+                        <>
+                            <span>{before}</span>
+                            <span className="local-dimensions-hubv2-branchcapsule-of">{left.of}</span>
+                            <span>{after}</span>
+                        </>
+                    )}
                 </button>
             ) : null}
             <button type="button" data-action={alone ? 'whole-structure' : 'branch-close'}

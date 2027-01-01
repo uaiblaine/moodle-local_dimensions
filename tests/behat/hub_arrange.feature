@@ -178,3 +178,107 @@ Feature: Arrange the Competency hub's map as a board, a column for each domain
     Then I should see "Showing the whole structure: \"Domain B\" is not in that branch." in the "[data-region='branch-left']" "css_element"
     And I should see "Domain B" in the ".local-dimensions-hubv2-canvas .react-flow" "css_element"
     And "Show only Domain A again" "button" should exist in the "[data-region='branch-left']" "css_element"
+
+  Scenario: The network has who is related, whatever the tree has open, and is walked along its relations
+    Given the following "core_competency > related_competencies" exist:
+      | competency | relatedcompetency |
+      | LA2        | PA1a              |
+    And I reload the page
+    And I click on "Both" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    When I click on "Map arrangement: Columns" "button"
+    And I click on "//*[@role='menu'][@aria-label='Map arrangement']//button[@role='menuitemradio'][normalize-space(.)='Network of relations']" "xpath_element"
+    Then the focused element is "Map arrangement: Network of relations" "button"
+    And I should see "Leaf A2" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I should see "Part A1a" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I should not see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    # The tree opens nothing for it.
+    And I should not see "Leaf A2" in the ".local-dimensions-hubv2-tree" "css_element"
+    # Each side of the keyboard follows a relation, and the other one goes back.
+    When I set the focus on the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf A2,')]" "xpath_element"
+    And I press the home key
+    Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Part A1a,')]" "xpath_element"
+    When I press the right key
+    Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf A2,')]" "xpath_element"
+    When I press the left key
+    Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Part A1a,')]" "xpath_element"
+    # Selecting one the tree had not read opens the way to it there.
+    When I press the enter key
+    Then I should see "Part A1a" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And I should see "Part A1a" in the ".local-dimensions-hubv2-tree" "css_element"
+    And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Part A1a,')]" "xpath_element"
+    # A row of somebody with no relation leaves the map as it is, which says so; a search hit leads out of it, with the way back.
+    When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B']" "xpath_element"
+    Then I should see "\"Domain B\" has no relation, so it is not on the map." in the "[data-region='map-note']" "css_element"
+    When I set the focus on the "Search the tree" "field"
+    And I type "Domain B"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-search-results" "css_element"
+    And I press the down key
+    And I press the enter key
+    Then I should see "Showing \"Columns\": \"Domain B\" has no relation." in the "[data-region='branch-left']" "css_element"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-canvas .react-flow" "css_element"
+    When I click on "Back to the network" "button" in the "[data-region='branch-left']" "css_element"
+    Then I should not see "Domain B" in the ".local-dimensions-hubv2-canvas .react-flow" "css_element"
+    And I should see "Leaf A2" in the ".local-dimensions-hubv2-canvas" "css_element"
+    # It lasts for the visit: the next one opens as the map was kept.
+    When I reload the page
+    Then "Map arrangement: Columns" "button" should exist
+
+  Scenario: From the lens of relations the network is one press away, and with nobody related it offers to relate
+    Given the following "core_competency > related_competencies" exist:
+      | competency | relatedcompetency |
+      | LA2        | DB                |
+    And I reload the page
+    And I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I click on "Lens" "button"
+    And I click on "//*[@role='menu'][@aria-label='Lens']//button[@role='menuitemradio'][normalize-space(.)='Relations']" "xpath_element"
+    When I click on "See as a network" "button" in the ".local-dimensions-hubv2-legend" "css_element"
+    Then I should see "Leaf A2" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I should not see "Domain A" in the ".local-dimensions-hubv2-canvas .local-dimensions-hubv2-card-title" "css_element"
+    And "See as a network" "button" should not exist in the ".local-dimensions-hubv2-legend" "css_element"
+    And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')]" "xpath_element"
+    # The last relation undone takes both away, and what can be done about it has the focus.
+    When I press the enter key
+    And I should see "Domain B" in the "[data-region='related']" "css_element"
+    And I press the relation line between "Leaf A2" and "Domain B" on the map
+    And I click on "Undo relation" "button"
+    Then I should see "No competency is related to another yet." in the "[data-region='network-state']" "css_element"
+    When I click on "Relate competencies" "button" in the "[data-region='network-state']" "css_element"
+    Then "[data-region='link-capsule']" "css_element" should exist
+    And I should see "Domain A" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And "Map arrangement: Columns" "button" should exist
+
+  Scenario: Whoever may only view competencies has one branch alone and the network by the commands, and nothing to relate with
+    Given the following "categories" exist:
+      | name        | idnumber |
+      | Engineering | ENG      |
+    And the following "users" exist:
+      | username | firstname | lastname |
+      | reader   | Rea       | Der      |
+    And the following "local_dimensions > frameworks" exist:
+      | shortname         | idnumber | category |
+      | Reading framework | BF2      | ENG      |
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework |
+      | Topic A   | TA       | BF2                 |
+      | Topic B   | TB       | BF2                 |
+    And the following "core_competency > competencies" exist:
+      | shortname | idnumber | competencyframework | parent |
+      | Topic A1  | TA1      | BF2                 | TA     |
+    And I log out
+    And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Topic A,')]" "xpath_element"
+    And I should see "Topic A" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    When I press the ctrl k key
+    And I click on "//*[@role='option'][contains(normalize-space(.), 'Show only this branch')]" "xpath_element"
+    Then I should see "Only Topic A" in the "[data-region='branch-capsule']" "css_element"
+    And I should not see "Topic B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    When I press the escape key
+    Then I should see "Topic B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    When I press the ctrl k key
+    And I click on "//*[@role='option'][contains(normalize-space(.), 'Arrangement: network of relations')]" "xpath_element"
+    Then I should see "No competency is related to another yet." in the "[data-region='network-state']" "css_element"
+    And "Relate competencies" "button" should not exist in the ".local-dimensions-hubv2-canvas" "css_element"

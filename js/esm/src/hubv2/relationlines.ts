@@ -36,6 +36,7 @@ import {EDGE, FRAMEWORK_ID, competencyKey} from './graph';
 import type {CanvasEdge} from './graph';
 import type {Rect} from './keynav';
 import type {Point} from './layout';
+import type {Drawn} from './mapview';
 import {curveOf, distanceTo, endEdge, lanesOf} from './relationline';
 import type {Arc, Curve, Lane} from './relationline';
 
@@ -120,11 +121,11 @@ export const pairsShown = ({all, lens, first = null, current, related}: ShownFac
  * @param {Array|null} all Every pair, null while nobody read them.
  * @param {boolean} lens Whether the lens of the relations is on, which is asked for by its name.
  * @param {boolean} linking Whether a press relates two.
- * @param {boolean} board Whether the map is a board, whose every column they would cross.
+ * @param {string} way How the map is drawn: a board has none of them, since they would cross its every column, and a network all.
  * @returns {boolean} Whether they are.
  */
-export const drawsAll = (all: Pair[] | null, lens: boolean, linking: boolean, board: boolean = false): boolean =>
-    !board && (lens || (linking && (all?.length ?? 0) <= LINKS_MAX));
+export const drawsAll = (all: Pair[] | null, lens: boolean, linking: boolean, way: Drawn = 'columns'): boolean =>
+    way === 'network' || (way === 'columns' && (lens || (linking && (all?.length ?? 0) <= LINKS_MAX)));
 
 /**
  * Whom a competency is related to, as far as the page knows: what its lines are drawn from.

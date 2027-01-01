@@ -25,26 +25,50 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {MapView} from './mapview';
+import type {Drawn, MapView} from './mapview';
 import {fill, fillObject} from './strings';
 import type {Labels} from './strings';
+import {ARRANGE_LABELS} from './toolgroups';
 
-/** How it ended: by somebody who wanted the whole again, for one who was led out of it, or with its competency. */
-export type Ended = 'left' | 'led' | 'gone';
+/**
+ * How it ended: by somebody who wanted the whole again, for one who was led out of it, or with its competency. And how a network
+ * did: for one who has no relation, for one who is not in its branch either, or for somebody who is to have another parent.
+ */
+export type Ended = 'left' | 'led' | 'gone' | 'network' | 'both' | 'parent';
 
 /** What ended, and the view there was: whoever goes back has it again. */
 export type Left = {
     how: Ended,
-    // The branch, and the view it stood alone in.
-    id: number,
+    // The branch, null where none stood alone, and the view there was.
+    id: number | null,
     name: string,
     view: MapView,
     // The name of whom it ended for, '' for nobody, and for the structure itself.
     whom: string,
+    // How the map is arranged since, where that is another way.
+    to?: Drawn,
 };
 
-/** What is told of it: the sentence, and the words of the way back, null where there is none. */
-export type LeftWords = {text: string, back: string | null};
+/** What is told of it: the sentence, and the words of the way back, null where there is none; `of` is the name that is in those. */
+export type LeftWords = {text: string, back: string | null, of?: string};
+
+/**
+ * What is told as the network gives way.
+ *
+ * @param {object} labels The labels.
+ * @param {object} left What ended.
+ * @returns {string} The sentence.
+ */
+const networkWords = (labels: Labels, {how, whom, to = 'columns'}: Left): string => {
+    const arrangement = labels[ARRANGE_LABELS[to]];
+    if (how === 'parent') {
+        return fill(labels.hubv2_network_noparent, arrangement);
+    }
+    if (whom === '') {
+        return fill(labels.hubv2_network_ledroot, arrangement);
+    }
+    return fillObject(how === 'both' ? labels.hubv2_network_ledboth : labels.hubv2_network_led, {arrangement, name: whom});
+};
 
 /**
  * What is told as one branch alone ends.
@@ -53,13 +77,17 @@ export type LeftWords = {text: string, back: string | null};
  * @param {object} left What ended.
  * @returns {object} The words.
  */
-export const leftWords = (labels: Labels, {how, name, whom}: Left): LeftWords => {
+export const leftWords = (labels: Labels, left: Left): LeftWords => {
+    const {how, name, whom} = left;
+    if (how === 'network' || how === 'both' || how === 'parent') {
+        return {text: networkWords(labels, left), back: labels.hubv2_network_back};
+    }
     if (how === 'gone') {
         return {text: fill(labels.hubv2_branch_gone, name), back: null};
     }
     return {
         text: how === 'led' && whom !== '' ? fill(labels.hubv2_branch_led, whom) : labels.hubv2_branch_left,
-        back: fill(labels.hubv2_branch_again, name),
+        back: fill(labels.hubv2_branch_again, name), of: name,
     };
 };
 

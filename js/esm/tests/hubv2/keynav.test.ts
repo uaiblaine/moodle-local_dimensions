@@ -26,7 +26,7 @@ import {
     blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, mapOrder, middleTarget, navOrder, nodeName,
     panTarget, survivorKey, typeAhead, underTarget,
 } from '../../src/hubv2/keynav';
-import type {Rect, Viewport} from '../../src/hubv2/keynav';
+import type {NavItem, Rect, Viewport} from '../../src/hubv2/keynav';
 import {mapItems} from '../../src/hubv2/mapview';
 import type {MapView} from '../../src/hubv2/mapview';
 import type {Labels} from '../../src/hubv2/strings';
@@ -308,6 +308,16 @@ describe('where the focus lands when its node leaves the canvas', () => {
         expect(survivorKey(before, navOrder(sample()), 'c999')).toBe('f');
     });
 
+    it('is on the network the first it was related to that stays, else the first card there is', () => {
+        const card = (key: string, beside: string[]): NavItem => ({key, parent: null, kind: 'competency', id: Number(key.slice(1)),
+            expandable: false, expanded: false, beside});
+        const before = [card('c1', ['c5']), card('c5', ['c1', 'c7', 'c9']), card('c7', ['c5']), card('c9', ['c5'])];
+        // The one it was related to first, and not the first there is.
+        const after = [before[3], before[2]];
+        expect([survivorKey(before, after, 'c5'), survivorKey(before, after, 'c1')]).toEqual(['c7', 'c9']);
+        expect(survivorKey(before, [], 'c1')).toBe('f');
+    });
+
     it('is the first that a "load more" node brought, which stands in its place, and its parent when it brought none', () => {
         const before = navOrder(sample());
         const loaded = insertChildren(sample(), 1, {items: [node(13, 1)], total: 3}, true);
@@ -335,6 +345,16 @@ describe('a competency node\'s name', () => {
 
     it('says a leaf\'s place', () => {
         expect(nodeName(labels, base)).toBe('Domain 1, level 1, 1 of 8');
+    });
+
+    it('says on the network its domain, its relations and its group, and nothing of a level or a parent that are not drawn', () => {
+        const network = {domain: 'Assessment', where: '', related: 'related to A, B', group: 'group 1 of 3'};
+        const info = {...base, idnumber: 'D1', expandable: true, children: 4, rule: 'All', relatedto: 'Domain 2',
+            related: '2 related', network};
+        expect(nodeName({...labels, 'core:idnumber': 'ID number'}, info))
+            .toBe('Domain 1, ID number D1, Assessment, related to A, B, group 1 of 3, rule: All');
+        expect(nodeName(labels, {...base, network: {...network, domain: '', where: 'outside'}}))
+            .toBe('Domain 1, outside, related to A, B, group 1 of 3');
     });
 
     it('says whether a parent is open, how many children it has once known, and its rule', () => {

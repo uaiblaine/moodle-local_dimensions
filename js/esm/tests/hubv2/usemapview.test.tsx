@@ -26,6 +26,7 @@ import type {MapView} from '../../src/hubv2/mapview';
 import {failBranch, forgetBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {useMapView} from '../../src/hubv2/usemapview';
+import type {NetworkMap} from '../../src/hubv2/usenetworkmap';
 import {pageOf, treeOf} from './trees';
 import type {Structure} from './trees';
 
@@ -116,5 +117,45 @@ describe('one branch alone', () => {
     it('is the whole structure meanwhile where nothing was shown yet, as while the tab is drawn again', () => {
         const {result: {current}} = mount(treeOf({'0': [2]}), ALONE);
         expect([current.only, current.order.map(({key}) => key)]).toEqual([null, ['f', 'c2']]);
+    });
+});
+
+describe('the network', () => {
+    const NETWORK: MapView = {arrangement: 'network', only: null, centre: 12};
+    const order = [{key: 'c12', parent: null, kind: 'competency' as const, id: 12, expandable: false, expanded: false}];
+    // 12 and 2 are related, and the network has no room for 11, who is as well.
+    const shows = (view: MapView, id: number): boolean => (view.centre === 11 ? [11, 12] : [12, 2]).includes(id);
+    const over = (extra: Partial<NetworkMap> = {}, view: MapView = NETWORK) => {
+        const tree = treeOf(ALL);
+        const network = {on: true, drawing: {tree, order, items: [{kind: 'competency', id: 12, parent: 1, depth: 2}]}, shows,
+            ...extra} as unknown as NetworkMap;
+        return renderHook(() => useMapView({tree, treeRef: {current: tree}, view, show, adrift: new Set(), rtl: false, network,
+            kept: 'board'})).result.current;
+    };
+
+    it('is what has a card, with its own walk, whatever the tree has', () => {
+        const map = over();
+        expect([[...map.drawn], map.stops('map'), map.order, map.plan, [...map.intree]])
+            .toEqual([[12], order, order, null, [1, 2]]);
+        expect([map.has(12), map.has(1), map.has(0)]).toEqual([true, false, false]);
+        // While it has nothing to draw no card of another map is there.
+        expect([...over({drawing: null}).drawn]).toEqual([]);
+    });
+
+    it('leads to another related one by drawing it round that one, and to whoever is not by the arrangement before it', () => {
+        expect([over().lead(2), show.mock.calls]).toEqual([true, []]);
+        expect([over().lead(11), show.mock.calls]).toEqual([true, [[{...NETWORK, centre: 11}, 11, []]]]);
+        show.mockClear();
+        expect([over().lead(1), show.mock.calls]).toEqual([true, [[{arrangement: 'board', only: null}, 1, ['network']]]]);
+        show.mockClear();
+        // The structure has no card on it.
+        expect([over().lead(0), show.mock.calls[0]?.[2]]).toEqual([true, ['network']]);
+        show.mockClear();
+        expect([over({}, {...NETWORK, only: 2}).lead(111), show.mock.calls]).toEqual([true,
+            [[{arrangement: 'board', only: null}, 111, ['branch', 'network']]]]);
+    });
+
+    it('takes nobody away while it is not known who is related', () => {
+        expect([over({shows: () => null}).lead(1), show.mock.calls]).toEqual([true, []]);
     });
 });

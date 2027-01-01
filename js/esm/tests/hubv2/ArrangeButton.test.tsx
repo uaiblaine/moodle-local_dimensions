@@ -32,7 +32,8 @@ import {arrangeMenu} from '../../src/hubv2/viewmenu';
 
 const labels = new Proxy({
     'hubv2_arrange': 'Map arrangement', 'hubv2_arrange_now': 'Map arrangement: {$a}', 'hubv2_arrange_columns': 'Columns',
-    'hubv2_arrange_board': 'Board by domain', 'hubv2_relate': 'Relate competencies', 'hubv2_minimap': 'Overview map',
+    'hubv2_arrange_board': 'Board by domain', 'hubv2_arrange_network': 'Network of relations',
+    'hubv2_relate': 'Relate competencies', 'hubv2_minimap': 'Overview map',
     'managecompetencies_expandall': 'Expand all', 'managecompetencies_collapseall': 'Collapse all',
 } as Labels, {get: (words, key) => words[key as string] ?? String(key)});
 const onRun = jest.fn();
@@ -101,13 +102,13 @@ describe('its menu', () => {
         expect(screen.getByRole('menu', {name: 'Map arrangement'})).toBeInTheDocument();
         expect(button('Board by domain')).toHaveAttribute('aria-expanded', 'true');
         expect(focused()).toBe('Board by domain');
-        expect(words()).toEqual(['Columns', '*Board by domain', 'Expand all', 'Collapse all']);
+        expect(words()).toEqual(['Columns', '*Board by domain', 'Network of relations', 'Expand all', 'Collapse all']);
     });
 
     it('has no line and nothing of the whole tree where that would show nowhere', () => {
         render(tools({now: 'board', states: {expandall: 'hidden', collapseall: 'hidden'}}));
         fireEvent.click(button('Board by domain'));
-        expect(words()).toEqual(['Columns', '*Board by domain']);
+        expect(words()).toEqual(['Columns', '*Board by domain', 'Network of relations']);
         expect(screen.queryByRole('separator')).toBeNull();
     });
 

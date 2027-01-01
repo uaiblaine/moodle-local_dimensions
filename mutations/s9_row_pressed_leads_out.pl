@@ -1,1 +1,1 @@
-s/const outside = only !== null &&/const outside = (false as boolean) \&\& only !== null \&\&/;
+s/const outside = told \&\&/const outside = (false as boolean) \&\& told \&\&/;

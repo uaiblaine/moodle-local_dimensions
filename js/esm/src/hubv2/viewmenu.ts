@@ -33,7 +33,7 @@ import type {ActionId, ActionState, ArrangeAction} from './commands';
 import {MEASURES} from './insights';
 import type {Lens, Measure} from './insights';
 import {LENS_LABELS, MEASURE_LABELS} from './lenses';
-import type {Arrangement} from './mapview';
+import type {Drawn} from './mapview';
 import type {MenuItem} from './Menu';
 import {DISPLAY_MEMBERS} from './outlinerows';
 import type {DisplayOption, OutlineDisplay} from './outlinerows';
@@ -52,7 +52,7 @@ export type ViewFacts = {
     // How many findings the checker has, null before they are read.
     findings: number | null,
     // How the map is arranged, null where none is drawn or there is nothing to arrange.
-    arrangement: Arrangement | null,
+    arrangement: Drawn | null,
     // The outline's display options, null where the outline is not drawn.
     display: OutlineDisplay | null,
     // The registry's decision on an action of the workspace, or of the move in progress.
@@ -125,7 +125,7 @@ export const displayItems = (labels: Labels, display: OutlineDisplay): MenuItem[
  * @param {string} now The one in force.
  * @returns {Array} The items.
  */
-export const arrangeItems = (labels: Labels, now: Arrangement): MenuItem[] =>
+export const arrangeItems = (labels: Labels, now: Drawn): MenuItem[] =>
     (Object.keys(ARRANGE_ACTIONS) as ArrangeAction[]).map((id) => {
         const {icon, turns} = specOf(id);
         return {id, label: labels[ARRANGE_LABELS[ARRANGE_ACTIONS[id]]], icon, turns, radio: 'arrange',
@@ -148,7 +148,7 @@ export const arrangeGroups = (labels: Labels): Record<string, {label: string, he
  * @param {string} now The one in force.
  * @returns {object} The item.
  */
-const arrangeItem = (labels: Labels, now: Arrangement): MenuItem => {
+const arrangeItem = (labels: Labels, now: Drawn): MenuItem => {
     const {icon, turns} = specOf(arrangeAction(now));
     return {id: 'arrange', label: labels.hubv2_arrange_short, icon, turns, hint: labels[ARRANGE_LABELS[now]], opens: 'menu'};
 };
@@ -176,7 +176,7 @@ const wholeItems = (facts: Pick<ViewFacts, 'labels' | 'stateOf'>): MenuItem[] =>
  * @param {object} facts The words, the arrangement and the registry's decision on an action.
  * @returns {Array} The items.
  */
-export const arrangeMenu = (facts: Pick<ViewFacts, 'labels' | 'stateOf'> & {arrangement: Arrangement}): MenuItem[] =>
+export const arrangeMenu = (facts: Pick<ViewFacts, 'labels' | 'stateOf'> & {arrangement: Drawn}): MenuItem[] =>
     [...arrangeItems(facts.labels, facts.arrangement), ...apart(wholeItems(facts))];
 
 /**

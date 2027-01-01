@@ -92,7 +92,8 @@ describe('a reader', () => {
         expect(actionState('addtop', reader)).toBe('hidden');
         expect(actionState('addtop', context({node: null}))).toBe('enabled');
         expect(offered(['workspace'], reader)).toEqual([
-            'viewoutline', 'viewmap', 'expandview', 'arrangeboard', 'expandall', 'collapseall', 'summary', 'refresh',
+            'viewoutline', 'viewmap', 'expandview', 'arrangeboard', 'arrangenetwork', 'expandall', 'collapseall',
+            'summary', 'refresh',
             // Usage waits for what the answer tells a reader.
             'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding', 'shortcuts',
         ]);
@@ -584,22 +585,30 @@ describe('the lines of a competency\'s relations', () => {
 });
 
 describe('the ways the map is arranged in', () => {
-    const ways = (extra: Partial<ActionContext>): string[] => (['arrangecolumns', 'arrangeboard'] as const)
+    const ways = (extra: Partial<ActionContext>): string[] => (['arrangecolumns', 'arrangeboard', 'arrangenetwork'] as const)
         .map((id) => actionState(id, context(extra)));
 
     it('are offered but for the one in force, while a map with a competency is drawn, to a reader too', () => {
-        expect(ways({})).toEqual(['hidden', 'enabled']);
-        expect(ways({arrangement: 'board', layout: 'map', frameworkcanmanage: false})).toEqual(['enabled', 'hidden']);
-        expect(ways({layout: 'outline'})).toEqual(['hidden', 'hidden']);
-        expect(ways({empty: true})).toEqual(['hidden', 'hidden']);
+        expect(ways({})).toEqual(['hidden', 'enabled', 'enabled']);
+        expect(ways({arrangement: 'board', layout: 'map', frameworkcanmanage: false})).toEqual(['enabled', 'hidden', 'enabled']);
+        expect(ways({arrangement: 'network', layout: 'map'})).toEqual(['enabled', 'enabled', 'hidden']);
+        expect(ways({layout: 'outline'})).toEqual(['hidden', 'hidden', 'hidden']);
+        expect(ways({empty: true})).toEqual(['hidden', 'hidden', 'hidden']);
         // A press that links two changes nothing of it: the first chosen stays so.
-        expect(ways({linking: LINKS})).toEqual(['hidden', 'enabled']);
+        expect(ways({linking: LINKS})).toEqual(['hidden', 'enabled', 'enabled']);
     });
 
-    it('are every arrangement that is kept, each by one action', () => {
-        expect(ARRANGEMENTS.map((one) => arrangementOf(arrangeAction(one)))).toEqual([...ARRANGEMENTS]);
+    it('are every arrangement that is kept and the network, each by one action', () => {
+        const all = [...ARRANGEMENTS, 'network'] as const;
+        expect(all.map((one) => arrangementOf(arrangeAction(one)))).toEqual(all);
         expect(arrangementOf('expandall')).toBeUndefined();
     });
+});
+
+it('offers nothing of the whole tree over a network that has no tree beside it', () => {
+    const whole = (layout: 'map' | 'both'): string[] => (['expandall', 'collapseall'] as const)
+        .map((id) => actionState(id, context({arrangement: 'network', layout})));
+    expect([whole('map'), whole('both')]).toEqual([['hidden', 'hidden'], ['enabled', 'enabled']]);
 });
 
 describe('one branch alone', () => {

@@ -17,7 +17,8 @@
  * From the tree to what React Flow draws: one node per visible competency, the framework at the
  * left, a "load more" node after a partly loaded branch, and the parent-child edges. The lines of the relations are
  * relationlines.ts's. On a board (boardlayout.ts) a card stands in a frame or is a row in one, which says who is under whom, and
- * there is no line of the hierarchy.
+ * there is no line of the hierarchy. On the network of relations (networkview.ts) there is no structure's card either, and a card
+ * says its domain and whom it is related to.
  *
  * Every edge is drawing only: what an edge says (a parent, a rule, a relation) the nodes and the panel
  * say in words, so each edge is left out of the accessibility tree ({@see EDGE_A11Y}). Every node is a
@@ -41,6 +42,7 @@ import type {BoardFrame, BoardItem, BoardPlan} from './boardlayout';
 import {CARD, layoutTree, mirrorLayout} from './layout';
 import type {LayoutInput, Point} from './layout';
 import {LAYERS} from './maplayers';
+import type {NetworkDrawing} from './networkview';
 import type {MoreWords} from './morewords';
 import {ROOT, ancestors, childrenOf, hasBranch, openParents, visibleItems} from './tree';
 import type {Tree, VisibleItem} from './tree';
@@ -70,8 +72,11 @@ const TREE_EDGE = {...EDGE, zIndex: LAYERS.tree} as const;
 /** What a card goes on showing while a finger is on it, at whatever zoom that has brought the map to since (usefingers.ts). */
 export type Held = {held?: CardStep};
 
-/** What a card is on a board: what heads a frame, a row in one, or a card with no frame. Not said in Columns. */
-export type BoardPlace = {place?: 'head' | 'row' | 'card'};
+/**
+ * What a card is on a board: what heads a frame, a row in one, or a card with no frame; and one of the network. Not said in
+ * Columns.
+ */
+export type BoardPlace = {place?: 'head' | 'row' | 'card' | 'network'};
 
 /**
  * What a card is where one branch stands alone: the branch's own, which stays open, and those that have their name from far away as
@@ -86,6 +91,9 @@ export type FrameworkData = Held & BoardPlace & {kind: 'framework', framework: F
 /** Data of a competency node. */
 export type CompetencyData = Held & BoardPlace & AlonePlace & {
     kind: 'competency',
+    // On the network, what it is called that it is under, and whether it is outside the branch that stands alone.
+    domain?: string,
+    outside?: boolean,
     node: StructureNode,
     expanded: boolean,
     // On a board, whether its children are not read yet: there is nothing else to open there.
@@ -112,13 +120,14 @@ export type CompetencyData = Held & BoardPlace & AlonePlace & {
 };
 
 /**
- * Whether a card keeps its name where the others are a colour alone: one of the first level, or that heads a frame.
+ * Whether a card keeps its name where the others are a colour alone: one of the first level, or that heads a frame; of the network
+ * the current one and those it is related to.
  *
  * @param {object} data The node's data.
  * @returns {boolean} Whether it does.
  */
 export const isNamedFar = (data: FrameworkData | CompetencyData | MoreData): boolean =>
-    data.kind === 'competency' && (data.depth === 1 || data.far === true || data.place === 'head');
+    data.kind === 'competency' && (data.far === true || data.place === 'head' || (data.depth === 1 && data.place !== 'network'));
 
 /** Data of a node in the place of children that are not read: a page to load, on its way, or lost. */
 export type MoreData = Held & BoardPlace & {kind: 'more', parent: number, words: MoreWords};
@@ -194,6 +203,8 @@ export type GraphInput = {
     /** What the map shows, in the order of its walk; what the tree has open when absent. And the board it stands on, if it does. */
     items?: VisibleItem[],
     board?: BoardPlan | null,
+    /** The network, where that is what it shows; null, or absent, for none. */
+    network?: Pick<NetworkDrawing, 'boxes' | 'cards' | 'beside'> | null,
     /** The competency whose branch stands alone, whose card stands in the structure's place; null, or absent, for none. */
     only?: number | null,
     framework: Framework,
@@ -336,8 +347,9 @@ export const withEnter = (node: CanvasNode): CanvasNode => {
     return enter ? {...node, ariaLabel: `${node.ariaLabel}, ${enter}`} : node;
 };
 
-/** The graph: nodes, edges, every card's box by node id, and on a board its frames. */
-export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], boxes: Record<string, Rect>, frames?: ColouredFrame[]};
+/** The graph: nodes, edges, every card's box by node id, on a board its frames, and whether it is the network's. */
+export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], boxes: Record<string, Rect>, frames?: ColouredFrame[],
+    network?: true};
 
 /** A frame of the board, with the colour somebody chose for its competency, '' for none. */
 export type ColouredFrame = BoardFrame & {colour: string};
@@ -431,6 +443,34 @@ const aloneOn = (only: number | null, board: BoardPlan | null, {id, parent}: {id
 };
 
 /**
+ * What a card is on the network.
+ *
+ * @param {object|null} network The network, null for another map.
+ * @param {number} id The competency.
+ * @param {number|null} selected The current one, null for the structure.
+ * @returns {object} It, for the card's data; nothing on another map.
+ */
+const networkOn = (network: GraphInput['network'], id: number, selected: number | null): Partial<CompetencyData> => {
+    const card = network?.cards.get(id);
+    if (!network || !card) {
+        return {};
+    }
+    const near = id === selected || (selected !== null && network.beside.get(selected)?.includes(id));
+    return {place: 'network', domain: card.domain, outside: card.outside, expanded: false, ...near ? {far: true} : {}};
+};
+
+/**
+ * Where the cards are.
+ *
+ * @param {object} input What the graph is built from.
+ * @param {Array} items What the map shows.
+ * @param {string} root The card they hang from.
+ * @returns {object} The boxes.
+ */
+const boxesOf = ({board, network, rtl}: GraphInput, items: VisibleItem[], root: string): Record<string, Rect> =>
+    network?.boxes ?? board?.boxes ?? columnBoxes(items, !!rtl, root);
+
+/**
  * Build the graph.
  *
  * @param {object} input The tree and what the canvas marks on it.
@@ -453,15 +493,15 @@ export const buildGraph = (input: GraphInput): Graph => {
      * @returns {string} The words.
      */
     const said = (count: number): string => (count > 0 && decor.findingwords ? decor.findingwords(count) : '');
-    const {items = visibleItems(tree), board = null} = input;
-    const {only, root, cards, open} = hungFrom(tree, items, input.only);
-    const boxes = board ? board.boxes : columnBoxes(items, !!input.rtl, root);
+    const {items = visibleItems(tree), board = null, network = null} = input;
+    const {only, root, cards, open} = hungFrom(tree, items, network ? null : input.only);
+    const boxes = boxesOf(input, items, root);
     const drawn = new Set(cards.flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
     // The relations the map's lines draw are said in the related nodes' names instead.
     const relatedto = selected !== null && drawn.has(selected) ? tree.nodes[selected].shortname : null;
     const relatedset = new Set(relatedto !== null ? related.filter((id) => id !== selected) : []);
 
-    const nodes: CanvasNode[] = only !== null ? [] : [{
+    const nodes: CanvasNode[] = [only, network].some((one) => one !== null) ? [] : [{
         id: FRAMEWORK_ID,
         type: 'framework',
         ...placedAt(boxes[FRAMEWORK_ID]),
@@ -508,6 +548,7 @@ export const buildGraph = (input: GraphInput): Graph => {
             children: childcount,
             rule: node.ruletype ? node.rulelabel : '',
             relatedto: relatedset.has(item.id) ? relatedto : null,
+            network: network?.cards.get(item.id),
         };
         if (node.idnumber) {
             info.idnumber = node.idnumber;
@@ -541,6 +582,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 picked,
                 inside,
                 link,
+                ...networkOn(network, item.id, selected),
             },
             selected: selected === item.id,
             ariaLabel: labels.name ? labels.name(info) : node.shortname,
@@ -563,6 +605,9 @@ export const buildGraph = (input: GraphInput): Graph => {
         });
     });
     edges.push(...counted);
+    if (network) {
+        return {nodes, edges: [], boxes, network: true};
+    }
     // Nothing leads to the card they all hang from.
     const led = edges.filter(({target}) => target !== root);
 

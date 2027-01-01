@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {cardLine} from '../../src/hubv2/cardline';
+import {cardLine, networkLine} from '../../src/hubv2/cardline';
 import type {ItemMark} from '../../src/hubv2/lenses';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -73,4 +73,12 @@ describe('a card\'s second line', () => {
     it('is as at rest where a lens has nothing to say', () => {
         expect(cardLine(RULED, mark(), 0, 0)).toEqual(cardLine(RULED, null, 0, 0));
     });
+});
+
+it('has on the network the ID number and the domain in words, the domain alone from farther off, and neither for nothing', () => {
+    const of = (idnumber: string, domain: string, whole: boolean): string => networkLine(node({idnumber}), domain, whole);
+    expect([of('D4.3', 'Assessment', true), of('D4.3', 'Assessment', false), of('', 'Assessment', true)])
+        .toEqual(['D4.3 · Assessment', 'Assessment', 'Assessment']);
+    // A competency of the first level is under none.
+    expect([of('D4', '', true), of('D4', '', false)]).toEqual(['D4', '']);
 });

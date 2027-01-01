@@ -607,6 +607,18 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   included. A competency moved out of the branch kept no Undo with the way back there.
 - **What keeps a view of the map is its shape, and the branch that stands alone is part of it** (`shapeOf()`): whoever passes `arrangement` where a view is kept, or
   where something goes by where the cards are, passes `mapshape`. Gates of these four: `mutations/hub_branch.conf`.
+- **The network of relations is shown and never arranged** (`arranged.show()`, in `arrangeMap()` alone): `arrange()` would write it, and it lasts for the visit. What it
+  goes back to is `arranged.kept`.
+- **Whom the network is drawn round is `view.centre`, fixed as somebody enters it**, and never the selection: past `NETWORK_MAX` each press would draw another network under
+  the pointer. `viewFor()` changes it for who is led to a related one that is not there, and `centreAfter()` when it loses its last relation.
+- **What the network read is not the tree's** (`usenetwork.ts`): `maptree` has those nodes for the cards' names, and its `ancestors()` stop short for them. Whatever is done to a
+  card goes by `onceThere()` while `isUnread()` says that the tree lacks it, or its menu, its form and its panel find nothing.
+- **"None" is said of an answer** (`NetworkMap.stage`): the relations unread, lost, or a competency that could not be read are each another stage.
+- **A map with no card is no view**: the map is framed by the new shape once there is one (`useFramedShape()`), or the first view would be that of nothing.
+- **Where cards have no room between them for a toolbar is `arranged.footed`**, the board and the network, and not `board`: the board's own things (reading, heads, frames) ask that.
+- **The network is not mirrored right to left, and its side keys are the screen's** (`useSides()`), unlike the tree's. Gates of these seven: `mutations/hub_network.conf`.
+- **The tree's three reading services admit a guest who was given the right, and the two that read the whole structure do not** (`guest_reads_test`): the hub's category page lets
+  that guest in, as core's own services do, and would stop at its first branch.
 - **A test's fake of the map that takes its time runs by a fake clock** (`glides()` in `useframing.test.tsx`), and what it was told to do is taken back before
   each test: an interval of the real clock went on under the tests after it, and moved their map on a loaded machine.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and

@@ -22,6 +22,8 @@
  * what is not read for what is gone; who knows that is usebranchalone.ts. With nothing to hold, as while the tab is drawn again, it
  * shows the whole structure meanwhile.
  *
+ * The network of relations is no part of the tree: what it draws comes whole from usenetworkmap.ts, with no structure's card.
+ *
  * @module     local_dimensions/hubv2/usemapview
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -36,9 +38,10 @@ import {mapOrder, navOrder} from './keynav';
 import type {NavItem} from './keynav';
 import {drawnSet} from './lenses';
 import {hasCard, mapItems, topLevel, viewFor} from './mapview';
-import type {MapItems, MapView, Why} from './mapview';
-import {hasBranch} from './tree';
+import type {Arrangement, MapItems, MapView, Why} from './mapview';
+import {ROOT, hasBranch} from './tree';
 import type {Tree, VisibleItem} from './tree';
+import type {NetworkMap} from './usenetworkmap';
 
 /** What it needs of the workspace. */
 export type ShownFacts = {
@@ -47,6 +50,9 @@ export type ShownFacts = {
     // What the map shows, and what has it show something else for somebody who is led to a competency, and what gave way for them.
     view: MapView,
     show: (view: MapView, id: number, why: Why[]) => void,
+    // The network, which may be what the map shows; and the arrangement it goes back to.
+    network?: NetworkMap,
+    kept?: Arrangement,
     // The parents a page of whose children was lost with no branch of the tree to say it in.
     adrift: ReadonlySet<number>,
     rtl: boolean,
@@ -74,10 +80,23 @@ export type Shown = {
 };
 
 /** What of the workspace decides how a tree is shown. */
-type HowShown = Pick<ShownFacts, 'view' | 'adrift' | 'rtl'>;
+type HowShown = Pick<ShownFacts, 'view' | 'adrift' | 'rtl' | 'network'>;
 
 /** The map, all of it worked out from one tree; `of` is the one it was asked of. */
 type Drawing = {of: Tree, tree: Tree, only: number | null, shown: MapItems, plan: BoardPlan | null, order: NavItem[]};
+
+/**
+ * What the map shows of the network: nothing before there is something to draw.
+ *
+ * @param {object} tree The tree.
+ * @param {object} network The network.
+ * @param {number|null} only The competency whose branch it is of, null for the whole structure.
+ * @returns {object} It.
+ */
+const networkDrawing = (tree: Tree, {drawing}: NetworkMap, only: number | null): Drawing => ({
+    of: tree, tree: drawing?.tree ?? tree, only, plan: null, order: drawing?.order ?? [],
+    shown: {root: '', items: drawing?.items ?? []},
+});
 
 /**
  * What the map shows of a tree.
@@ -120,7 +139,10 @@ const standing = (tree: Tree, only: number | null, adrift: ReadonlySet<number>):
  * @returns {object} It.
  */
 const drawingNow = (tree: Tree, facts: HowShown, last: Drawing | null): Drawing => {
-    const {view, adrift} = facts;
+    const {view, adrift, network} = facts;
+    if (network?.on) {
+        return networkDrawing(tree, network, view.only);
+    }
     const {there, read} = standing(tree, view.only, adrift);
     const held = !read && last?.only === view.only && standing(last.tree, view.only, adrift).read ? last.tree : null;
     if (held) {
@@ -136,19 +158,24 @@ const drawingNow = (tree: Tree, facts: HowShown, last: Drawing | null): Drawing 
  * @returns {object} It.
  */
 export const useMapView = (facts: ShownFacts): Shown => {
-    const {tree, treeRef, view, adrift, rtl} = facts;
+    const {tree, treeRef, view, adrift, rtl, network} = facts;
     const latest = useRef(facts);
     latest.current = facts;
     const now = useRef<Drawing | null>(null);
-    const drawing = useMemo(() => drawingNow(tree, {view, adrift, rtl}, now.current), [tree, view, adrift, rtl]);
+    const isNetwork = network?.on === true;
+    const drawing = useMemo(() => drawingNow(tree, {view, adrift, rtl, network: latest.current.network},
+        now.current), [tree, view, adrift, rtl, isNetwork, network?.drawing]);
     const {shown: {items}, only, plan, order} = drawing;
     const intree = useMemo(() => drawnSet(tree), [tree]);
     const drawn = useMemo(() => {
+        if (isNetwork) {
+            return drawnSet(tree, items);
+        }
         if (only !== null) {
             return drawnSet(tree, items).add(only);
         }
         return plan ? drawnSet(tree, items) : intree;
-    }, [tree, items, only, plan, intree]);
+    }, [tree, items, only, plan, intree, isNetwork]);
     now.current = drawing;
     const stops = useCallback((pane: Pane): NavItem[] => {
         if (pane === 'outline') {
@@ -160,16 +187,21 @@ export const useMapView = (facts: ShownFacts): Shown => {
         return now.current.order;
     }, [treeRef]);
     const lead = useCallback((id: number): boolean => {
-        const {view: shows, show, adrift: lost} = latest.current;
+        const {view: shows, show, adrift: lost, network: net, kept} = latest.current;
+        if (net?.on && id !== ROOT && net.shows(shows, id) === null) {
+            // Nobody knows yet who is related: whoever waits for its card asks again once that is read.
+            return true;
+        }
         const led = viewFor(shows, id, {
-            kept: shows.arrangement,
+            kept: kept ?? shows.arrangement,
             /**
              * Whether it has a card under a view.
              *
              * @param {object} one The view.
              * @returns {boolean} Whether it has.
              */
-            shows: (one) => hasCard(mapItems(treeRef.current, one, lost), id),
+            shows: (one) => (one.arrangement === 'network' ? id !== ROOT && net?.shows(one, id) === true
+                : hasCard(mapItems(treeRef.current, one, lost), id)),
         });
         if (led && led.view !== shows) {
             show(led.view, id, led.why);

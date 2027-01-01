@@ -260,10 +260,13 @@ describe('the relations on the map', () => {
         expect(leadsAway(index, new Set([11, 12]))).toBe(true);
         expect(leadsAway(null, new Set())).toBe(false);
         // On a board by the lines of the current one alone.
-        const of = (current: number | null): boolean => leadsAway(index, new Set([11, 12, 30]), true, current);
+        const of = (current: number | null): boolean => leadsAway(index, new Set([11, 12, 30]), 'board', current);
         expect([of(30), of(11), of(null)]).toEqual([true, false, false]);
+        // The network draws a line to nobody who is not on it.
+        expect(leadsAway(index, new Set([11, 12, 30]), 'network', 30)).toBe(false);
         // One that leads out of the branch that stands alone has no line, which the legend would look for.
-        const inside = (ids: number[]): boolean => leadsAway(index, new Set([11, 12, 30]), false, null, (id) => ids.includes(id));
+        const inside = (ids: number[]): boolean =>
+            leadsAway(index, new Set([11, 12, 30]), 'columns', null, (id) => ids.includes(id));
         expect([inside([11, 12, 30]), inside([11, 12, 30, 31])]).toEqual([false, true]);
     });
 

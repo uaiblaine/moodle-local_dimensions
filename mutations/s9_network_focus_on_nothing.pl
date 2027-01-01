@@ -1,0 +1,1 @@
+s/place\.current\?\.focus\(\);//;

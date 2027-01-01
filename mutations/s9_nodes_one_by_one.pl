@@ -1,0 +1,1 @@
+s/return competency::get_records_select\(.*?\n        \);/return array_filter(array_map(static fn(\$id) => competency::get_record(['id' => \$id, 'competencyframeworkid' => \$frameworkid]), \$ids));/s;

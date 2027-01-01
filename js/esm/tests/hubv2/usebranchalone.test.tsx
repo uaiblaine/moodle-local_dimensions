@@ -26,7 +26,7 @@ import {useRef, useState} from 'react';
 import type {MapView} from '../../src/hubv2/mapview';
 import {failBranch, forgetBranch, insertChildren, removeNode} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
-import {useBranchAlone, useOwedFocus} from '../../src/hubv2/usebranchalone';
+import {STOP, useBranchAlone, useNoParents, useOwedFocus} from '../../src/hubv2/usebranchalone';
 import type {Alone, AloneHost} from '../../src/hubv2/usebranchalone';
 import type {Labels} from '../../src/hubv2/strings';
 import {pageOf, treeOf} from './trees';
@@ -39,6 +39,9 @@ jest.mock('../../src/hubv2/pending', () => ({track: (name: string, work: Promise
 const labels = {
     'hubv2_branch_again': 'again {$a}', 'hubv2_branch_gone': 'gone {$a}', 'hubv2_branch_led': 'led to {$a}',
     'hubv2_branch_left': 'whole', 'hubv2_branch_nothere': 'not here {$a}', 'hubv2_branch_only': 'only {$a}',
+    'hubv2_network_back': 'back', 'hubv2_network_led': '{$a->arrangement}: {$a->name}', 'hubv2_arrange_network': 'Network',
+    'hubv2_network_ledboth': '{$a->arrangement}: {$a->name} twice', 'hubv2_network_noparent': 'no parents, {$a}',
+    'hubv2_arrange_columns': 'Columns', 'hubv2_arrange_board': 'Board',
 } as unknown as Labels;
 const ALL: Structure = {'0': [1, 2], '1': [11, 12], '11': [111], '2': [21]};
 const WHOLE: MapView = {arrangement: 'columns', only: null};
@@ -297,4 +300,62 @@ it('gives the focus it owes once the map has the card, and once', () => {
     rerender({drawn: true, boxes: {c1: {}}});
     rerender({drawn: true, boxes: {c1: {}}});
     expect(focus.mock.calls).toEqual([['c1']]);
+});
+
+describe('the network it stands on', () => {
+    const NETWORK: MapView = {arrangement: 'network', only: null, centre: 7};
+
+    it('gives way for who has no relation, is told so, and is gone back to as it was, with the focus on its Tab stop', () => {
+        const {now, asked} = mount({tree: treeOf(ALL), view: NETWORK});
+        act(() => now().alone.led({arrangement: 'board', only: null}, 2, ['network']));
+        expect([now().view, now().alone.said]).toEqual([{arrangement: 'board', only: null}, 'Board: C2']);
+        expect([now().alone.on, now().alone.left]).toEqual([false, {how: 'network', id: null, name: '', view: NETWORK, whom: 'C2',
+            to: 'board'}]);
+        act(() => now().alone.again());
+        expect([now().view, now().alone.left, now().alone.owed.current]).toEqual([NETWORK, null, STOP]);
+        // Nobody is chosen for it: whoever was led to stays current.
+        expect([asked.choose.mock.calls, asked.settle.mock.calls.length, asked.draw.mock.calls.length]).toEqual([[], 2, 1]);
+    });
+
+    it('gives way with the branch, in one sentence, and comes back with it', () => {
+        const both: MapView = {arrangement: 'network', only: 1, centre: 11};
+        const {now} = mount({tree: treeOf(ALL), view: both});
+        act(() => now().alone.led(WHOLE, 2, ['branch', 'network']));
+        expect([now().view, now().alone.said]).toEqual([WHOLE, 'Columns: C2 twice']);
+        act(() => now().alone.again());
+        expect([now().view, now().alone.name]).toEqual([both, 'C1']);
+    });
+
+    it('leaves the branch alone where only it gives way, and for who gives a competency another parent', () => {
+        const {now} = mount({tree: treeOf(ALL), view: {...NETWORK, only: 1}});
+        act(() => now().alone.leaveNetwork('columns'));
+        expect([now().view, now().alone.on, now().alone.left?.how, now().alone.said]).toEqual([ALONE, true, 'parent',
+            'no parents, Columns']);
+    });
+
+    it('says by itself who is not on it', () => {
+        const {now} = mount({tree: treeOf(ALL), view: {...NETWORK, only: 1}, selected: 2});
+        expect([now().alone.outside, now().alone.said]).toEqual(['', '']);
+    });
+});
+
+it('leaves the network once as somebody begins to give another parent, whichever way they begin', () => {
+    const leave = jest.fn();
+    const {rerender} = renderHook(({on}) => useNoParents(on, 'board', leave), {initialProps: {on: false}});
+    expect(leave).not.toHaveBeenCalled();
+    rerender({on: true});
+    rerender({on: true});
+    expect(leave.mock.calls).toEqual([['board']]);
+});
+
+it('gives the focus to the Tab stop where a card has none, once there is a card at all', () => {
+    const owed = {current: STOP as string | null};
+    const focus = jest.fn();
+    let stop: string | null = null;
+    const {rerender} = renderHook(({boxes}) => useOwedFocus(owed, true, boxes, focus, () => stop),
+        {initialProps: {boxes: {} as Record<string, unknown>}});
+    expect([focus.mock.calls, owed.current]).toEqual([[], STOP]);
+    stop = 'c7';
+    rerender({boxes: {c7: {}}});
+    expect([focus.mock.calls, owed.current]).toEqual([[['c7']], null]);
 });

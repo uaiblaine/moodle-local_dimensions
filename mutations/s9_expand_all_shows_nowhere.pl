@@ -1,1 +1,1 @@
-s/if \(empty \|\| \(layout === 'map' \&\& arrangement === 'board'\)\) \{/if (empty) {/;
+s/if \(empty \|\| \(layout === 'map' [^{]*\{/if (empty) {/;

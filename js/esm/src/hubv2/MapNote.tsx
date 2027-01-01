@@ -41,6 +41,14 @@ const MapNote = ({note, gives}: {note: Note, gives: boolean}): ReactNode => {
         return (
             <p className="local-dimensions-hubv2-mapnote" data-region="map-note" aria-hidden={note.waits ? true : undefined}>
                 {note.text}
+                {note.again ? (
+                    <>
+                        {' '}
+                        <button type="button" className="btn btn-link btn-sm p-0" onClick={note.again.run}>
+                            {note.again.words}
+                        </button>
+                    </>
+                ) : null}
             </p>
         );
     }

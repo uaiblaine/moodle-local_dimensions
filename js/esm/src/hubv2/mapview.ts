@@ -46,14 +46,23 @@ export type Arrangement = typeof ARRANGEMENTS[number];
  */
 export const isArrangement = (value: unknown): value is Arrangement => (ARRANGEMENTS as readonly unknown[]).includes(value);
 
-/** What the map shows: how, and from which competency down, null for the whole structure. */
-export type MapView = {arrangement: Arrangement, only: number | null};
+/** How a map can be drawn: as it is kept, or as the network of relations, which lasts for the visit. */
+export type Drawn = Arrangement | 'network';
+
+/**
+ * What a map shows, by how it can be drawn: how, and from which competency down, null for the whole structure. Of a network that
+ * has room for some of the related ones alone, `centre` is the one they are the nearest to.
+ */
+export type ViewOf<A extends Drawn> = {arrangement: A, only: number | null, centre?: number | null};
+
+/** What the map shows. */
+export type MapView = ViewOf<Drawn>;
 
 /** The items of the map: the card they all hang from, and what is drawn under it, in the order of the walk. */
 export type MapItems = {root: string, items: VisibleItem[]};
 
 /**
- * The items the map shows.
+ * The items the map shows in Columns and on the board: those of a network are networkview.ts's.
  *
  * @param {object} tree The tree.
  * @param {object} view What the map shows.
@@ -81,7 +90,7 @@ export const hasCard = ({root, items}: MapItems, id: number): boolean => (id ===
 
 /**
  * What keeps each view of the map apart from the others (useframing.ts, useview.ts): how it is arranged, and the branch that stands
- * alone.
+ * alone. Whom a network is drawn round is no part of it: who is led to another card of it stays on the same map.
  *
  * @param {object} view What the map shows.
  * @returns {string} The shape.
@@ -96,15 +105,6 @@ export const shapeOf = ({arrangement, only}: MapView): string => (only === null 
  * @returns {number} The level.
  */
 export const topLevel = (tree: Tree, only: number | null): number => (only === null ? 0 : ancestors(tree, only).length + 1);
-
-/** How a map can be drawn: as it is kept, or as the network of relations, which lasts for the visit. */
-export type Drawn = Arrangement | 'network';
-
-/**
- * What a map shows, by how it can be drawn. Of a network that has room for some of the related ones alone, `centre` is the one they
- * are the nearest to.
- */
-export type ViewOf<A extends Drawn> = {arrangement: A, only: number | null, centre?: number | null};
 
 /** What gave way for somebody, which they are told of. */
 export type Why = 'branch' | 'network';

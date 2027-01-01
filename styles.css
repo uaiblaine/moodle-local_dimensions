@@ -10231,6 +10231,29 @@ p.local-dimensions-hubv2-popline {
     padding: 0.5rem 0;
 }
 
+/* The network of relations without a card (NetworkState.tsx): in the map's middle, over what stands at its foot. */
+.local-dimensions-hubv2-networkstate {
+    position: absolute;
+    inset: 0;
+    inset-block-end: 4rem;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-networkstate > .local-dimensions-hubv2-oempty {
+    max-width: 24rem;
+    pointer-events: auto;
+}
+
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-networkstate .local-dimensions-hubv2-oempty-icon {
+        display: none;
+    }
+}
+
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty-icon {
     display: none;
 }
@@ -11472,6 +11495,32 @@ button.local-dimensions-hubv2-fold-row:hover {
     line-clamp: 1;
 }
 
+/* One of the network of relations (networkview.ts): as large as its box, with its domain under its name at every size. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-net {
+    width: 100%;
+    height: 100%;
+}
+
+.local-dimensions-hubv2-card-domain {
+    overflow: hidden;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+/* One that is not of the branch that stands alone, and is related to one that is: on the page's own ground, told by its edge. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-outside {
+    --local-dimensions-hubv2-card-edge-style: dotted;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-control-line);
+
+    background-color: var(--local-dimensions-surface-alt);
+    box-shadow: none;
+}
+
 /* The frame round a domain (BoardFrames.tsx), in its own colour, with the line round it that keeps such a colour apart from a dark
    page, as a band has. The ground is under its cards and lets the map's dots through. */
 .local-dimensions-hubv2-boardframe {
@@ -11581,6 +11630,28 @@ button.local-dimensions-hubv2-fold-row:hover {
     margin: 0 -6px 0 0;
 }
 
+/* On the network the name leaves a line to the domain, and is one line itself under a half with the strip of a lens at the foot. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-names {
+    padding-block: 0;
+}
+
+.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-domain {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.15;
+}
+
+.local-dimensions-hubv2-canvas:is([data-zoomstep="0.4"], [data-zoomstep="0.34"])
+.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-lensed .local-dimensions-hubv2-card-title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
 /* A block is its colour, whole; one without a colour is known by its edge alone. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-block {
     --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-ink-muted);
@@ -11652,6 +11723,22 @@ button.local-dimensions-hubv2-fold-row:hover {
     width: calc(232px + 24px);
     height: calc(72px + 40px);
     margin: -12px;
+}
+
+/* On the network the current one and those it is related to have theirs, in one line with the domain in another, over what is free
+   round the card: 4 px over and under it, and 6 at its sides. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-far {
+    width: calc(100% + 12px);
+    height: calc(100% + 8px);
+    margin: -4px -6px;
+    padding-block: 2px 0;
+}
+
+.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-title {
+    hyphens: none;
+    word-break: break-all;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
 }
 
 /* With a strip under it there is one line, which is cut at a letter and not at a hyphen. */
@@ -11931,6 +12018,13 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2 .local-dimensions-hubv2-edge-relation--away .react-flow__edge-path,
 .local-dimensions-hubv2 .local-dimensions-hubv2-edge-relation--out .react-flow__edge-path {
     stroke-opacity: 0.55;
+}
+
+/* On the network all of them are there, and the current card's stand out of them. */
+.local-dimensions-hubv2-canvas--quiet
+.local-dimensions-hubv2-edge-relation:not(.local-dimensions-hubv2-edge-relation--own) .react-flow__edge-path,
+.local-dimensions-hubv2-canvas--quiet .local-dimensions-hubv2-linecrowd path {
+    stroke-opacity: 0.35;
 }
 
 /* Dashes are what a crowd of lines costs. The current card's keep theirs. */
@@ -14938,7 +15032,16 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-lens-related .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-counted .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-sub,
-.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub {
+.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-high .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-ruled .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-related .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-counted .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-domain {
     color: inherit;
 }
 
@@ -15182,6 +15285,15 @@ button.local-dimensions-hubv2-linkname:hover {
     gap: 0.375rem;
     margin-inline: auto -0.5rem;
     font-weight: 600;
+}
+
+/* The list's button comes after it, and keeps the capsule's end. */
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-network + .local-dimensions-hubv2-legend-list {
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-network:not(:last-child) {
+    margin-inline-end: 0;
 }
 
 /* A look of the map: the line that has it, the card's ground and edge, or both. */
@@ -16023,6 +16135,11 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink);
 }
 
+/* At the map's other side where it would lie over the current card. */
+.local-dimensions-hubv2-branchcapsule[data-side="end"] {
+    inset-inline: auto 0.75rem;
+}
+
 .local-dimensions-hubv2-branchcapsule > .fa {
     flex: none;
 }
@@ -16403,7 +16520,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-cardband,
 .local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-reach,
-.local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-sub {
+.local-dimensions-hubv2-card-link-refused :is(.local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain) {
     opacity: 0.45;
 }
 
@@ -16417,9 +16534,10 @@ button.local-dimensions-hubv2-linkname:hover {
     background-color: var(--local-dimensions-danger-tint);
 }
 
-.local-dimensions-hubv2-card-link-refused:hover :is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub),
+.local-dimensions-hubv2-card-link-refused:hover
+:is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain),
 .react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused
-:is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub) {
+:is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain) {
     color: var(--local-dimensions-ink);
     opacity: 1;
 }

@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: the network of relations
+
+Version `2026100586`.
+
+- **Network of relations** is a third way to arrange the map, in the same button, in the commands and, on a narrow page, in *View options*. It has every
+  competency that is related to another, whatever the outline has open, and no parent: who is related to whom, across the domains. Each card says its
+  ID number and its domain in words. The selected competency's lines stand out of the others.
+- **The keys follow the relations**: Right and Left go along one to that side, and the opposite key goes back; Up and Down go through the competencies group
+  by group, and Page Down and Page Up from one group to the next. A screen reader hears whom each is related to, and its group, in place of a level.
+- ***See as a network*** is in the legend of the Relations lens, and beside the words that say that the map does not draw every line.
+- Selecting a competency there opens the way to it in the outline. Relating two brings the one that was not there, and undoing its last relation takes it
+  away. *Change parent* goes back to the arrangement there was, since no parent is drawn, and says so. Nothing is picked there.
+- **The map says who is not on it, and why**: the selected competency has no relation; or there are more than 120 related, and those nearest to the
+  competency it was opened from are shown ("120 of 1840"). Being led to a competency with no relation goes back to the arrangement there was, with
+  *Back to the network*. With nobody related it offers *Relate competencies*.
+- With *Show only this branch* it has the branch's related competencies, and those they are related to outside it, which look another way.
+- It is for the visit, kept by *Refresh*, and never the way the page opens.
+
+### Fixed
+
+Version `2026100586`.
+
+- What is told as one branch alone ends no longer lies over the selected competency or its tools: it is made narrower, or stands at the map's other side.
+- *Open the branches*, in the toolbar of a relation's line, counts what the map draws: with one branch alone in a large structure it said that the map had no
+  room, and on a board that is full it opened what nobody saw.
+
 ### Added: one branch alone on the map
 
 Version `2026100586`.

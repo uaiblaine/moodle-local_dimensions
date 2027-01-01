@@ -134,8 +134,8 @@ everything** and **Overview map**, which is hidden until it is asked for; then t
 menu of that, which has **Expand all** and **Collapse all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
 End go to the ends. A card the keyboard reaches is never left under them.
 
-**The map is arranged in one of two ways**, by that button, by the commands or, on a narrow page, by **Arrangement** in the view options. The way
-chosen is kept for the next visit, and in a visit each goes back to exactly where it was left; only a competency selected since is brought into sight.
+**The map is arranged in one of three ways**, by that button, by the commands or, on a narrow page, by **Arrangement** in the view options. The way
+chosen is kept for the next visit, but for the network, and in a visit each goes back to exactly where it was left; only a competency selected since is brought into sight.
 
 - **Columns**: a column per level, with what is open in the outline. It answers where a competency is and what is under it.
 - **Board by domain**: a column for each first-level competency, in a frame of its colour, with all that is below it as rows. It answers what there is
@@ -144,9 +144,15 @@ chosen is kept for the next visit, and in a visit each goes back to exactly wher
   half of one; of a larger structure the map says how many are there, and the button at a row's end brings what is below it. A structure with one
   domain has its competencies as columns. Only the selected competency's relations have lines, and its tools stand at the map's foot. A board too
   large for the smallest zoom is seen from its beginning by **Fit everything**, and the map says that it does not fit.
+- **Network of relations**: every competency that is related to another, whatever the outline has open, and a line for each relation. It answers who is
+  related to whom, whatever the domain, which each card says in words; no parent is drawn, so **Change parent** goes back to the way there was before.
+  Those that relations join stand together, the one with the most of them in the middle. Right and Left follow a relation to that side, the opposite key
+  goes back, Up and Down go through the competencies group by group, and **Page Down** and **Page Up** from group to group. 120 are drawn at the most, those nearest
+  to the competency that was selected as it was opened, and the map says how many there are. Selecting one opens the way to it in the outline. Nothing
+  is picked there, and it lasts for the visit. **See as a network**, in the legend of the Relations lens, leads there too.
 
 **Show only this branch**, in a competency's menu or in the commands, which a viewer who manages nothing has as well, leaves the map with that
-competency and what is below it, in either arrangement. What is over the map says **Only** and its name. The cross there, **Show the whole
+competency and what is below it, in any arrangement; the network has those that the branch's own are related to outside it as well. What is over the map says **Only** and its name. The cross there, **Show the whole
 structure** in the commands or Escape end it, and so does being led to a competency that is elsewhere, by the search, the check, the panel or a move;
 the map says which, with a button that goes back to the branch as it was. The outline beside stays whole, and a competency selected in it that is in
 another branch leaves the map as it is, with a word on it. The levels keep their real numbers, the numbers of a lens stay the whole structure's,
@@ -154,8 +160,8 @@ and **Next finding** goes through the branch's own findings first. It lasts for 
 it, and the page never opens with it.
 
 The cards glide to their new places, and the one that was pressed stays under the pointer; with more than 200 of them, or for who asked for less
-motion, they are there at once. No change leaves the map without a card in sight. Who is led to a competency, by the search, the panel or the check, finds
-the map as it was where that is in sight already. **Page Down** and **Page Up** go to the next and the previous first-level competency, in both ways.
+motion, they are there at once. No change leaves the map without a card in sight, but for a network of nobody. Who is led to a competency, by the search, the panel or the check, finds
+the map as it was where that is in sight already. **Page Down** and **Page Up** go to the next and the previous first-level competency, in Columns and on the board.
 
 As the map is zoomed out a card shows what can be read of it. From 62 % up that is all of it; under that its name, in letters as large on the
 screen at any zoom, beside its band and the button that opens it; under 34 % its colour, and the first level alone keeps its names. The whole

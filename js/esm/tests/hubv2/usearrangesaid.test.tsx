@@ -93,3 +93,13 @@ it('says nothing more of a board that somebody left before it was read', () => {
     rerender({...COLUMNS, note: null});
     expect([said.length, after]).toEqual([2, []]);
 });
+
+it('says no number of a network, which the structure\'s is not, and nothing beside what is told of why the map is another', () => {
+    const words = {...labels, 'hubv2_arrange_network': 'Network'} as Labels;
+    const {rerender} = renderHook((facts: ArrangeFacts) => useArrangeSaid(words, facts, (now) => said.push(now)),
+        {initialProps: COLUMNS});
+    rerender({...COLUMNS, chosen: 'network'});
+    expect(said).toEqual(['Network.']);
+    rerender({...COLUMNS, told: true});
+    expect(said).toEqual(['Network.']);
+});
