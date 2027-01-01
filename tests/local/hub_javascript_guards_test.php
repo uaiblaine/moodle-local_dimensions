@@ -1346,7 +1346,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString("mayset: (id) => actionState('rule', contextFor(id)) === 'enabled',", $list);
         $this->assertStringContainsString("onRule: (id) => runAction('rule', id),", $list);
         $this->assertStringContainsString('useUncovered(means, standsAt(', $hub);
-        $this->assertStringContainsString('clearAim(', $hub);
+        $this->assertStringContainsString('framing.go(clearAim(', $hub);
         $this->assertStringContainsString('walkWords(labels, mapway, means)', $hub);
         $start = $this->between($hub, 'start: (first) => {', "\n        },");
         $this->assert_in_order($start, ['focusStop();', 'handed.give(', 'return;']);
