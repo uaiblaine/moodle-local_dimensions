@@ -19,7 +19,10 @@
  *
  * The stop moves at once and the focus with it when the item is already in the DOM, so a key
  * repeated faster than React renders still walks one item a press: the next press reads the stop
- * (activeRef), not the element the browser last focused. An item not drawn yet (a page just loaded,
+ * (activeRef), not the element the browser last focused. There is always one: for as long as the stop is an item that the pane
+ * does not have, the one it is entered at carries it, and it is the stop again once nobody waits for the other.
+ *
+ * An item not drawn yet (a page just loaded,
  * a node React Flow places a frame later) is focused on the next frames, under Moodle's pending
  * counter so that Behat waits for it; not once the focus has gone elsewhere meanwhile, as to the toolbar of a line that
  * opened on the map. Where the stop goes after a change is selection.nextStop().
@@ -32,7 +35,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {FocusEvent, RefObject} from 'react';
 import {FRAMEWORK_ID} from './graph';
 import {stayedPut} from './focusreturn';
@@ -162,6 +165,10 @@ export const useRoving = (options: RovingOptions): Roving => {
              */
             const retry = (): void => {
                 if (!stayedPut(had, document.activeElement) || attempt() || ++frames >= FRAMES) {
+                    const {order: walk, tree: current, selected: chosen} = latest.current;
+                    if (!walk.some((item) => item.key === activeRef.current)) {
+                        makeActive(entryKey(current, walk, chosen));
+                    }
                     resolve();
                     return;
                 }
@@ -230,5 +237,7 @@ export const useRoving = (options: RovingOptions): Roving => {
         makeActive(entryKey(current, walk, chosen));
     }, [makeActive]);
 
-    return {active, activeRef, inside, focusKey, standAt, onFocus, onBlur};
+    const carries = useMemo(() => (order.some((item) => item.key === active) ? active : entryKey(tree, order, selected)),
+        [order, active, tree, selected]);
+    return {active: carries, activeRef, inside, focusKey, standAt, onFocus, onBlur};
 };

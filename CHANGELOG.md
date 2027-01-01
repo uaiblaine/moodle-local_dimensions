@@ -28,6 +28,14 @@ Version `2026100586`.
 
 Version `2026100586`.
 
+- The network comes back with the selected competency in sight where it was drawn round another one, or with others on it, since it was left.
+- Dragging the map while the network has nothing to draw no longer moves the arrangement one goes back to.
+- A competency that was deleted leaves the network at once with what was below it, and the focus goes to one that stays.
+- Going to a competency while the relations could not be read says so, and nothing waits for it.
+- The focus is no longer taken from whoever went on to another place while a map was being read, and a question or a menu asked of a competency that was still
+  being read does not open over who walked on.
+- The map always has a place for the Tab key, also once a menu closes over a competency that the map no longer draws.
+- A press on a large network draws the few cards that change, and a press anywhere no longer has the browser work out the whole page several times.
 - What is told as one branch alone ends no longer lies over the selected competency or its tools: it is made narrower, or stands at the map's other side.
 - *Open the branches*, in the toolbar of a relation's line, counts what the map draws: with one branch alone in a large structure it said that the map had no
   room, and on a board that is full it opened what nobody saw.

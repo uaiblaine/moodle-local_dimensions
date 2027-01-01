@@ -301,9 +301,9 @@ export const keepView = (view: KeptView | null): void => {
 
 /**
  * Where the map was left: of which structure, how it stood, the item that was current then, by its key, and how it was arranged, in
- * Columns when not said.
+ * Columns when not said; and, in a word of its own, what it was drawn of and where that item stood (useview.ts).
  */
-export type MapLeft = {frameworkid: number, view: Viewport, current: string, shape?: string, whole?: boolean};
+export type MapLeft = {frameworkid: number, view: Viewport, current: string, shape?: string, whole?: boolean, of?: string};
 
 /** The shape of a map of which none is said. */
 const UNSAID = 'columns';
@@ -315,11 +315,11 @@ let left = new Map<string, MapLeft>();
  * Where the map of a structure was left on this page.
  *
  * @param {number} frameworkid The structure.
- * @param {string} shape How the map is arranged.
+ * @param {string|null} shape How the map is arranged, null while it has nothing to be seen.
  * @returns {object|null} It, null when it was not drawn in that shape, or another structure's was since.
  */
-export const mapLeft = (frameworkid: number, shape: string = UNSAID): MapLeft | null => {
-    const one = left.get(shape);
+export const mapLeft = (frameworkid: number, shape: string | null = UNSAID): MapLeft | null => {
+    const one = shape === null ? undefined : left.get(shape);
     return one?.frameworkid === frameworkid ? one : null;
 };
 

@@ -1,1 +1,1 @@
-s/stood\.current === null \|\| shaped\.current !== drawn \|\|/stood.current === null ||/;
+s/ \|\| shaped\.current !== drawn(?=\s*\|\| restores)//;

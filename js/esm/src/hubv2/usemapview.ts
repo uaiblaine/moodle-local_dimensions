@@ -53,6 +53,8 @@ export type ShownFacts = {
     // The network, which may be what the map shows; and the arrangement it goes back to.
     network?: NetworkMap,
     kept?: Arrangement,
+    // Tell somebody who is led to a competency that nobody knows who is related, since that could not be read.
+    untold?: () => void,
     // The parents a page of whose children was lost with no branch of the tree to say it in.
     adrift: ReadonlySet<number>,
     rtl: boolean,
@@ -144,7 +146,7 @@ const drawingNow = (tree: Tree, facts: HowShown, last: Drawing | null): Drawing 
         return networkDrawing(tree, network, view.only);
     }
     const {there, read} = standing(tree, view.only, adrift);
-    const held = !read && last?.only === view.only && standing(last.tree, view.only, adrift).read ? last.tree : null;
+    const held = !read && last && standing(last.tree, view.only, adrift).read ? last.tree : null;
     if (held) {
         return drawingOf(held, facts, tree);
     }
@@ -189,8 +191,12 @@ export const useMapView = (facts: ShownFacts): Shown => {
     const lead = useCallback((id: number): boolean => {
         const {view: shows, show, adrift: lost, network: net, kept} = latest.current;
         if (net?.on && id !== ROOT && net.shows(shows, id) === null) {
-            // Nobody knows yet who is related: whoever waits for its card asks again once that is read.
-            return true;
+            // Nobody knows yet who is related: whoever waits for its card asks again once that is read, and waits for nothing
+            // where it could not be.
+            if (net.stage === 'lost') {
+                latest.current.untold?.();
+            }
+            return net.stage !== 'lost';
         }
         const led = viewFor(shows, id, {
             kept: kept ?? shows.arrangement,
@@ -208,6 +214,6 @@ export const useMapView = (facts: ShownFacts): Shown => {
         }
         return led !== null;
     }, [treeRef]);
-    const has = useCallback((id: number): boolean => stops('map').some((stop) => stop.kind !== 'more' && stop.id === id), [stops]);
+    const has = useCallback((id: number): boolean => stops('map').some((stop) => stop.id === id), [stops]);
     return {items, only, tree: drawing.tree, plan, drawn, intree, order, stops, lead, has};
 };

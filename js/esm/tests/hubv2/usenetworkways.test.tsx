@@ -23,7 +23,7 @@
 
 import {act, renderHook} from '@testing-library/react';
 import type {NetworkDrawing} from '../../src/hubv2/networkview';
-import {useOnceThere, useSides, useStateFocus} from '../../src/hubv2/usenetworkways';
+import {useLedOnceRead, useOnceThere, useSides, useStateFocus} from '../../src/hubv2/usenetworkways';
 import type {ThereHost} from '../../src/hubv2/usenetworkways';
 
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
@@ -113,6 +113,45 @@ describe('a competency the tree has not read', () => {
         expect(act2).not.toHaveBeenCalled();
     });
 
+    it('has nothing opened over who walked on from its card, and is selected all the same', async() => {
+        document.body.innerHTML = '<button id="card">Card</button><button id="next">Next</button>';
+        const at = (id: string): void => document.getElementById(id)?.focus();
+        for (const [to, opened] of [['card', 1], ['next', 0]] as const) {
+            [act1, act2].forEach((mock) => mock.mockClear());
+            const {ask, land} = mount();
+            at('card');
+            ask(7, act1);
+            ask(7, act2, 'here');
+            at(to);
+            await land();
+            expect([act1.mock.calls.length, act2.mock.calls.length]).toEqual([1, opened]);
+        }
+        // One the tree has is not waited for.
+        act2.mockClear();
+        mount().ask(1, act2, 'here');
+        expect(act2).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on being waited for, the second of two, as the first one\'s reading ends', async() => {
+        const ends: (() => void)[] = [];
+        const {ask, host} = mount({open: jest.fn(() => new Promise<void>((resolve) => {
+            ends.push(resolve);
+        }))});
+        ask(7, act1);
+        ask(8, act2);
+        await act(async() => undefined);
+        await act(async() => {
+            ends[0]();
+            await new Promise((resolve) => {
+                window.setTimeout(resolve, 0);
+            });
+        });
+        // A press more joins the one that is out, and does not read the way anew.
+        ask(8, () => act2('edit'));
+        await act(async() => undefined);
+        expect((host.open as jest.Mock).mock.calls.map(([id]) => id)).toEqual([7, 8]);
+    });
+
     it('is looked for where nobody tells where it is, and told to be gone where it is', async() => {
         const gone = mount({above: () => null, find: jest.fn(async() => null)});
         await act(async() => gone.ask(7, act1));
@@ -167,5 +206,53 @@ describe('the focus once the last card is gone', () => {
         const waits = mount(true);
         waits.rerender({stage: 'reading'});
         expect([active(), waits.owed.mock.calls.length]).toEqual(['', 0]);
+    });
+});
+
+describe('whoever is led to a competency while the network is read', () => {
+    const lead = jest.fn(() => true);
+    const untold = jest.fn();
+    beforeEach(() => [lead, untold].forEach((mock) => mock.mockClear()));
+    const led = (given: {on?: boolean, waits?: boolean, lacks?: boolean}, drawn: number[] = []) => {
+        const waiting = {current: 'c7' as string | null};
+        const quietly = {current: false};
+        const draw = ({on = true, waits = false, lacks = false}: typeof given) =>
+            useLedOnceRead(waiting, quietly, {on, waits, lacks: () => lacks}, new Set(drawn), lead, untold);
+        return {waiting, quietly, ...renderHook(draw, {initialProps: given})};
+    };
+
+    it('goes on once it is read, and not before', () => {
+        const {rerender, waiting} = led({waits: true});
+        expect(lead).not.toHaveBeenCalled();
+        rerender({waits: false});
+        expect([lead.mock.calls, waiting.current]).toEqual([[[7]], 'c7']);
+    });
+
+    it('waits no more where it has a card nowhere, or could not be read, which is told', () => {
+        lead.mockReturnValueOnce(false);
+        expect([led({}).waiting.current, untold.mock.calls.length]).toEqual([null, 0]);
+        lead.mockClear();
+        expect([led({lacks: true}).waiting.current, untold.mock.calls.length, lead.mock.calls.length]).toEqual([null, 1, 0]);
+    });
+
+    it('has the map go there and keeps the focus where they went meanwhile, and no longer than for that', () => {
+        document.body.innerHTML = '<input id="search">';
+        const focus = (): void => act(() => document.getElementById('search')?.focus());
+        const {rerender, waiting, quietly} = led({waits: true});
+        expect(quietly.current).toBe(false);
+        focus();
+        expect([waiting.current, quietly.current]).toEqual(['c7', true]);
+        lead.mockReturnValueOnce(false);
+        rerender({waits: false});
+        expect([waiting.current, quietly.current]).toEqual([null, false]);
+        // Once it is read nobody waits: the focus that comes then is the card's own.
+        document.getElementById('search')?.blur();
+        const read = led({});
+        focus();
+        expect(read.quietly.current).toBe(false);
+    });
+
+    it('is left alone on another map, and where it has its card', () => {
+        expect([led({on: false}).waiting.current, led({}, [7]).waiting.current, lead.mock.calls.length]).toEqual(['c7', 'c7', 0]);
     });
 });

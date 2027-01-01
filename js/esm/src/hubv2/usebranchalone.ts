@@ -38,6 +38,7 @@ import type {Labels} from './strings';
 import {ROOT, hasBranch, isWithin} from './tree';
 import type {Tree} from './tree';
 import {useAnnouncer} from './useannouncer';
+import {useWentOn} from './usewenton';
 
 /** What owes the focus to no card of its own: to whichever is the map's Tab stop. */
 export const STOP = 'stop';
@@ -181,10 +182,12 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
         tell(null);
         show({...next ?? now, only: id});
         announce(fill(words.hubv2_branch_only, named.current.name));
-        if (known.nodes[id] && (current === null || !isWithin(known, current, id))) {
+        const stays = current !== null && isWithin(known, current, id);
+        if (known.nodes[id] && !stays) {
             at.choose(id);
         }
-        owed.current = competencyKey(id);
+        // Gone back to, the map stands where it was left: over the current one, and not over the card all of it hangs from.
+        owed.current = competencyKey(next && stays ? current : id);
         at.draw();
     }, [announce, host, tell]);
 
@@ -224,7 +227,7 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
 
     const gone = useCallback((ids: number[]): void => {
         const {view: {only: id}, treeRef: {current: known}} = latest.current;
-        if (id !== null && known.nodes[id] && ids.some((other) => isWithin(known, id, other))) {
+        if (id !== null && ids.some((other) => isWithin(known, id, other))) {
             end('gone', '');
         }
     }, [end]);
@@ -334,24 +337,29 @@ export const useNoParents = (on: boolean, kept: Arrangement, leave: (kept: Arran
 };
 
 /**
- * Give the focus to the card it is owed to, once the map has that: what stands alone, or stood so, has another card then. A network
- * that has no card for it gives it to its Tab stop.
+ * Give the focus to the card it is owed to, once the map has that: what stands alone, or stood so, has another card then. Where the
+ * map will have none for it, as a network that lacks it, or under a parent that is closed, another has it.
+ *
+ * It is owed to who waits for it, and no more once they took the focus elsewhere (usewenton.ts).
  *
  * @param {object} owed The card.
  * @param {boolean} drawn Whether the map is drawn.
  * @param {object} boxes Where the cards are.
  * @param {Function} focus Gives it, and brings the card into sight.
- * @param {Function} stop The map's Tab stop, for what has no card of its own; null where it is to be waited for.
+ * @param {Function} stop Given the card, the one that has the focus in its place; null where it is to be waited for.
  * @returns {void}
  */
 export const useOwedFocus = (owed: RefObject<string | null>, drawn: boolean, boxes: Record<string, unknown>,
-    focus: (key: string) => void, stop: () => string | null = () => null): void => {
+    focus: (key: string) => void, stop: (key: string) => string | null = () => null): void => {
     useEffect(() => {
         const asked = owed.current;
-        const key = asked !== null && !boxes[asked] ? stop() : asked;
+        const key = asked !== null && !boxes[asked] ? stop(asked) : asked;
         if (key !== null && drawn && boxes[key]) {
             owed.current = null;
             focus(key);
         }
+    });
+    useWentOn(() => owed.current !== null, () => {
+        owed.current = null;
     });
 };

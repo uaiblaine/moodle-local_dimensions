@@ -61,7 +61,7 @@ let reserve: number;
 let cards: number;
 let resized: () => void;
 // How the map is arranged, the board it is, and where the shape it has was left.
-let shape: string | undefined;
+let shape: string | null | undefined;
 let board: BoardFraming | null;
 let was: MapBack | null;
 // The first view of a map by columns that comes later than the page did.
@@ -69,6 +69,8 @@ let later: Viewport | null;
 // The clock the cards glide by, and where they are going to.
 let glide: Glide | undefined;
 let boxes: Record<string, Rect>;
+// The card that is current.
+let stopkey = 'c1';
 const flow = {
     fitView: jest.fn(async() => {
         view = {...FRAMED};
@@ -110,7 +112,7 @@ const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
-        onView, onStands, cards, shape, board, later: () => later, was: () => was, glide, boxes: () => boxes, stop: () => 'c1',
+        onView, onStands, cards, shape, board, later: () => later, was: () => was, glide, boxes: () => boxes, stop: () => stopkey,
         restores: () => restoring,
     }));
     useLayoutEffect(() => {
@@ -217,7 +219,7 @@ beforeEach(() => {
     frames = [];
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
-    [shape, board, was, later, glide, boxes] = [undefined, null, null, null, undefined, {}];
+    [shape, board, was, later, glide, boxes, stopkey] = [undefined, null, null, null, undefined, {}, 'c1'];
     [asdrawn, restoring, ondraw] = [[], false, null];
     window.ResizeObserver = class {
         /**
@@ -559,6 +561,37 @@ describe('a map arranged in another way', () => {
         await reshaped({view: {x: -600, y: 0, zoom: 1}, stood: null, follow: true});
         // Sixteen pixels from the start edge.
         expect(view).toEqual({x: 16 - 40, y: 0, zoom: 1});
+    });
+
+    it('brings a card that was pressed as it went by, by the least, and nobody where none was', async() => {
+        for (const [pressed, x] of [['c1', -600], ['c2', 16 - 40]] as [string, number][]) {
+            card = {x: 40, y: 40, width: 200, height: 72};
+            [board, was, stopkey] = [null, null, 'c1'];
+            const all = await reshaped(null);
+            [shape, was] = ['columns', {view: {x: -600, y: 0, zoom: 1}, stood: null, follow: false}];
+            all.rerender(<Canvas room={40} />);
+            stopkey = pressed;
+            await settle();
+            await settle();
+            expect(view).toEqual({x, y: 0, zoom: 1});
+            all.unmount();
+        }
+    });
+
+    it('goes back to it from a map that had no card, wherever that was taken meanwhile, and rests nowhere on that', async() => {
+        const {rerender} = await reshaped(null);
+        expect([view, rests()]).toEqual([OVER, true]);
+        // Where somebody had it: with no card there is nowhere to take it.
+        const had = {...OVER, x: -77};
+        [view, shape] = [had, null];
+        rerender(<Canvas room={40} />);
+        await settle();
+        expect([view, rests()]).toEqual([had, false]);
+        view = {x: 900, y: -250, zoom: 0.75};
+        [shape, was] = ['board', {view: OVER, stood: null, follow: false}];
+        rerender(<Canvas room={40} />);
+        await settle();
+        expect([view, rests()]).toEqual([OVER, true]);
     });
 
     it('stands exactly there where nothing else was made current, though what stands on that shape covers the card', async() => {

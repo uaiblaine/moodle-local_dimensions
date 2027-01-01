@@ -206,8 +206,9 @@ export type FramingOptions = {
     shows: unknown,
     // Whether what stands there is drawn as it will be: a legend that waits for its answer is not.
     settled: boolean,
-    // How the map is arranged, another value for each shape; one shape when not said.
-    shape?: string,
+    // How the map is arranged, another value for each shape; one shape when not said. Null while it has no card to be framed over:
+    // where it stands is nobody's then, and whichever shape comes next goes to its own view.
+    shape?: string | null,
     // How many cards the map has, by which it goes somewhere (motion.viewMotion()); a small one when not said.
     cards?: number,
     // The clock the cards glide by, and where each of them will be then; none where nothing glides.
@@ -454,7 +455,8 @@ export const useFraming = (options: FramingOptions): Framing => {
      */
     const rests = useCallback((): boolean => {
         const {flow, canvas, glide, restores, shape: drawn} = latest.current;
-        if (canvas.current === null || stood.current === null || shaped.current !== drawn || restores?.() || glide?.runs()) {
+        if (canvas.current === null || stood.current === null || drawn === null || shaped.current !== drawn
+            || restores?.() || glide?.runs()) {
             return false;
         }
         return framing.current === null && placing.current === null && !reframes.current
@@ -1029,7 +1031,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         }
         shaped.current = shape;
         [whole.current, waited.current] = [null, false];
-        if (stood.current === null) {
+        if (shape === null || stood.current === null) {
             return;
         }
         const {flow, was} = latest.current;
@@ -1061,8 +1063,14 @@ export const useFraming = (options: FramingOptions): Framing => {
             await show(motion);
             early.current = flow.getViewport();
         };
-        travel(PLACING.way, () => ({to: null, move: go})).then(() => take(true)).catch(() => null);
-    }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole]);
+        const stop = latest.current.stop?.();
+        travel(PLACING.way, () => ({to: null, move: go})).then(() => {
+            take(true);
+            // Somebody pressed a card as it went by.
+            return latest.current.stop?.() !== stop && rests()
+                ? sendTo('card', cardAim(() => latest.current.current(), null, 'least')) : null;
+        }).catch(() => null);
+    }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole, rests, sendTo]);
 
     useEffect(() => take(typeof ResizeObserver === 'undefined'), [foot, dock, shows, cardsread, take]);
 

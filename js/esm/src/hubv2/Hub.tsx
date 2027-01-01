@@ -171,10 +171,10 @@ import {ReactFlowProvider, useReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
 import {load, notifyError} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey} from './graph';
-import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
+import {EXPAND_ALL_BOUND, collapseAll, expandStep, rootOpened} from './expandall';
 import {OVER_DOMAIN, apartFraming, isAnswered, lateView} from './firstview';
 import {
-    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, survivorKey, typeAhead,
+    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead,
     underTarget,
 } from './keynav';
 import type {NameInfo, NavItem, Rect, Viewport} from './keynav';
@@ -210,8 +210,8 @@ import type {MoveAsk, ReadAsk} from './moves';
 import {PAGE_MAX, atTheEnd} from './movesteps';
 import type {Place} from './movesteps';
 import MoveToast from './MoveToast';
-import {CanvasContext} from './Nodes';
-import type {CanvasActions} from './Nodes';
+import {CanvasContext, ToolsContext} from './Nodes';
+import type {CanvasActions, CardToolsActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
 import type {BackProps, PanelActions} from './Panel';
 import PanelSheet from './PanelSheet';
@@ -284,7 +284,7 @@ import {useMapLines} from './usemaplines';
 import {useMapView} from './usemapview';
 import {useFramedShape, useNetworkMap} from './usenetworkmap';
 import {useNetworkTold} from './usenetworktold';
-import {useOnceThere, useSides, useStateFocus} from './usenetworkways';
+import {useLedOnceRead, useOnceThere, useSides, useStateFocus} from './usenetworkways';
 import type {ThereHost} from './usenetworkways';
 import {STOP, useBranchAlone, useNoParents, useOwedFocus} from './usebranchalone';
 import type {AloneHost} from './usebranchalone';
@@ -1046,7 +1046,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         labels, view: mapview, show: arranged.show, tree, treeRef, selected, adrift: branches.adrift, carried: carriedonly,
         restored, drawn: panes.map,
     }, aloneHost);
-    const {gone: branchGone, leaveNetwork} = alone;
+    const {gone: branchEnds, leaveNetwork} = alone;
     // What stands on the network where it has no card.
     const statePlace = useRef<HTMLElement | null>(null);
     // The network of relations (usenetworkmap.ts).
@@ -1062,11 +1062,33 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             readInsightsAgain.current().catch(notifyError);
         },
     });
-    const {drawing} = network;
+    const {drawing, gone: networkLoses} = network;
+    /**
+     * Tell the branch that stands alone and the network that some competencies are not there any more, before they leave the tree.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {void}
+     */
+    const branchGone = useCallback((ids: number[]): void => {
+        branchEnds(ids);
+        networkLoses(ids);
+    }, [branchEnds, networkLoses]);
+    /**
+     * Say that nobody knows who is related, to somebody who was led to a competency. One who has the focus nowhere has it where the
+     * relations are asked for again.
+     *
+     * @returns {void}
+     */
+    const tellUnread = useCallback((): void => {
+        announce(labels.hubv2_network_failed);
+        if (document.activeElement === null || document.activeElement === document.body) {
+            statePlace.current?.focus();
+        }
+    }, [announce, labels]);
     // What each pane draws: a board has what the tree beside it has closed, and a branch alone what the map was left with.
     const {items: mapitems, only, tree: maptree, plan, drawn: mapdrawn, intree: drawn, order: maporder, stops: stopsOf, lead,
         has: onmap} = useMapView({tree, treeRef, view: mapview, show: alone.led, adrift: branches.adrift, rtl, network,
-        kept: arranged.kept});
+        kept: arranged.kept, untold: tellUnread});
     const mapshape = useFramedShape(shapeOf({arrangement, only: mapview.only}), network.framed);
 
     /**
@@ -2193,21 +2215,20 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const stepAside = (id: number): void => {
         const beside = itemKey(neighbourOf(treeRef.current, id));
-        /**
-         * Who stands beside it on the map: on the network another that is related to it.
-         *
-         * @returns {string} The key.
-         */
-        const onMap = (): string => {
-            const walk = stopsOf('map');
-            return network.on ? survivorKey(walk, walk.filter((item) => !isWithin(treeRef.current, item.id, id)), competencyKey(id))
-                : beside;
-        };
         const pane = [{stop: outlineStop, box: listRef.current}, {stop: mapStop, box: canvasRef.current}]
             .find(({box}) => box?.contains(document.activeElement));
         const on = pane ? competencyOf(pane.stop.activeRef.current) : null;
-        if (pane && on !== null && isWithin(treeRef.current, on, id)) {
-            pane.stop.focusKey(pane.stop === mapStop ? onMap() : beside);
+        if (!pane || on === null) {
+            return;
+        }
+        if (pane.stop === mapStop && network.on) {
+            // Another that is related to it; with nobody left, what stands there then has it (useStateFocus()).
+            const next = network.under(on, id) ? network.after(on, id) : null;
+            if (next !== null) {
+                mapStop.focusKey(next);
+            }
+        } else if (isWithin(treeRef.current, on, id)) {
+            pane.stop.focusKey(beside);
         }
     };
 
@@ -2724,7 +2745,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const lost = new Set<number>();
         // The branch that stands alone on the map, which the tree beside it then opens too.
         const from = (panesRef.current.map ? aloneRef.current : null) ?? ROOT;
-        commit((current) => (hasBranch(current, from) ? setExpanded(current, from, true) : current));
+        commit((current) => rootOpened(current, from));
         track('expandall', (async() => {
             let capped = false;
             // Each round opens at least one parent, so the walk ends; the bound on rounds is a guard.
@@ -3566,7 +3587,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (target.kind === 'none') {
             return;
         }
-        const item = typeof key === 'string' ? key : key(target.pane);
+        const asked = typeof key === 'string' ? key : key(target.pane);
+        // What opened it may have no card on a map that was arranged in another way since.
+        const item = stopsOf(target.pane).some((stop) => stop.key === asked) ? asked : nearest(competencyOf(asked))(target.pane);
         if (target.pane === 'outline') {
             outlineStop.focusKey(item);
         } else {
@@ -3676,7 +3699,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const onDouble = (id: number, event: ReactMouseEvent): void => {
         if (!ownsPress(event.target as Element) && !event.ctrlKey && !event.metaKey && !event.shiftKey
             && !isSecondPress(pickpress.current, pressOf(id, event))) {
-            onceThere(id, () => doubled(id));
+            onceThere(id, () => doubled(id), 'here');
         }
     };
 
@@ -3708,7 +3731,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 setMenu({id, pane, anchor: item, at});
             }
         };
-        (unread ? () => onceThere(id, open) : open)();
+        (unread ? () => onceThere(id, open, 'here') : open)();
     };
 
     /**
@@ -3874,7 +3897,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             return false;
         }
         if (isUnread(id, from)) {
-            onceThere(id, () => keyCommand(command, key, element, from, held));
+            onceThere(id, () => keyCommand(command, key, element, from, held), 'here');
             return true;
         }
         if (command === 'menu') {
@@ -5023,7 +5046,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const insidewords = useCallback((total: number): string => fillCount(labels, 'hubv2_bulk_inside', total), [labels]);
     const area = useArea(canvasRef, panes.map, {
         may: picksNow, lands: glide.land,
-        laid: mapshape,
+        laid: `${mapshape}`,
         /**
          * Where the cards are.
          *
@@ -5376,14 +5399,24 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         [legend, minimap, messageroom, linkroom, headroom]);
     const linkview = linkView(linking, stacked, panes, linkroom);
     const lowmap = useLowMap(canvasRef, linkview.place === 'map');
+    /**
+     * What the map is drawn of, and where the card stands that is its Tab stop: a view that was left over another is none of this.
+     *
+     * @returns {string} It.
+     */
+    const mapOf = (): string => {
+        const {x, y} = graph.boxes[mapStop.activeRef.current] ?? {x: 0, y: 0};
+        return `${network.of} ${x} ${y}`;
+    };
     const comesBack = useMapLeft({
         frameworkid: framework.id, shape: mapshape, read: readViewport, subscribe: viewfeed.subscribe, returns: views.returns,
+        of: mapOf,
         /**
          * Whether the map is where somebody has it.
          *
          * @returns {boolean} Whether it is.
          */
-        rests: () => framing.rests(),
+        rests: () => network.framed && framing.rests(),
         /**
          * Whether a view is that of the whole tree.
          *
@@ -5431,7 +5464,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @returns {object|null} The view, null for none.
          */
-        was: () => shapeLeft(framework.id, mapshape, mapStop.activeRef.current),
+        was: () => shapeLeft(framework.id, mapshape, mapStop.activeRef.current, mapOf()),
         reserve: comingTools, head: Math.max(linkview.head, headroom),
         /**
          * The column the map opens on.
@@ -5467,19 +5500,19 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         onView: viewfeed.publish, onStands: keepMapStood,
     });
     useOwedFocus(alone.owed, panes.map, graph.boxes, (key) => mapStop.focusKey(key),
-        () => (drawing ? mapStop.activeRef.current : null));
+        (key) => {
+            if (network.on) {
+                return drawing && mapStop.activeRef.current;
+            }
+            // The card of one whose parent is closed is not to come, once what all of it hangs from is there.
+            return mapview.only === null || mapdrawn.has(mapview.only) ? nearest(competencyOf(key))('map') : null;
+        });
     useStateFocus(network.stage, statePlace, () => {
         const isowed = alone.owed.current !== null || mapStop.inside.current;
         alone.owed.current = null;
         return isowed;
     });
-    // Whoever was led to a competency while nobody knew who is related goes on once that is read.
-    useEffect(() => {
-        const waited = centreOn.current === null ? null : competencyOf(centreOn.current);
-        if (waited !== null && network.on && !network.waits && !mapdrawn.has(waited)) {
-            centreOn.current = lead(waited) ? centreOn.current : null;
-        }
-    }, [network, mapdrawn, lead]);
+    useLedOnceRead(centreOn, centreQuietly, network, mapdrawn, lead, tellUnread);
     // No parent is drawn on the network: whoever gives one goes to where it is.
     useNoParents([reparents, network.on].every((is) => is), arranged.kept, leaveNetwork);
     maplinesHost.current = {
@@ -5956,12 +5989,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const canvasActions: CanvasActions = useMemo(
         () => ({
             labels, pagesize, rtl, step, coarse: rowroom.coarse, onrow, toggle: toggleOnMap, loadMore: loadMoreOnMap,
-            toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
             hover: onMapHover, multiselect: boxes, pick: pickOnMap, linking: link.kind, side: wordsside, empty: emptiness.map,
         }),
-        [labels, pagesize, rtl, step, rowroom.coarse, onrow, toggleOnMap, loadMoreOnMap, mapToolsFor, mapMenu, onMapTool,
-            onMapHover, boxes, pickOnMap, link.kind, wordsside, emptiness.map]
+        [labels, pagesize, rtl, step, rowroom.coarse, onrow, toggleOnMap, loadMoreOnMap, onMapHover, boxes, pickOnMap, link.kind,
+            wordsside, emptiness.map]
     );
+    // Apart from that: these are other ones with every press, and a card has nothing else to draw for it.
+    const cardTools: CardToolsActions = useMemo(
+        () => ({toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool}), [mapToolsFor, mapMenu, onMapTool]);
 
     /**
      * Take a press on an item as one of two to link, while a press does that (gestures.ts says what it is to it).
@@ -7604,27 +7639,29 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 {linkCapsule('map')}
                                 {branchCapsule()}
                                 {networkState()}
-                                <CanvasContext.Provider value={canvasActions}>
-                                    <MapCanvas
-                                        name={framework.shortname}
-                                        aria={aria}
-                                        rtl={rtl}
-                                        step={step}
-                                        canvas={canvasRef}
-                                        graph={graph}
-                                        glide={glide}
-                                        lines={lines}
-                                        stop={mapStop.active}
-                                        current={selected}
-                                        menu={mapMenu}
-                                        first={link.chosen}
-                                        linking={linking}
-                                        standing={standing}
-                                        read={readViewport}
-                                        publish={viewfeed.publish}
-                                        onNodesChange={onNodesChange}
-                                    />
-                                </CanvasContext.Provider>
+                                <ToolsContext.Provider value={cardTools}>
+                                    <CanvasContext.Provider value={canvasActions}>
+                                        <MapCanvas
+                                            name={framework.shortname}
+                                            aria={aria}
+                                            rtl={rtl}
+                                            step={step}
+                                            canvas={canvasRef}
+                                            graph={graph}
+                                            glide={glide}
+                                            lines={lines}
+                                            stop={mapStop.active}
+                                            current={selected}
+                                            menu={mapMenu}
+                                            first={link.chosen}
+                                            linking={linking}
+                                            standing={standing}
+                                            read={readViewport}
+                                            publish={viewfeed.publish}
+                                            onNodesChange={onNodesChange}
+                                        />
+                                    </CanvasContext.Provider>
+                                </ToolsContext.Provider>
                                 {areaLayer()}
                                 {linkLine()}
                                 {lines.onmap}

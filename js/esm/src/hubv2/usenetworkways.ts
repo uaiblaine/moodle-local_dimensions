@@ -18,7 +18,7 @@
  *
  * Whatever is done to a competency goes by the tree: its menu, its form, its panel. So a press on a card the tree lacks reads the
  * way to it first, and what was asked of it is done then, once: a second press of a double click joins the first. Who goes on to
- * another competency meanwhile is not brought back.
+ * another competency meanwhile is not brought back, and a command opens nothing over who has walked on from its card.
  *
  * @module     local_dimensions/hubv2/usenetworkways
  * @copyright  2026 Anderson Blaine
@@ -37,7 +37,9 @@ import type {NetworkDrawing, Step} from './networkview';
 import {sideOf} from './networkview';
 import type {NetworkStage} from './networkwords';
 import {track} from './pending';
+import type {NetworkMap} from './usenetworkmap';
 import {CARD_NODE} from './usefingers';
+import {useWentOn} from './usewenton';
 
 /** The sides of the keyboard. */
 const SIDES: Partial<Record<string, boolean>> = {ArrowRight: true, ArrowLeft: false};
@@ -68,6 +70,25 @@ export const useSides = (): ((drawing: NetworkDrawing, key: string, pressed: Key
 /** What is done once it is there. */
 type Act = () => void;
 
+/** How something is asked of a competency: `here` for what opens over the card, which is for who is still on it. */
+type Asked = (id: number, act: Act, here?: 'here') => void;
+
+/**
+ * What is done for who is still where they were, or on nothing.
+ *
+ * @param {Function} act What.
+ * @returns {Function} The same, which does nothing once they walked on.
+ */
+const ifStill = (act: Act): Act => {
+    const had = document.activeElement;
+    return () => {
+        const active = document.activeElement;
+        if (active === had || active === null || active === document.body) {
+            act();
+        }
+    };
+};
+
 /** What reading a competency needs of the workspace. */
 export type ThereHost = Pick<GoHost, 'open' | 'find' | 'has' | 'gone'> & {
     // Those above a competency as far as the page knows, null where it does not.
@@ -80,16 +101,17 @@ export type ThereHost = Pick<GoHost, 'open' | 'find' | 'has' | 'gone'> & {
  * Do something with a competency once the tree has it.
  *
  * @param {object} host What it needs of the workspace.
- * @returns {Function} Given the competency and what to do.
+ * @returns {Function} Given the competency, what to do, and `here` where that opens something over its card.
  */
-export const useOnceThere = (host: RefObject<ThereHost | null>): ((id: number, act: () => void) => void) => {
+export const useOnceThere = (host: RefObject<ThereHost | null>): Asked => {
     const asked = useRef<{id: number, acts: Act[]} | null>(null);
-    return useCallback((id, act) => {
+    return useCallback((id, what, here) => {
         const at = host.current as ThereHost;
         if (at.has(id)) {
-            act();
+            what();
             return;
         }
+        const act = here ? ifStill(what) : what;
         if (asked.current?.id === id) {
             asked.current.acts.push(act);
             return;
@@ -135,7 +157,7 @@ export const useStateFocus = (stage: NetworkStage | 'off', place: RefObject<HTML
     useEffect(() => {
         const was = before.current;
         before.current = stage;
-        if ((stage !== 'none' && stage !== 'lost') || was === stage) {
+        if (stage !== 'none' && stage !== 'lost') {
             return;
         }
         const active = document.activeElement;
@@ -146,4 +168,37 @@ export const useStateFocus = (stage: NetworkStage | 'off', place: RefObject<HTML
             place.current?.focus();
         }
     }, [stage, place]);
+};
+
+/**
+ * Have whoever was led to a competency while the network was read go on once it is: to its card, or to where it has one. Nobody
+ * waits for a card that is not to come, and is told so. The map goes there for who went on to something else meanwhile as well, and
+ * leaves them the focus.
+ *
+ * @param {object} waiting The key of the card that is waited for, null for none.
+ * @param {object} quietly Whether the focus stays where it is as that comes.
+ * @param {object} network The network.
+ * @param {Set} drawn Who has a card.
+ * @param {Function} lead Has the map show a competency, and answers whether its card is to be waited for.
+ * @param {Function} untold Tells that what would show it could not be read.
+ * @returns {void}
+ */
+export const useLedOnceRead = (waiting: RefObject<string | null>, quietly: RefObject<boolean>,
+    network: Pick<NetworkMap, 'on' | 'waits' | 'lacks'>, drawn: ReadonlySet<number>, lead: (id: number) => boolean,
+    untold: () => void): void => {
+    useEffect(() => {
+        const id = waiting.current === null ? null : competencyOf(waiting.current);
+        if (id === null || !network.on || network.waits || drawn.has(id)) {
+            return;
+        }
+        if (network.lacks(id)) {
+            [waiting.current, quietly.current] = [null, false];
+            untold();
+        } else if (!lead(id)) {
+            [waiting.current, quietly.current] = [null, false];
+        }
+    });
+    useWentOn(() => waiting.current !== null && network.on && network.waits, () => {
+        quietly.current = true;
+    });
 };

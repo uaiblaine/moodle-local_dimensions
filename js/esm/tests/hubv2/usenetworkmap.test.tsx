@@ -228,11 +228,70 @@ describe('whom it is drawn round', () => {
     });
 });
 
-it('has the map framed by its own shape once it has a card, and by the one before it until then', () => {
-    const {result, rerender} = renderHook(({shape, framed}) => useFramedShape(shape, framed),
-        {initialProps: {shape: 'columns', framed: true}});
+describe('a competency that is known to be gone', () => {
+    it('is off it at once with what was under it, whoever read them, and stays off where nothing can be read again', async() => {
+        const map = mount({insights: told([[1, 21], [11, 21], [12, 3], [21, 31], [3, 4]])});
+        await settle();
+        expect(cards(map)).toEqual([1, 3, 4, 11, 12, 21, 31]);
+        losing = true;
+        // 11 and 12 are under it, and the tree never had them. Nobody else leaves, and nobody waits for anything.
+        act(() => map.now().network.gone([1]));
+        expect([cards(map), map.now().network.stage, map.now().network.waits, map.now().network.total])
+            .toEqual([[3, 4, 21, 31], 'drawn', false, 4]);
+        expect([map.now().network.missing(11), map.now().network.shows(NETWORK, 11)]).toEqual(['unrelated', false]);
+        // The answer that was on its way as it was deleted brings nobody back.
+        map.draw({insights: told([[1, 21], [21, 31], [3, 4]])});
+        expect(cards(map)).toEqual([3, 4, 21, 31]);
+        act(() => map.now().network.gone([3, 21]));
+        expect([cards(map), map.now().network.stage]).toEqual([[], 'none']);
+    });
+
+    it('leaves the focus to one that stays, and to nobody where none does', async() => {
+        const map = mount({insights: told([[1, 11], [1, 21], [3, 4]])});
+        await settle();
+        const {under, after} = map.now().network;
+        expect([under(11, 1), under(21, 1), after(1, 1), after(11, 1)]).toEqual([true, false, 'c3', 'c3']);
+        const last = mount({insights: told([[1, 11]])});
+        await settle();
+        expect(last.now().network.after(1, 1)).toBeNull();
+    });
+});
+
+it('is drawn together as it is entered again, whoever it has to read by then', async() => {
+    const map = mount({insights: told([[11, 21]])});
+    await settle();
+    map.draw({insights: told([[11, 21]]), on: false});
+    map.draw({insights: told([[11, 21], [31, 41]])});
+    expect([map.now().network.stage, cards(map)]).toEqual(['reading', []]);
+    await settle();
+    expect(cards(map)).toEqual([11, 21, 31, 41]);
+});
+
+it('lacks who is on it with nobody that could be read, and nobody while that is on its way', async() => {
+    losing = true;
+    const map = mount({insights: told([[1, 21], [3, 4]])});
+    expect(map.now().network.lacks(1)).toBe(false);
+    await settle();
+    expect([1, 3, 2].map((id) => map.now().network.lacks(id))).toEqual([true, false, false]);
+});
+
+it('tells one network from another by whom it is round and who is on it', async() => {
+    const map = mount({insights: told([[1, 2], [3, 4]])}, {...NETWORK, centre: 1});
+    const {of} = map.now().network;
+    map.draw({insights: told([[1, 2]])});
+    expect([of, map.now().network.of]).toEqual(['null:1,2,3,4', 'null:1,2']);
+    expect(mount({insights: told([[1, 2]]), on: false}).now().network.of).toBe('');
+});
+
+it('has the map framed by its own shape once it has a card, and by none until then, unless the page opened on it', () => {
+    const mounted = (shape: string, framed: boolean) =>
+        renderHook((now) => useFramedShape(now.shape, now.framed), {initialProps: {shape, framed}});
+    const {result, rerender} = mounted('columns', true);
     rerender({shape: 'network', framed: false});
-    expect(result.current).toBe('columns');
+    expect(result.current).toBeNull();
     rerender({shape: 'network', framed: true});
     expect(result.current).toBe('network');
+    rerender({shape: 'network', framed: false});
+    expect(result.current).toBeNull();
+    expect(mounted('network', false).result.current).toBe('network');
 });

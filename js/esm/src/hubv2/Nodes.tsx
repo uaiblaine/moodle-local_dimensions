@@ -102,11 +102,7 @@ export type CanvasActions = {
     onrow?: boolean,
     toggle: (id: number) => void,
     loadMore: (parent: number) => void,
-    // A card's toolbar (ROOT for the framework's), given whether the pointer is on the card; the card whose menu is
-    // open here; a press on a toolbar's button; and the pointer coming to a card or leaving it.
-    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
-    menuOpen: number | null,
-    press: (id: number, ...pressed: Parameters<ToolPress>) => void,
+    // The pointer coming to a card or leaving it.
     hover: (id: number, on: boolean) => void,
     // Whether the viewer may pick competencies for the bulk dock (a manager), and picking or releasing one.
     multiselect: boolean,
@@ -124,6 +120,19 @@ export type CanvasActions = {
 
 /** The canvas's actions, provided by Hub. */
 export const CanvasContext = createContext<CanvasActions | null>(null);
+
+/**
+ * What the cards' toolbars need: a card's toolbar (ROOT for the framework's), given whether the pointer is on the card; the card
+ * whose menu is open here; and a press on a toolbar's button.
+ */
+export type CardToolsActions = {
+    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
+    menuOpen: number | null,
+    press: (id: number, ...pressed: Parameters<ToolPress>) => void,
+};
+
+/** That, apart from the rest: it changes with every press, and only what draws a toolbar is drawn again for it. */
+export const ToolsContext = createContext<CardToolsActions | null>(null);
 
 /**
  * The canvas's actions.
@@ -334,14 +343,15 @@ const useHover = (id: number): {hovered: boolean, turn: (on: boolean) => void} =
  * @returns {ReactNode} The toolbar, or nothing.
  */
 const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: boolean}): ReactNode => {
-    const {labels, rtl, toolsFor, menuOpen, press} = useCanvas();
-    const tools = toolsFor(id, hovered);
-    return tools ? (
+    const {labels, rtl} = useCanvas();
+    const given = useContext(ToolsContext);
+    const tools = given?.toolsFor(id, hovered);
+    return given && tools ? (
         <NodeToolbar isVisible position={Position.Top} align={rtl ? 'end' : 'start'} offset={-TOOLBAR_OVERLAP}
             className={id === ROOT ? 'local-dimensions-hubv2-cardtools local-dimensions-hubv2-cardtools-root nodrag nopan'
                 : 'local-dimensions-hubv2-cardtools nodrag nopan'} style={TOOLBAR_LAYER}>
-            <Toolbar labels={labels} name={name} tools={tools} row={false} menuopen={menuOpen === id} rtl={rtl}
-                onPress={(action, event) => press(id, action, event)} />
+            <Toolbar labels={labels} name={name} tools={tools} row={false} menuopen={given.menuOpen === id} rtl={rtl}
+                onPress={(action, event) => given.press(id, action, event)} />
         </NodeToolbar>
     ) : null;
 };

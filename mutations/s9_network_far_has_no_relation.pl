@@ -1,1 +1,1 @@
-s/if \(!index\.pairs\.some\(\(pair\) => pair\.includes\(id\)\)\) \{/if (true) {/;
+s/if \(!pairs\.some\(\(pair\) => pair\.includes\(id\)\)\) \{/if (true) {/;

@@ -22,13 +22,14 @@
  */
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {memo} from 'react';
 import type {ReactNode} from 'react';
 import type {CompetencyData} from '../../src/hubv2/graph';
 import type {Viewport} from '../../src/hubv2/keynav';
 import type {ItemMark} from '../../src/hubv2/lenses';
 import type {LinkLook} from '../../src/hubv2/linkmode';
 import type {MoreWords} from '../../src/hubv2/morewords';
-import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from '../../src/hubv2/Nodes';
+import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode, ToolsContext} from '../../src/hubv2/Nodes';
 import type {CanvasActions} from '../../src/hubv2/Nodes';
 import type {Labels} from '../../src/hubv2/strings';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -51,7 +52,7 @@ const labels: Labels = new Proxy({
 const toggle = jest.fn();
 const actions: CanvasActions = {
     labels, pagesize: 25, rtl: false, step: 'whole', coarse: false, toggle, loadMore: jest.fn(),
-    toolsFor: () => null, menuOpen: null, press: jest.fn(), hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
+    hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
 };
 
 /**
@@ -103,6 +104,24 @@ describe('a card under the pointer', () => {
             <CompetencyNode {...{data: competency(), selected: false} as never} /></CanvasContext.Provider>);
         other.unmount();
         expect(hover).not.toHaveBeenCalled();
+    });
+});
+
+describe('a card\'s toolbar', () => {
+    it('is asked for again with every press, and the card is not drawn again for it', () => {
+        const drawn = jest.fn(() => false);
+        const data = Object.defineProperty(competency(), 'impact', {get: drawn, enumerable: true});
+        const Card = memo(CompetencyNode as unknown as (props: {data: unknown, selected: boolean}) => ReactNode);
+        const over = (toolsFor: () => null): ReactNode => (
+            <CanvasContext.Provider value={actions}>
+                <ToolsContext.Provider value={{toolsFor, menuOpen: null, press: jest.fn()}}><Card data={data} selected={false} />
+                </ToolsContext.Provider>
+            </CanvasContext.Provider>
+        );
+        const {rerender} = render(over(() => null));
+        const [times, asked] = [drawn.mock.calls.length, jest.fn(() => null)];
+        rerender(over(asked));
+        expect([asked.mock.calls, drawn.mock.calls.length - times]).toEqual([[[7, false]], 0]);
     });
 });
 

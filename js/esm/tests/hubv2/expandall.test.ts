@@ -22,7 +22,7 @@
  */
 
 import {treeOf} from './trees';
-import {EXPAND_ALL_BOUND, collapseAll, expandStep, visibleCount} from '../../src/hubv2/expandall';
+import {EXPAND_ALL_BOUND, collapseAll, expandStep, visibleCount, rootOpened} from '../../src/hubv2/expandall';
 import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -130,5 +130,11 @@ describe('in one branch alone', () => {
         // The bound is of the branch: two are there and one comes.
         expect(expandStep(tree, 3, 25, new Set(), 1)).toEqual({open: [11], load: [], capped: true});
         expect(expandStep(tree, 500, 25)).toEqual({open: [1, 2], load: [], capped: false});
+    });
+
+    it('begins with that one open in the tree beside, where it was read', () => {
+        const tree = treeOf({'0': [1, 2], '1': [11, 12], '2': [21]}, [1]);
+        expect(rootOpened(tree, 1).expanded).toEqual([1]);
+        expect([rootOpened(tree, 2), rootOpened(tree, ROOT)]).toEqual([tree, tree]);
     });
 });

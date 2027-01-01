@@ -170,6 +170,43 @@ describe('an item that is not drawn yet', () => {
     });
 });
 
+describe('the one stop of a pane', () => {
+    let frames: FrameRequestCallback[] = [];
+    beforeEach(() => {
+        frames = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const pass = (times: number): void => {
+        act(() => frames.splice(0).forEach((frame) => frame(0)));
+        if (times > 1) {
+            pass(times - 1);
+        }
+    };
+
+    it('is where the pane is entered while it is asked for one that it has not, and for good once nobody waits for that', () => {
+        chosen = 1;
+        render(<Pane />);
+        act(() => stop.focusKey('c9'));
+        expect([stop.active, stop.activeRef.current]).toEqual(['c1', 'c9']);
+        pass(40);
+        expect([stop.active, stop.activeRef.current]).toEqual(['c1', 'c1']);
+        act(() => stop.focusKey('c9'));
+        focus('.tool', true);
+        pass(1);
+        expect(stop.activeRef.current).toBe('c1');
+    });
+
+    it('is the one that was asked for where the pane has it, drawn or not', () => {
+        chosen = 1;
+        render(<Pane />);
+        // The second has no element here.
+        act(() => stop.focusKey('c2'));
+        pass(40);
+        expect([stop.active, stop.activeRef.current]).toEqual(['c2', 'c2']);
+    });
+});
+
 describe('an item of a pane that draws only what is in sight', () => {
     let frames: FrameRequestCallback[] = [];
     // What happened, in its order; what is in sight, and whether the third has a place yet.
