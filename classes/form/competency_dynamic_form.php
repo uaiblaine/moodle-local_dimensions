@@ -358,7 +358,7 @@ class competency_dynamic_form extends \core_form\dynamic_form {
                 'format' => $competency->get('descriptionformat'),
             ];
             $data->scaleid = $competency->get('scaleid');
-            $data->scaleconfiguration = $competency->get('scaleconfiguration');
+            $data->scaleconfiguration = helper::scaleconfig_as_core((string) $competency->get('scaleconfiguration'));
             $data->parentid = (int) $competency->get('parentid');
             competency_handler::create()->instance_form_before_set_data_with_image($data);
         }

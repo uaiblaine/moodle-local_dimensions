@@ -58,6 +58,29 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
+     * Gives a competency a scale of its own, whose last value is the default and proficient one, with the scale named by a number.
+     *
+     * A feature cannot write the configuration itself: it names the scale by its id.
+     *
+     * @Given competency :idnumber has the scale :name stored by a number
+     * @param string $idnumber The idnumber of the competency.
+     * @param string $name The name of the scale.
+     * @return void
+     */
+    public function competency_has_the_scale_stored_by_a_number(string $idnumber, string $name): void {
+        global $DB;
+        $scale = $DB->get_record('scale', ['name' => $name], 'id, scale', MUST_EXIST);
+        $last = count(explode(',', $scale->scale));
+        $competency = new \core_competency\competency($this->get_competency_id_by_idnumber($idnumber));
+        $competency->set('scaleid', (int) $scale->id);
+        $competency->set('scaleconfiguration', json_encode([
+            ['scaleid' => (int) $scale->id],
+            ['id' => $last, 'scaledefault' => 1, 'proficient' => 1],
+        ]));
+        $competency->update();
+    }
+
+    /**
      * The background colour the page paints right now.
      *
      * Read from body, falling back to the html element when body paints nothing: a transparent body

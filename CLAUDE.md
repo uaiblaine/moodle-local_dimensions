@@ -321,6 +321,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   405/501/502 branches: no 8.3-only syntax, plugin-owned class names, no Bootstrap data-API.
 - The Bootstrap 4 polyfill serves only `MOODLE_405_STABLE`; it is dead code on the other branches
   and leaves `main` (5.3) with the 4.5 compatibility code (`docs/moodle-53-branch-plan.md`, S5).
+- **A scale's id is written as text in its configuration** (`helper::scaleconfig_as_core()`, `serialize()` of
+  `amd/src/central/framework_scaleconfig.js`): core's dialogue compares it by type, and over a number opens without the
+  marks and saves none. Both forms mend a stored number as they are drawn.
 
 ## MDL Shield reviews
 

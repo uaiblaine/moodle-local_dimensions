@@ -521,6 +521,6 @@ class framework_csv_importer {
             return $config;
         }
         $decoded[0]->scaleid = $scaleid;
-        return json_encode($decoded);
+        return helper::scaleconfig_as_core(json_encode($decoded));
     }
 }

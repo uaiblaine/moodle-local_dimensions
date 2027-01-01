@@ -733,4 +733,29 @@ final class framework_csv_importer_test extends \advanced_testcase {
         $result = (new framework_csv_importer(framework_csv_serializer::parse($csv($good)), $context, false))->import();
         $this->assertSame(3, $result['competencycount'], 'Control');
     }
+
+    /**
+     * The scale's id is stored as text on the structure and on a competency with a scale of its own: core's dialogue compares it
+     * with a select's value, and opens without the marks over a number.
+     *
+     * Change that must make it fail: write the number.
+     *
+     * @return void
+     */
+    public function test_a_scale_is_stored_as_cores_dialogue_reads_it(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $parsed = $this->parsed_with_scales('Not yet,Competent', 'Low,High');
+        $frameworkid = (new framework_csv_importer($parsed, \context_system::instance(), false))->import()['frameworkid'];
+
+        $framework = new competency_framework($frameworkid);
+        $competency = competency::get_record(['competencyframeworkid' => $frameworkid]);
+        $this->assertNotSame((int) $framework->get('scaleid'), (int) $competency->get('scaleid'), 'Premise');
+        foreach ([$framework, $competency] as $stored) {
+            $config = json_decode($stored->get('scaleconfiguration'));
+            $this->assertSame((string) (int) $stored->get('scaleid'), $config[0]->scaleid);
+            $this->assertSame(1, $config[1]->scaledefault);
+        }
+    }
 }

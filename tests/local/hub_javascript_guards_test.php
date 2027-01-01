@@ -920,6 +920,19 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * The structure's scale window writes the scale's id as text: core's dialogue compares it with a select's value by type, and
+     * over a number opens without the marks.
+     *
+     * Change that must make it fail: write the number.
+     *
+     * @return void
+     */
+    public function test_the_scale_window_writes_the_id_as_text(): void {
+        $body = $this->body($this->source('framework_scaleconfig'), 'serialize');
+        $this->assertStringContainsString('{scaleid: String(scaleid)}', $body);
+    }
+
+    /**
      * The classic list asks before the create form opens and before a dragged node changes its parent, and puts
      * a node kept where it was back in its place.
      *

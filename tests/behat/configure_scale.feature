@@ -28,6 +28,19 @@ Feature: Configure a competency scale from the Competency hub edit modal
     Then I should see "Scale value"
     And I should see "Good"
 
+  # Moodle's own dialogue compares the scale by type: over a number it opens without the marks.
+  Scenario: A scale stored by a number opens with its marks
+    Given competency "BC1" has the scale "Behat scale" stored by a number
+    When I visit "/local/dimensions/central.php"
+    And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
+    And I click on "Behat competency" "button"
+    And I click on "[data-action='edit']" "css_element"
+    And I click on "Configure scale" "button" in the "Edit competency" "dialogue"
+    Then "[data-field='tool_lp_scale_default_2'][checked]" "css_element" should exist
+    And "[data-field='tool_lp_scale_proficient_2'][checked]" "css_element" should exist
+    And "[data-field='tool_lp_scale_proficient_1']" "css_element" should exist
+    And "[data-field='tool_lp_scale_proficient_1'][checked]" "css_element" should not exist
+
   Scenario: Edit an existing structure: header shortcut and scale reconfiguration
     When I visit "/local/dimensions/central.php"
     And I click on "Structures" "link"
@@ -38,3 +51,5 @@ Feature: Configure a competency scale from the Competency hub edit modal
     And "Open scales page" "link" should exist in the "Edit structure" "dialogue"
     When I click on "Configure scale" "button" in the "Edit structure" "dialogue"
     Then I should see "Proficient" in the "Configure scale" "dialogue"
+    When I click on "Save changes" "button" in the "Configure scale" "dialogue"
+    Then "//input[@name='scaleconfiguration'][contains(@value, '\"scaleid\":\"')]" "xpath_element" should exist in the "Edit structure" "dialogue"
