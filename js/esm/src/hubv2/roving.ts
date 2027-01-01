@@ -96,6 +96,8 @@ export const useRoving = (options: RovingOptions): Roving => {
     const latest = useRef(options);
     latest.current = options;
     const frame = useRef(0);
+    // What tells that nobody waits any more for the item that is to be drawn, null while nobody does.
+    const settle = useRef<(() => void) | null>(null);
     const entry = useRef<string | null>(null);
 
     const makeActive = useCallback((key: string): void => {
@@ -112,9 +114,20 @@ export const useRoving = (options: RovingOptions): Roving => {
         }
     }, [makeActive]);
 
+    /**
+     * Wait for no item any more: the page is busy for as long as one is waited for.
+     *
+     * @returns {void}
+     */
+    const giveUp = useCallback((): void => {
+        window.cancelAnimationFrame(frame.current);
+        settle.current?.();
+        settle.current = null;
+    }, []);
+
     const focusKey = useCallback((key: string, flag: boolean = true): void => {
         makeActive(key);
-        window.cancelAnimationFrame(frame.current);
+        giveUp();
         let brought = false;
         /**
          * Bring the item into sight, and focus it if it is drawn and still the stop.
@@ -140,6 +153,7 @@ export const useRoving = (options: RovingOptions): Roving => {
         }
         const had = document.activeElement;
         track('focus', new Promise<void>((resolve) => {
+            settle.current = resolve;
             let frames = 0;
             /**
              * Try again on the next frame, a bounded number of times.
@@ -155,7 +169,7 @@ export const useRoving = (options: RovingOptions): Roving => {
             };
             frame.current = window.requestAnimationFrame(retry);
         })).catch(notifyError);
-    }, [makeActive]);
+    }, [makeActive, giveUp]);
 
     useEffect(() => {
         entry.current = null;
@@ -183,7 +197,7 @@ export const useRoving = (options: RovingOptions): Roving => {
         makeActive(stop.key);
     }, [order, tree, selected, focusKey, makeActive]);
 
-    useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
+    useEffect(() => giveUp, [giveUp]);
 
     const onFocus = useCallback((event: FocusEvent<HTMLElement>): void => {
         const element = (event.target as HTMLElement).closest<HTMLElement>(latest.current.item);

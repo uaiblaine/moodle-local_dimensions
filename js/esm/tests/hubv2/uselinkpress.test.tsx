@@ -27,6 +27,15 @@ import {useRef} from 'react';
 import {useLinkPress} from '../../src/hubv2/uselinkpress';
 
 const [press, pans, clicks] = [jest.fn(), jest.fn(), jest.fn()];
+// What is done with the items and a line, in order.
+const acts: string[] = [];
+const line = {
+    begin: () => {
+        acts.push('begin');
+        return true;
+    },
+    follow: () => undefined, strayed: () => false, end: () => undefined, drop: () => undefined,
+};
 
 /**
  * A pane with two items, one that is none of the tree's, and a control in the first.
@@ -36,7 +45,8 @@ const [press, pans, clicks] = [jest.fn(), jest.fn(), jest.fn()];
  */
 const Pane = ({on}: {on: boolean}) => {
     const box = useRef<HTMLDivElement>(null);
-    useLinkPress(box, on, {item: '[data-id]', idOf: ({dataset}) => (dataset.id === 'more' ? null : Number(dataset.id)), press});
+    useLinkPress(box, on, {item: '[data-id]', idOf: ({dataset}) => (dataset.id === 'more' ? null : Number(dataset.id)), press,
+        line, lands: ({dataset}) => acts.push(`land ${dataset.id}`)});
     return (
         <div ref={box}>
             <div onMouseDown={pans} onClick={clicks}>
@@ -79,6 +89,7 @@ const go = async(on: string, {far = 0, takes = 0, end = on, ...extra}: {far?: nu
 
 beforeEach(() => {
     [press, pans, clicks].forEach((mock) => mock.mockClear());
+    acts.length = 0;
     // Each item is 100 px wide, from the left of the window.
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
         .mockReturnValue({left: 0, top: 0, right: 100, bottom: 40, width: 100, height: 40} as DOMRect);
@@ -101,6 +112,15 @@ describe('while a press links two', () => {
         expect(press.mock.calls).toEqual(Array.from({length: times}, () => [1, {x: 10 + way.far, y: 10, at: 1000 + way.takes}]));
         // Nobody else hears of it, nor does the map go with it.
         expect([clicks.mock.calls.length, pans.mock.calls.length]).toEqual([0, 0]);
+    });
+
+    it('has the items at their places as it sets out from one, and again as its line begins, and not for a click', async() => {
+        await go('[data-id="1"]', {far: 5});
+        expect(acts).toEqual([]);
+        await go('[data-id="1"]', {far: 12});
+        expect(acts).toEqual(['land 1']);
+        await go('[data-id="1"]', {far: 150, takes: 300, end: '[data-id="2"]'});
+        expect(acts).toEqual(['land 1', 'land 1', 'land 1', 'begin']);
     });
 
     it('one that did not travel is its click, for the one way in that a finger has too', async() => {

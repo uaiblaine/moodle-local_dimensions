@@ -59,6 +59,8 @@ export type LinkItems = {
     // How far round an item counts as the item, in pixels of the screen, and what draws lines; neither in the outline.
     round?: () => number,
     line?: LinkLine,
+    // Have the items at their places, by which a line goes, with the one it is drawn from under the pointer.
+    lands?: (item: HTMLElement) => void,
 };
 
 /**
@@ -129,6 +131,17 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
                     && !ctrlKey && !metaKey && item !== null && latest.current.idOf(item) !== null && !ownsPress(target);
             },
             /**
+             * Have the items at their places as the pointer sets out from one, or it would go from under it.
+             *
+             * @param {object} press The press.
+             * @returns {void}
+             */
+            begins: ({item}) => {
+                if (item) {
+                    latest.current.lands?.(item);
+                }
+            },
+            /**
              * Draw a line once the pointer is off the item.
              *
              * @param {object} pointer The pointer.
@@ -136,11 +149,13 @@ export const useLinkPress = (pane: RefObject<HTMLElement | null>, on: boolean, i
              * @returns {void}
              */
             follows: (pointer, {item}) => {
-                const {line, idOf} = latest.current;
+                const {line, idOf, lands} = latest.current;
                 if (!line || item === null) {
                     return;
                 }
                 if (!left && !isHome(pointer, item)) {
+                    // They may have set out again since.
+                    lands?.(item);
                     const now = item.getBoundingClientRect();
                     left = true;
                     draws = line.begin(idOf(item) as number, pointer, !withinReach({x: stood.left, y: stood.top},

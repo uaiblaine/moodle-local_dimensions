@@ -887,7 +887,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [commit]);
 
     const reads = useBoardReads({
-        active: board, tree, treeRef, commit, pagesize, ledger: branches.ledger, lost: branches.adrift, strand: branches.strand,
+        active: board, tree, treeRef, commit, pagesize, ledger: branches.ledger, lost: branches.adrift,
+        lostNow: branches.adriftNow, strand: branches.strand,
         /**
          * Ask for several pages in one request.
          *
@@ -4749,12 +4750,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         [tree, picked, drawn, mapdrawn, inside]);
     const insidewords = useCallback((total: number): string => fillCount(labels, 'hubv2_bulk_inside', total), [labels]);
     const area = useArea(canvasRef, panes.map, {
-        /**
-         * Whether the person may pick now: not while the cards are on their way, whose places are the last ones.
-         *
-         * @returns {boolean} Whether they may.
-         */
-        may: () => picksNow() && !glide.runs(),
+        may: picksNow, lands: glide.land,
         laid: arrangement,
         /**
          * Where the cards are.
@@ -4936,10 +4932,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             latestBring.current(() => takeBack(carry.picked, true));
         })()).catch(notifyError).finally(() => setRestored(true));
     }, [carried, choose, commit, miss, loadPath, reloadBranch, frombar, takeBack, pickByPressing]);
-    // Not before the last of it is drawn, which this comes with or after.
+    // Not before the last of it is drawn, which this comes with or after; and a board is read on after the outline is as it was.
     useEffect(() => {
-        restores.current = restores.current && !restored;
-    }, [restored]);
+        restores.current = restores.current && (!restored || reads.reading);
+    }, [restored, reads.reading]);
 
     // Centre on a competency just revealed, once the layout has placed it.
     useEffect(() => {
@@ -5087,7 +5083,21 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const stands = useMemo(() => ({legend, minimap, messageroom, linkroom}), [legend, minimap, messageroom, linkroom]);
     const linkview = linkView(linking, stacked, panes, linkroom);
     const lowmap = useLowMap(canvasRef, linkview.place === 'map');
-    const comesBack = useMapLeft(framework.id, viewfeed.subscribe, () => mapStop.activeRef.current, views.returns, arrangement);
+    const comesBack = useMapLeft({
+        frameworkid: framework.id, shape: arrangement, read: readViewport, subscribe: viewfeed.subscribe, returns: views.returns,
+        /**
+         * Whether the map is where somebody has it.
+         *
+         * @returns {boolean} Whether it is.
+         */
+        rests: () => framing.rests(),
+        /**
+         * The card that is the map's Tab stop.
+         *
+         * @returns {string} Its key.
+         */
+        current: () => mapStop.activeRef.current,
+    });
     const low = window.matchMedia(LOW_PAGE).matches;
     // Before the map is framed, by what is seen of it then.
     useShownMap(canvasRef, arranged.drawn, low, input.keys);
@@ -5120,7 +5130,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @returns {object|null} The view, null for none.
          */
-        was: () => shapeLeft(framework.id, arrangement),
+        was: () => shapeLeft(framework.id, arrangement, mapStop.activeRef.current),
         reserve: comingTools, head: linkview.head,
         /**
          * The column the map opens on.
@@ -5170,11 +5180,17 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         selected: () => selectedRef.current,
         nameOf: nameNow,
         /**
-         * Whether a press on the map is none on a line: it picks one of several, or the cards are on their way.
+         * Whether a press on the map is none on a line: it picks one of several.
          *
          * @returns {boolean} Whether it is.
          */
-        picking: () => several.mode || glide.runs(),
+        picking: () => several.mode,
+        /**
+         * Have the cards at their places.
+         *
+         * @returns {void}
+         */
+        lands: () => glide.land(null),
         draw: views.switchTo,
         /**
          * Note the map as the pane acted in.
@@ -5610,9 +5626,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {boolean} Whether there is one.
          */
         draw: (id) => {
-            if (glide.runs()) {
-                return false;
-            }
             lines.close();
             return link.draw(id);
         },
@@ -5621,6 +5634,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         item: NODE_SELECTOR,
         round: connector.round,
         line: connector.line,
+        /**
+         * Have the cards at their places, with the one a line sets out from where it is.
+         *
+         * @param {HTMLElement} element The card.
+         * @returns {void}
+         */
+        lands: (element) => glide.land(element.dataset.id ?? null),
         /**
          * The item a card draws.
          *

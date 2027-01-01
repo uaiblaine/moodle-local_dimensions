@@ -36,7 +36,10 @@ import type {Branches} from '../../src/hubv2/usebranches';
 import {levelsOf, nodeOf, pageOf, treeOf} from './trees';
 import type {Structure} from './trees';
 
-jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
+// As the page's own: whoever asked hears of the end later than who waited for it.
+jest.mock('../../src/hubv2/pending', () => ({
+    track: (name: string, promise: Promise<unknown>) => promise.finally(() => undefined),
+}));
 
 const labels = {'hubv2_branch_opening': 'Opening {$a}', 'hubv2_branch_failed': '{$a} failed', 'hubv2_more_failed': 'rest failed',
     'hubv2_branches_failed': '{$a} branches failed', 'core:loading': 'Loading'} as unknown as Labels;
@@ -82,14 +85,16 @@ const Holder = ({active}: {active: boolean}): ReactNode => {
     branches = useBranches({labels, rootname: 'Teaching', tree: current, treeRef, commit, onboard: () => active,
         read: (parent, append) => {
             singles.push([parent, append]);
-            if (single) {
-                return Promise.reject(single);
-            }
-            return wait().then(() => pageFor({parent, from: append ? treeRef.current.branches[parent]?.ids.length ?? 0 : 0}));
+            return wait().then(() => {
+                if (single) {
+                    throw single;
+                }
+                return pageFor({parent, from: append ? treeRef.current.branches[parent]?.ids.length ?? 0 : 0});
+            });
         }});
     reads = useBoardReads({
         active, tree: current, treeRef, commit, pagesize: 25, ledger: branches.ledger, lost: branches.adrift,
-            strand: branches.strand,
+        lostNow: branches.adriftNow, strand: branches.strand,
         browse: async(pages) => {
             requests.push(pages);
             if (requests.length > 50) {
@@ -106,6 +111,9 @@ const Holder = ({active}: {active: boolean}): ReactNode => {
         },
         reload: async(parent) => {
             reloads.push(parent);
+            if (single) {
+                throw single;
+            }
             commit((now) => insertChildren(now, parent, pageOf(all, parent, 0, 1000)));
         },
     });
@@ -122,10 +130,10 @@ const change = async(update: (current: Tree) => Tree): Promise<void> => {
     await act(async() => commit(update));
     await settle();
 };
-const show = async(active: boolean = true): Promise<{turn: (on: boolean) => Promise<void>}> => {
-    const {rerender} = render(<Holder active={active} />);
+const show = async(active: boolean = true): Promise<{turn: (on: boolean) => Promise<void>, gone: () => void}> => {
+    const {rerender, unmount} = render(<Holder active={active} />);
     await settle();
-    return {turn: async(on) => {
+    return {gone: unmount, turn: async(on) => {
         rerender(<Holder active={on} />);
         await settle();
     }};
@@ -214,6 +222,17 @@ describe('a board', () => {
         expect([requests[1].length, Object.keys(tree.branches).length, reads.reading]).toEqual([5, 1 + 60, false]);
     });
 
+    it('stops there too once the workspace is gone', async() => {
+        all = levelsOf([30, 1, 1]);
+        hold = [];
+        const {gone} = await show();
+        gone();
+        await release();
+        await release();
+        // Five of the level were still to be asked for.
+        expect(requests.map((pages) => pages.length)).toEqual([25]);
+    });
+
     it('stops between two levels too', async() => {
         all = levelsOf([3, 1, 1]);
         hold = [];
@@ -237,6 +256,12 @@ describe('a branch whose pages overlap, since somebody orders it meanwhile', () 
         await show();
         expect([tree.branches[1].ids.length, reloads, reads.reading]).toEqual([30, [1], false]);
         expect(requests.length).toBeLessThanOrEqual(3);
+    });
+
+    it('is told as lost, once, where nobody answers that', async() => {
+        single = LOST;
+        await show();
+        expect([reloads, told(), [...branches.adrift], reads.reading]).toEqual([[1], 'rest failed', [1], false]);
     });
 
     it('is left with its "Load more" where that does not help, and never asked for again', async() => {
@@ -311,6 +336,88 @@ describe('what the board lost', () => {
         await act(async() => branches.next(9));
         await settle();
         expect([[...branches.adrift], told(), hasBranch(tree, 9), tree.expanded]).toEqual([[], '', true, []]);
+    });
+});
+
+describe('a press on what the board shows as lost, or has not read', () => {
+    let heard: (string | null)[];
+    const listen = (): void => {
+        heard = [];
+        const region = document.querySelector('[role="alert"]') as Element;
+        new MutationObserver(() => heard.push(told())).observe(region, {childList: true, characterData: true, subtree: true});
+    };
+    const asked = (): number => requests.length + singles.length;
+
+    it('asks once and is told once where nobody answers, however often it is pressed', async() => {
+        answer = () => LOST;
+        single = LOST;
+        await show();
+        listen();
+        hold = [];
+        const press = (): Promise<void> => act(async() => {
+            branches.next(3).catch(() => null);
+        });
+        for (const count of [1, 2]) {
+            const before = asked();
+            await press();
+            await release();
+            expect([asked() - before, heard.filter((words) => words !== ''), branches.adrift.has(3)])
+                .toEqual([1, Array(count).fill('C3 failed'), true]);
+        }
+        // Its card, which was pressed, is there while it is asked for.
+        [single, answer] = [null, pageFor];
+        await press();
+        expect([branches.adrift.has(3), told()]).toEqual([true, '']);
+        await release();
+        expect([branches.adrift.has(3), hasBranch(tree, 3)]).toEqual([false, true]);
+    });
+
+    it('asks once where it is refused, which is whoever pressed\'s to report', async() => {
+        answer = () => REFUSED;
+        single = REFUSED as unknown as Error;
+        await show();
+        listen();
+        const before = asked();
+        let reported: unknown = null;
+        await act(async() => branches.next(3).catch((error: unknown) => {
+            reported = error;
+            return null;
+        }));
+        await settle();
+        expect([asked() - before, heard.filter((words) => words !== ''), reported, branches.adrift.has(3)])
+            .toEqual([1, [], REFUSED, true]);
+    });
+
+    it('is the only one to ask for a branch it was out for as the board came, and lost', async() => {
+        hold = [];
+        single = LOST;
+        const {turn} = await show(false);
+        listen();
+        await act(async() => {
+            branches.read(1).catch(() => null);
+        });
+        await turn(true);
+        expect([singles.length, requests.length]).toEqual([1, 0]);
+        await release();
+        expect([singles.length, requests.map((pages) => pages.map(({parent}) => parent))]).toEqual([1, [[2, 3, 4, 5]]]);
+        expect(heard.filter((words) => words !== '')).toEqual(['C1 failed']);
+    });
+
+    it('is the only one to ask for the rest of one as well', async() => {
+        all = {'0': [1, 2], '1': Array.from({length: 30}, (nothing, index) => 100 + index), '2': [200]};
+        const {turn} = await show(false);
+        await act(async() => branches.open(1));
+        await change((now) => setExpanded(now, 1, false));
+        listen();
+        [hold, single] = [[], LOST];
+        await act(async() => {
+            branches.next(1).catch(() => null);
+        });
+        await turn(true);
+        await release();
+        await release();
+        expect([singles, requests]).toEqual([[[1, false], [1, true]], [[{parent: 2, from: 0}]]]);
+        expect(heard.filter((words) => words !== '')).toEqual(['rest failed']);
     });
 });
 
