@@ -15,6 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FRAMEWORK_ID } from "./graph";
 import { keepMapLeft, keepView, keptView, mapLeft, mapStood } from "./panelstate";
 import { siteBarHeight } from "./scroller";
 import { LAYOUT_EVENT, isLayout, panesOf } from "./selection";
@@ -93,20 +94,30 @@ const useView = /* @__PURE__ */ __name((options) => {
   const returns = useCallback(() => latest.current.stacked || turned.current, []);
   return { chosen, layout, switchTo, returns };
 }, "useView");
-const useMapLeft = /* @__PURE__ */ __name((frameworkid, subscribe, current, returns) => {
-  const latest = useRef({ current, returns });
-  latest.current = { current, returns };
-  useEffect(
-    () => subscribe((view) => keepMapLeft({ frameworkid, view, current: latest.current.current() })),
-    [frameworkid, subscribe]
-  );
+const useMapLeft = /* @__PURE__ */ __name((facts) => {
+  const { frameworkid, subscribe } = facts;
+  const latest = useRef(facts);
+  latest.current = facts;
+  const keep = useCallback((view) => {
+    const { rests, isWhole, current, shape } = latest.current;
+    if (rests()) {
+      keepMapLeft({ frameworkid, view, current: current(), shape, whole: isWhole?.(view) });
+    }
+  }, [frameworkid]);
+  useEffect(() => subscribe(keep), [subscribe, keep]);
+  useEffect(() => keep(latest.current.read()));
   return useCallback(() => {
-    const was = latest.current.returns() ? mapLeft(frameworkid) : null;
-    return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current() };
+    const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
+    return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current(), whole: was.whole };
   }, [frameworkid]);
 }, "useMapLeft");
+const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape, current) => {
+  const was = mapLeft(frameworkid, shape);
+  return was && { view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID, whole: was.whole };
+}, "shapeLeft");
 export {
   drawnLayout,
+  shapeLeft,
   useKeptView,
   useMapLeft,
   useSiteBar,

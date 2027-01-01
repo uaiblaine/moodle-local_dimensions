@@ -25,6 +25,7 @@ const OTHER_KEYS = [
   { id: "open", group: "walk", words: "hubv2_keys_open", heard: "keyAction", turns: true, chords: [{ key: "ArrowRight" }] },
   { id: "close", group: "walk", words: "hubv2_keys_close", heard: "keyAction", turns: true, chords: [{ key: "ArrowLeft" }] },
   { id: "ends", group: "walk", words: "hubv2_keys_ends", heard: "keyAction", chords: [{ key: "Home" }, { key: "End" }] },
+  { id: "blocks", group: "walk", words: "hubv2_keys_blocks", heard: "keyAction", chords: [{ key: "PageDown" }, { key: "PageUp" }] },
   { id: "letters", group: "walk", words: "hubv2_keys_typeahead", heard: "isTypeAheadKey", chords: [{ gesture: "letters" }] },
   { id: "show", group: "walk", words: "hubv2_keys_show", heard: "keyAction", who: "manager", chords: [{ key: "Enter" }] },
   {

@@ -1,1 +1,1 @@
-s/margin \+ HEADS \+ head/margin + HEADS/;
+s/(\(heads \? HEADS : 0\)) \+ head/$1/;

@@ -40,7 +40,7 @@ import type {InsightsIndex, Lens, Measure} from './insights';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
 import {visibleItems} from './tree';
-import type {Tree} from './tree';
+import type {Tree, VisibleItem} from './tree';
 import type {InsightRule, UsageLevel} from './types';
 
 /** A bucket of the usage lens: unused, the three steps of exact counts, or used under presence counts. */
@@ -283,14 +283,17 @@ export const relatedElsewhere = (pairs: {a: number, b: number}[], drawn: Set<num
 };
 
 /**
- * Whether any of the structure's relations is with one that is not drawn: its line leads elsewhere.
+ * Whether any of the relations whose lines are drawn is with one that is not drawn: its line leads elsewhere.
  *
  * @param {object|null} index The insights, null while the lens is not the relations'.
  * @param {Set} drawn The competencies drawn.
+ * @param {boolean} board Whether the map is a board, which draws those of the current one alone.
+ * @param {number|null} current The current one, null for the structure.
  * @returns {boolean} Whether one is.
  */
-export const leadsAway = (index: InsightsIndex | null, drawn: Set<number>): boolean =>
-    index !== null && index.pairs.some((pair) => pair.some((id) => !drawn.has(id)));
+export const leadsAway = (index: InsightsIndex | null, drawn: Set<number>, board: boolean = false, current: number | null = null):
+boolean => index !== null && index.pairs.some((pair) => (!board || pair.some((id) => id === current))
+        && pair.some((id) => !drawn.has(id)));
 
 /** The relations legend: competencies with a relation and without. */
 export type RelationsLegend = {related: number, unrelated: number};
@@ -307,13 +310,14 @@ export const relationsLegend = (index: InsightsIndex): RelationsLegend => {
 };
 
 /**
- * The competencies the tree draws, as a set.
+ * The competencies a pane draws, as a set.
  *
  * @param {object} tree The tree.
+ * @param {Array} items What the pane draws; what the tree has open when not said.
  * @returns {Set} Their ids.
  */
-export const drawnSet = (tree: Tree): Set<number> =>
-    new Set(visibleItems(tree).flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
+export const drawnSet = (tree: Tree, items: VisibleItem[] = visibleItems(tree)): Set<number> =>
+    new Set(items.flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
 
 /**
  * How long the strip along a card's foot is that tells a look from far away, where no word is read and a ground alone would have

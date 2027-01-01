@@ -129,3 +129,10 @@ describe('the cards from furthest off', () => {
         expect([farNodes(all, 'names') === all, farNodes(all, 'whole') === all]).toEqual([true, true]);
     });
 });
+
+it('says of a card that was measured how large it is now, and not as it was before the map was arranged in another way', () => {
+    const row = {id: 'c1', position: {x: 0, y: 0}, width: 214, height: 48, data: {kind: 'more'}} as unknown as CanvasNode;
+    expect(sizedNodes([row], {c1: {width: 232, height: 72}}, false)[0].measured).toEqual({width: 214, height: 48});
+    // One the library has not measured is left to it.
+    expect(sizedNodes([row], {}, false)[0]).toBe(row);
+});

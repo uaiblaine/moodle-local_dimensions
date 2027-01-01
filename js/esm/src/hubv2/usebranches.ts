@@ -21,18 +21,26 @@
  * of the server's is no lost answer, and is thrown for who asked to report. The words are the workspace's to say, once for both
  * panes: a wait once it has lasted (useslowly.ts), a loss at once.
  *
+ * What the board lost is noted here and not in the tree, which would open the branch for it, and go on asking for one that
+ * somebody closed: `adrift`, until that page has come. Whatever a press lost there is noted so before anybody else may read the
+ * branch, or the board, which waits for its turn, would take it for one that nobody asked for yet.
+ *
+ * Whoever reads a branch, these and what reads the way to a competency (load()), goes by one ledger (readledger.ts).
+ *
  * @module     local_dimensions/hubv2/usebranches
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useRef, useState} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import {isRefusal} from './moves';
 import {moreWords} from './morewords';
 import {track} from './pending';
+import {readLedger} from './readledger';
+import type {ReadLedger} from './readledger';
 import {fill} from './strings';
 import type {Labels} from './strings';
-import {ROOT, failBranch, hasBranch, insertChildren, isExpanded, setExpanded} from './tree';
+import {ROOT, failBranch, hasBranch, insertChildren, isExpanded, joinPage, setExpanded} from './tree';
 import type {Tree} from './tree';
 import type {NodePage} from './types';
 import {useAnnouncer} from './useannouncer';
@@ -52,6 +60,8 @@ export type BranchesHost = {
     commit: (update: (current: Tree) => Tree) => void,
     // Read a page of a parent's children: the first one, or the one after those that are loaded.
     read: (parent: number, append: boolean) => Promise<NodePage>,
+    // Whether the map is a board, which draws what the tree has closed; not when not said.
+    onboard?: () => boolean,
 };
 
 /** The branches. */
@@ -71,6 +81,17 @@ export type Branches = {
     next: (parent: number, stays?: () => boolean) => Promise<number | null>,
     // Note those that something else asked for in vain, and say so once for all of them.
     miss: (lost: Asked[]) => void,
+    // The first page of one, for the board: the tree does not open it.
+    read: (id: number) => Promise<void>,
+    // What somebody is led to needs a page: the first one, or the next. It rejects as the reading does.
+    load: (parent: number, append: boolean) => Promise<void>,
+    // What the board lost, for it to note, told once for all of them; and the parents of those that are lost still, as they were
+    // drawn and as of this moment.
+    strand: (lost: Asked[]) => void,
+    adrift: ReadonlySet<number>,
+    adriftNow: () => ReadonlySet<number>,
+    // Who reads what, for the board's own reading.
+    ledger: ReadLedger,
 };
 
 /**
@@ -95,6 +116,26 @@ const cameAnyway = (tree: Tree, {parent, had}: Asked): boolean => {
 };
 
 /**
+ * Whether what the board lost is lost still: nobody has read it since, and its parent is there.
+ *
+ * @param {object} tree The tree as it is.
+ * @param {object} asked What was asked for.
+ * @returns {boolean} Whether it is.
+ */
+const isAdrift = (tree: Tree, asked: Asked): boolean =>
+    (asked.parent === ROOT || tree.nodes[asked.parent] !== undefined) && !cameAnyway(tree, asked);
+
+/**
+ * The parents of what the board lost and is lost still.
+ *
+ * @param {object} tree The tree as it is.
+ * @param {Array} lost What it lost.
+ * @returns {Set} The parents.
+ */
+const adriftIn = (tree: Tree, lost: Asked[]): ReadonlySet<number> =>
+    new Set(lost.filter((one) => isAdrift(tree, one)).map(({parent}) => parent));
+
+/**
  * The branches.
  *
  * @param {object} host What it needs.
@@ -106,8 +147,12 @@ export const useBranches = (host: BranchesHost): Branches => {
     latest.current = host;
     const [opening, setOpening] = useState<number[]>([]);
     const [paging, setPaging] = useState<number[]>([]);
-    // What is out: a key that is held asks once, before React has drawn anything.
+    // What was asked for by a press or a key: one that is held asks once, before React has drawn anything.
     const out = useRef(new Set<number>());
+    const [ledger] = useState(readLedger);
+    // What the board lost, as of this moment and as it was drawn.
+    const strandedRef = useRef<Asked[]>([]);
+    const [stranded, setStranded] = useState<Asked[]>([]);
     const {words: lost, announce: alarm} = useAnnouncer();
 
     /**
@@ -119,18 +164,14 @@ export const useBranches = (host: BranchesHost): Branches => {
     const nameOf = (parent: number): string => (parent === ROOT ? rootname : treeRef.current.nodes[parent]?.shortname ?? '');
 
     /**
-     * Take what was lost: each is noted in its branch's place, and all are told at once, since the region says the last thing it
-     * was given. One that is there all the same is opened, as was asked, and one whose competency is gone is nothing.
+     * Tell what was lost, all of it at once, since the region says the last thing it was given.
      *
-     * @param {Array} asked What was asked for.
+     * @param {Array} parents Whose children.
      * @returns {void}
      */
-    const miss = useCallback((asked: Asked[]): void => {
-        const {commit, treeRef: tree, labels: words, rootname: root} = latest.current;
-        const lost = asked.filter((one) => !cameAnyway(tree.current, one));
-        commit((current) => asked.reduce((next, one) => (lost.includes(one) ? failBranch(next, one.parent)
-            : setExpanded(next, one.parent, true)), current));
-        const [first, ...others] = lost.map(({parent}) => parent).filter((parent) => tree.current.failed.includes(parent));
+    const tellLost = useCallback((parents: number[]): void => {
+        const {treeRef: tree, labels: words, rootname: root} = latest.current;
+        const [first, ...others] = parents;
         if (first === undefined) {
             return;
         }
@@ -143,10 +184,66 @@ export const useBranches = (host: BranchesHost): Branches => {
     }, [alarm]);
 
     /**
-     * Take what a request ended in: a refusal is whoever asked's to report, and what was closed meanwhile is wanted no more.
+     * Take what was lost: each is noted in its branch's place, and all are told at once. One that is there all the same is opened,
+     * as was asked, and one whose competency is gone is nothing.
+     *
+     * @param {Array} asked What was asked for.
+     * @returns {void}
+     */
+    const miss = useCallback((asked: Asked[]): void => {
+        const {commit, treeRef: tree} = latest.current;
+        const lost = asked.filter((one) => !cameAnyway(tree.current, one));
+        commit((current) => asked.reduce((next, one) => (lost.includes(one) ? failBranch(next, one.parent)
+            : setExpanded(next, one.parent, true)), current));
+        tellLost(lost.map(({parent}) => parent).filter((parent) => tree.current.failed.includes(parent)));
+    }, [tellLost]);
+
+    /**
+     * Note what the board lost, each in the place of what was lost of the same branch before.
+     *
+     * @param {Array} lost What was asked for.
+     * @returns {void}
+     */
+    const note = useCallback((lost: Asked[]): void => {
+        const {current: tree} = latest.current.treeRef;
+        strandedRef.current = [...strandedRef.current.filter((one) => isAdrift(tree, one)
+            && !lost.some(({parent}) => parent === one.parent)), ...lost];
+        setStranded(strandedRef.current);
+    }, []);
+
+    /**
+     * Read what a press asked for, noted as lost on a board as it is, and not once whoever pressed hears of it.
+     *
+     * @param {object} asked What is asked for.
+     * @param {Function} read Reads it.
+     * @returns {Promise} Ends as the reading does.
+     */
+    const orNote = useCallback((asked: Asked, read: () => Promise<void>): Promise<void> => read().catch((error: unknown) => {
+        if (latest.current.onboard?.()) {
+            note([asked]);
+        }
+        throw error;
+    }), [note]);
+
+    /**
+     * Take what the board lost: noted for it alone, and told once.
+     *
+     * @param {Array} asked What was asked for.
+     * @returns {void}
+     */
+    const strand = useCallback((asked: Asked[]): void => {
+        const {current: tree} = latest.current.treeRef;
+        const lost = asked.filter((one) => isAdrift(tree, one));
+        note(lost);
+        tellLost(lost.map(({parent}) => parent));
+    }, [note, tellLost]);
+
+    /**
+     * Take what a request ended in: a refusal is whoever asked's to report, and what was closed meanwhile is wanted no more, but on
+     * a board, which draws it all the same.
      *
      * @param {object} asked What was asked for.
-     * @param {boolean} wanted Whether the branch still is.
+     * @param {boolean} wanted Whether the tree has the branch open, or is to.
      * @param {*} error The rejection.
      * @returns {void}
      */
@@ -156,13 +253,44 @@ export const useBranches = (host: BranchesHost): Branches => {
         }
         if (wanted) {
             miss([asked]);
+        } else if (latest.current.onboard?.()) {
+            strand([asked]);
         }
-    }, [miss]);
+    }, [miss, strand]);
 
     const asked = useCallback((parent: number): boolean => out.current.has(parent), []);
 
+    /**
+     * Read the first page of a branch that nothing was read of.
+     *
+     * @param {number} id The parent.
+     * @param {boolean} opens Whether the tree opens it with what comes.
+     * @returns {Promise} Resolves once it is in the tree, or is lost.
+     */
+    const begin = useCallback((id: number, opens: boolean): Promise<void> => {
+        const {commit, read: ask, treeRef: tree} = latest.current;
+        /**
+         * Have it as it was asked for.
+         *
+         * @param {object} current The tree with the branch.
+         * @returns {object} The tree.
+         */
+        const asWanted = (current: Tree): Tree => (opens ? setExpanded(current, id, true) : current);
+        out.current.add(id);
+        setOpening((current) => [...current, id]);
+        alarm('');
+        return track('children', ledger.ask(id, () => hasBranch(tree.current, id), () => orNote({parent: id, had: null}, () =>
+            ask(id, false).then((page) => commit((current) => asWanted(joinPage(current, id, page, 0)))))))
+            .then(() => commit(asWanted))
+            .catch((error: unknown) => lose({parent: id, had: null}, opens, error))
+            .finally(() => {
+                out.current.delete(id);
+                setOpening((current) => current.filter((other) => other !== id));
+            });
+    }, [alarm, ledger, lose, orNote]);
+
     const open = useCallback((id: number): Promise<void> => {
-        const {commit, read, treeRef: tree} = latest.current;
+        const {commit, treeRef: tree} = latest.current;
         if (isExpanded(tree.current, id) || out.current.has(id)) {
             return Promise.resolve();
         }
@@ -170,32 +298,48 @@ export const useBranches = (host: BranchesHost): Branches => {
             commit((current) => setExpanded(current, id, true));
             return Promise.resolve();
         }
-        out.current.add(id);
-        setOpening((current) => [...current, id]);
-        alarm('');
-        return track('children', read(id, false))
-            .then((page) => commit((current) => setExpanded(insertChildren(current, id, page), id, true)))
-            .catch((error: unknown) => lose({parent: id, had: null}, true, error))
-            .finally(() => {
-                out.current.delete(id);
-                setOpening((current) => current.filter((other) => other !== id));
-            });
-    }, [alarm, lose]);
+        return begin(id, true);
+    }, [begin]);
+
+    const read = useCallback((id: number): Promise<void> => (hasBranch(latest.current.treeRef.current, id) || out.current.has(id)
+        ? Promise.resolve() : begin(id, false)), [begin]);
+
+    const load = useCallback((parent: number, append: boolean): Promise<void> => {
+        const {commit, read: ask, treeRef: tree} = latest.current;
+        const had = readOf(tree.current, parent);
+        /**
+         * Whether somebody else's answer brought what is needed.
+         *
+         * @returns {boolean} Whether it did.
+         */
+        const there = (): boolean => (append ? (readOf(tree.current, parent) ?? 0) > (had ?? 0) : hasBranch(tree.current, parent));
+        return ledger.ask(parent, there, async() => {
+            const from = append ? readOf(tree.current, parent) ?? 0 : 0;
+            const page = await ask(parent, append);
+            commit((current) => joinPage(current, parent, page, from));
+        });
+    }, [ledger]);
 
     const next = useCallback((parent: number, stays: () => boolean = () => false): Promise<number | null> => {
-        const {commit, read, treeRef: tree} = latest.current;
+        const {commit, read: ask, treeRef: tree} = latest.current;
         if (out.current.has(parent)) {
             return Promise.resolve(null);
         }
         const had = readOf(tree.current, parent);
+        const before = new Set(tree.current.branches[parent]?.ids ?? []);
+        let stayed: boolean | null = null;
         out.current.add(parent);
         setPaging((current) => [...current, parent]);
         alarm('');
-        return track('children', read(parent, true)).then((page) => {
-            const stayed = stays();
-            const before = new Set(tree.current.branches[parent]?.ids ?? []);
-            commit((current) => insertChildren(current, parent, page, true));
-            return stayed ? page.items.find((item) => !before.has(item.id))?.id ?? null : null;
+        return track('children', ledger.ask(parent, () => (readOf(tree.current, parent) ?? -1) > (had ?? -1),
+            () => orNote({parent, had}, async() => {
+                const page = await ask(parent, true);
+                stayed = stays();
+                commit((current) => insertChildren(current, parent, page, true));
+            }))).then(() => {
+            // Another one may have read it meanwhile, whose answer was waited for.
+            const first = tree.current.branches[parent]?.ids.find((id) => !before.has(id)) ?? null;
+            return stayed ?? stays() ? first : null;
         }).catch((error: unknown) => {
             lose({parent, had}, isExpanded(tree.current, parent), error);
             return null;
@@ -203,7 +347,7 @@ export const useBranches = (host: BranchesHost): Branches => {
             out.current.delete(parent);
             setPaging((current) => current.filter((other) => other !== parent));
         });
-    }, [alarm, lose]);
+    }, [alarm, ledger, lose, orNote]);
 
     /**
      * What is said of what is waited for: the branch asked for last.
@@ -222,9 +366,11 @@ export const useBranches = (host: BranchesHost): Branches => {
         const remaining = hasBranch(treeRef.current, parent) ? 1 : 0;
         return moreWords(labels, {remaining, failed: false, of: nameOf(parent)}, true, 1).line;
     };
+    const adrift = useMemo(() => adriftIn(host.tree, stranded), [stranded, host.tree]);
+    const adriftNow = useCallback((): ReadonlySet<number> => adriftIn(latest.current.treeRef.current, strandedRef.current), []);
     return {
-        opening, paging, said: useSlowly(waiting()), asked, open, next, miss,
+        opening, paging, said: useSlowly(waiting()), asked, open, next, miss, read, load, strand, adrift, adriftNow, ledger,
         // What was lost may be read or closed since, by other ways than these.
-        lost: host.tree.failed.length > 0 ? lost : '',
+        lost: host.tree.failed.length > 0 || adrift.size > 0 ? lost : '',
     };
 };

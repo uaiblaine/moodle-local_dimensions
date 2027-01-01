@@ -13,9 +13,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { opensOnCard, stepOf } from "./cardstep";
-import { farRoom, fitOptions, toolsZoom } from "./toolgroups";
+import { ZOOM, farRoom, fitOptions, isTight, toolsZoom } from "./toolgroups";
 import { coveredFoot } from "./useframing";
+import { HAIR } from "./viewportfeed";
 const FAR_WIDTH = { fine: { bare: 216, opens: 280 }, coarse: { bare: 276, opens: 352 } };
+const FAR_TIGHT = { fine: 112, coarse: 164 };
 const GAP = 8;
 const footHeight = /* @__PURE__ */ __name((parts, room) => {
   const lines = [];
@@ -37,13 +39,20 @@ const wholeZoom = /* @__PURE__ */ __name((boxes, map) => {
   const [left, top] = [Math.min(...boxes.map(({ x }) => x)), Math.min(...boxes.map(({ y }) => y))];
   const right = Math.max(...boxes.map(({ x, width }) => x + width));
   const bottom = Math.max(...boxes.map(({ y, height }) => y + height));
-  const sides = Object.fromEntries(Object.entries(fitOptions(map.foot).padding).map(([side, value]) => [side, parseInt(value, 10)]));
+  const { padding } = fitOptions(map.foot, null, map.margin, map.head, map.heads);
+  const sides = Object.fromEntries(Object.entries(padding).map(([side, value]) => [side, parseInt(value, 10)]));
   return Math.min(
     1,
     (map.width - sides.left - sides.right) / (right - left),
     (map.height - sides.top - sides.bottom) / (bottom - top)
   );
 }, "wholeZoom");
+const peekRoom = /* @__PURE__ */ __name((height, low, onmap) => low && onmap ? 0 : height, "peekRoom");
+const isPastMap = /* @__PURE__ */ __name((zoom, boxes, map) => zoom <= ZOOM.min + HAIR && wholeZoom(boxes, { ...map, heads: false }) + HAIR < ZOOM.min, "isPastMap");
+const farWidth = /* @__PURE__ */ __name((tight, opens, coarse) => {
+  const pointer = coarse ? "coarse" : "fine";
+  return tight ? FAR_TIGHT[pointer] : FAR_WIDTH[pointer][opens ? "opens" : "bare"];
+}, "farWidth");
 const comingRoom = /* @__PURE__ */ __name((canvas, boxes, facts) => {
   const { comes, away, opens, stacked, low, coarse } = facts;
   if (!comes || away || stacked) {
@@ -58,18 +67,20 @@ const comingRoom = /* @__PURE__ */ __name((canvas, boxes, facts) => {
   if (zoom >= toolsZoom(false, coarse)) {
     return 0;
   }
-  const wide = coarse ? FAR_WIDTH.coarse : FAR_WIDTH.fine;
   const toolbar = {
-    width: opens && !opensOnCard(stepOf(zoom), coarse) ? wide.opens : wide.bare,
+    width: farWidth(isTight(low, map.width), opens && !opensOnCard(stepOf(zoom), coarse), coarse),
     height: farRoom(true, false, coarse) - GAP
   };
   const [own, ...rest] = [...foot.children].map((part) => part.getBoundingClientRect());
   return footHeight([own, toolbar, ...rest], foot.clientWidth) - footHeight([own, ...rest], foot.clientWidth);
 }, "comingRoom");
 export {
+  FAR_TIGHT,
   FAR_WIDTH,
   comingRoom,
   footHeight,
+  isPastMap,
+  peekRoom,
   wholeZoom
 };
 //# sourceMappingURL=footroom.dev.js.map

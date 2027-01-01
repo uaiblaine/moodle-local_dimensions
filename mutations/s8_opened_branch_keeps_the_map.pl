@@ -1,1 +1,1 @@
-s/\n {8}settleReveal\(\);//;
+s/(who is centred on\.\n\s+)settleReveal\(\);/$1/;

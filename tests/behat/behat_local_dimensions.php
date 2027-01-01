@@ -673,8 +673,9 @@ class behat_local_dimensions extends behat_base {
     }
 
     /**
-     * Waits until the workspace's map has stood still for a while. It glides to what was moved or found, a moment after the
-     * message says so, and a card that is taken hold of meanwhile is no longer under the mouse as the button goes down.
+     * Waits until the workspace's map and its cards have stood still for a while. The map goes to what was moved or found, a moment
+     * after the message says so, and the cards glide to their new places, with the view or without it: a card that is taken hold of
+     * meanwhile is no longer under the mouse as the button goes down, nor is a place still free that was so as it was looked for.
      *
      * @return void
      */
@@ -683,7 +684,8 @@ class behat_local_dimensions extends behat_base {
         $this->spin(
             function () use (&$last, &$since): bool {
                 $place = $this->evaluate_script(
-                    'return document.querySelector(".local-dimensions-hubv2-canvas .react-flow__viewport").style.transform;'
+                    'return [...document.querySelectorAll(".local-dimensions-hubv2-canvas "
+                        + ":is(.react-flow__viewport, .react-flow__node)")].map(({style}) => style.transform).join();'
                 );
                 if ($place !== $last) {
                     [$last, $since] = [$place, microtime(true)];
@@ -707,6 +709,7 @@ class behat_local_dimensions extends behat_base {
      * @return void
      */
     public function i_draw_a_rectangle_on_the_map(string $first, string $second): void {
+        $this->wait_for_map_to_rest();
         $driver = $this->getSession()->getDriver()->getWebDriver();
         // In two moves: the first shows that it is no click.
         $driver->action()->clickAndHold($this->get_map_card($first))->moveByOffset(12, 12)

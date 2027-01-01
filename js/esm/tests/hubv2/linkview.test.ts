@@ -63,3 +63,9 @@ describe('what there is to know', () => {
         expect(linkNote({relates: false, ...facts})).toBe(facts.waits ? 'waits' : null);
     });
 });
+
+it('says on a board which lines are drawn, in place of how many there are', () => {
+    const facts = {relates: true, status: 'ready', known: true, waits: false, many: true} as const;
+    expect([linkNote(facts), linkNote({...facts, board: true}), linkNote({...facts, relates: false, board: true})])
+        .toEqual(['many', 'board', null]);
+});

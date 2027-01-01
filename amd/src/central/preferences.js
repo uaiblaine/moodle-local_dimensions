@@ -44,10 +44,16 @@ const STRUCTURE_VIEWS = ['outline', 'map', 'both'];
  */
 const STRUCTURE_LENSES = ['none', 'usage', 'rules', 'relations'];
 /**
- * @type {String[]} The members of the structure section that a write carries only when they were chosen since the last one:
- * the lens, and what the workspace's panes are drawn at (hub_map::clean_display() keeps the stored ones otherwise).
+ * @type {String[]} The arrangements of the workspace's map that are kept (hub_map::ARRANGEMENTS); an unknown one is kept as none
+ * saved ('').
  */
-const CHOSEN_ONLY = ['lens', 'outlinewidth', 'panelwidth', 'panelhidden'];
+const STRUCTURE_ARRANGEMENTS = ['columns', 'board'];
+/**
+ * @type {String[]} The members of the structure section that a write carries only when they were chosen since the last one:
+ * the lens, how the map is arranged, and what the workspace's panes are drawn at (hub_map::clean_display() keeps the stored ones
+ * otherwise).
+ */
+const CHOSEN_ONLY = ['lens', 'arrangement', 'outlinewidth', 'panelwidth', 'panelhidden'];
 /** @type {Number} Debounce (ms) before a change is written to the server. */
 const SAVE_DELAY = 400;
 
@@ -58,7 +64,7 @@ const NAV_DEFAULTS = {
 /** @type {Object} Default display state. */
 const DISPLAY_DEFAULTS = {
     structure: {
-        tax: false, id: false, rule: true, showhidden: false, view: '', lens: '',
+        tax: false, id: false, rule: true, showhidden: false, view: '', lens: '', arrangement: '',
         outlinewidth: 0, panelwidth: 0, panelhidden: false,
     },
     planslist: {id: false, duedate: false},
@@ -146,7 +152,7 @@ const chosen = new Set();
 
 /**
  * The display state as one write sends it: each member of CHOSEN_ONLY only when it was chosen since the last write, so a
- * page left open never writes the lens or the widths it loaded with over ones chosen since in another.
+ * page left open never writes the lens, the arrangement or the widths it loaded with over ones chosen since in another.
  *
  * @return {Object}
  */
@@ -175,12 +181,15 @@ export const init = (state) => {
     }
     const incoming = seed.display || {};
     const structure = {...DISPLAY_DEFAULTS.structure, ...(incoming.structure || {})};
-    // As helper::get_central_prefs() reads them: anything but a known view or lens is none saved.
+    // As helper::get_central_prefs() reads them: anything but a known view, lens or arrangement is none saved.
     if (!STRUCTURE_VIEWS.includes(structure.view)) {
         structure.view = '';
     }
     if (!STRUCTURE_LENSES.includes(structure.lens)) {
         structure.lens = '';
+    }
+    if (!STRUCTURE_ARRANGEMENTS.includes(structure.arrangement)) {
+        structure.arrangement = '';
     }
     display = {
         structure,
@@ -226,9 +235,10 @@ export const saveNav = (partial) => {
 /**
  * Merge a partial display change (one level deep for the nested sections) and persist it.
  *
- * The lens and the panes are written only by the write that follows their choice (displayPayload()); every other write leaves
- * the stored ones. The store is not told of the upgrade's mark that the classic view is gone (`classicgone`): the workspace,
- * which draws the line about it, names it false once that is closed, and the server then drops it (hub_map::clean_display()).
+ * The lens, the map's arrangement and the panes are written only by the write that follows their choice (displayPayload()); every
+ * other write leaves the stored ones. The store is not told of the upgrade's mark that the classic view is gone (`classicgone`):
+ * the workspace, which draws the line about it, names it false once that is closed, and the server then drops it
+ * (hub_map::clean_display()).
  *
  * @param {Object} partial e.g. {structure: {tax: true}} or {plansshowdisabled: true}.
  */

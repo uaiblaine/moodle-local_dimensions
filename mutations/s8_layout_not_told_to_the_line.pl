@@ -1,1 +1,1 @@
-s/laid: `\$\{layout\} \$\{stacked\} \$\{expanded\}`/laid: ''/;
+s/laid: `\$\{layout\} \$\{stacked\} \$\{expanded\} \$\{arrangement\}`/laid: ''/;

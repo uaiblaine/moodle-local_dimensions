@@ -342,3 +342,38 @@ describe('the one chosen for another parent', () => {
         expect(screen.getByRole('radio', {name: 'hubv2_reparent'})).toHaveFocus();
     });
 });
+
+describe('on a narrow page', () => {
+    const PAIR: MadePair = {pair: [1, 2], names: ['', 'A', 'B']} as unknown as MadePair;
+    const box = (): string => document.querySelector('[data-region="link-capsule"]')?.className ?? '';
+    const again = (): HTMLElement | null => document.querySelector('[data-action="link-again"]');
+    const known = 'local-dimensions-hubv2-capsule--known';
+
+    it('has one thing to say or to do on its first line after a pair: another for the last one, or why a press was refused', () => {
+        const after = {stacked: true, place: 'foot', again: 'A', made: [PAIR]} as const;
+        const next = draw({...after, note: 'board'});
+        expect([box().includes(known), again() !== null]).toEqual([true, true]);
+        next({...after, note: 'many'});
+        expect(box()).toContain(known);
+        // What has a way to put it right is said still.
+        next({...after, note: 'unread'});
+        expect(box()).not.toContain(known);
+        next({...after, refused: 'NO'});
+        expect([box().includes(known), again(), says()]).toEqual([false, null, 'NO']);
+        // A wide one has the room for both.
+        next({...after, stacked: false, note: 'board'});
+        expect([box().includes(known), again() !== null]).toEqual([false, true]);
+        next({...after, stacked: false, refused: 'NO'});
+        expect([box().includes(known), again() !== null]).toEqual([false, true]);
+    });
+
+    it('leaves the pairs their room once there are any, and not while parents are changed, where they are not', () => {
+        const next = draw({stacked: true});
+        const room = 'local-dimensions-hubv2-capsule--hasmade';
+        expect(box()).not.toContain(room);
+        next({stacked: true, made: [PAIR]});
+        expect(box()).toContain(room);
+        next({stacked: true, made: [PAIR], kind: 'parent'});
+        expect(box()).not.toContain(room);
+    });
+});

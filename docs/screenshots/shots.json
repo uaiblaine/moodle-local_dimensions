@@ -282,7 +282,13 @@
         "wait-for": ".local-dimensions-hubv2-expanded"
       },
       {
-        "click": "[data-tool=\"expandall\"]"
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-angles-down)"
       },
       {
         "wait": 1500
@@ -372,12 +378,46 @@
     "viewport": "390x844"
   },
   {
+    "name": "hub-board",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "Board by domain: each first-level competency has a column with all that is below it, so that a whole structure is seen at once",
+    "actions": [
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-table)"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-boardframe"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-search-none",
     "user": "admin",
     "theme": "boost",
     "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
     "caption": "A search that found no competency says for which words, and what to do about it",
     "actions": [
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-bars-staggered)"
+      },
       {
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
       },

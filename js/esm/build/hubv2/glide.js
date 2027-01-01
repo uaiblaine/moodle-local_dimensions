@@ -1,0 +1,12 @@
+/**
+ * Where the cards of the map and its view are while they go from one place to another: a card that was drawn goes from where it
+ * was, and one that comes starts where the nearest card over it was. A card that is held stays where it is on the screen: the view
+ * takes back what the card moves by, at every moment, whatever way the view is on besides. Where nobody pressed one it is the
+ * current card, or that in the middle of what is seen: a change never leaves an empty map where cards were in sight.
+ *
+ * Pure: Jest pins it without a DOM. The frames are useglide.ts's.
+ *
+ * @module     local_dimensions/hubv2/glide
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const w={arrangement:320,branch:200},m=t=>1-(1-t)**3,b=(t,n)=>{for(const e in t){const[r,l]=[t[e],n[e]];if(!l||r.x!==l.x||r.y!==l.y)return!1}for(const e in n)if(!(e in t))return!1;return!0},R=(t,n,e)=>{let r=!1;const l=Object.fromEntries(Object.keys(n).map(s=>{let o=s;for(;o!==null&&!(o in t);)o=e(o);const{x:i,y:c}=o===null?n[s]:t[o];return r||=i!==n[s].x||c!==n[s].y,[s,{x:i,y:c}]}));return r?l:null},f=(t,n,e)=>({x:t.x+(n.x-t.x)*e,y:t.y+(n.y-t.y)*e}),d=(t,n,e)=>Object.fromEntries(Object.keys(t).map(r=>[r,f(t[r],n[r],e)])),x=({x:t,y:n,zoom:e},r,l)=>({x:t-(l.x-r.x)*e,y:n-(l.y-r.y)*e,zoom:e}),O=(t,n,e,r)=>{if(e===1&&!r)return n;const l=r?x(n,r.to,r.from):n,s={...f(t,l,e),zoom:t.zoom+(l.zoom-t.zoom)*e};return r?x(s,r.from,r.now):s},p=({x:t,y:n,width:e,height:r})=>({x:t+e/2,y:n+r/2}),P=(t,n)=>{const{x:e,y:r}=p(t);return e>=n.x&&e<=n.x+n.width&&r>=n.y&&r<=n.y+n.height},H=(t,n)=>{const e=(s,o)=>{const[i,c]=[new Map,new Map];return s.forEach((u,a)=>{o.get(a)===u&&(i.set(a,c.get(u)??0),c.set(u,(c.get(u)??0)+1))}),i},[r,l]=[e(t,n),e(n,t)];return s=>{for(let o=s;o!==null;o=t.get(o)??null)if(n.has(o)&&(!l.has(o)||r.get(o)!==l.get(o)))return!0;return!1}},V=(t,n,e,r)=>{if(e!==null&&!r(e)&&t[e]&&P(t[e],n))return e;const l=p(n);let[s,o]=[null,1/0];for(const i in t){const c=t[i],u=c.x<n.x+n.width&&c.x+c.width>n.x&&c.y<n.y+n.height&&c.y+c.height>n.y&&!r(i),{x:a,y:g}=p(c),y=u?Math.hypot(a-l.x,g-l.y):1/0;y<o&&([s,o]=[i,y])}return s},B=(t,n,e,r,l)=>{const s=n[t];let o=t;for(;o!==null&&!(o in e);)o=r(o);if(o===null||!s)return null;const i=n[o],{x:c,y:u}=i&&l&&P(i,l)?i:s;return{key:o,start:{x:c,y:u}}};export{w as GLIDE,V as anchorOf,d as between,m as eased,B as heirOf,x as heldView,P as isSeen,H as movedBetween,f as pointBetween,b as samePlaces,R as startsOf,O as viewBetween};

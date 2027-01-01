@@ -22,6 +22,18 @@ const inTime = /* @__PURE__ */ __name((work) => {
 const callMany = /* @__PURE__ */ __name((requests) => inTime(load("core/ajax").then((ajax) => Promise.all(ajax.call(requests)))), "callMany");
 const call = /* @__PURE__ */ __name((methodname, args) => callMany([{ methodname, args }]).then(([answer]) => answer), "call");
 const browse = /* @__PURE__ */ __name((frameworkid, parentid, limitfrom, limitnum) => call("local_dimensions_browse_structure", { frameworkid, parentid, limitfrom, limitnum }), "browse");
+const browseMany = /* @__PURE__ */ __name(async (frameworkid, pages, limitnum) => {
+  const calls = pages.map(({ parent, from }) => ({
+    methodname: "local_dimensions_browse_structure",
+    args: { frameworkid, parentid: parent, limitfrom: from, limitnum }
+  }));
+  try {
+    const ajax = await load("core/ajax");
+    return await inTime(Promise.allSettled(ajax.call(calls)));
+  } catch (reason) {
+    return pages.map(() => ({ status: "rejected", reason }));
+  }
+}, "browseMany");
 const getNode = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_structure_node", { competencyid }), "getNode");
 const getNodes = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers), "getNodes");
 const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_get_framework_insights", { frameworkid }).then((answer) => ({
@@ -134,6 +146,7 @@ export {
   CATEGORY_PAGE,
   PATIENCE,
   browse,
+  browseMany,
   childrenOf,
   countCompetencies,
   courseLinks,

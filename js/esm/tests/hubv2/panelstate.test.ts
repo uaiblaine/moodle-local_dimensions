@@ -21,7 +21,8 @@
  */
 
 import {
-    PLAIN, afterPick, afterSelection, keepView, keptView, leftLast, lowered, opened, panelDrawn, peekDrawn, putAside,
+    PLAIN, afterPick, afterSelection, keepMapLeft, keepView, keptView, leftLast, lowered, mapLeft, opened, panelDrawn, peekDrawn,
+        putAside,
     showsSelection, toggleFold, wentBack, withPicks, without,
 } from '../../src/hubv2/panelstate';
 import type {Content, PanelFacts} from '../../src/hubv2/panelstate';
@@ -199,4 +200,17 @@ describe('a fold', () => {
         expect(toggleFold(['scale'], 'appearance')).toEqual(['scale', 'appearance']);
         expect(toggleFold(['scale', 'appearance'], 'scale')).toEqual(['appearance']);
     });
+});
+
+it('keeps where each shape of the map was left, all of one structure', () => {
+    const at = (x: number, shape?: string, frameworkid = 7) => ({frameworkid, view: {x, y: 0, zoom: 1}, current: 'f',
+        ...shape ? {shape} : {}});
+    keepMapLeft(at(1));
+    keepMapLeft(at(2, 'board'));
+    keepMapLeft(at(3, 'board'));
+    expect([mapLeft(7), mapLeft(7, 'board'), mapLeft(7, 'columns')].map((left) => left?.view.x)).toEqual([1, 3, 1]);
+    keepMapLeft(at(4, 'board', 8));
+    expect([mapLeft(7), mapLeft(7, 'board'), mapLeft(8, 'board')?.view.x]).toEqual([null, null, 4]);
+    keepMapLeft(null);
+    expect(mapLeft(8, 'board')).toBeNull();
 });

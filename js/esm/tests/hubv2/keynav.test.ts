@@ -23,9 +23,12 @@
  */
 
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, middleTarget, navOrder, nodeName, panTarget, survivorKey,
-    typeAhead,
+    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, mapOrder, middleTarget, navOrder, nodeName,
+    panTarget, survivorKey, typeAhead, underTarget,
 } from '../../src/hubv2/keynav';
+import type {Rect, Viewport} from '../../src/hubv2/keynav';
+import {mapItems} from '../../src/hubv2/mapview';
+import type {MapView} from '../../src/hubv2/mapview';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, failBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -305,10 +308,14 @@ describe('where the focus lands when its node leaves the canvas', () => {
         expect(survivorKey(before, navOrder(sample()), 'c999')).toBe('f');
     });
 
-    it('is the parent of a "load more" node once its last page is in', () => {
+    it('is the first that a "load more" node brought, which stands in its place, and its parent when it brought none', () => {
         const before = navOrder(sample());
         const loaded = insertChildren(sample(), 1, {items: [node(13, 1)], total: 3}, true);
-        expect(survivorKey(before, navOrder(loaded), 'm1')).toBe('c1');
+        expect(survivorKey(before, navOrder(loaded), 'm1')).toBe('c13');
+        expect(survivorKey(before, navOrder(setExpanded(sample(), 1, false)), 'm1')).toBe('c1');
+        // One that is still there keeps it.
+        const some = insertChildren(sample(), 1, {items: [node(13, 1)], total: 9}, true);
+        expect(survivorKey(before, navOrder(some), 'm1')).toBe('m1');
     });
 });
 
@@ -524,5 +531,149 @@ describe('when the map moves after a branch opens on it', () => {
         expect(parent.y + size.height).toBeLessThanOrEqual(view.height - 16);
         const middle = landed({x: 1320, y: 1200}, target);
         expect(middle.x + size.width).toBeLessThanOrEqual(view.width - 16);
+    });
+});
+
+describe('when a branch opens on a board, whose children stand under it', () => {
+    const view = {width: 972, height: 512};
+    const under = (index: number): Rect => ({x: 18, y: 104 + 54 * index, width: 214, height: 48});
+    // The third row of a column, with twenty under it.
+    const [parent, children] = [{x: 0, y: 104, width: 232, height: 48}, Array.from({length: 20}, (_, index) => under(index + 1))];
+    // The map's tools at its start and the note at its end, side by side at its foot.
+    const foot = [{x: 16, y: 456, width: 524, height: 40}, {x: 560, y: 456, width: 396, height: 40}];
+    const ends = (at: Viewport, obstacles = foot, kids = children): Viewport => {
+        const to = underTarget(parent, kids, at, view, obstacles);
+        return to ? {x: view.width / 2 - to.x * at.zoom, y: view.height / 2 - to.y * at.zoom, zoom: at.zoom} : at;
+    };
+
+    it('stays where it is while the first of them are in sight, however many go on under the foot', () => {
+        const at = {x: 32, y: 23, zoom: 0.75};
+        expect(ends(at)).toBe(at);
+        // Control: what has the children beside it takes as many as the height holds, and dodges what stands there.
+        expect(branchTarget(parent, children, at, view, foot)).not.toBeNull();
+        // At the last pixel that has the third clear of the tools, and not one lower.
+        const last = {...at, y: 448 - (under(3).y + 48) * 0.75};
+        expect(ends(last)).toBe(last);
+        const lower = ends({...last, y: last.y + 1});
+        expect(lower.y).toBeCloseTo(last.y, 9);
+    });
+
+    it('goes up alone, by the least that has the first three over what stands across that column', () => {
+        const to = ends({x: 32, y: 320, zoom: 0.75});
+        expect(to.x).toBeCloseTo(32, 9);
+        expect((under(3).y + 48) * 0.75 + to.y).toBeCloseTo(456 - 8, 9);
+        // What stands beside the column is not in the way.
+        const beside = ends({x: 32, y: 320, zoom: 0.75}, [{x: 560, y: 100, width: 396, height: 396}]);
+        expect((under(3).y + 48) * 0.75 + beside.y).toBeCloseTo(512 - 16, 9);
+    });
+
+    it('comes down for a row whose children are over the head, which what stands there pushes down', () => {
+        const capsule = {x: 20, y: 12, width: 400, height: 44};
+        const to = ends({x: 32, y: -200, zoom: 0.75}, [capsule, ...foot]);
+        expect(parent.y * 0.75 + to.y).toBeCloseTo(12 + 44 + 8, 9);
+    });
+
+    it('takes as many of the first as a low map holds, and none where it holds none', () => {
+        const low = {width: 600, height: 512, from: 0, to: 150};
+        const fits = underTarget(parent, children, {x: 0, y: 100, zoom: 1}, low, []) as {x: number, y: number};
+        // The row and one under it, from the margin.
+        expect(low.height / 2 - fits.y + parent.y).toBeCloseTo(150 - 16 - 102, 9);
+        expect(underTarget(parent, children, {x: 0, y: 0, zoom: 2}, low, [])).toBeNull();
+    });
+
+    it('goes nowhere for those that stand in another column of the frame', () => {
+        const at = {x: 32, y: 23, zoom: 0.75};
+        // One a little under the foot, for which the map would go up if it stood under its parent.
+        expect(ends(at, foot, [{x: 244, y: 600, width: 214, height: 48}])).toBe(at);
+        expect(ends(at, foot, [{x: 18, y: 600, width: 214, height: 48}]).y).toBeLessThan(at.y);
+    });
+});
+
+describe('when somebody goes to a block of a board by its key', () => {
+    const view = {width: 600, height: 500};
+    const foot = {x: 16, y: 444, width: 300, height: 40};
+    const seen = (block: Rect, at: Viewport, rtl = false): {x: number, y: number} | null => {
+        const to = blockTarget(block, at, view, [foot], rtl);
+        return to && {x: (block.x - to.x) * at.zoom + view.width / 2, y: (block.y - to.y) * at.zoom + view.height / 2};
+    };
+
+    it('has its head at the top of the map, and sideways goes the least', () => {
+        const at = {x: 0, y: -900, zoom: 1};
+        // Taller than the map: from its head on.
+        expect(seen({x: 40, y: 100, width: 260, height: 1200}, at)).toEqual({x: 40, y: 12});
+        expect(seen({x: 500, y: 100, width: 260, height: 200}, at)).toEqual({x: 600 - 12 - 260, y: 12});
+        // From under the map's end too, where the least move would leave it at the foot.
+        expect(seen({x: 40, y: 400, width: 260, height: 200}, {x: 0, y: 0, zoom: 1})).toEqual({x: 40, y: 12});
+        // Wider than the map it keeps the side it is read from.
+        expect(seen({x: 500, y: 100, width: 700, height: 200}, at)?.x).toBe(12);
+        expect(seen({x: 500, y: 100, width: 700, height: 200}, at, true)?.x).toBe(600 - 12 - 700);
+    });
+
+    it('moves nothing for one that is all in sight, nor for a tall one that has its head there already', () => {
+        const at = {x: 0, y: 0, zoom: 1};
+        expect(seen({x: 40, y: 150, width: 260, height: 200}, at)).toBeNull();
+        expect(seen({x: 40, y: 12.5, width: 260, height: 1200}, at)).toBeNull();
+        // Control: a little of it under the tools.
+        expect(seen({x: 40, y: 250, width: 260, height: 200}, at)).toEqual({x: 40, y: 12});
+    });
+});
+
+describe('the keys on the map', () => {
+    const BOARD: MapView = {arrangement: 'board', only: null};
+    const HEADS = new Set(['c1', 'c2', 'c3']);
+    // As sample() has it: 1 is open with 11, and 12 that is closed over 121; 3 is closed and nobody read it.
+    const columns = mapOrder(sample(), mapItems(sample(), {arrangement: 'columns', only: null}), null);
+    const board = mapOrder(sample(), mapItems(sample(), BOARD), HEADS);
+    const on = (order: typeof board, current: string, key: string, rtl: boolean = false) => keyAction(order, current, {key}, rtl);
+
+    it('are the outline\'s in Columns, over the same walk', () => {
+        const tree = navOrder(sample());
+        expect(columns.map(({block, ...item}) => item)).toEqual(tree);
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].forEach((key) => tree.forEach((item) =>
+            expect(on(columns, item.key, key)).toEqual(keyAction(tree, item.key, {key}))));
+    });
+
+    it('go from one first-level competency to the next by Page Down, and back by Page Up, from below one to that one', () => {
+        [columns, board].forEach((order) => {
+            const walk = (from: string, key: string) => on(order, from, key);
+            expect([walk('f', 'PageDown'), walk('c1', 'PageDown'), walk('c12', 'PageDown'), walk('c3', 'PageDown')])
+                .toEqual([{type: 'focus', key: 'c1'}, {type: 'focus', key: 'c2'}, {type: 'focus', key: 'c2'}, {type: 'none'}]);
+            expect([walk('c3', 'PageUp'), walk('c12', 'PageUp'), walk('c1', 'PageUp'), walk('f', 'PageUp')])
+                .toEqual([{type: 'focus', key: 'c2'}, {type: 'focus', key: 'c1'}, {type: 'none'}, {type: 'none'}]);
+        });
+        // The outline leaves both to the page.
+        expect(press('c1', 'PageDown')).toBeNull();
+        expect(keyAction(board, 'c1', {key: 'PageDown', shiftKey: true})).toBeNull();
+    });
+
+    it('stop at what heads a column, where that is no domain, and at what is not read of the first level', () => {
+        const heads = mapOrder(sample(), mapItems(sample(), BOARD), new Set(['c11', 'c12']));
+        expect([on(heads, 'f', 'PageDown'), on(heads, 'c11', 'PageDown')]).toEqual([{type: 'focus', key: 'c11'}, {type: 'focus',
+            key: 'c12'}]);
+        const more = insertChildren(sample(), ROOT, {items: [node(1, ROOT, true), node(2)], total: 9});
+        expect(on(mapOrder(more, mapItems(more, BOARD), HEADS), 'c2', 'PageDown')).toEqual({type: 'focus', key: 'm0'});
+    });
+
+    it('read a branch on a board with Right, and close none with Left', () => {
+        // It goes through all that was read, which the tree has closed.
+        expect(board.map(({key}) => key)).toEqual(['f', 'c1', 'c11', 'c12', 'c121', 'm1', 'c2', 'c3']);
+        expect([on(board, 'c12', 'ArrowRight'), on(board, 'c3', 'ArrowRight'), on(board, 'c121', 'ArrowRight')])
+            .toEqual([{type: 'focus', key: 'c121'}, {type: 'expand', id: 3}, {type: 'none'}]);
+        expect([on(board, 'c1', 'ArrowLeft'), on(board, 'c12', 'ArrowLeft'), on(board, 'f', 'ArrowLeft')])
+            .toEqual([{type: 'focus', key: 'f'}, {type: 'focus', key: 'c1'}, {type: 'none'}]);
+        // The control: in Columns it closes.
+        expect(on(columns, 'c1', 'ArrowLeft')).toEqual({type: 'collapse', id: 1});
+        // Right to left the two change places.
+        expect([on(board, 'c12', 'ArrowLeft', true), on(board, 'c1', 'ArrowRight', true)])
+            .toEqual([{type: 'focus', key: 'c121'}, {type: 'focus', key: 'f'}]);
+    });
+
+    it('begin at the branch\'s own card where that stands alone, which stays open, and come back to it', () => {
+        const tree = setExpanded(sample(), 1, false);
+        const alone = mapOrder(tree, mapItems(tree, {arrangement: 'columns', only: 1}), null);
+        expect(alone[0]).toMatchObject({key: 'c1', kind: 'competency', parent: null, expanded: true});
+        expect(on(alone, 'c1', 'ArrowLeft')).toEqual({type: 'none'});
+        expect([entryKey(tree, alone, null), entryKey(tree, alone, 2), entryKey(tree, alone, 121)]).toEqual(['c1', 'c1', 'c12']);
+        expect(survivorKey(board, alone, 'c2')).toBe('c1');
     });
 });
