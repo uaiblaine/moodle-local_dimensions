@@ -13,26 +13,30 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { fillObject } from "./strings";
-const briefOf = /* @__PURE__ */ __name((labels, some, cut) => some || (cut ? labels.hubv2_board_cut : labels.hubv2_board_onedomain_short), "briefOf");
+const briefOf = /* @__PURE__ */ __name((labels, some, cut, one) => some || cut && labels.hubv2_board_cut || (one ? labels.hubv2_board_onedomain_short : ""), "briefOf");
 const boardNote = /* @__PURE__ */ __name((labels, { plan, held, shown, total, small = false, cut = false }) => {
   if (plan === null || plan.onedomain === null && !held && !cut) {
     return null;
   }
-  const some = { shown: String(shown), total: String(total) };
+  const some = held && total !== null ? { shown: String(shown), total: String(total) } : null;
   return {
     text: [
       ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
-      ...held ? [fillObject(labels.hubv2_board_some, some)] : [],
+      ...some ? [fillObject(labels.hubv2_board_some, some)] : [],
       // From where it is a crowd of blocks nobody opens one, and on a phone a third sentence would cover them.
       ...held && !cut ? [small ? labels.hubv2_board_held_small : labels.hubv2_board_held] : [],
       ...cut ? [labels.hubv2_board_cut] : []
     ].join(" "),
-    brief: briefOf(labels, held ? fillObject(labels.hubv2_board_some_short, some) : "", cut),
+    brief: briefOf(labels, some ? fillObject(labels.hubv2_board_some_short, some) : "", cut, plan.onedomain !== null),
     waits: false
   };
 }, "boardNote");
 const waitNote = /* @__PURE__ */ __name((words) => words === "" ? null : { text: words, brief: "", waits: true }, "waitNote");
-const walkWords = /* @__PURE__ */ __name((labels, board) => board ? labels.hubv2_a11y_board : `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`, "walkWords");
+const walkWords = /* @__PURE__ */ __name((labels, drawn) => ({
+  columns: `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`,
+  board: labels.hubv2_a11y_board,
+  network: labels.hubv2_a11y_network
+})[drawn], "walkWords");
 export {
   boardNote,
   waitNote,

@@ -22,7 +22,10 @@
 
 import {boardLayout} from '../../src/hubv2/boardlayout';
 import type {BoardPlan} from '../../src/hubv2/boardlayout';
-import {OVER_DOMAIN, WHOLE_FROM, boardFraming, boardOpening, boardView, isAnswered, lateView} from '../../src/hubv2/firstview';
+import {
+    NETWORK_FROM, OVER_DOMAIN, WHOLE_FROM, apartFraming, boardFraming, boardOpening, boardView, isAnswered, lateView,
+    mostRelated,
+} from '../../src/hubv2/firstview';
 import {wholeZoom} from '../../src/hubv2/footroom';
 import {boardItems} from '../../src/hubv2/graph';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
@@ -148,6 +151,49 @@ describe('a board of one domain, whose columns are its competencies', () => {
     });
 });
 
+describe('what tells of one branch alone, in a line of its own at the map\'s head', () => {
+    // As it stands on a board: 12 px in and down, 260 by 40.
+    const capsule = {x: 12, y: 12, width: 260, height: 40};
+    const map = {...LAPTOP, view: {width: 604, height: 544, from: 0, to: 518}, foot: 110, obstacles: [capsule], head: 40, line: 52};
+    const branch = (only: number, current: number, over: typeof map): {view: Viewport, plan: BoardPlan} => {
+        const tree = treeOf(HUBUX);
+        const items = mapItems(tree, {arrangement: 'board', only}).items;
+        const plan = boardLayout(`c${only}`, boardItems(tree, items), false, {key: `c${only}`, depth: 1});
+        const facts = {tree, current, only, stacked: false, low: false, rtl: false};
+        return {plan, view: boardFraming(plan, facts)?.view(over) as Viewport};
+    };
+
+    it('has the branch\'s card under it, and the columns from the map\'s start', () => {
+        const {view, plan} = branch(1, 1, map);
+        const [card, first] = [seen(plan.boxes.c1, view), seen(plan.frames[0], view)];
+        expect([view.zoom, Math.round(card.y)]).toEqual([OVER_DOMAIN, 64]);
+        expect(Math.round(first.x)).toBe(Math.round(32 - 14 * OVER_DOMAIN));
+    });
+
+    it('has the heads of the domains under it where the whole comes back', () => {
+        const {frames, boxes} = planOf(HUBUX);
+        const view = opens(HUBUX, 2, map) as Viewport;
+        expect(frames.every((frame) => Math.round(seen(frame, view).y) >= 64)).toBe(true);
+        expect(Math.round(seen(boxes.c2, view).y)).toBeGreaterThanOrEqual(64);
+    });
+
+    it('is gone round where there is no height for both', () => {
+        const low = {...map, view: {width: 604, height: 200}, foot: 0};
+        const card = seen(planOf(HUBUX).boxes.c1, opens(HUBUX, 1, low) as Viewport);
+        expect(card.x).toBeGreaterThanOrEqual(272);
+    });
+
+    it('has the current card under it on the network and by columns', () => {
+        const row = Array.from({length: 12}, (_, index): Rect => ({x: index * 300, y: 0, width: 232, height: 88}));
+        const card = seen(row[0], lateView(row, row[0], map, false) as Viewport);
+        expect([Math.round(card.x), card.y >= 56]).toEqual([32, true]);
+        // As on the smallest phone: 78 px between it and the tools, for a card of 66.
+        const phone = {view: {width: 294, height: 400, from: 0, to: 189}, obstacles: [capsule], foot: 250, head: 44, line: 56};
+        const small = seen(row[0], lateView(row, row[0], phone, false) as Viewport);
+        expect([small.y >= 60, small.y + small.height <= 134]).toEqual([true, true]);
+    });
+});
+
 describe('a map by columns that comes later than the page did', () => {
     const map = {...LAPTOP, view: {width: 900, height: 500}};
     // Sixty cards down the second of three columns, the structure's in the middle of its own.
@@ -195,4 +241,53 @@ it('is framed over what is there once the legend has its answer and the board is
     const [read, reads] = [{reading: false}, {reading: true}];
     expect([isAnswered(null, read), isAnswered({status: 'ready'}, read)]).toEqual([true, true]);
     expect([isAnswered({status: 'reading'}, read), isAnswered(null, reads)]).toEqual([false, false]);
+});
+
+describe('where a network opens', () => {
+    const facts = {tree: treeOf(HUBUX), current: null, stacked: false, low: false, rtl: false};
+    const MAP = {view: {width: 1000, height: 600}, obstacles: [], foot: 40, head: 0};
+    // Ten columns of five, 2,932 by 488.
+    const wide = Object.fromEntries(Array.from({length: 50}, (nothing, index) =>
+        [`c${index + 1}`, {x: Math.floor(index / 5) * 300, y: (index % 5) * 100, width: 232, height: 88}]));
+    const at = (boxes: Record<string, Rect>, extra: object = {}): Viewport | null =>
+        apartFraming(null, true, boxes, {...facts, ...extra})?.view(MAP) ?? null;
+
+    it('is the whole of it from half its size, where a card still has its words', () => {
+        const columns = (count: number): Record<string, Rect> => Object.fromEntries(Object.entries(wide).slice(0, count * 5));
+        const [six, seven] = [columns(6), columns(7)];
+        expect([six, seven].map((boxes) => wholeZoom(Object.values(boxes), {...MAP.view, foot: 40, head: 0, heads: false})
+            >= NETWORK_FROM)).toEqual([true, false]);
+        expect([at(six), at(seven)?.zoom]).toEqual([null, OVER_DOMAIN]);
+    });
+
+    it('is else over the current one, or whom it is drawn round where that has no card, or the first', () => {
+        const middle = (view: Viewport | null, key: string): boolean => {
+            const card = seen(wide[key], view as Viewport);
+            return card.x >= 0 && card.x + card.width <= 1000;
+        };
+        expect(middle(at(wide, {current: 26, centre: 50}), 'c26')).toBe(true);
+        expect(middle(at(wide, {current: 99, centre: 50}), 'c50')).toBe(true);
+        expect(middle(at(wide, {current: null, centre: null}), 'c1')).toBe(true);
+    });
+
+    it('is over who is related to most where nobody is current, whom the group is laid out from', () => {
+        const star = [30, 31, 32, 50].map((id): [number, number] => [28, id]);
+        const view = at(wide, {pairs: [[1, 2], ...star]}) as Viewport;
+        const card = seen(wide.c28, view);
+        expect([card.x >= 0 && card.x + card.width <= 1000, seen(wide.c1, view).x < 0]).toEqual([true, true]);
+        expect([mostRelated([[1, 2], ...star]), mostRelated([[3, 4]]), mostRelated([])]).toEqual([28, 3, null]);
+        // Whoever is current comes first all the same.
+        expect(seen(wide.c1, at(wide, {current: 1, pairs: star}) as Viewport).x).toBeGreaterThanOrEqual(0);
+    });
+
+    it('is nowhere while it has no card, and is no part of another map', () => {
+        expect(at({})).toEqual({x: 0, y: 0, zoom: 1});
+        expect(apartFraming(null, true, wide, {...facts, stacked: true})).toMatchObject({narrow: true, cards: 50});
+        expect(apartFraming(null, false, wide, facts)).toBeNull();
+        expect(apartFraming(planOf(HUBUX), false, {}, facts)?.cards).toBe(44);
+    });
+});
+
+it('owes its first view for as long as the network is read', () => {
+    expect([isAnswered(null, {reading: false}, true), isAnswered(null, {reading: false}, false)]).toEqual([false, true]);
 });

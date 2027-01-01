@@ -30,7 +30,7 @@
  * same. Both say a competency's level as the screen has it over its column (columns.ts), 1 for the first level; the outline's
  * aria-level is one more, since the framework is the root of that tree. On the map alone Page Down and Page Up go from one
  * first-level competency to the next, which is as many Downs away as it has rows on a board. There nothing closes: Right reads what
- * is not read yet, and Left goes to the parent.
+ * is not read yet, and Left goes to the parent. The network has no parents: its order and its sides are networkview.ts's.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -58,6 +58,8 @@ export type NavItem = {
     // Said of the map's alone: that Left never closes it, and that Page Down and Page Up stop at it.
     stays?: boolean,
     block?: boolean,
+    // On the network alone: the keys of those it is related to, where the focus goes once it is gone.
+    beside?: string[],
 };
 
 /** What a key asks the pane to do. */
@@ -127,7 +129,7 @@ export const mapOrder = (tree: Tree, {root, items}: MapItems, heads: ReadonlySet
  * @param {object} key The key.
  * @returns {boolean} Whether a modifier is held.
  */
-const modified = (key: KeyPress): boolean => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey);
+export const isModified = (key: KeyPress): boolean => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey);
 
 /**
  * What the key towards the children does: open a closed parent, else go to its first child.
@@ -210,7 +212,7 @@ const alongBlocks = (order: NavItem[], index: number, key: string): NavAction | 
  * @returns {object|null} The action.
  */
 export const keyAction = (order: NavItem[], current: string, key: KeyPress, rtl: boolean = false): NavAction | null => {
-    if (modified(key) || order.length === 0) {
+    if (isModified(key) || order.length === 0) {
         return null;
     }
     const index = order.findIndex((item) => item.key === current);
@@ -298,7 +300,7 @@ export const entryKey = (tree: Tree, order: NavItem[], selected: number | null):
 /**
  * Where the focus goes when its item leaves the pane (collapsed away, deleted, moved, a branch
  * reloaded without it): its nearest ancestor that is still drawn, else the first stop, the framework's. A "load more" card that
- * brought the last of them leaves its place to the first it brought.
+ * brought the last of them leaves its place to the first it brought, and one of the network to the first it was related to.
  *
  * The ancestors are read from the walk before the change, because a deleted competency is no
  * longer in the tree.
@@ -315,6 +317,10 @@ export const survivorKey = (before: NavItem[], after: NavItem[], lost: string): 
     const brought = gone && after.find((item) => item.parent === gone.parent && !parents.has(item.key));
     if (brought) {
         return brought.key;
+    }
+    const related = before.find((item) => item.key === lost)?.beside?.find((other) => keys.has(other));
+    if (related !== undefined) {
+        return related;
     }
     let key: string | null | undefined = lost;
     const seen = new Set<string>();
@@ -352,6 +358,31 @@ export type NameInfo = {
     // The word saying it is picked for the bulk dock, or chosen while a press links two, or why it cannot be; '' or absent
     // otherwise.
     picked?: string,
+    // On the network, in place of the level and of whose child it is, which are not drawn there: its domain, whether it is
+    // outside the branch that stands alone, whom it is related to and its group.
+    network?: {domain: string, where: string, related: string, group: string},
+};
+
+/**
+ * What says where a competency is on the map, and what hangs from it.
+ *
+ * @param {object} labels The labels.
+ * @param {object} info What to say.
+ * @returns {Array} The parts.
+ */
+const placeParts = (labels: Labels, info: NameInfo): string[] => {
+    const idnumber = info.idnumber ? [`${labels['core:idnumber']} ${info.idnumber}`] : [];
+    if (info.network) {
+        const {domain, where, related, group} = info.network;
+        return [...idnumber, domain, where, related, group];
+    }
+    const children = info.children === null ? [] : [fillCount(labels, 'hubv2_children', info.children)];
+    return [
+        fill(labels.hubv2_a11y_level, String(info.level)),
+        fillObject(labels.hubv2_a11y_position, {position: String(info.position), total: String(info.total)}),
+        ...idnumber,
+        ...info.expandable ? [labels[info.expanded ? 'hubv2_a11y_expanded' : 'hubv2_a11y_collapsed'], ...children] : [],
+    ];
 };
 
 /**
@@ -360,32 +391,21 @@ export type NameInfo = {
  *
  * "Domain 1, level 1, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 2, 3 of 3, related to Domain 2"; then
  * "selected" when it is picked for the bulk dock (the panel's competency is aria-current, never this word), what
- * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings").
+ * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings"). On the network: "Feedback, ID number
+ * D4.3, Assessment, related to Reflective practice, group 1 of 3".
  *
  * @param {object} labels The labels.
  * @param {object} info What to say.
  * @returns {string} The name.
  */
 export const nodeName = (labels: Labels, info: NameInfo): string => {
-    const parts = [
-        info.name,
-        fill(labels.hubv2_a11y_level, String(info.level)),
-        fillObject(labels.hubv2_a11y_position, {position: String(info.position), total: String(info.total)}),
-    ];
-    if (info.idnumber) {
-        parts.push(`${labels['core:idnumber']} ${info.idnumber}`);
-    }
-    if (info.expandable) {
-        parts.push(labels[info.expanded ? 'hubv2_a11y_expanded' : 'hubv2_a11y_collapsed']);
-        if (info.children !== null) {
-            parts.push(fillCount(labels, 'hubv2_children', info.children));
-        }
-    }
+    const parts = [info.name, ...placeParts(labels, info)];
     if (info.rule) {
         parts.push(fill(labels.hubv2_a11y_rule, info.rule));
     }
-    parts.push(info.related ?? '');
-    if (info.relatedto) {
+    // The network says both by the names of the others.
+    parts.push(info.network ? '' : info.related ?? '');
+    if (info.relatedto && !info.network) {
         parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
     }
     parts.push(info.picked ?? '', info.lens ?? '', info.findings ?? '');
@@ -427,6 +447,32 @@ export const roomTop = (obstacles: Rect[], view: MapView, margin: number): numbe
     Math.max((view.from ?? 0) + margin, ...obstacles
         .filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2)
         .map((strip) => strip.y + strip.height + margin / 2));
+
+/** A map at whose head something may have a line of its own: what is covered of its foot, and how far down that line ends. */
+export type LinedMap = {view: MapView, obstacles: Rect[], foot?: number, line?: number};
+
+/** The margin over what stands at the foot, which is not counted as covered (useframing.coveredFoot()), in pixels. */
+const FOOT_MARGIN = 16;
+
+/** How far under that line the cards begin, and at the least: as far as a card's ring goes. */
+const UNDER = {most: 12, least: 4};
+
+/**
+ * Where the room for a card begins where something may have a line of its own at the map's head: under that, for as long as what
+ * has to be seen fits between it and the foot. Beside it a part of the map would be empty, and a name would be under it. Where
+ * there is no height for both, the card goes round it.
+ *
+ * @param {object} map The map.
+ * @param {number} margin How far from the map's edges a card must stay, in pixels.
+ * @param {number} need How tall what has to be seen is, in pixels.
+ * @returns {number} The place, in pixels from the map's top.
+ */
+export const underLine = ({view, obstacles, foot = 0, line = 0}: LinedMap, margin: number, need: number): number => {
+    const roof = roomTop(obstacles, view, margin);
+    // What stands at the foot begins a margin over where the cards framed on it end.
+    const spare = (Math.min((view.to ?? view.height) - margin, view.height - foot - FOOT_MARGIN) - line - need) / 2;
+    return line === 0 || spare < UNDER.least ? roof : Math.max(roof, line + Math.min(UNDER.most, spare));
+};
 
 /** What stands on the map and how much of it is seen, for a card of a size. */
 type Room = {view: MapView, obstacles: Rect[], margin: number};
@@ -566,7 +612,8 @@ const fitAxis = (start: number, size: number, low: number, high: number, keepend
  * above it); the children's column is always reached across. The move is the smallest that brings
  * that box inside the view's margins: a box wider than the view keeps its parent's side (the left,
  * or the right in a right-to-left tree, whose children grow leftwards), and a box under an overlay
- * moves up off it, else sideways, when the view leaves room. The zoom never changes.
+ * moves up off it, else sideways, else down from under what stands at the head, when the view leaves
+ * room. The zoom never changes.
  *
  * @param {object} parent The parent node's box, in flow coordinates.
  * @param {Array} children Its children's boxes (and its "load more" node's), in flow coordinates.
@@ -635,10 +682,13 @@ export const branchTarget = (
         }
         const left = obstacle.x - (moved.x + moved.width);
         const right = obstacle.x + obstacle.width - moved.x;
+        const down = obstacle.y + obstacle.height - moved.y;
         if (moved.x + left >= margin) {
             dx += left;
         } else if (moved.x + moved.width + right <= view.width - margin) {
             dx += right;
+        } else if (moved.y + moved.height + down <= floor) {
+            dy += down;
         }
     });
     if (dx === 0 && dy === 0) {

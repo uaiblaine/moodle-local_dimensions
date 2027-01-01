@@ -323,7 +323,7 @@ const parentsOf = /* @__PURE__ */ __name((nodes) => {
   return (key) => over.get(key) ?? null;
 }, "parentsOf");
 const useGlide = /* @__PURE__ */ __name((glide, { graph, canvas }) => {
-  const board = graph.frames !== void 0;
+  const way = graph.network && "network" || (graph.frames ? "board" : "columns");
   const kept = useRef(graph.boxes);
   if (kept.current !== graph.boxes && !samePlaces(kept.current, graph.boxes)) {
     kept.current = graph.boxes;
@@ -343,12 +343,12 @@ const useGlide = /* @__PURE__ */ __name((glide, { graph, canvas }) => {
   }, [glide, to]);
   useLayoutEffect(() => {
     const was = last.current;
-    last.current = { to, board, nodes: graph.nodes };
+    last.current = { to, way, nodes: graph.nodes };
     if (was && was.to !== to) {
       glide.start({
         ...change,
         to,
-        arrangement: was.board !== board,
+        arrangement: was.way !== way,
         /**
          * What a card hung from.
          *

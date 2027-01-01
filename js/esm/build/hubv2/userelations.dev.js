@@ -22,8 +22,18 @@ import { pairName } from "./relationlines";
 import { readRelation, relationWait, relationWords, runRelation, withNames } from "./relations";
 import { getNodes, relatedTo, writeRelation } from "./repository";
 import { useSlowly } from "./useslowly";
-const DEPS = { write: writeRelation, list: relatedTo, nodes: getNodes };
-const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
+const useRelations = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
+  const deps = useMemo(() => ({
+    write: writeRelation,
+    list: relatedTo,
+    /**
+     * Read the two again.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves with the answers in the same order.
+     */
+    nodes: /* @__PURE__ */ __name((ids) => getNodes(frameworkid, ids), "nodes")
+  }), [frameworkid]);
   const [waits, setWaits] = useState(/* @__PURE__ */ new Map());
   const held = useRef(waits);
   const out = useMemo(() => new Set(waits.keys()), [waits]);
@@ -72,7 +82,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
     });
     hold(pair, null);
     if (told === null && writes) {
-      await carry(ask, () => readRelation(ask, DEPS), false);
+      await carry(ask, () => readRelation(ask, deps), false);
     }
   }, "carry");
   return {
@@ -86,7 +96,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
      */
     write: /* @__PURE__ */ __name((ask) => {
       const named = withNames(ask, host.current.nameOf);
-      return carry(named, () => runRelation(named, DEPS), true);
+      return carry(named, () => runRelation(named, deps), true);
     }, "write"),
     /**
      * Read again what nobody answered.
@@ -94,7 +104,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
      * @param {object} ask What was asked.
      * @returns {Promise} Resolves once it is told.
      */
-    again: /* @__PURE__ */ __name((ask) => carry(ask, () => readRelation(ask, DEPS), false), "again")
+    again: /* @__PURE__ */ __name((ask) => carry(ask, () => readRelation(ask, deps), false), "again")
   };
 }, "useRelations");
 export {

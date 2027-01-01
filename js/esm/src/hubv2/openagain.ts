@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The branches a reload left behind, opened again, and the way to the competency that was selected (carry.ts says what is kept).
+ * The branches a reload left behind, opened again, and the way to the competency that was selected and to the one whose branch
+ * stood alone on the map (carry.ts says what is kept).
  *
  * Each branch is read by itself. One that is lost has its row again in its own place, as when it is opened by hand, and all the
  * others come back all the same: whoever has a branch that failed is who presses "Refresh". What could only be reached through a
@@ -54,7 +55,7 @@ export type AgainHost = {
  * @param {object} host What it needs.
  * @returns {Promise} Resolves with what the server refused, null for nothing.
  */
-export const openAgain = async({expanded, loaded, selected}: Carry, host: AgainHost): Promise<unknown> => {
+export const openAgain = async({expanded, loaded, selected, only}: Carry, host: AgainHost): Promise<unknown> => {
     // The parents that could not be read, each with what was asked for; null for a refusal, which has no row.
     const stopped = new Map<number, Asked | null>();
     const told = new Map<number, Asked>();
@@ -133,6 +134,11 @@ export const openAgain = async({expanded, loaded, selected}: Carry, host: AgainH
         if (lost === null) {
             host.open([id]);
         }
+    }
+    // The map has that one open by itself, whatever the tree has.
+    if (only && !expanded.some(({id}) => id === only.id) && await reach(only.id, only.pathids) === null && host.has(only.id)
+        && loaded[only.id] !== undefined) {
+        tell(await reload(only.id));
     }
     if (selected) {
         const lost = await reach(selected.id, selected.pathids);

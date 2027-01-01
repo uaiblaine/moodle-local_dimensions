@@ -1,4 +1,4 @@
-import{useState as c}from"react";import{keptOf as b}from"./pickreturn";import{ROOT as f,ancestors as p}from"./tree";/**
+import{useState as b}from"react";import{keptOf as y}from"./pickreturn";import{ROOT as f,ancestors as a}from"./tree";/**
  * What the workspace keeps across a reload of its pane: the branches the viewer opened, the selection and the picks.
  *
  * An edit of the framework (its name, its taxonomies, its scale) and "Refresh" reload the Competencies tab's pane, so the bar,
@@ -14,4 +14,4 @@ import{useState as c}from"react";import{keptOf as b}from"./pickreturn";import{RO
  * @module     local_dimensions/hubv2/carry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */let t=null;const P=(r,e,o,d=null,m=[],i=!1,u)=>{const s=e.expanded.filter(n=>e.nodes[n]!==void 0).map(n=>({id:n,pathids:p(e,n)})).sort((n,l)=>n.pathids.length-l.pathids.length),a={};return Object.entries(e.branches).forEach(([n,l])=>{a[Number(n)]=l.ids.length}),{frameworkid:r,expanded:s,loaded:a,selected:o!==null&&o!==f&&e.nodes[o]?{id:o,pathids:p(e,o)}:null,pane:d,picked:b(e,m),several:i,...u?{view:u}:{}}},k=(r,e)=>r===null||r===document.body||r!==e&&e!==null&&r.contains(e),O=r=>{t=r},y=r=>{const e=t;return t=null,e&&e.frameworkid===r?e:null},w=r=>{const[e]=c(()=>({current:y(r)}));return e};export{P as carryOf,k as focusIsFree,O as hold,y as take,w as useCarried};
+ */const g=e=>e?.only??(e?.view?.only?{id:e.view.only,name:""}:null);let d=null;const k=(e,n,l,p=null,i=[],s=!1,t)=>{const c=n.expanded.filter(r=>n.nodes[r]!==void 0).map(r=>({id:r,pathids:a(n,r)})).sort((r,u)=>r.pathids.length-u.pathids.length),m={};Object.entries(n.branches).forEach(([r,u])=>{m[Number(r)]=u.ids.length});const o=t?.only??null;return{frameworkid:e,expanded:c,loaded:m,selected:l!==null&&l!==f&&n.nodes[l]?{id:l,pathids:a(n,l)}:null,pane:p,picked:y(n,i),several:s,...t?{view:t}:{},...o!==null&&n.nodes[o]?{only:{id:o,pathids:a(n,o),name:n.nodes[o].shortname}}:{}}},w=(e,n)=>e===null||e===document.body||e!==n&&n!==null&&e.contains(n),O=e=>{d=e},h=e=>{const n=d;return d=null,n&&n.frameworkid===e?n:null},E=e=>{const[n]=b(()=>({current:h(e)}));return n};export{g as carriedBranch,k as carryOf,w as focusIsFree,O as hold,h as take,E as useCarried};

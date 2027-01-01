@@ -106,9 +106,19 @@ const ACTIONS = [
     drawsmap: true
   },
   {
-    id: "delete",
+    id: "onlybranch",
     scope: "node",
     group: 4,
+    label: "hubv2_cmd_onlybranch",
+    icon: "fa-code-branch",
+    maponly: true,
+    looks: true,
+    drawsmap: true
+  },
+  {
+    id: "delete",
+    scope: "node",
+    group: 5,
     label: "hubv2_delete",
     icon: "fa-trash",
     shortcut: { key: "Delete" },
@@ -148,6 +158,8 @@ const ACTIONS = [
     turns: true
   },
   { id: "arrangeboard", scope: "workspace", group: 2, label: "hubv2_cmd_arrangeboard", icon: "fa-table" },
+  { id: "arrangenetwork", scope: "workspace", group: 2, label: "hubv2_cmd_arrangenetwork", icon: "fa-circle-nodes" },
+  { id: "wholetree", scope: "workspace", group: 2, label: "hubv2_cmd_wholetree", icon: "fa-sitemap" },
   { id: "expandall", scope: "workspace", group: 2, label: "managecompetencies_expandall", icon: "fa-angles-down" },
   { id: "collapseall", scope: "workspace", group: 2, label: "managecompetencies_collapseall", icon: "fa-angles-up" },
   { id: "addtop", scope: "workspace", group: 3, label: "managecompetencies_addcompetency", icon: "fa-plus", changes: true },
@@ -208,12 +220,18 @@ const LENS_ACTIONS = {
   lensrelations: "relations"
 };
 const lensAction = /* @__PURE__ */ __name((lens) => Object.keys(LENS_ACTIONS).find((id) => LENS_ACTIONS[id] === lens), "lensAction");
-const ARRANGE_ACTIONS = { arrangecolumns: "columns", arrangeboard: "board" };
+const ARRANGE_ACTIONS = { arrangecolumns: "columns", arrangeboard: "board", arrangenetwork: "network" };
 const arrangementOf = /* @__PURE__ */ __name((id) => ARRANGE_ACTIONS[id], "arrangementOf");
 const arrangeAction = /* @__PURE__ */ __name((arrangement) => Object.keys(ARRANGE_ACTIONS).find((id) => ARRANGE_ACTIONS[id] === arrangement), "arrangeAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
 const isTaken = /* @__PURE__ */ __name(({ linking }) => linking !== null, "isTaken");
 const isElsewhere = /* @__PURE__ */ __name(({ outlineonly, maponly, drawsmap }, { layout, stacked }) => outlineonly && layout === "map" || maponly && layout === "outline" && !(drawsmap && stacked) || false, "isElsewhere");
+const aloneState = /* @__PURE__ */ __name(({ id, haschildren }, { only }) => {
+  if (only === id) {
+    return "hidden";
+  }
+  return haschildren ? "enabled" : "disabled";
+}, "aloneState");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
   if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
@@ -222,6 +240,8 @@ const nodeState = /* @__PURE__ */ __name((spec, context) => {
   switch (spec.id) {
     case "rule":
       return node.haschildren ? "enabled" : "disabled";
+    case "onlybranch":
+      return aloneState(node, context);
     case "lines":
       return context.relations === 0 ? "disabled" : "enabled";
     case "moveup":
@@ -241,7 +261,7 @@ const lensState = /* @__PURE__ */ __name((lens, context) => {
 }, "lensState");
 const arrangeState = /* @__PURE__ */ __name((arrangement, { layout, empty, arrangement: current = "columns" }) => layout === "outline" || empty || arrangement === current ? "hidden" : "enabled", "arrangeState");
 const wholeState = /* @__PURE__ */ __name((id, { empty, expanding, layout, arrangement }) => {
-  if (empty || layout === "map" && arrangement === "board") {
+  if (empty || layout === "map" && arrangement !== void 0 && arrangement !== "columns") {
     return "hidden";
   }
   return id === "expandall" && expanding ? "disabled" : "enabled";
@@ -271,6 +291,7 @@ const OF_TWO = {
   restoreview: coverState.bind(null, "restoreview"),
   arrangecolumns: arrangeState.bind(null, "columns"),
   arrangeboard: arrangeState.bind(null, "board"),
+  arrangenetwork: arrangeState.bind(null, "network"),
   expandall: wholeState.bind(null, "expandall"),
   collapseall: wholeState.bind(null, "collapseall"),
   relatemode: beginsState.bind(null, "relate"),
@@ -290,6 +311,8 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
     return decides(context);
   }
   switch (spec.id) {
+    case "wholetree":
+      return (context.only ?? null) !== null && context.layout !== "outline" ? "enabled" : "hidden";
     case "undomove":
       return context.undoable ? "enabled" : "hidden";
     case "addtop":

@@ -49,13 +49,13 @@ export const chevron = (expanded: boolean, rtl: boolean): string =>
 export const CHEVRON_UNDER = 'fa-chevron-down';
 
 /**
- * Whether there is anything the button would do.
+ * Whether there is anything the button would do. A branch that stands alone is open for as long as it does.
  *
  * @param {object} data The node's data.
  * @returns {boolean} Whether there is.
  */
-export const isOpenable = ({node, place, unread, expanded}: CompetencyData): boolean =>
-    node.haschildren && (place === undefined || (unread === true && !expanded));
+export const isOpenable = ({node, place, unread, expanded, top}: CompetencyData): boolean =>
+    node.haschildren && top !== true && (place === undefined || (unread === true && !expanded));
 
 /**
  * What the button is called: what it does to whom, and how many there are.

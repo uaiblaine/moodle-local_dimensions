@@ -107,7 +107,7 @@ import Editor from './Editor';
 import EmptyHub from './EmptyHub';
 import {useEmptiness} from './EmptyStructure';
 import FormWindow from './FormWindow';
-import {codeTitle, findingCounts, resume, standOn, stepFinding} from './findings';
+import {codeTitle, findingCounts, resume, standOn} from './findings';
 import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
 import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses, relatedCount, withRelations} from './insights';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
@@ -148,15 +148,20 @@ import {itemTools, toolbarHome} from './itemtools';
 import type {ItemTools} from './itemtools';
 import Menu from './Menu';
 import type {MenuItem} from './Menu';
-import type {Arrangement} from './mapview';
+import {shapeOf, topLevel} from './mapview';
+import type {Drawn} from './mapview';
 import MoveDialog from './MoveDialog';
+import NetworkState from './NetworkState';
 import Palette from './Palette';
 import type {PaletteEntry} from './paletteitems';
 import {boardNote, waitNote, walkWords} from './boardnote';
 import type {MapNote} from './boardnote';
 import {farOpens} from './cardopens';
 import {opensOnRow, stepAt} from './cardstep';
-import {carryOf, focusIsFree, useCarried} from './carry';
+import BranchCapsule from './BranchCapsule';
+import {isInBranch, stepInBranch} from './branchfindings';
+import {aloneNote, findingsHere, leftWords} from './branchwords';
+import {carriedBranch, carryOf, focusIsFree, useCarried} from './carry';
 import ColumnHeads from './ColumnHeads';
 import ConnectorLayer from './ConnectorLayer';
 import {contextName} from './ContextPicker';
@@ -166,10 +171,11 @@ import {ReactFlowProvider, useReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js';
 import {load, notifyError} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey} from './graph';
-import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
-import {OVER_DOMAIN, boardFraming, isAnswered, lateView} from './firstview';
+import {EXPAND_ALL_BOUND, collapseAll, expandStep, rootOpened} from './expandall';
+import {OVER_DOMAIN, apartFraming, isAnswered, lateView} from './firstview';
 import {
-    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead, underTarget,
+    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead,
+    underTarget,
 } from './keynav';
 import type {NameInfo, NavItem, Rect, Viewport} from './keynav';
 import Outline, {OUTLINE_ID, bandOf} from './Outline';
@@ -204,8 +210,8 @@ import type {MoveAsk, ReadAsk} from './moves';
 import {PAGE_MAX, atTheEnd} from './movesteps';
 import type {Place} from './movesteps';
 import MoveToast from './MoveToast';
-import {CanvasContext} from './Nodes';
-import type {CanvasActions} from './Nodes';
+import {CanvasContext, ToolsContext} from './Nodes';
+import type {CanvasActions, CardToolsActions} from './Nodes';
 import Panel, {PANEL_ID} from './Panel';
 import type {BackProps, PanelActions} from './Panel';
 import PanelSheet from './PanelSheet';
@@ -235,11 +241,14 @@ import type {StructurePickerHandle} from './StructurePicker';
 import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
-    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, followMove, forgetBranch, hasBranch, insertChildren, isExpanded,
-    isWithin, knownCount, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded, settleMove,
+    ROOT, ancestors, branchHas, childrenOf, countOn, createTree, expandPath, followMove, forgetBranch, hasBranch,
+    insertChildren, isExpanded, isWithin, knownCount, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
+    settleMove,
 } from './tree';
 import type {Placed, Tree} from './tree';
-import type {EmptyProps, Framework, HubProps, NodePage, PathItem, StructureItem, StructureNode, UsageKind} from './types';
+import type {
+    EmptyProps, Framework, HubProps, InsightCheck, NodePage, PathItem, StructureItem, StructureNode, UsageKind,
+} from './types';
 import {isScoped, offeredKinds, toldTotal, withheldLines} from './usage';
 import UsageWindow from './UsageWindow';
 import type {TabCount} from './UsageWindow';
@@ -263,7 +272,7 @@ import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {FLOATS_PROPERTY, useFloats} from './usefloats';
 import {stageOf, useFrameFocus} from './useframefocus';
-import {ZOOM_STEP, cardAim, leadAim, measureMap, useFraming, useLowMap} from './useframing';
+import {ZOOM_STEP, cardAim, leadAim, measureMap, stillAim, useFraming, useLowMap} from './useframing';
 import type {MapMeasure} from './useframing';
 import {glideClock} from './useglide';
 import {useLastInput} from './uselastinput';
@@ -274,6 +283,12 @@ import type {LinkHost} from './uselinkmode';
 import {useLinkPress} from './uselinkpress';
 import {useMapLines} from './usemaplines';
 import {useMapView} from './usemapview';
+import {useFramedShape, useNetworkMap} from './usenetworkmap';
+import {useNetworkTold} from './usenetworktold';
+import {useLedOnceRead, useNewcomer, useOnceThere, useSides, useStateFocus} from './usenetworkways';
+import type {ThereHost} from './usenetworkways';
+import {STOP, useBranchAlone, useNoParents, useOwedFocus} from './usebranchalone';
+import type {AloneHost} from './usebranchalone';
 import {showForKey, showForPress, useShownMap} from './useshownmap';
 import {useSlowly} from './useslowly';
 import type {MapLines, MapLinesHost} from './usemaplines';
@@ -426,10 +441,16 @@ const cardAt = (event: ReactMouseEvent): {id: number, element: HTMLElement} | nu
  * The map's classes.
  *
  * @param {boolean} crowded Whether so many relations are drawn that their lines are thin.
+ * @param {boolean} quiet Whether the lines that are not the current card's are quieter than those, as on a network.
  * @returns {string} The classes.
  */
-const canvasClass = (crowded: boolean): string => (crowded
-    ? 'local-dimensions-hubv2-canvas local-dimensions-hubv2-canvas--crowded' : 'local-dimensions-hubv2-canvas');
+const canvasClass = (crowded: boolean, quiet: boolean): string => ['local-dimensions-hubv2-canvas',
+    ...crowded ? ['local-dimensions-hubv2-canvas--crowded'] : [],
+    ...quiet ? ['local-dimensions-hubv2-canvas--quiet'] : []].join(' ');
+
+
+/** How wide a card's toolbar is at the least, in pixels: a card far away is narrower. */
+const TOOLBAR_LEAST = 232;
 
 /** The class of each layout's root, written whole so the stylesheet test finds it. */
 const LAYOUT_CLASSES: Record<Layout, string> = {
@@ -478,6 +499,9 @@ const DOCK_ACTION = '.local-dimensions-hubv2-dockactions button';
 
 /** The panel's list of the picks. */
 const PICKS_REGION = '[data-region="picks"]';
+
+/** What says that one branch stands alone on the map. */
+const BRANCH_CAPSULE = '[data-region="branch-capsule"]';
 
 /** The first field of the inline editor. */
 const EDITOR_FIELD = '.local-dimensions-hubv2-oeditor input';
@@ -550,11 +574,17 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const count = Math.max(told, known);
     // What was carried over from the workspace before this one (carry.ts), and how the map is arranged.
     const carried = useCarried(framework.id);
+    const [carriedonly] = useState(() => carriedBranch(carried.current));
     // The clock by which the cards go to other places, and the view with them (useglide.ts).
     const [glide] = useState(() => glideClock(flow));
     const arranged = useArrange(props.arrangement, carried.current, {some: count > 0, drawn: panes.map});
-    const {view: mapview, board, onboard} = arranged;
+    const {view: mapview, board, onboard, drawnNow, way: mapway, footed} = arranged;
+    // Whether what the map draws is not what the tree has open.
+    const apart = useCallback((): boolean => !['columns', null].includes(drawnNow()), [drawnNow]);
     const {arrangement} = mapview;
+    const aloneRef = useRef(mapview.only);
+    aloneRef.current = mapview.only;
+    const aloneHost = useRef<AloneHost | null>(null);
     // The mode in which a press links two (uselinkmode.ts), lent what it needs further down; and what was pressed last, a key or
     // not.
     const linkHost = useRef<LinkHost | null>(null);
@@ -578,6 +608,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const [footroom, setFootroom] = useState(0);
     // How tall what says that a press links two is over the map, or over both panes.
     const [linkroom, setLinkroom] = useState(0);
+    // How much of the map's head that takes together with what says that one branch stands alone, or stood so.
+    const [headroom, setHeadroom] = useState(0);
+    // Whether what was open before the tab was drawn again has been read again.
+    const [restored, setRestored] = useState(false);
     // Whether something is on its way to its dialogue or in it (askOnce).
     const asking = useRef<object | null>(null);
     // "Expand all": whether it runs, which run is current (Collapse all ends one), and its notice.
@@ -761,7 +795,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // What relates two competencies and undoes it (userelations.ts), and the lines that show it (usemaplines.tsx), each lent what
     // it needs further down.
     const relationsHost = useRef<RelationsHost | null>(null);
-    const relations = useRelations(labels, moves, relationsHost);
+    const relations = useRelations(labels, framework.id, moves, relationsHost);
     const messagePressed = useSecondClick();
     const linesRef = useRef<MapLines | null>(null);
     const maplinesHost = useRef<MapLinesHost | null>(null);
@@ -842,7 +876,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     [framework.id, pagesize]);
 
     const branches = useBranches({
-        labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage, onboard,
+        labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage,
+        /**
+         * Whether the map draws a parent's children though the tree has it closed.
+         *
+         * @param {number} parent The parent.
+         * @returns {boolean} Whether it does.
+         */
+        onboard: (parent) => onboard() || parent === aloneRef.current,
     });
     const {asked, open: openRead, read: readUnder, load: loadPage, next: readOn, miss} = branches;
 
@@ -887,7 +928,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [commit]);
 
     const reads = useBoardReads({
-        active: board, tree, treeRef, commit, pagesize, ledger: branches.ledger, lost: branches.adrift,
+        active: board, only: mapview.only, tree, treeRef, commit, pagesize, ledger: branches.ledger, lost: branches.adrift,
         lostNow: branches.adriftNow, strand: branches.strand,
         /**
          * Ask for several pages in one request.
@@ -985,8 +1026,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         }
         selectedRef.current = id;
         setSelected(id);
-        if (id !== null && onboard()) {
-            // The tree beside has the current one in sight, whatever it had closed; the board alone opens nothing there.
+        if (id !== null && (apart() || aloneRef.current !== null)) {
+            // The tree beside has the current one in sight, whatever it had closed; the map alone opens nothing there. One branch
+            // alone may be of one that the tree has closed, as another arrangement may have what it has.
             commit((current) => expandPath(current, ancestors(current, id)));
         }
         endFilling(cause);
@@ -999,12 +1041,57 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         }
         loadSelection(id);
         loadSections(id, false);
-    }, [clearRelated, clearUses, clearSections, commit, endFilling, loadSelection, loadSections, onboard]);
+    }, [clearRelated, clearUses, clearSections, commit, endFilling, loadSelection, loadSections, apart]);
 
-    // What each pane draws: a board has what the tree beside it has closed.
-    const {items: mapitems, plan, drawn: mapdrawn, intree: drawn, order: maporder, stops: stopsOf, lead} = useMapView({
-        tree, treeRef, view: mapview, show: arranged.show, adrift: branches.adrift, rtl,
+    // One branch alone on the map (usebranchalone.ts), lent what it needs further down.
+    const alone = useBranchAlone({
+        labels, view: mapview, show: arranged.show, tree, treeRef, selected, adrift: branches.adrift, carried: carriedonly,
+        restored, drawn: panes.map,
+    }, aloneHost);
+    const {gone: branchEnds, leaveNetwork} = alone;
+    // What stands on the network where it has no card.
+    const statePlace = useRef<HTMLElement | null>(null);
+    // The network of relations (usenetworkmap.ts).
+    const network = useNetworkMap({
+        labels, frameworkid: framework.id, on: arranged.drawn === 'network', view: mapview, show: arranged.show, tree,
+        insights: insightsState, current: selected, related,
+        /**
+         * Read the structure's relations again.
+         *
+         * @returns {void}
+         */
+        reread: () => {
+            readInsightsAgain.current().catch(notifyError);
+        },
     });
+    const {drawing, gone: networkLoses} = network;
+    /**
+     * Tell the branch that stands alone and the network that some competencies are not there any more, before they leave the tree.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {void}
+     */
+    const branchGone = useCallback((ids: number[]): void => {
+        branchEnds(ids);
+        networkLoses(ids);
+    }, [branchEnds, networkLoses]);
+    /**
+     * Say that nobody knows who is related, to somebody who was led to a competency. One who has the focus nowhere has it where the
+     * relations are asked for again.
+     *
+     * @returns {void}
+     */
+    const tellUnread = useCallback((): void => {
+        announce(labels.hubv2_network_failed);
+        if (document.activeElement === null || document.activeElement === document.body) {
+            statePlace.current?.focus();
+        }
+    }, [announce, labels]);
+    // What each pane draws: a board has what the tree beside it has closed, and a branch alone what the map was left with.
+    const {items: mapitems, only, tree: maptree, plan, drawn: mapdrawn, intree: drawn, order: maporder, stops: stopsOf, lead,
+        has: onmap} = useMapView({tree, treeRef, view: mapview, show: alone.led, adrift: branches.adrift, rtl, network,
+        kept: arranged.kept, untold: tellUnread});
+    const mapshape = useFramedShape(shapeOf({arrangement, only: mapview.only}), network.framed);
 
     /**
      * Reveal a competency, select it and centre the canvas on it. One that is gone is said to be, the panel left as it is, and
@@ -1095,6 +1182,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const answer = await getNode(id);
         const known = treeRef.current.nodes[id];
         if (!answer.found || !answer.node) {
+            branchGone([id]);
             commit((current) => removeNode(current, id));
             if (selectedRef.current === id) {
                 choose(null, 'followed');
@@ -1110,7 +1198,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (selectedRef.current === id) {
             loadSelection(id);
         }
-    }, [choose, commit, loadSelection, relocate]);
+    }, [branchGone, choose, commit, loadSelection, relocate]);
 
     /**
      * Read one competency's own numbers again: the panel was told another number of courses than the tree has, and the
@@ -1373,7 +1461,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         for (let start = 0; start < missing.length; start += NAME_BATCH) {
             const batch = missing.slice(start, start + NAME_BATCH);
             batch.forEach((id) => naming.current.add(id));
-            track('names', getNodes(batch)).then((answers) => {
+            track('names', getNodes(framework.id, batch)).then((answers) => {
                 const found: Record<number, string> = {};
                 answers.forEach((answer, position) => {
                     const id = batch[position];
@@ -1385,7 +1473,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 return null;
             }).finally(() => batch.forEach((id) => naming.current.delete(id))).catch(notifyError);
         }
-    }, []);
+    }, [framework.id]);
 
     /**
      * Mark the items a change being confirmed touches, unless the same are marked already.
@@ -1421,7 +1509,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             return null;
         }
         // No card has a toolbar while a press links two.
-        const room = framework.canmanage && !link.on() ? toolbarRoom(zoom, stackedRef.current, rowroom.coarse, board) : 0;
+        const room = framework.canmanage && !link.on() ? toolbarRoom(zoom, stackedRef.current, rowroom.coarse, footed) : 0;
         return {...box, y: box.y - room, height: box.height + room};
     };
 
@@ -1437,14 +1525,22 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * Pan the map, unless a node is already wholly visible and clear of what stands on the map (useframing.cardAim).
      *
      * @param {string} key The node's key.
-     * @param {string} by Where one goes that is hidden: to the middle, or no further than it takes.
+     * @param {string} by Where one goes that is hidden: to the middle, or no further than it takes; and `still` for no nearer to
+     *     what stands on the map than it is, as long as nothing of it is under that.
      * @returns {boolean} Whether the node has a place to go to.
      */
-    const panTo = (key: string, by: 'middle' | 'least' = 'middle'): boolean => {
+    const panTo = (key: string, by: 'middle' | 'least' | 'still' = 'middle'): boolean => {
         const bare = bareBox(key);
         if (bare) {
             showForKey(canvasRef.current, low, input.keys());
-            framing.go(cardAim((zoom) => boxOf(key, zoom), bare, by)).catch(() => null);
+            /**
+             * Its box at a zoom.
+             *
+             * @param {number} zoom The zoom.
+             * @returns {object|null} The box.
+             */
+            const card = (zoom: number): Rect | null => boxOf(key, zoom);
+            framing.go(by === 'still' ? stillAim(card, bare) : cardAim(card, bare, by)).catch(() => null);
         }
         return bare !== null;
     };
@@ -1467,6 +1563,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
 
     const order = useMemo(() => navOrder(tree), [tree]);
 
+    // Whether a card gets the focus that it is owed since the map showed something else: that went back to where it was left.
+    const owing = useRef(false);
     const mapStop = useRoving({
         order: maporder,
         tree,
@@ -1494,7 +1592,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @param {boolean} pan Whether the viewport may move.
          * @returns {boolean} Whether there is nothing left to bring.
          */
-        beforeFocus: (key, pan) => !pan || panTo(key),
+        beforeFocus: (key, pan) => !pan || panTo(key, owing.current ? 'still' : 'middle'),
         onEnter: panTo,
     });
 
@@ -1615,6 +1713,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         setImpact(NO_IMPACT);
     };
 
+    const thereHost = useRef<ThereHost | null>(null);
+    const onceThere = useOnceThere(thereHost);
+    /**
+     * Whether an item is one of the network's that the tree has not read: whatever is done to it waits for that.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @param {string} from The pane it was pressed in.
+     * @returns {boolean} Whether it is.
+     */
+    const isUnread = (id: number, from: Pane): boolean => from === 'map' && network.on && id !== ROOT
+        && !treeRef.current.nodes[id];
+
     /**
      * Act on an item picked by click, Enter or Space in either pane: select it, or have it be one of two while a press links them.
      * A selection made in the outline brings its node into the map's view.
@@ -1626,6 +1736,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const activate = (id: number, from: 'outline' | 'map', echo: boolean = false): void => {
         actIn(from);
+        if (isUnread(id, from)) {
+            onceThere(id, () => activate(id, from, echo));
+            return;
+        }
         if (link.press(id, from, echo)) {
             return;
         }
@@ -1672,7 +1786,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @param {number} id The competency.
      * @returns {string} The name, empty when it is not known.
      */
-    const nameNow = (id: number): string => treeRef.current.nodes[id]?.shortname ?? names[id]
+    const nameNow = (id: number): string => treeRef.current.nodes[id]?.shortname ?? network.nodeOf(id)?.shortname ?? names[id]
         ?? linesRef.current?.nameOf(id) ?? link.known(id)?.shortname ?? '';
 
     /**
@@ -1705,6 +1819,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (missingBranches(treeRef.current, placed.pathids).length > 0 || !treeRef.current.nodes[id]
             || placed.pathids.some((above) => !treeRef.current.nodes[above])) {
             await ensureVisible(id, placed.pathids);
+        }
+        // One that left the branch that stands alone takes the map along.
+        if (!lead(id)) {
+            centreOn.current = null;
         }
         if (selectedRef.current !== id) {
             choose(id);
@@ -1774,6 +1892,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const dropMissing = (ids: number[], moved: StructureNode[] = []): Promise<void> => {
         const parents = [...new Set(ids.map((id) => treeRef.current.nodes[id]?.parentid ?? ROOT))];
+        branchGone(ids);
         commit((current) => moved.reduce(followMove, ids.reduce(removeNode, current)));
         deselectGone();
         return track('refresh', (async() => {
@@ -2051,7 +2170,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @returns {Promise} Resolves with them, null when they cannot be read.
              */
             insights: (again) => (again ? loadInsights() : ensureInsights()).then(() => indexRef.current),
-            read: getNodes,
+            /**
+             * Read some competencies.
+             *
+             * @param {Array} ids The competencies.
+             * @returns {Promise} Resolves with the answers in the same order.
+             */
+            read: (ids) => getNodes(framework.id, ids),
             open: ensureVisible,
             openBranch,
         })).then((first) => {
@@ -2070,7 +2195,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const bringToSight = (id: number): void => {
         const key = competencyKey(id);
-        centreOn.current = key;
+        centreOn.current = lead(id) ? key : null;
         [centreQuietly.current, centreStill.current] = [true, true];
         setLanded((current) => ({key, serial: (current?.serial ?? 0) + 1}));
     };
@@ -2105,7 +2230,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const pane = [{stop: outlineStop, box: listRef.current}, {stop: mapStop, box: canvasRef.current}]
             .find(({box}) => box?.contains(document.activeElement));
         const on = pane ? competencyOf(pane.stop.activeRef.current) : null;
-        if (pane && on !== null && isWithin(treeRef.current, on, id)) {
+        if (!pane || on === null) {
+            return;
+        }
+        if (pane.stop === mapStop && network.on) {
+            // Another that is related to it; with nobody left, what stands there then has it (useStateFocus()).
+            const next = network.under(on, id) ? network.after(on, id) : null;
+            if (next !== null) {
+                mapStop.focusKey(next);
+            }
+        } else if (isWithin(treeRef.current, on, id)) {
             pane.stop.focusKey(beside);
         }
     };
@@ -2172,6 +2306,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          */
         done: async(involved) => {
             stepAside(node.id);
+            branchGone([node.id]);
             commit((current) => removeNode(current, node.id));
             deselectGone();
             const words = doneWords(labels, node.shortname, involved.below);
@@ -2308,6 +2443,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const revealId = (id: number, walk: Walk | null = null): Promise<boolean> => {
         if (id === ROOT) {
+            lead(ROOT);
             choose(null, 'led');
             if (sheet.open) {
                 sheet.lower('led');
@@ -2380,16 +2516,65 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (!index || !check || !walk.still()) {
             return;
         }
+        const before = checkRef.current.place;
+        const comes = before === null || !before.on || isInside(index.findings[before.at]) !== true;
         turnCheck((view) => standOn(view, index.parts, at));
         if (!(await revealId(check.competencyid, walk))) {
             return;
         }
-        announce(fillObject(labels.hubv2_checker_position, {
+        // How many are in the branch that stands alone is said as the walk comes into it, and written there all along.
+        const branch = comes && isInside(check) ? branchFindings(index) : null;
+        announce([fillObject(labels.hubv2_checker_position, {
             position: String(at + 1),
             total: String(index.findings.length),
             title: codeTitle(labels, check.code),
             name: check.competencyid === ROOT ? framework.shortname : nameNow(check.competencyid),
-        }));
+        }), ...branch ? [findingsHere(labels, branch)] : []].join('. '));
+    };
+
+    /**
+     * Whether a finding is in the branch that stands alone.
+     *
+     * @param {object} check The finding.
+     * @returns {boolean|null} Whether it is, null where nothing read so far tells.
+     */
+    const isInside = (check: InsightCheck): boolean | null => (aloneRef.current === null ? false
+        : isInBranch(treeRef.current, check, aloneRef.current, (id) => namedPaths.current[id] ?? indexRef.current?.paths.get(id)));
+
+    /**
+     * How many of the findings are in the branch that stands alone.
+     *
+     * @param {object|null} index The insights, null before they are read.
+     * @param {boolean} asked Whether anybody asks.
+     * @returns {object|null} How many, and of how many; null while that is not known of all of them, and for the whole structure.
+     */
+    const branchFindings = (index: InsightsIndex | null, asked: boolean = true): {here: number, total: number} | null => {
+        if (!asked || index === null || aloneRef.current === null) {
+            return null;
+        }
+        const {findings} = index;
+        const places = findings.map(isInside);
+        return places.includes(null) ? null : {here: places.filter((is) => is).length, total: findings.length};
+    };
+
+    /**
+     * Which of the findings are in the branch that stands alone. Where some are is read first, once, all of them in one request.
+     *
+     * @param {object} index The insights.
+     * @returns {Promise} Resolves with them, by their place in the list; none for the whole structure.
+     */
+    const findingsInside = async({findings}: InsightsIndex): Promise<Set<number>> => {
+        const unknown = [...new Set(findings.filter((check) => isInside(check) === null).map(({competencyid}) => competencyid))];
+        if (unknown.length > 0) {
+            const answers = await getNodes(framework.id, unknown);
+            const found: Record<number, string> = {};
+            answers.forEach(({found: there, node: read, pathids}, position) => {
+                found[unknown[position]] = there && read ? read.shortname : '-';
+                namedPaths.current[unknown[position]] = pathids ?? [];
+            });
+            setNames((current) => ({...current, ...found}));
+        }
+        return new Set(findings.flatMap((check, at) => (isInside(check) ? [at] : [])));
     };
 
     /**
@@ -2454,7 +2639,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             if (!index) {
                 return;
             }
-            const next = stepFinding(index.findings.length, checkRef.current.place, forward);
+            const inside = await findingsInside(index);
+            const next = stepInBranch(index.findings.length, checkRef.current.place, forward, inside);
             if (next === null) {
                 announce(labels.hubv2_checker_none);
                 return;
@@ -2569,11 +2755,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         setExpanding(true);
         setNotice('');
         const lost = new Set<number>();
+        // The branch that stands alone on the map, which the tree beside it then opens too.
+        const from = (panesRef.current.map ? aloneRef.current : null) ?? ROOT;
+        commit((current) => rootOpened(current, from));
         track('expandall', (async() => {
             let capped = false;
             // Each round opens at least one parent, so the walk ends; the bound on rounds is a guard.
             for (let round = 0; round < 100 && run === expandRun.current; round++) {
-                const step = expandStep(treeRef.current, EXPAND_ALL_BOUND, pagesize, lost);
+                const step = expandStep(treeRef.current, EXPAND_ALL_BOUND, pagesize, lost, from);
                 capped = step.capped;
                 for (let index = 0; index < step.load.length && run === expandRun.current; index += EXPAND_ALL_PARALLEL) {
                     const batch = step.load.slice(index, index + EXPAND_ALL_PARALLEL)
@@ -2648,7 +2837,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             first: index <= 0,
             last: !siblings || index < 0 || (index === siblings.ids.length - 1 && siblings.ids.length >= siblings.total),
             layout: layoutRef.current,
-            arrangement: onboard() ? 'board' : 'columns',
+            arrangement: drawnNow() ?? 'columns',
+            only: aloneRef.current,
             expanded: kept.expanded,
             stacked,
             empty: countRef.current === 0,
@@ -3014,6 +3204,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 }
                 linesRef.current?.walkTo(target.id);
                 break;
+            case 'onlybranch':
+                oncePaletteIsGone(() => alone.enter(target.id));
+                break;
             case 'delete':
                 remove(target);
                 break;
@@ -3200,19 +3393,58 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
 
     /**
+     * Open the way to the current competency in the tree. One branch alone and the network have a card for whom the tree may have
+     * closed: as either ends, that would go, and nothing would say where the one in the panel is.
+     *
+     * @returns {void}
+     */
+    const reachCurrent = (): void => {
+        const id = selectedRef.current;
+        if (id !== null && treeRef.current.nodes[id]) {
+            commit((current) => expandPath(current, ancestors(current, id)));
+        }
+    };
+
+    /**
      * Arrange the map in another way. What is current stays so, and so do the picks, the lens and a press that links two; an open
      * line closes, and one that is held over the map is given up: both go by where the cards were.
+     *
+     * The network lasts for the visit, so nothing keeps it. It is drawn round who is current as it is entered, and has no parents
+     * to choose and no boxes to pick by.
      *
      * @param {string} next The arrangement.
      * @returns {void}
      */
-    const arrangeMap = (next: Arrangement): void => {
+    const arrangeMap = (next: Drawn): void => {
+        if (network.on) {
+            reachCurrent();
+        }
         settleReveal();
         linesRef.current?.close();
         if (link.searching === 'line') {
             link.closed();
         }
-        arranged.arrange(next);
+        // What became of a branch leads back to the arrangement there was.
+        alone.close();
+        if (next !== 'network') {
+            arranged.arrange(next);
+            return;
+        }
+        if (link.kindNow() === 'parent') {
+            link.end();
+        }
+        area.turn(false);
+        arranged.show({...arranged.chosen, arrangement: next, centre: selectedRef.current});
+        ensureInsights().catch(notifyError);
+    };
+    /**
+     * Show who is related to whom as a network, from a button that goes with it: the focus goes to the network.
+     *
+     * @returns {void}
+     */
+    const seeNetwork = (): void => {
+        runAction('arrangenetwork', null);
+        alone.owed.current = STOP;
     };
 
     /**
@@ -3244,6 +3476,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @returns {void}
              */
             pickagain: () => bringBack(several.again),
+            /**
+             * End one branch alone.
+             *
+             * @returns {void}
+             */
+            wholetree: () => oncePaletteIsGone(() => alone.leave('card')),
             expandall: expandAll,
             collapseall: collapseEverything,
             /**
@@ -3377,7 +3615,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (target.kind === 'none') {
             return;
         }
-        const item = typeof key === 'string' ? key : key(target.pane);
+        const asked = typeof key === 'string' ? key : key(target.pane);
+        // What opened it may have no card on a map that was arranged in another way since.
+        const item = stopsOf(target.pane).some((stop) => stop.key === asked) ? asked : nearest(competencyOf(asked))(target.pane);
         if (target.pane === 'outline') {
             outlineStop.focusKey(item);
         } else {
@@ -3487,7 +3727,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const onDouble = (id: number, event: ReactMouseEvent): void => {
         if (!ownsPress(event.target as Element) && !event.ctrlKey && !event.metaKey && !event.shiftKey
             && !isSecondPress(pickpress.current, pressOf(id, event))) {
-            doubled(id);
+            onceThere(id, () => doubled(id), 'here');
         }
     };
 
@@ -3502,12 +3742,24 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {void}
      */
     const onContext = (id: number, pane: Pane, item: HTMLElement, event: ReactMouseEvent): void => {
-        if (isTextField(event.target as Element) || !hasMenu(id)) {
+        const unread = isUnread(id, pane);
+        if (isTextField(event.target as Element) || (!unread && !hasMenu(id))) {
             return;
         }
         event.preventDefault();
         const box = item.getBoundingClientRect();
-        setMenu({id, pane, anchor: item, at: {x: event.clientX - box.left, y: event.clientY - box.top}});
+        const at = {x: event.clientX - box.left, y: event.clientY - box.top};
+        /**
+         * Open it.
+         *
+         * @returns {void}
+         */
+        const open = (): void => {
+            if (hasMenu(id)) {
+                setMenu({id, pane, anchor: item, at});
+            }
+        };
+        (unread ? () => onceThere(id, open, 'here') : open)();
     };
 
     /**
@@ -3671,6 +3923,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const id = competencyOf(key);
         if (id === null || command === 'palette' || moves.holds(id)) {
             return false;
+        }
+        if (isUnread(id, from)) {
+            onceThere(id, () => keyCommand(command, key, element, from, held), 'here');
+            return true;
         }
         if (command === 'menu') {
             if (!hasMenu(id)) {
@@ -3864,9 +4120,51 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             mode: link.on(),
             area: area.active(),
             picks: pickedRef.current.ids.length > 0 || several.mode,
+            branch: panesRef.current.map && aloneRef.current !== null,
         };
     };
 
+    aloneHost.current = {
+        /**
+         * Close what goes by where the cards are.
+         *
+         * @returns {void}
+         */
+        settle: () => {
+            settleReveal();
+            linesRef.current?.close();
+            if (link.searching === 'line') {
+                link.closed();
+            }
+        },
+        /**
+         * Have the map drawn, where a narrow page shows the tree in its place.
+         *
+         * @returns {void}
+         */
+        draw: () => {
+            if (!panesRef.current.map) {
+                views.switchTo('map');
+            }
+            actIn('map');
+        },
+        choose, nameOf: nameNow, reach: reachCurrent,
+        /**
+         * Where the server has a competency now.
+         *
+         * @param {number} id The competency.
+         * @returns {Promise} Resolves with those above it, null for one that is not there.
+         */
+        find: (id) => getNode(id).then((answer) => (answer.found ? answer.pathids ?? [] : null)),
+        path: loadPath, reload: reloadBranch, read: readUnder,
+        /**
+         * Note a branch that came to nothing, for its card to ask again.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        strand: (id) => branches.strand([{parent: id, had: null}]),
+    };
     sheetHost.current = {
         /**
          * The name of what the panel describes.
@@ -4127,7 +4425,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @param {Array} ids The competencies.
              * @returns {Promise} Resolves with the path of each, null for one that is gone.
              */
-            find: async(ids) => (await getNodes(ids)).map((answer) => (answer.found ? answer.pathids ?? [] : null)),
+            find: async(ids) => (await getNodes(framework.id, ids)).map((answer) => (answer.found ? answer.pathids ?? [] : null)),
         },
     };
 
@@ -4338,7 +4636,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const pickClick = (id: number, pane: Pane, event: ReactMouseEvent): boolean => {
         const gesture = clickGesture(event, several.mode);
-        if (gesture === null || id === ROOT || !picksNow() || ownsPress(event.target as Element)) {
+        // What the dock does goes by the tree, which may lack what the network shows: nothing is picked there.
+        if (gesture === null || id === ROOT || (pane === 'map' && network.on) || !picksNow()
+            || ownsPress(event.target as Element)) {
             return false;
         }
         pickpress.current = pressOf(id, event);
@@ -4379,7 +4679,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {boolean} Whether the key was used.
      */
     const pickKey = (event: ReactKeyboardEvent<HTMLElement>, stop: Roving): boolean => {
-        if (!picksNow()) {
+        if (!picksNow() || (stop === mapStop && network.on)) {
             return false;
         }
         const key = stop.activeRef.current;
@@ -4423,9 +4723,27 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         }
     };
 
+    const sides = useSides();
+    /**
+     * Follow a relation on the network by the key of a side.
+     *
+     * @param {object} event The key event.
+     * @returns {boolean} Whether the key was one.
+     */
+    const alongRelation = (event: ReactKeyboardEvent<HTMLElement>): boolean => {
+        const to = drawing && sides(drawing, mapStop.activeRef.current, event);
+        if (to === undefined || to === null) {
+            return false;
+        }
+        event.preventDefault();
+        if (to !== '') {
+            mapStop.focusKey(to);
+        }
+        return true;
+    };
     /**
      * Whether a key on an item is the item's own business, ahead of the walk: Enter or Space on a button inside the
-     * item (focused by a click) is the button's, and a key of the multi-selection is done here.
+     * item (focused by a click) is the button's, and a key of the multi-selection is done here, as is one that follows a relation.
      *
      * @param {object} event The key event.
      * @param {HTMLElement} element The item.
@@ -4440,11 +4758,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             event.preventDefault();
             return true;
         }
-        return false;
+        return stop === mapStop && alongRelation(event);
     };
 
     /**
-     * Walk the tree with the keyboard in either pane (keynav.keyAction).
+     * Walk the tree with the keyboard in either pane (keynav.keyAction), .
      *
      * The item the key acts on is the pane's Tab stop, which moves at once, and the walk is read from
      * the latest tree, so a key repeated before React renders acts on where the previous one went. A
@@ -4644,9 +4962,10 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const frameworkName = useCallback((total: number): string =>
         `${framework.shortname}, ${fillCount(labels, 'hubv2_competencies', total)}`, [framework.shortname, labels]);
 
-    // Read the insights once shortly after mounting, so the checker's count shows; at once when a lens is shown.
+    // Read the insights once shortly after mounting, so the checker's count shows; at once when a lens is shown, or a network
+    // that was carried over waits for its relations.
     useEffect(() => {
-        if (lensRef.current !== 'none') {
+        if (lensRef.current !== 'none' || drawnNow() === 'network') {
             ensureInsights().catch(notifyError);
             return undefined;
         }
@@ -4654,7 +4973,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             ensureInsights().catch(notifyError);
         }, INSIGHTS_DELAY);
         return () => window.clearTimeout(timer);
-    }, [ensureInsights]);
+    }, [ensureInsights, drawnNow]);
 
     // A later framework never takes an answer asked for this one.
     useEffect(() => () => insightsAsk.drop(), [insightsAsk]);
@@ -4674,7 +4993,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (id === ROOT) {
             return framework.shortname;
         }
-        return tree.nodes[id]?.shortname ?? names[id] ?? null;
+        return maptree.nodes[id]?.shortname ?? tree.nodes[id]?.shortname ?? names[id] ?? null;
     };
     const marks = useMemo(() => (index ? lensMarks(lens, [...drawn, ...mapdrawn], {
         labels,
@@ -4697,10 +5016,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         parentOf: (id) => tree.nodes[id]?.parentid || null,
     }) : NO_MARKS), [index, lens, drawn, mapdrawn, labels, measure, elsewhere, tree, names]);
     // Whether the lens's lines lead to what is not drawn, which the legend then has a sign for.
-    const leads = useMemo(() => leadsAway(panes.map && lens === 'relations' ? index : null, mapdrawn, board, selected),
-        [panes.map, lens, index, mapdrawn, board, selected]);
-    const legend = useMemo(() => lensLegend(labels, lens, insightsState, measure, leads, board),
-        [labels, lens, insightsState, measure, leads, board]);
+    const leads = useMemo(() => leadsAway(panes.map && lens === 'relations' ? index : null, mapdrawn, mapway, selected,
+        (id) => only === null || id === only || index?.paths.get(id)?.includes(only) === true),
+    [panes.map, lens, index, mapdrawn, mapway, selected, only]);
+    const legend = useMemo(() => lensLegend(labels, lens, insightsState, measure, leads, mapway),
+        [labels, lens, insightsState, measure, leads, mapway]);
     useLensSaid(labels, lens, measure, legend, announce);
     useEmptied(filling, listsNothing(index, legend));
     const findingsmarked = useMemo(
@@ -4746,12 +5066,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {boolean} Whether it is.
      */
     const isSeen = (id: number): boolean => (panes.map && mapdrawn.has(id)) || (panes.outline && drawn.has(id));
-    const mapinside = useMemo(() => (mapdrawn === drawn ? inside : heldInside(tree, picked.ids, mapdrawn)),
-        [tree, picked, drawn, mapdrawn, inside]);
+    // No branch is closed on the network, which has none.
+    const mapinside = useMemo(() => {
+        const held = mapdrawn === drawn ? inside : heldInside(tree, picked.ids, mapdrawn);
+        return drawing ? undefined : held;
+    }, [tree, picked, drawn, mapdrawn, inside, drawing]);
     const insidewords = useCallback((total: number): string => fillCount(labels, 'hubv2_bulk_inside', total), [labels]);
     const area = useArea(canvasRef, panes.map, {
         may: picksNow, lands: glide.land,
-        laid: arrangement,
+        laid: `${mapshape}`,
         /**
          * Where the cards are.
          *
@@ -4766,7 +5089,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         viewport: () => flow.getViewport(),
         pick: several.area,
     });
-    useEscape([area.on, several.some, linking].includes(true), {
+    useEscape([area.on, several.some, linking, alone.on].includes(true), {
         uses: escapes,
         ends: {
             // One lets go of the first chosen, and the next one ends the mode.
@@ -4779,6 +5102,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              */
             area: () => turnArea(false),
             picks: several.clear,
+            /**
+             * End one branch alone. The focus stays, unless it is on what goes with that.
+             *
+             * @returns {void}
+             */
+            branch: () => alone.leave(document.activeElement?.closest(BRANCH_CAPSULE) ? 'card' : 'stays'),
         },
     });
     const {touched} = area;
@@ -4804,9 +5133,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // What the rectangle touches looks picked before it is let go of.
     const cardspicked = useMemo(() => (touched === null ? pickedset : new Set([...pickedset, ...touched])), [pickedset, touched]);
     const graph = useMemo(() => buildGraph({
-        tree,
+        tree: maptree,
         items: mapitems,
         board: plan,
+        network: network.graph,
+        only,
         framework: {...framework, competencycount: count},
         selected,
         related: relatedids,
@@ -4825,8 +5156,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         picked: cardspicked,
         inside: mapinside,
         link: linkLook,
-    }), [tree, mapitems, plan, framework, count, selected, relatedids, openingnow, labels, moreOf, nameOf, frameworkName,
-        relatedwords, insidewords, rtl, decor, cardspicked, mapinside, linkLook]);
+    }), [maptree, mapitems, plan, network.graph, only, framework, count, selected, relatedids, openingnow, labels, moreOf, nameOf,
+        frameworkName, relatedwords, insidewords, rtl, decor, cardspicked, mapinside, linkLook]);
 
     graphRef.current = graph;
     // The map's view: React Flow reports every move, the column headings and the canvas's own zoom listen.
@@ -4834,19 +5165,21 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const readViewport = useCallback((): Viewport => flow.getViewport(), [flow]);
     // Whether the cards are too small for their toolbars; the current one's stands at the map's foot then, or that of a line.
     const away = useViewValue(readViewport, viewfeed.subscribe,
-        useCallback((view: Viewport): boolean => toolsAway(view.zoom, stacked, rowroom.coarse, board),
-            [stacked, rowroom.coarse, board]));
+        useCallback((view: Viewport): boolean => toolsAway(view.zoom, stacked, rowroom.coarse, footed),
+            [stacked, rowroom.coarse, footed]));
     // What the zoom leaves of a card.
     const step = useViewValue(readViewport, viewfeed.subscribe, stepAt);
     const onrow = useViewValue(readViewport, viewfeed.subscribe,
         useCallback((view: Viewport): boolean => opensOnRow(view.zoom, rowroom.coarse), [rowroom.coarse]));
     // On a board all of them would cross every column.
-    const everyline = drawsAll(pairsRead(index), lens === 'relations', linking, board);
+    const everyline = drawsAll(pairsRead(index), lens === 'relations', linking, mapway);
     const lines = useMapLines({
+        frameworkid: framework.id,
         labels, rtl, tree, drawn: mapdrawn, index, related, boxes: graph.boxes, relations, current: selected,
         drawnmap: panes.map, narrow: stacked, away, stands: `${coverroom} ${footroom} ${messageroom}`,
         low: window.matchMedia(LOW_PAGE).matches, others: [sheet.open, barlayer !== null, several.mode],
         lens: everyline, first: reparents ? null : link.chosen, hidden: reparents, canmanage: framework.canmanage,
+        network: network.pairs, named: network.nodeOf,
         canvas: canvasRef, pressedat: pressedAt, read: readViewport, subscribe: viewfeed.subscribe, uses: escapes,
     }, maplinesHost);
     linesRef.current = lines;
@@ -4877,8 +5210,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // as many children loaded as before, and select what was selected (carry.ts). Once, at mount.
     const {takeBack, turnOn: pickByPressing} = several;
     const restores = useRef(false);
-    const [restored, setRestored] = useState(false);
     const latestBring = useRef(bringBack);
+    const latestHas = useRef(onmap);
+    latestHas.current = onmap;
     latestBring.current = bringBack;
     useEffect(() => {
         const carry = carried.current;
@@ -4919,7 +5253,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             }
             const chosen = carry.selected;
             if (chosen && treeRef.current.nodes[chosen.id]) {
-                centreOn.current = competencyKey(chosen.id);
+                // One that was pressed in the tree, outside the branch that stands alone, had no card.
+                centreOn.current = latestHas.current(chosen.id) ? competencyKey(chosen.id) : null;
                 centreQuietly.current = carry.pane !== null || frombar;
                 choose(chosen.id);
             }
@@ -4949,7 +5284,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         // The later of the two has the map: a branch opened there before, read or not, no longer takes it from who is centred on.
         settleReveal();
         // After a reload the focus belongs to the framework's item, which was acted on, and not to the selection.
-        if (walk && mayLand(walk, document.activeElement)) {
+        if (walk && mayLand(walk, document.activeElement, mapStop.handed.current)) {
             giveFocusBack({kind: 'layer'}, key);
         } else if (!walk && !centreQuietly.current) {
             focusItem(key, false);
@@ -5071,26 +5406,45 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         run: (action) => runAction(action, null),
     });
     /**
+     * Whether the current item has its toolbar at the map's foot: on the network only who has a card there.
+     *
+     * @param {number} id The competency, or ROOT.
+     * @returns {boolean} Whether it has.
+     */
+    const hasFoot = (id: number): boolean => hasFarTools(id === ROOT, stacked, board) && (!network.on || mapdrawn.has(id));
+    /**
      * How much of the map's foot the current card's toolbar will take once the whole tree is framed.
      *
      * @returns {number} The height, in pixels.
      */
     const comingTools = (): number => comingRoom(canvasRef.current, graph.boxes, {
-        comes: toolsFor(selected ?? ROOT, 'map', false) !== null, away, stacked, low: window.matchMedia(LOW_PAGE).matches,
+        comes: hasFoot(selected ?? ROOT) && toolsFor(selected ?? ROOT, 'map', false) !== null, away, stacked,
+        low: window.matchMedia(LOW_PAGE).matches,
         coarse: rowroom.coarse, opens: !!tree.nodes[selected ?? ROOT]?.haschildren,
     });
     useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);
-    const stands = useMemo(() => ({legend, minimap, messageroom, linkroom}), [legend, minimap, messageroom, linkroom]);
+    const stands = useMemo(() => ({legend, minimap, messageroom, linkroom, headroom}),
+        [legend, minimap, messageroom, linkroom, headroom]);
     const linkview = linkView(linking, stacked, panes, linkroom);
     const lowmap = useLowMap(canvasRef, linkview.place === 'map');
+    /**
+     * What the map is drawn of, and where the card stands that is its Tab stop: a view that was left over another is none of this.
+     *
+     * @returns {string} It.
+     */
+    const mapOf = (): string => {
+        const {x, y} = graph.boxes[mapStop.activeRef.current] ?? {x: 0, y: 0};
+        return `${network.of} ${x} ${y}`;
+    };
     const comesBack = useMapLeft({
-        frameworkid: framework.id, shape: arrangement, read: readViewport, subscribe: viewfeed.subscribe, returns: views.returns,
+        frameworkid: framework.id, shape: mapshape, read: readViewport, subscribe: viewfeed.subscribe, returns: views.returns,
+        of: mapOf,
         /**
          * Whether the map is where somebody has it.
          *
          * @returns {boolean} Whether it is.
          */
-        rests: () => framing.rests(),
+        rests: () => network.framed && framing.rests(),
         /**
          * Whether a view is that of the whole tree.
          *
@@ -5110,7 +5464,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     useShownMap(canvasRef, arranged.drawn, low, input.keys);
     const framing = useFraming({
         flow, canvas: canvasRef, foot: footroom, dock: coverroom, shows: stands,
-        settled: isAnswered(legend, reads), shape: arrangement, glide,
+        settled: isAnswered(legend, reads, network.waits), shape: mapshape, glide, few: network.on,
         /**
          * Where the cards are, or are going to.
          *
@@ -5124,7 +5478,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {boolean} Whether it is.
          */
         restores: () => restores.current,
-        board: boardFraming(plan, {tree, current: selected, stacked, low, rtl}),
+        board: apartFraming(plan, network.on, graph.boxes, {tree, current: selected, only, centre: network.centre,
+            pairs: network.pairs, stacked, low, rtl}),
         /**
          * Where it is first seen by columns, when that is later than the page opened.
          *
@@ -5137,15 +5492,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          *
          * @returns {object|null} The view, null for none.
          */
-        was: () => shapeLeft(framework.id, arrangement, mapStop.activeRef.current),
-        reserve: comingTools, head: linkview.head,
+        was: () => shapeLeft(framework.id, mapshape, mapStop.activeRef.current, mapOf()),
+        reserve: comingTools, head: Math.max(linkview.head, headroom),
         /**
          * The column the map opens on.
          *
          * @returns {object|null} It, null where it opens on the whole tree.
          */
-        opening: () => (!board && opensOnColumn({stacked, low, empty: emptiness.map !== null})
-            ? openingColumn(graph.boxes, FRAMEWORK_ID, selected === null ? null : competencyKey(selected)) : null),
+        opening: () => (!footed && opensOnColumn({stacked, low, empty: emptiness.map !== null})
+            ? openingColumn(graph.boxes, itemKey(only ?? ROOT), selected === null ? null : competencyKey(selected)) : null),
         /**
          * The box of the card that is the map's Tab stop.
          *
@@ -5172,7 +5527,64 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         beside: () => ({...besideCards(lines.lines, graph.boxes, rtl), rtl}),
         onView: viewfeed.publish, onStands: keepMapStood,
     });
+    useNewcomer(drawing, made.map(({pair}) => pair), (came, before) => {
+        const key = came ?? nearest(selected)('map');
+        const bare = bareBox(key);
+        framing.join(before, cardAim((zoom) => boxOf(key, zoom), bare, 'least'));
+    });
+    useOwedFocus(alone.owed, panes.map, graph.boxes, (key) => {
+        owing.current = true;
+        mapStop.focusKey(key);
+        owing.current = false;
+    },
+        (key) => {
+            if (network.on) {
+                return drawing && mapStop.activeRef.current;
+            }
+            // The card of one whose parent is closed is not to come, once what all of it hangs from is there.
+            return mapview.only === null || mapdrawn.has(mapview.only) ? nearest(competencyOf(key))('map') : null;
+        });
+    useStateFocus(network.stage, statePlace, () => {
+        const isowed = alone.owed.current !== null || mapStop.inside.current;
+        alone.owed.current = null;
+        return isowed;
+    });
+    useLedOnceRead(centreOn, centreQuietly, network, mapdrawn, lead, tellUnread);
+    // No parent is drawn on the network: whoever gives one goes to where it is.
+    useNoParents([reparents, network.on].every((is) => is), arranged.kept, leaveNetwork);
     maplinesHost.current = {
+        /**
+         * Have the map show the whole structure, where the relations all lead out of the branch that stands alone on it.
+         *
+         * @param {Array} ids Whom the competency is related to.
+         * @returns {boolean} Whether it does so now.
+         */
+        leadOut: (ids) => {
+            const [first] = ids;
+            const here = selectedRef.current;
+            if (network.on) {
+                // Who is not among the nearest asks for the network round them.
+                return here !== null && !mapdrawn.has(here) && lead(here);
+            }
+            if (only === null || first === undefined || ids.some((id) => mapdrawn.has(id))) {
+                return false;
+            }
+            alone.leaveFor(related.items.find(({id}) => id === first)?.shortname ?? '');
+            return true;
+        },
+        /**
+         * Whether the network is still being read.
+         *
+         * @returns {boolean} Whether it is.
+         */
+        waits: () => network.waits,
+        /**
+         * The competencies the map draws now, or the tree where there is no map.
+         *
+         * @returns {Set} Them.
+         */
+        shown: () => new Set(stopsOf(panesRef.current.map ? 'map' : 'outline').flatMap(({kind, id}) =>
+            (kind === 'competency' ? [id] : []))),
         /**
          * The tree as it is now.
          *
@@ -5257,6 +5669,38 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         },
         left: link.left,
         undone: link.undone,
+    };
+    thereHost.current = {
+        open: loadPath, above: lines.above,
+        /**
+         * Where the server has a competency now.
+         *
+         * @param {number} id The competency.
+         * @returns {Promise} Resolves with those above it, null for one that is gone.
+         */
+        find: (id) => getNode(id).then((answer) => (answer.found ? answer.pathids ?? [] : null)),
+        /**
+         * Whether the tree has it now.
+         *
+         * @param {number} id The competency, or ROOT.
+         * @returns {boolean} Whether it does.
+         */
+        has: (id) => id === ROOT || treeRef.current.nodes[id] !== undefined,
+        /**
+         * Say that it is gone, and read again what named it.
+         *
+         * @returns {void}
+         */
+        gone: () => {
+            tellGone(labels);
+            loadInsights().catch(notifyError);
+        },
+        /**
+         * How many times something was selected.
+         *
+         * @returns {number} The number.
+         */
+        choices: () => choices.current,
     };
     linkHost.current = {
         /**
@@ -5480,6 +5924,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 break;
         }
     };
+    // How the network is, and who is not on it.
+    const nettold = useNetworkTold(labels, network, {alone: mapview.only !== null, current: selected, nameOf: nameNow});
     // What the board waits for, and what it does not show.
     const slowboard = useSlowly(readingWords(labels, reads));
     // Whether the board stands over all that the least zoom shows of it, which is not all.
@@ -5493,18 +5939,31 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      *
      * @returns {object|null} The note, null for nothing.
      */
-    const footNote = (): MapNote | null => waitNote(slowboard)
-        ?? boardNote(labels, {plan, held: reads.held, shown: mapdrawn.size, total: count, small: !onrow, cut: iscut});
+    const footNote = (): MapNote | null => (network.on ? nettold.note : waitNote(slowboard)
+        ?? boardNote(labels, {plan, held: reads.held, shown: mapdrawn.size, total: only === null ? count : null,
+            small: !onrow, cut: iscut}));
     const mapnote = footNote();
+    /**
+     * What is said of the map after it was arranged in another way.
+     *
+     * @returns {object|null} The note, null for nothing.
+     */
+    const saidNote = (): MapNote | null => (network.on ? nettold.said : mapnote);
+    // How many of the findings are in the branch that stands alone, for who walks them.
+    const branchfindings = branchFindings(index, checking);
     // What a live region of its own says of the board, after what was chosen.
     const boardwords = useArrangeSaid(labels, {
-        chosen: arranged.chosen.arrangement, count, reading: reads.reading, note: mapnote,
+        chosen: arranged.chosen.arrangement, count: countOn(tree, only, count),
+        reading: [reads.reading, network.waits].includes(true),
+        note: saidNote(), told: alone.left !== null,
     }, announce);
-    const levels = useMemo(() => deepestLevel(tree), [tree]);
+    // The level of the card the map hangs from: a competency's where its branch stands alone.
+    const top = topLevel(maptree, only);
+    const levels = useMemo(() => Math.max(top, deepestLevel(maptree, mapitems)), [maptree, mapitems, top]);
     const heads = useMemo(
-        // A board has no column for a level.
-        () => (board ? [] : columnHeads(levels, framework.taxonomies, framework.taxonomyfallback, rtl)),
-        [board, levels, framework.taxonomies, framework.taxonomyfallback, rtl]
+        // A board has no column for a level, and the network no level.
+        () => (footed ? [] : columnHeads(levels, framework.taxonomies, framework.taxonomyfallback, rtl, undefined, top)),
+        [footed, levels, framework.taxonomies, framework.taxonomyfallback, rtl, top]
     );
     /**
      * Open the framework's form at its level names, from the heading of its column.
@@ -5513,11 +5972,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const editLevels = (): void => runAction('fwlevels', null);
     /**
-     * Whether the headings lead there: on a narrow map they have no room for it, and the structure's menu has it.
+     * Whether the headings lead there: on a narrow map they have no room for it, over one branch alone the structure's card, which
+     * it stands over, is not there, and the structure's menu has it.
      *
      * @returns {boolean} Whether they do.
      */
-    const headsLead = (): boolean => !stacked && actionState('fwlevels', contextFor(null)) === 'enabled';
+    const headsLead = (): boolean => !stacked && only === null && actionState('fwlevels', contextFor(null)) === 'enabled';
 
     const severalRef = useRef(several);
     severalRef.current = several;
@@ -5528,8 +5988,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {void}
      */
     const pickOnMap = useCallback((id: number): void => severalRef.current.pick(id), []);
-    // No card has a box while a press links two.
-    const boxes = mayPick(multiselect, linking);
+    // No card has a box while a press links two, nor on the network.
+    const boxes = [mayPick(multiselect, linking), !network.on].every((is) => is);
     const mapMenu = menuIn(menu, 'map');
     // On which sides of a card what a press on it does is told (connector.ts).
     const wordsside = useMemo(() => {
@@ -5567,12 +6027,14 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const canvasActions: CanvasActions = useMemo(
         () => ({
             labels, pagesize, rtl, step, coarse: rowroom.coarse, onrow, toggle: toggleOnMap, loadMore: loadMoreOnMap,
-            toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool,
             hover: onMapHover, multiselect: boxes, pick: pickOnMap, linking: link.kind, side: wordsside, empty: emptiness.map,
         }),
-        [labels, pagesize, rtl, step, rowroom.coarse, onrow, toggleOnMap, loadMoreOnMap, mapToolsFor, mapMenu, onMapTool,
-            onMapHover, boxes, pickOnMap, link.kind, wordsside, emptiness.map]
+        [labels, pagesize, rtl, step, rowroom.coarse, onrow, toggleOnMap, loadMoreOnMap, onMapHover, boxes, pickOnMap, link.kind,
+            wordsside, emptiness.map]
     );
+    // Apart from that: these are other ones with every press, and a card has nothing else to draw for it.
+    const cardTools: CardToolsActions = useMemo(
+        () => ({toolsFor: mapToolsFor, menuOpen: mapMenu, press: onMapTool}), [mapToolsFor, mapMenu, onMapTool]);
 
     /**
      * Take a press on an item as one of two to link, while a press does that (gestures.ts says what it is to it).
@@ -5608,7 +6070,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const takeLink = (id: number, pane: Pane, event: ReactMouseEvent): boolean =>
         !ownsPress(event.target as Element) && linkPress(id, pane, pressOf(id, event));
     const connector = useConnector(canvasRef, link.searching === 'line', {
-        drawn: panes.map, joins: reparents, laid: `${layout} ${stacked} ${expanded} ${arrangement}`, rtl, itemOf,
+        drawn: panes.map, joins: reparents, laid: `${layout} ${stacked} ${expanded} ${mapshape}`, rtl, itemOf,
         read: readViewport,
         verdict: link.verdict, drop: link.drop, giveUp: link.giveUp, close: link.closed,
         /**
@@ -5892,7 +6354,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const silent = (): string => '';
 
-    const walkwords = walkWords(labels, board);
+    const walkwords = walkWords(labels, mapway);
     const aria: Partial<AriaLabelConfig> = useMemo(() => ({
         // Both, because the library shows keyboardDisabled's text when its own keyboard is off
         // (nodesFocusable false); every node's aria-describedby points at it.
@@ -6380,9 +6842,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
 
     const facts = insightFacts(index);
     const offeredlenses = offeredLenses({current: lens, usagelevel: facts.usagelevel, canmanage: framework.canmanage});
+    /**
+     * What shows the relations as a network, where there are some and that is not what the map shows.
+     *
+     * @param {boolean} asks Whether anybody asks.
+     * @returns {Function|null} It, null where it is not offered.
+     */
+    const wayToNetwork = (asks: boolean): (() => void) | null => (asks && index !== null && index.pairs.length > 0
+        && actionState('arrangenetwork', contextFor(null)) === 'enabled' ? seeNetwork : null);
     const legendprops: LegendProps | null = legend && {
         labels, view: legend, step, listed: filling.content.filling === 'list', listRef: listButton,
         onList: filling.toggleList, onRetry: actions.retryInsights, lensRef: lensButton,
+        onNetwork: wayToNetwork(lens === 'relations'),
     };
     /**
      * The legend at the tree's foot, while no map is drawn to have it.
@@ -6817,6 +7288,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             onSearch={link.searching === 'button' ? link.closed : link.search}
             onAgain={link.another}
             onRetry={actions.retryInsights}
+            onNetwork={wayToNetwork(true)}
             onDone={() => link.end()}
             // At the workspace's foot it stands as the dock and the peek do.
             onRoom={(height) => {
@@ -6828,6 +7300,97 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             }}
         />
     ));
+    /**
+     * End one branch alone by its cross.
+     *
+     * @returns {void}
+     */
+    const leaveBranch = (): void => alone.leave('card');
+    /**
+     * Close what became of one. The focus goes to the map, over which it was.
+     *
+     * @returns {void}
+     */
+    const closeBranchTold = (): void => {
+        alone.close();
+        mapStop.focusKey(mapStop.activeRef.current, false);
+    };
+    /**
+     * Go back to what ended. Whoever goes back to the network gives nobody another parent any more.
+     *
+     * @returns {void}
+     */
+    const backAgain = (): void => {
+        if (reparents) {
+            link.end();
+        }
+        alone.again();
+    };
+    /**
+     * What stands on the map in the place of a network that has no card.
+     *
+     * @returns {object|null} It, null while there are cards, and on another map.
+     */
+    const networkState = (): ReactNode => (network.stage === 'off' || network.stage === 'drawn' ? null : (
+        <NetworkState labels={labels} stage={network.stage} place={statePlace}
+            words={nettold.state} onRetry={network.retry && (() => {
+                // What is pressed goes with the wait, and the focus is the first card's then.
+                alone.owed.current = STOP;
+                network.retry?.();
+            })}
+            onRelate={framework.canmanage ? () => {
+                arrangeMap(arranged.kept);
+                actIn('map');
+                link.begin();
+            } : null} />
+    ));
+    /**
+     * The current card with its toolbar, and the one of the branch that ended, where the map goes back to as it was left, which is
+     * what it does as a branch ends.
+     *
+     * @returns {Array} Their boxes, in the map's pixels; none where it is first seen so, by what stands at its head.
+     */
+    const cardsBack = (): Rect[] => {
+        const view = shapeLeft(framework.id, mapshape, mapStop.activeRef.current)?.view;
+        const ended = alone.left?.id ?? null;
+        const keys = new Set([itemKey(selected ?? ROOT), ...ended === null ? [] : [competencyKey(ended)]]);
+        return view ? [...keys].flatMap((key) => {
+            const card = boxOf(key, view.zoom);
+            return card ? [{x: card.x * view.zoom + view.x, y: card.y * view.zoom + view.y,
+                width: Math.max(card.width * view.zoom, TOOLBAR_LEAST), height: card.height * view.zoom}] : [];
+        }) : [];
+    };
+    /**
+     * What says over the map that one branch stands alone there, and after it what became of it, with the way back.
+     *
+     * @returns {object|null} It, null while the whole structure is shown and nothing is told.
+     */
+    const branchCapsule = (): ReactNode => {
+        const {left} = alone;
+        const isalone = mapview.only !== null;
+        if (!isalone && left === null) {
+            return null;
+        }
+        return (
+            <BranchCapsule
+                labels={labels}
+                alone={isalone ? {
+                    name: alone.name,
+                    note: left ? leftWords(labels, left).text
+                        : aloneNote(labels, {outside: alone.outside, lost: alone.lost ? alone.name : '', findings: branchfindings}),
+                    onRetry: alone.lost ? alone.retry : null,
+                    onLeave: leaveBranch,
+                } : null}
+                left={left && {
+                    ...leftWords(labels, left), onBack: backAgain, onTold: alone.close, onClose: closeBranchTold,
+                }}
+                shuns={cardsBack}
+                heads={heads.length > 0}
+                beside={linkview.head}
+                onRoom={setHeadroom}
+            />
+        );
+    };
     /**
      * Close the search for one to relate. The focus goes back to its button by itself; from the end of a line, which takes none, to
      * the card that is drawn from.
@@ -6871,7 +7434,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const farTools = (): MapFootProps['far'] => {
         const id = selected ?? ROOT;
-        if (!hasFarTools(id === ROOT, stacked, board)) {
+        if (!hasFoot(id)) {
             return null;
         }
         const held = away ? toolsFor(id, 'map', false) : null;
@@ -6926,6 +7489,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     ];
     const rootclasses = ['local-dimensions-hubv2-layout', LAYOUT_CLASSES[layout],
         ...states.filter(([on]) => on).map(([, name]) => name)];
+
+    /**
+     * Whether the network has the current card, whose lines stand out of the others then.
+     *
+     * @returns {boolean} Whether it has.
+     */
+    const isQuiet = (): boolean => network.on && selected !== null && mapdrawn.has(selected);
 
     const workspace = (
         <div className={rootclasses.join(' ')} style={widthstyle} ref={rootRef} onKeyDown={onRootKeyDown}>
@@ -7041,7 +7611,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                         ) : null}
                         {panes.map ? (
                             <div
-                                className={canvasClass(lines.crowded)}
+                                className={canvasClass(lines.crowded, isQuiet())}
                                 role="region"
                                 aria-label={labels.hubv2_canvas}
                                 aria-describedby={heads.length > 0 ? COLUMNS_ID : undefined}
@@ -7110,27 +7680,31 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                     onEdit={editLevels}
                                 />
                                 {linkCapsule('map')}
-                                <CanvasContext.Provider value={canvasActions}>
-                                    <MapCanvas
-                                        name={framework.shortname}
-                                        aria={aria}
-                                        rtl={rtl}
-                                        step={step}
-                                        canvas={canvasRef}
-                                        graph={graph}
-                                        glide={glide}
-                                        lines={lines}
-                                        stop={mapStop.active}
-                                        current={selected}
-                                        menu={mapMenu}
-                                        first={link.chosen}
-                                        linking={linking}
-                                        standing={standing}
-                                        read={readViewport}
-                                        publish={viewfeed.publish}
-                                        onNodesChange={onNodesChange}
-                                    />
-                                </CanvasContext.Provider>
+                                {branchCapsule()}
+                                {networkState()}
+                                <ToolsContext.Provider value={cardTools}>
+                                    <CanvasContext.Provider value={canvasActions}>
+                                        <MapCanvas
+                                            name={framework.shortname}
+                                            aria={aria}
+                                            rtl={rtl}
+                                            step={step}
+                                            canvas={canvasRef}
+                                            graph={graph}
+                                            glide={glide}
+                                            lines={lines}
+                                            stop={mapStop.active}
+                                            current={selected}
+                                            menu={mapMenu}
+                                            first={link.chosen}
+                                            linking={linking}
+                                            standing={standing}
+                                            read={readViewport}
+                                            publish={viewfeed.publish}
+                                            onNodesChange={onNodesChange}
+                                        />
+                                    </CanvasContext.Provider>
+                                </ToolsContext.Provider>
                                 {areaLayer()}
                                 {linkLine()}
                                 {lines.onmap}
@@ -7187,6 +7761,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             <div className="visually-hidden" aria-live="polite">{announcement}</div>
             <div className="visually-hidden" role="status">{branches.said}</div>
             <div className="visually-hidden" role="status">{boardwords}</div>
+            <div className="visually-hidden" role="status">{alone.said}</div>
             <div className="visually-hidden" role="status">{relations.slowly}</div>
             <div className="visually-hidden" role="alert">{branches.lost}</div>
             {dragging()}

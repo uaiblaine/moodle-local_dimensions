@@ -1,1 +1,1 @@
-s/        if \(rests\(\)\) \{/        if (rests() || shape) {/;
+s/shape !== null \&\& rests\(\)\) \{/shape !== null) {/;

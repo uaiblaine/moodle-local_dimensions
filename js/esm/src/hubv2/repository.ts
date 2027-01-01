@@ -121,18 +121,27 @@ Promise<PromiseSettledResult<NodePage>[]> => {
 export const getNode = (competencyid: number): Promise<NodeAnswer> =>
     call<NodeAnswer>('local_dimensions_get_structure_node', {competencyid});
 
+/** How many competencies one call reads at most: the service refuses more (get_structure_nodes::MAX_COMPETENCIES). */
+export const NODES_MAX = 120;
+
 /**
- * Several competencies, fresh, each with its ancestor chain, in one request: the names of findings and
- * of unused competencies the tree has not loaded.
+ * Several competencies of a structure, fresh, each with its ancestor chain, in one request, however many there are. One of another
+ * structure is not found, nor is any of a structure that may not be read any more.
  *
- * @param {Array} ids The competencies.
+ * All of them are answered for, or none: with a call that is lost the reading is, since a competency without an answer would pass
+ * for one that is gone. Nothing is written, so whoever asked asks again.
+ *
+ * @param {number} frameworkid The framework.
+ * @param {Array} ids The competencies; one that is there twice is answered for twice.
  * @returns {Promise} Resolves with the answers in the same order.
  */
-export const getNodes = (ids: number[]): Promise<NodeAnswer[]> =>
+export const getNodes = (frameworkid: number, ids: number[]): Promise<NodeAnswer[]> =>
     (ids.length === 0
         ? Promise.resolve([])
-        : callMany(ids.map((competencyid) => ({methodname: 'local_dimensions_get_structure_node', args: {competencyid}})))
-            .then((answers) => answers as NodeAnswer[]));
+        : callMany(Array.from({length: Math.ceil(ids.length / NODES_MAX)}, (nothing, index) => ({
+            methodname: 'local_dimensions_get_structure_nodes',
+            args: {frameworkid, competencyids: ids.slice(index * NODES_MAX, (index + 1) * NODES_MAX)},
+        }))).then((answers) => (answers as NodeAnswer[][]).flat()));
 
 /**
  * What the lenses and the checker read of a framework, in one answer: usage, rules, relations, findings

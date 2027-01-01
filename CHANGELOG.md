@@ -6,6 +6,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: the network of relations
+
+Version `2026100586`.
+
+- **Network of relations** is a third way to arrange the map, in the same button, in the commands and, on a narrow page, in *View options*. It has every
+  competency that is related to another, whatever the outline has open, and no parent: who is related to whom, across the domains. Each card says its
+  ID number and its domain in words. The selected competency's lines stand out of the others.
+- **The keys follow the relations**: Right and Left go along one to that side, and the opposite key goes back; Up and Down go through the competencies group
+  by group, and Page Down and Page Up from one group to the next. A screen reader hears whom each is related to, and its group, in place of a level.
+- ***See as a network*** is in the legend of the Relations lens, and beside the words that say that the map does not draw every line.
+- Selecting a competency there opens the way to it in the outline. Relating two brings the one that was not there, and undoing its last relation takes it
+  away. *Change parent* goes back to the arrangement there was, since no parent is drawn, and says so. Nothing is picked there.
+- **The map says who is not on it, and why**: the selected competency has no relation; or there are more than 120 related, and those nearest to the
+  competency it was opened from are shown ("120 of 1840"). Being led to a competency with no relation goes back to the arrangement there was, with
+  *Back to the network*. With nobody related it offers *Relate competencies*.
+- With *Show only this branch* it has the branch's related competencies, and those they are related to outside it, which look another way.
+- It is for the visit, kept by *Refresh*, and never the way the page opens.
+- Opened with nobody selected it is over the competency that is related to most, and a relation made there brings the new card into sight, or the
+  selected one where it joins two groups that were there.
+
+### Fixed
+
+Version `2026100586`.
+
+- The network comes back with the selected competency in sight where it was drawn round another one, or with others on it, since it was left.
+- Dragging the map while the network has nothing to draw no longer moves the arrangement one goes back to.
+- A competency that was deleted leaves the network at once with what was below it, and the focus goes to one that stays.
+- Going to a competency while the relations could not be read says so, and nothing waits for it.
+- The focus is no longer taken from whoever went on to another place while a map was being read, and a question or a menu asked of a competency that was still
+  being read does not open over who walked on.
+- The map always has a place for the Tab key, also once a menu closes over a competency that the map no longer draws.
+- A press on a large network draws the few cards that change, and a press anywhere no longer has the browser work out the whole page several times.
+- What is told as one branch alone ends no longer lies over the selected competency or its tools: it is made narrower, or stands at the map's other side.
+- A competency one is led to no longer comes to stand under what is told over the map: where neither side has room for it, it comes down from under it.
+- On a phone the commands' window no longer names keys at its foot.
+- With larger text, what to press while two competencies are related on the map is read before the words of the buttons beside it, which keep their icons.
+- *Open the branches*, in the toolbar of a relation's line, counts what the map draws: with one branch alone in a large structure it said that the map had no
+  room, and on a board that is full it opened what nobody saw.
+
+### Added: one branch alone on the map
+
+Version `2026100586`.
+
+- **Show only this branch**, in a competency's menu and in the commands, leaves that competency and what is below it on the map, in *Columns* and on the
+  board. Who may only look has it too, in the commands. What is over the map says *Only* and its name, with a cross; the outline beside stays whole.
+  The levels keep their real numbers, and on the board the competency's children are the columns, or the rows of one frame where none of them has any.
+- **Every way out leads back**: the cross, *Show the whole structure* in the commands, Escape, or being led to a competency that is elsewhere, by the
+  search, the check, a name of the panel or a move. What is over the map then says so, with *Show only … again*, which brings the same view back.
+  The competency that is selected keeps its card: the way to it is open in the outline too.
+- A competency selected in the outline that is in another branch leaves the map as it is, and the map says that it is not there.
+- The branch stays alone while its competency is moved or read again, when the outline closes it, when the map is closed and drawn again and after
+  *Refresh*. It ends with a competency that was deleted, and the map says so. It is for the visit, and never the way the page opens.
+- *Next finding* goes through the findings of the branch first, and says how many of all they are. *Expand all* opens the branch alone, and the board
+  reads it alone: one that had no room in a large structure is there whole.
+
 ### Added: the map as a board, a column for each domain
 
 Version `2026100585`.

@@ -22,7 +22,7 @@ import { PAGES_A_REQUEST, boardStep } from "./boardreads";
 import { EXPAND_ALL_BOUND } from "./expandall";
 import { isRefusal } from "./moves";
 import { track } from "./pending";
-import { joinPage } from "./tree";
+import { ROOT, joinPage } from "./tree";
 import { readOf } from "./usebranches";
 const readingWords = /* @__PURE__ */ __name((labels, { reading }) => reading ? labels.hubv2_board_reading : "", "readingWords");
 const isShort = /* @__PURE__ */ __name((branch) => branch !== void 0 && branch.ids.length < branch.total, "isShort");
@@ -46,7 +46,8 @@ const readLevel = /* @__PURE__ */ __name(async (pages, browse, wanted) => {
   return { came, lost };
 }, "readLevel");
 const useBoardReads = /* @__PURE__ */ __name((host) => {
-  const { active, tree, pagesize, lost } = host;
+  const { active, tree, pagesize, lost, only } = host;
+  const from = only ?? ROOT;
   const latest = useRef(host);
   latest.current = host;
   const alive = useRef(true);
@@ -58,7 +59,8 @@ const useBoardReads = /* @__PURE__ */ __name((host) => {
     of,
     EXPAND_ALL_BOUND,
     latest.current.pagesize,
-    /* @__PURE__ */ new Set([...latest.current.lostNow(), ...of.failed, ...shortRef.current])
+    /* @__PURE__ */ new Set([...latest.current.lostNow(), ...of.failed, ...shortRef.current]),
+    latest.current.only ?? ROOT
   ), []);
   const read = useCallback(async (pages) => {
     const { treeRef, commit, browse, reload, strand } = latest.current;
@@ -67,7 +69,7 @@ const useBoardReads = /* @__PURE__ */ __name((host) => {
     const missed = [];
     await latest.current.ledger.hold(parents, async () => {
       const { came, lost: gone } = await readLevel(pages, browse, () => alive.current && latest.current.active);
-      commit((current) => came.reduce((next, [{ parent, from }, page]) => joinPage(next, parent, page, from), current));
+      commit((current) => came.reduce((next, [{ parent, from: from2 }, page]) => joinPage(next, parent, page, from2), current));
       const asked = new Set(came.map(([{ parent }]) => parent));
       for (const parent of parents) {
         const branch = treeRef.current.branches[parent];
@@ -90,7 +92,7 @@ const useBoardReads = /* @__PURE__ */ __name((host) => {
       strand(missed);
     }
   }, []);
-  const step = useMemo(() => active ? boardStep(tree, EXPAND_ALL_BOUND, pagesize, /* @__PURE__ */ new Set([...lost, ...tree.failed, ...short])) : { pages: [], held: false }, [active, tree, pagesize, lost, short]);
+  const step = useMemo(() => active ? boardStep(tree, EXPAND_ALL_BOUND, pagesize, /* @__PURE__ */ new Set([...lost, ...tree.failed, ...short]), from) : { pages: [], held: false }, [active, tree, pagesize, lost, short, from]);
   const more = step.pages.length > 0;
   useEffect(() => {
     alive.current = true;

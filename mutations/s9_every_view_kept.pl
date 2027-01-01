@@ -1,1 +1,1 @@
-s/rests: \(\) => framing\.rests\(\),/rests: () => true,/;
+s/rests: \(\) => network\.framed \&\& framing\.rests\(\),/rests: () => network.framed,/;

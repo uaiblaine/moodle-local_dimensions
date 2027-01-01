@@ -6,7 +6,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * The stop moves at once and the focus with it when the item is already in the DOM, so a key
  * repeated faster than React renders still walks one item a press: the next press reads the stop
- * (activeRef), not the element the browser last focused. An item not drawn yet (a page just loaded,
+ * (activeRef), not the element the browser last focused. There is always one: for as long as the stop is an item that the pane
+ * does not have, the one it is entered at carries it, and it is the stop again once nobody waits for the other.
+ *
+ * An item not drawn yet (a page just loaded,
  * a node React Flow places a frame later) is focused on the next frames, under Moodle's pending
  * counter so that Behat waits for it; not once the focus has gone elsewhere meanwhile, as to the toolbar of a line that
  * opened on the map. Where the stop goes after a change is selection.nextStop().
@@ -18,7 +21,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FRAMEWORK_ID } from "./graph";
 import { stayedPut } from "./focusreturn";
 import { entryKey } from "./keynav";
@@ -32,6 +35,9 @@ const useRoving = /* @__PURE__ */ __name((options) => {
   const activeRef = useRef(FRAMEWORK_ID);
   const inside = useRef(false);
   const own = useRef(false);
+  const last = useRef(null);
+  const leaves = useRef(null);
+  const handed = useRef(null);
   const previous = useRef(order);
   const latest = useRef(options);
   latest.current = options;
@@ -82,6 +88,10 @@ const useRoving = /* @__PURE__ */ __name((options) => {
       let frames = 0;
       const retry = /* @__PURE__ */ __name(() => {
         if (!stayedPut(had, document.activeElement) || attempt() || ++frames >= FRAMES) {
+          const { order: walk, tree: current, selected: chosen } = latest.current;
+          if (!walk.some((item) => item.key === activeRef.current)) {
+            makeActive(entryKey(current, walk, chosen));
+          }
           resolve();
           return;
         }
@@ -104,6 +114,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
       const focused = document.activeElement;
       const container = latest.current.container.current;
       if (!focused || focused === document.body || container && container.contains(focused)) {
+        leaves.current = handed.current?.to === last.current ? handed.current?.from ?? null : last.current;
         focusKey(stop.key, true);
         return;
       }
@@ -117,6 +128,8 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     if (!element || !event.currentTarget.contains(element)) {
       return;
     }
+    handed.current = own.current && leaves.current ? { from: leaves.current, to: element } : null;
+    [last.current, leaves.current] = [element, null];
     entry.current = null;
     const came = !inside.current && !own.current && event.target === element;
     inside.current = true;
@@ -140,7 +153,11 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     const { tree: current, order: walk, selected: chosen } = latest.current;
     makeActive(entryKey(current, walk, chosen));
   }, [makeActive]);
-  return { active, activeRef, inside, focusKey, standAt, onFocus, onBlur };
+  const carries = useMemo(
+    () => order.some((item) => item.key === active) ? active : entryKey(tree, order, selected),
+    [order, active, tree, selected]
+  );
+  return { active: carries, activeRef, inside, handed, focusKey, standAt, onFocus, onBlur };
 }, "useRoving");
 export {
   useRoving

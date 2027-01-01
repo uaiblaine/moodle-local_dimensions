@@ -40,6 +40,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(\local_dimensions\external\get_competency_links::class)]
 #[CoversClass(\local_dimensions\external\browse_structure::class)]
 #[CoversClass(\local_dimensions\external\get_structure_node::class)]
+#[CoversClass(\local_dimensions\external\get_structure_nodes::class)]
 #[CoversMethod(\local_dimensions\helper::class, 'structure_nodes')]
 #[CoversMethod(\local_dimensions\helper::class, 'manages_any_course')]
 #[CoversMethod(\local_dimensions\helper::class, 'holds_anywhere')]
@@ -341,7 +342,7 @@ final class competency_usage_rights_test extends \advanced_testcase {
     /**
      * The tree tells no number of activities to whom some may be hidden from: beside their list it would tell how many are.
      *
-     * Asked through the two services that carry a node, since each declares what it returns.
+     * Asked through the services that carry a node, since each declares what it returns.
      *
      * @return void
      */
@@ -360,8 +361,14 @@ final class competency_usage_rights_test extends \advanced_testcase {
                 'local_dimensions_browse_structure',
                 ['frameworkid' => (int) $competency->get('competencyframeworkid'), 'parentid' => 0]
             );
-            $this->assertSame([false, false], [$one['error'], $many['error']], json_encode([$one, $many]));
-            return [$one['data']['node']['activitycount'], $many['data']['items'][0]['activitycount']];
+            $some = external_api::call_external_function('local_dimensions_get_structure_nodes', [
+                'frameworkid' => (int) $competency->get('competencyframeworkid'),
+                'competencyids' => [(int) $competency->get('id')],
+            ]);
+            $answers = [$one, $many, $some];
+            $this->assertSame([false, false, false], array_column($answers, 'error'), json_encode($answers));
+            return [$one['data']['node']['activitycount'], $many['data']['items'][0]['activitycount'],
+                $some['data'][0]['node']['activitycount']];
         };
 
         $linker = $this->getDataGenerator()->create_user();
@@ -371,13 +378,13 @@ final class competency_usage_rights_test extends \advanced_testcase {
         // The control, in the same loop: each reads their own number where the list is.
         foreach ([[$linker, 1], [$teacher, 2], [$this->getDataGenerator()->create_user(), 0]] as [$viewer, $listed]) {
             $this->setUser($viewer);
-            $this->assertSame([null, null], $nodes());
+            $this->assertSame([null, null, null], $nodes());
             $this->assertSame($listed, $this->usage($competency, ['kind' => 'activities'])['summary']['activities']['total']);
         }
 
         // The other control: nothing is hidden from the administrator, who reads the number of the links.
         $this->setAdminUser();
-        $this->assertSame([2, 2], $nodes());
+        $this->assertSame([2, 2, 2], $nodes());
     }
 
     /**
@@ -457,6 +464,8 @@ final class competency_usage_rights_test extends \advanced_testcase {
                 'tree' => ['local_dimensions_browse_structure',
                     ['frameworkid' => (int) $competency->get('competencyframeworkid')]],
                 'node' => ['local_dimensions_get_structure_node', ['competencyid' => $id]],
+                'nodes' => ['local_dimensions_get_structure_nodes',
+                    ['frameworkid' => (int) $competency->get('competencyframeworkid'), 'competencyids' => [$id]]],
             ]);
         };
 
@@ -471,17 +480,19 @@ final class competency_usage_rights_test extends \advanced_testcase {
         }
         $this->assertSame(['items' => [], 'total' => 0], $answers['tree']['data']);
         $this->assertSame(['found' => false, 'pathids' => []], $answers['node']['data']);
+        $this->assertSame([['found' => false, 'pathids' => []]], $answers['nodes']['data']);
         $this->assertStringNotContainsString('Secret', json_encode($answers));
 
         // The control: lent for the whole site, the account reads what is its own.
         \core\session\manager::set_user(get_admin());
         \core\session\manager::loginas($teacher->id, context_system::instance());
         $answers = $ask();
-        $this->assertSame([false, false, false, false], array_column($answers, 'error'));
+        $this->assertSame([false, false, false, false, false], array_column($answers, 'error'));
         $this->assertSame(['Lent course', 'Secret course'], array_column($answers['usage']['data']['courses'], 'name'));
         $this->assertSame([0, 1], array_column($answers['links']['data']['items'], 'modulecount'));
         $this->assertSame(2, $answers['tree']['data']['items'][0]['coursecount']);
         $this->assertSame(2, $answers['node']['data']['node']['coursecount']);
+        $this->assertSame(2, $answers['nodes']['data'][0]['node']['coursecount']);
     }
 
     /**

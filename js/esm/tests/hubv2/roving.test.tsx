@@ -26,9 +26,10 @@ import type {ReactNode} from 'react';
 import {navOrder} from '../../src/hubv2/keynav';
 import {useRoving} from '../../src/hubv2/roving';
 import type {Roving} from '../../src/hubv2/roving';
-import {createTree, removeNode} from '../../src/hubv2/tree';
+import {createTree, expandPath, removeNode} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
+import {treeOf} from './trees';
 
 // How many things the page is busy with.
 let mockBusy = 0;
@@ -116,6 +117,39 @@ describe('the focus that comes to a pane', () => {
     });
 });
 
+describe('whom the pane gives the focus to', () => {
+    it('is told with who had it, through as many as leave, and forgotten once somebody goes anywhere', () => {
+        // Each hangs from the one before it, which is who it leaves the focus to.
+        const three = expandPath(treeOf({'0': [1], '1': [2], '2': [3]}), [1, 2]);
+        const Items = ({over}: {over: Tree}): ReactNode => {
+            const container = useRef<HTMLDivElement>(null);
+            const walk = useMemo(() => navOrder(over), [over]);
+            stop = useRoving({order: walk, tree: over, selected: null, container, item: '[data-id]',
+                keyOf: (element) => element.dataset.id,
+                find: (key) => container.current?.querySelector<HTMLElement>(`[data-id="${key}"]`) ?? null});
+            return (
+                <div ref={container} onFocus={stop.onFocus} onBlur={stop.onBlur}>
+                    {walk.map(({key}) => <div key={key} data-id={key} tabIndex={-1} />)}
+                </div>
+            );
+        };
+        const of = (key: string): HTMLElement => document.querySelector(`[data-id="${key}"]`) as HTMLElement;
+        const {rerender} = render(<Items over={three} />);
+        const first = of('c3');
+        act(() => first.focus());
+        expect(stop.handed.current).toBeNull();
+        const two = removeNode(three, 3);
+        rerender(<Items over={two} />);
+        expect(document.activeElement).toBe(of('c2'));
+        expect([stop.handed.current?.from === first, stop.handed.current?.to === of('c2')]).toEqual([true, true]);
+        rerender(<Items over={removeNode(two, 2)} />);
+        expect(document.activeElement).toBe(of('c1'));
+        expect([stop.handed.current?.from === first, stop.handed.current?.to === of('c1')]).toEqual([true, true]);
+        act(() => stop.focusKey('f'));
+        expect(stop.handed.current).toBeNull();
+    });
+});
+
 describe('an item that is not drawn yet', () => {
     const later = createTree({items: [{id: 1, parentid: 0} as StructureNode, {id: 3, parentid: 0} as StructureNode], total: 2});
     let frames: FrameRequestCallback[] = [];
@@ -167,6 +201,43 @@ describe('an item that is not drawn yet', () => {
         document.body.replaceChildren();
         // A toolbar that opened in the pane, and is no item of it.
         expect(asked('.tool')).toBe('Toolbar');
+    });
+});
+
+describe('the one stop of a pane', () => {
+    let frames: FrameRequestCallback[] = [];
+    beforeEach(() => {
+        frames = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const pass = (times: number): void => {
+        act(() => frames.splice(0).forEach((frame) => frame(0)));
+        if (times > 1) {
+            pass(times - 1);
+        }
+    };
+
+    it('is where the pane is entered while it is asked for one that it has not, and for good once nobody waits for that', () => {
+        chosen = 1;
+        render(<Pane />);
+        act(() => stop.focusKey('c9'));
+        expect([stop.active, stop.activeRef.current]).toEqual(['c1', 'c9']);
+        pass(40);
+        expect([stop.active, stop.activeRef.current]).toEqual(['c1', 'c1']);
+        act(() => stop.focusKey('c9'));
+        focus('.tool', true);
+        pass(1);
+        expect(stop.activeRef.current).toBe('c1');
+    });
+
+    it('is the one that was asked for where the pane has it, drawn or not', () => {
+        chosen = 1;
+        render(<Pane />);
+        // The second has no element here.
+        act(() => stop.focusKey('c2'));
+        pass(40);
+        expect([stop.active, stop.activeRef.current]).toEqual(['c2', 'c2']);
     });
 });
 

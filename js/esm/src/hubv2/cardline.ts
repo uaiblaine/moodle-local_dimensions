@@ -37,6 +37,18 @@ export type CardMark = 'rule' | 'relations';
 /** The line: a lens's icon, the words and the same words whole, the marks, and how many findings. */
 export type CardLine = {icon: string, words: string, title: string, marks: CardMark[], findings: number};
 
+/**
+ * What a card of the network says under its name: the ID number and the domain in words, since a colour there is one somebody
+ * chose for a competency and never its domain's. From farther off it is the domain alone.
+ *
+ * @param {object} node The competency.
+ * @param {string} domain The domain, '' for a competency that is one.
+ * @param {boolean} whole Whether the card is whole.
+ * @returns {string} The words, '' for none.
+ */
+export const networkLine = ({idnumber}: StructureNode, domain: string, whole: boolean): string =>
+    (whole ? [idnumber, domain] : [domain]).filter((part) => part !== '').join(' · ');
+
 /** Each mark's icon, the outline's own two. */
 export const MARK_ICONS: Record<CardMark, string> = {
     rule: 'fa-diagram-project',

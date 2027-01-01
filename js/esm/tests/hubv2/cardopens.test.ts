@@ -80,3 +80,8 @@ describe('on a board, where nothing closes', () => {
             false]);
     });
 });
+
+it('is on no card that holds the map, which is open for as long as it does', () => {
+    const at = (given: CompetencyData) => farOpens(labels, given, FACTS, jest.fn());
+    expect([at(data({top: true, expanded: true})), at(data({expanded: true}))]).toEqual([null, expect.anything()]);
+});

@@ -189,3 +189,30 @@ describe('a structure of one domain', () => {
         expect([plan.rows.has('m0'), plan.heads.has('m0'), plan.frames.length]).toEqual([false, false, 2]);
     });
 });
+
+describe('one branch alone', () => {
+    const planFrom = (tree: Tree, only: number): BoardPlan => {
+        const shown = mapItems(tree, {arrangement: 'board', only});
+        return boardLayout(shown.root, boardItems(tree, shown.items), false, {key: shown.root, depth: 1});
+    };
+
+    it('has its children for columns, its own card where the structure has it', () => {
+        const {frames, boxes, onedomain} = planFrom(treeOf({'0': [1, 2], '1': [11, 12], '11': [111], '2': []}), 1);
+        expect([frames.map(({key}) => key), onedomain]).toEqual([['c11', 'c12'], null]);
+        expect([boxes.c1.y, boxes.c11.y, boxes.c12.x - boxes.c11.x]).toEqual([-BOARD.above, 0, BOARD.column]);
+        // An only child is a column too, and never the heading of its own children's.
+        const one = planFrom(treeOf({'0': [1], '1': [11], '11': [111, 112], '111': [5]}), 1);
+        expect([one.frames.map(({key}) => key), one.onedomain]).toEqual([['c11'], null]);
+    });
+
+    it('is one frame headed by its card where none of them has any of its own, as tall as it is wide', () => {
+        const many = Array.from({length: 98}, (nothing, index) => index + 10);
+        const plan = planFrom(treeOf({'0': [1], '1': many}), 1);
+        expect([plan.frames.map(({key}) => key), plan.rows.size, plan.heads.has('c1')]).toEqual([['c1'], 98, true]);
+        expect(plan.boxes.c1).toMatchObject({x: 0, y: 0});
+        // 98 come to fourteen rows a column, each as far in as the first.
+        expect(new Set(Object.values(plan.boxes).filter(({height}) => height === BOARD.row).map(({x}) => x)).size).toBe(7);
+        // Before one of them is known to be a parent nothing tells; with one they are columns.
+        expect(planFrom(treeOf({'0': [1], '1': [11, 12], '12': [121]}, [1]), 1).frames).toHaveLength(2);
+    });
+});

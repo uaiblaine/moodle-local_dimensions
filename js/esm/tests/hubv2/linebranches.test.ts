@@ -22,6 +22,7 @@
 
 import {EXPAND_ALL_BOUND} from '../../src/hubv2/expandall';
 import {isFull, openEnds} from '../../src/hubv2/linebranches';
+import {drawnSet} from '../../src/hubv2/lenses';
 import type {Pair} from '../../src/hubv2/relationlines';
 import {createTree, expandPath, insertChildren} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
@@ -48,11 +49,11 @@ const rootsOf = (core: FakeCore): Tree => {
  *
  * @param {Array} pairs The relations.
  * @param {object} options How many children a branch has, whether what is above a competency is known on the page, how many of the
- *     first level there are, and what others did since the page read where each is.
+ *     first level there are, what others did since the page read where each is, and what the map draws of the tree.
  * @returns {Promise} Resolves with how many it was opened for, which were, what was read, and what is not there or not known.
  */
-const run = async(pairs: Pair[], {each = 1, known = true, first = 60, since = () => undefined}:
-{each?: number, known?: boolean, first?: number, since?: (core: FakeCore) => void} = {}) => {
+const run = async(pairs: Pair[], {each = 1, known = true, first = 60, since = () => undefined, draws = drawnSet}:
+{each?: number, known?: boolean, first?: number, since?: (core: FakeCore) => void, draws?: (tree: Tree) => Set<number>} = {}) => {
     const roots = Array.from({length: first}, (nothing, index) => ({id: index + 1}));
     const core = fakeCore([...roots, ...roots.flatMap(({id}) =>
         Array.from({length: each}, (nothing, index) => ({id: id * 1000 + index, parent: id})))]);
@@ -62,6 +63,7 @@ const run = async(pairs: Pair[], {each = 1, known = true, first = 60, since = ()
     const [opened, read]: number[][] = [[], []];
     const {opened: count, gone, unread} = await openEnds(pairs, {
         tree: () => tree,
+        shown: () => draws(tree),
         above: (id) => (known ? places.get(id) ?? null : null),
         witness: () => 60,
         read: async(ids) => {
@@ -129,9 +131,15 @@ describe('opening the ends of a line', () => {
             .toMatchObject({count: 2, opened: [1, 2000]});
         expect([several.count, several.opened, several.gone, several.unread]).toEqual([0, [], [], false]);
         expect((await run([[1, 2000]], {first: 500})).count).toBe(1);
-        const tree = (count: number): Tree =>
-            rootsOf(fakeCore(Array.from({length: count}, (nothing, index) => ({id: index + 1}))));
-        expect([isFull([[1, 2], [1, 3]], tree(500)), isFull([[1, 2], [1, 3]], tree(499)), isFull([[1, 2]], tree(500))])
-            .toEqual([true, false, false]);
+        expect([isFull([[1, 2], [1, 3]], 500), isFull([[1, 2], [1, 3]], 499), isFull([[1, 2]], 500)]).toEqual([true, false, false]);
+    });
+
+    it('counts what the map draws, and not what the tree beside one branch alone has open', async() => {
+        // The tree has as many open as a map may draw, and the branch that stands alone two of them.
+        const branch = (tree: Tree): Set<number> => new Set([1, ...tree.branches[1]?.ids ?? []]);
+        expect(await run([[1, 1000], [1, 1001]], {first: 500, each: 2, draws: branch})).toMatchObject({count: 2});
+        // And the other way: a board that is full of what the tree has closed.
+        const board = (): Set<number> => new Set(Array.from({length: 500}, (nothing, index) => index + 1));
+        expect(await run([[1, 1000], [1, 1001]], {first: 60, each: 2, draws: board})).toMatchObject({count: 0, opened: []});
     });
 });

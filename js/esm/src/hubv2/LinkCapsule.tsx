@@ -88,8 +88,10 @@ export type LinkCapsuleProps = {
     search: ((button: HTMLElement) => ReactNode) | null,
     onSearch: () => void,
     onAgain: () => void,
-    // Read again what could not be read.
+    // Read again what could not be read; and show the relations as a network, where the map draws some of the lines alone: null
+    // where that is not offered.
     onRetry: () => void,
+    onNetwork?: (() => void) | null,
     onDone: () => void,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
@@ -256,7 +258,7 @@ const NEXT = ['[data-action="link-search"]', '[role="radio"][aria-checked="true"
  */
 const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
     const {labels, rtl, place, kind, onKind, stacked, name, refused, note, input, draws, again, made, list, child, searching,
-        search, onSearch, onAgain, onRetry, onDone, onRoom} = props;
+        search, onSearch, onAgain, onRetry, onNetwork = null, onDone, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
     const keys = useKeysLast(input);
     /**
@@ -303,6 +305,14 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
                 {note === 'unread' ? (
                     <button type="button" className="btn btn-outline-secondary" onClick={onRetry}>
                         {labels.hubv2_insights_retry}
+                    </button>
+                ) : null}
+                {onNetwork && LESSER.includes(note) ? (
+                    <button type="button" className="btn btn-outline-secondary local-dimensions-hubv2-capsule-find"
+                        data-action="link-network" title={labels.hubv2_network_see} aria-label={labels.hubv2_network_see}
+                        onClick={onNetwork}>
+                        <i className="fa fa-circle-nodes" aria-hidden="true" />
+                        <span>{labels.hubv2_network_see}</span>
                     </button>
                 ) : null}
                 {kind === 'relate' ? <Find labels={labels} search={search} onSearch={onSearch} /> : null}

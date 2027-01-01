@@ -1,1 +1,1 @@
-s/\.\.\.held \?/...(false as boolean) ?/;
+s/\.\.\.held && !cut \?/...(false as boolean) ?/;

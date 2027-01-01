@@ -83,6 +83,10 @@ const answer = (requests: RelationCall[]): Promise<unknown>[] => {
         if (name === 'local_dimensions_browse_structure') {
             return core.browse(Number(args.parentid), Number(args.limitfrom), Number(args.limitnum));
         }
+        if (name === 'local_dimensions_get_structure_nodes') {
+            const asked = args.frameworkid === 9 ? args.competencyids as number[] : [];
+            return (await core.deps.read({nodes: asked, pages: []})).nodes;
+        }
         return (await core.deps.read({nodes: [Number(args.competencyid)], pages: []})).nodes[0];
     });
 };
@@ -110,7 +114,7 @@ const draw = () => {
             },
         });
         const moves = useMoves(labels, 9, false, moveshost);
-        const relations = useRelations(labels, moves, relationshost);
+        const relations = useRelations(labels, 9, moves, relationshost);
         moveshost.current = {
             tree: () => tree, nameOf: (id) => `C${id}`,
             land: async(placed) => {

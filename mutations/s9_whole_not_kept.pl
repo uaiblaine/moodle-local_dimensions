@@ -1,1 +1,1 @@
-s/, shape, whole: isWhole\?\.\(view\)\}\);/, shape});/;
+s/, whole: isWhole\?\.\(view\), of:/, of:/;

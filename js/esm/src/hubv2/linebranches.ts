@@ -23,8 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EXPAND_ALL_BOUND, visibleCount} from './expandall';
-import {drawnSet} from './lenses';
+import {EXPAND_ALL_BOUND} from './expandall';
 import {readEnds} from './lineends';
 import type {Pair} from './relationlines';
 import type {NodeAnswer} from './repository';
@@ -34,6 +33,8 @@ import {OPENED} from './whereused';
 /** What it needs of the workspace. */
 export type BranchesHost = {
     tree: () => Tree,
+    // The competencies the map draws now: others than what the tree has open on a board, and where one branch stands alone.
+    shown: () => ReadonlySet<number>,
     // Those above a competency, the first level first; null when nobody told.
     above: (id: number) => number[] | null,
     // A competency of the structure that is on the page, null for none.
@@ -55,10 +56,10 @@ export type Opened = {opened: number, gone: number[], unread: boolean};
  * competency that is gone to has.
  *
  * @param {Array} pairs The relations.
- * @param {object} tree The tree.
+ * @param {number} drawn How many cards it has.
  * @returns {boolean} Whether it has none.
  */
-export const isFull = (pairs: Pair[], tree: Tree): boolean => pairs.length > 1 && visibleCount(tree) >= EXPAND_ALL_BOUND;
+export const isFull = (pairs: Pair[], drawn: number): boolean => pairs.length > 1 && drawn >= EXPAND_ALL_BOUND;
 
 /**
  * Open the way to both ends of each relation. One that is not where the page has it was moved or deleted since, by somebody else:
@@ -78,7 +79,7 @@ export const openEnds = async(pairs: Pair[], host: BranchesHost): Promise<Opened
     }
     const tried: Pair[] = [];
     for (const pair of first) {
-        if (isFull(pairs, host.tree())) {
+        if (isFull(pairs, host.shown().size)) {
             break;
         }
         tried.push(pair);
@@ -94,6 +95,6 @@ export const openEnds = async(pairs: Pair[], host: BranchesHost): Promise<Opened
     for (const [id, {pathids}] of found) {
         await host.open(id, pathids ?? []);
     }
-    const drawn = drawnSet(host.tree());
+    const drawn = host.shown();
     return {opened: first.filter((pair) => pair.every((id) => drawn.has(id))).length, gone, unread};
 };

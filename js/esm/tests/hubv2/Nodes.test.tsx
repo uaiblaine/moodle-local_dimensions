@@ -22,13 +22,14 @@
  */
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {memo} from 'react';
 import type {ReactNode} from 'react';
 import type {CompetencyData} from '../../src/hubv2/graph';
 import type {Viewport} from '../../src/hubv2/keynav';
 import type {ItemMark} from '../../src/hubv2/lenses';
 import type {LinkLook} from '../../src/hubv2/linkmode';
 import type {MoreWords} from '../../src/hubv2/morewords';
-import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode} from '../../src/hubv2/Nodes';
+import {CanvasContext, CompetencyNode, FrameworkNode, MoreNode, ToolsContext} from '../../src/hubv2/Nodes';
 import type {CanvasActions} from '../../src/hubv2/Nodes';
 import type {Labels} from '../../src/hubv2/strings';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -51,7 +52,7 @@ const labels: Labels = new Proxy({
 const toggle = jest.fn();
 const actions: CanvasActions = {
     labels, pagesize: 25, rtl: false, step: 'whole', coarse: false, toggle, loadMore: jest.fn(),
-    toolsFor: () => null, menuOpen: null, press: jest.fn(), hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
+    hover: jest.fn(), multiselect: false, pick: jest.fn(), empty: null,
 };
 
 /**
@@ -103,6 +104,24 @@ describe('a card under the pointer', () => {
             <CompetencyNode {...{data: competency(), selected: false} as never} /></CanvasContext.Provider>);
         other.unmount();
         expect(hover).not.toHaveBeenCalled();
+    });
+});
+
+describe('a card\'s toolbar', () => {
+    it('is asked for again with every press, and the card is not drawn again for it', () => {
+        const drawn = jest.fn(() => false);
+        const data = Object.defineProperty(competency(), 'impact', {get: drawn, enumerable: true});
+        const Card = memo(CompetencyNode as unknown as (props: {data: unknown, selected: boolean}) => ReactNode);
+        const over = (toolsFor: () => null): ReactNode => (
+            <CanvasContext.Provider value={actions}>
+                <ToolsContext.Provider value={{toolsFor, menuOpen: null, press: jest.fn()}}><Card data={data} selected={false} />
+                </ToolsContext.Provider>
+            </CanvasContext.Provider>
+        );
+        const {rerender} = render(over(() => null));
+        const [times, asked] = [drawn.mock.calls.length, jest.fn(() => null)];
+        rerender(over(asked));
+        expect([asked.mock.calls, drawn.mock.calls.length - times]).toEqual([[[7, false]], 0]);
     });
 });
 
@@ -624,4 +643,35 @@ it('draws what is not read of a frame as a row, and of the first level as a card
         words: {state: 'more', line: '', action: 'Load 5 more', name: ''}}).className;
     expect([more('row').includes('card-row'), more('card').includes('card-row'), more().includes('card-row')]).toEqual([true,
         false, false]);
+});
+
+describe('a card of the network', () => {
+    const of = (extra: Partial<CompetencyData> = {}, node: Partial<StructureNode> = {}) =>
+        competency({haschildren: true, ...node}, {place: 'network', domain: 'Assessment', relations: 3, childcount: 4, ...extra});
+    const words = (card: HTMLElement): (string | null)[] =>
+        [...card.querySelectorAll(`${P}card-title, ${P}card-domain, ${P}card-words`)].map(({textContent}) => textContent);
+
+    it('has its ID number and its domain under its name, no mark of what they all have, and opens nothing', () => {
+        const card = draw(CompetencyNode, of());
+        expect(words(card)).toEqual(['Domain A', 'DA · Assessment']);
+        expect([card.querySelector('button'), card.querySelector('.fa-share-nodes')]).toEqual([null, null]);
+        expect(card).toHaveClass('local-dimensions-hubv2-card-net');
+    });
+
+    it('keeps both lines under a lens, whose words have a third', () => {
+        const mark = {className: '', line: '4 courses', full: '4 courses', said: '', meta: null, icon: '', reach: 1} as ItemMark;
+        expect(words(draw(CompetencyNode, of({mark})))).toEqual(['Domain A', 'DA · Assessment', '4 courses']);
+    });
+
+    it('has its domain at each step that has words, and from furthest off only with those the current one is related to', () => {
+        expect(words(draw(CompetencyNode, of(), {step: 'names'}))).toEqual(['Domain A', 'Assessment']);
+        expect(words(draw(CompetencyNode, of({depth: 1}), {step: 'blocks'}))).toEqual([]);
+        expect(words(draw(CompetencyNode, of({far: true}), {step: 'blocks'}))).toEqual(['Domain A', 'Assessment']);
+    });
+
+    it('is told from the branch\'s own where it is outside of it', () => {
+        const is = (outside: boolean): boolean => draw(CompetencyNode, of({outside}))
+            .classList.contains('local-dimensions-hubv2-card-outside');
+        expect([is(true), is(false)]).toEqual([true, false]);
+    });
 });

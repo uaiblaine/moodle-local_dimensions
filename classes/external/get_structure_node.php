@@ -37,6 +37,8 @@ use local_dimensions\helper;
  * Web service: return one competency's fresh tree-node shape (plus its ancestor id chain) so the
  * Structure tab can refresh that node in place after an edit, without reloading the whole tab.
  *
+ * {@see get_structure_nodes} answers the same for many of one structure.
+ *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -66,34 +68,22 @@ class get_structure_node extends external_api {
         // Checked in the framework's own context, not the system one, so a competencyview grant in
         // the framework's category is enough. An unknown or unreadable competency reads as not found.
         $competency = competency::get_record(['id' => $competencyid]);
+        [$missing] = helper::structure_node_rows([$competencyid], []);
         if (!$competency) {
-            return ['found' => false, 'pathids' => []];
+            return $missing;
         }
 
         $framework = competency_framework::get_record(['id' => $competency->get('competencyframeworkid')]);
         if (!$framework) {
-            return ['found' => false, 'pathids' => []];
+            return $missing;
         }
         self::validate_context($framework->get_context());
         \core_competency\api::require_enabled();
         if (!competency_framework::can_read_context($framework->get_context())) {
-            return ['found' => false, 'pathids' => []];
+            return $missing;
         }
 
-        $nodes = helper::structure_nodes([$competency], $framework, $framework->get_context());
-        if (empty($nodes)) {
-            return ['found' => false, 'pathids' => []];
-        }
-
-        // Ancestor id chain root -> parent (the non-zero segments of competency.path), so the
-        // client can reveal the node at its new location if it was reparented during the edit.
-        $path = trim((string) $competency->get('path'), '/');
-        $pathids = array_values(array_filter(
-            array_map('intval', $path === '' ? [] : explode('/', $path)),
-            static fn(int $id): bool => $id > 0
-        ));
-
-        return ['found' => true, 'node' => $nodes[0], 'pathids' => $pathids];
+        return helper::structure_node_rows([$competencyid], [$competency], $framework)[0];
     }
 
     /**

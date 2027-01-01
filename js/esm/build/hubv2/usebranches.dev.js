@@ -71,7 +71,7 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     setStranded(strandedRef.current);
   }, []);
   const orNote = useCallback((asked2, read2) => read2().catch((error) => {
-    if (latest.current.onboard?.()) {
+    if (latest.current.onboard?.(asked2.parent)) {
       note([asked2]);
     }
     throw error;
@@ -88,7 +88,7 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     }
     if (wanted) {
       miss([asked2]);
-    } else if (latest.current.onboard?.()) {
+    } else if (latest.current.onboard?.(asked2.parent)) {
       strand([asked2]);
     }
   }, [miss, strand]);

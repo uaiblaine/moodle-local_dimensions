@@ -1,1 +1,1 @@
-s/if \(!current \|\| wholeZoom\(boxes, \{\.\.\.view, foot, head\}\) \+ HAIR >= WHOLE_FROM\) \{/if (!current) {/;
+s/if \(!current \|\| wholeZoom\(boxes, \{\.\.\.view, foot, head, heads\}\) \+ HAIR >= from\) \{/if (!current) {/;

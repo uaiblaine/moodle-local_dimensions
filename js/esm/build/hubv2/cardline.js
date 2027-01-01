@@ -11,4 +11,4 @@
  * @module     local_dimensions/hubv2/cardline
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const o={rule:"fa-diagram-project",relations:"fa-share-nodes"},u=(e,r,i,n)=>{if(r&&r.line)return{icon:r.icon,words:r.line,title:r.full,marks:[],findings:n};const t=[];return e.ruletype&&t.push("rule"),i>0&&t.push("relations"),!e.idnumber&&t.length===0&&n<=0?null:{icon:"",words:e.idnumber,title:e.idnumber,marks:t,findings:n}};export{o as MARK_ICONS,u as cardLine};
+ */const o=({idnumber:e},r,i)=>(i?[e,r]:[r]).filter(t=>t!=="").join(" \xB7 "),s={rule:"fa-diagram-project",relations:"fa-share-nodes"},u=(e,r,i,t)=>{if(r&&r.line)return{icon:r.icon,words:r.line,title:r.full,marks:[],findings:t};const n=[];return e.ruletype&&n.push("rule"),i>0&&n.push("relations"),!e.idnumber&&n.length===0&&t<=0?null:{icon:"",words:e.idnumber,title:e.idnumber,marks:n,findings:t}};export{s as MARK_ICONS,u as cardLine,o as networkLine};

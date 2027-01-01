@@ -1,1 +1,1 @@
-s/canvas\.current === null \|\| stood\.current === null \|\| shaped/canvas.current === null || shaped/;
+s/ \|\| stood\.current === null(?= \|\| drawn === null)//;

@@ -1,1 +1,1 @@
-s/if \(!anyway && before\.key === key && before\.width === width\) \{/if (false) {/;
+s/if \(isSame \&\& before\.width === width\) \{/if (false) {/;

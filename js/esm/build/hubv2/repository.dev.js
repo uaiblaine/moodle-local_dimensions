@@ -35,7 +35,11 @@ const browseMany = /* @__PURE__ */ __name(async (frameworkid, pages, limitnum) =
   }
 }, "browseMany");
 const getNode = /* @__PURE__ */ __name((competencyid) => call("local_dimensions_get_structure_node", { competencyid }), "getNode");
-const getNodes = /* @__PURE__ */ __name((ids) => ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers), "getNodes");
+const NODES_MAX = 120;
+const getNodes = /* @__PURE__ */ __name((frameworkid, ids) => ids.length === 0 ? Promise.resolve([]) : callMany(Array.from({ length: Math.ceil(ids.length / NODES_MAX) }, (nothing, index) => ({
+  methodname: "local_dimensions_get_structure_nodes",
+  args: { frameworkid, competencyids: ids.slice(index * NODES_MAX, (index + 1) * NODES_MAX) }
+}))).then((answers) => answers.flat()), "getNodes");
 const insights = /* @__PURE__ */ __name((frameworkid) => call("local_dimensions_get_framework_insights", { frameworkid }).then((answer) => ({
   ...answer,
   // The newest fields of the answer: an older server sends neither.
@@ -144,6 +148,7 @@ const countCompetencies = /* @__PURE__ */ __name((frameworkid) => call("core_com
 const scaleValues = /* @__PURE__ */ __name((scaleid) => call("core_competency_get_scale_values", { scaleid }).then((values) => values.map(({ id, name }) => ({ id: Number(id), name: plainText(name) }))), "scaleValues");
 export {
   CATEGORY_PAGE,
+  NODES_MAX,
   PATIENCE,
   browse,
   browseMany,

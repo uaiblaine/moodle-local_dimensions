@@ -32,7 +32,7 @@
 import type {FitViewOptions} from '../../vendor/xyflow/xyflow.js';
 import {arrangeAction, specOf} from './commands';
 import type {Rect, Viewport} from './keynav';
-import type {Arrangement} from './mapview';
+import type {Drawn} from './mapview';
 import {fill} from './strings';
 import type {Labels} from './strings';
 
@@ -113,13 +113,13 @@ export const toolsZoom = (stacked: boolean, coarse: boolean): number => (stacked
 /**
  * Whether the cards are too small for their toolbars, which the current one's then leaves for the map's foot, as does that of a
  * relation's line that is open: a line may be a few pixels long there. For a finger they are before a card loses the button that
- * opens it (cardstep.opensOnCard()), which stands in that toolbar from then on. On a board they are at any zoom: its rows are six
- * pixels apart, and a toolbar over one would cover those above it.
+ * opens it (cardstep.opensOnCard()), which stands in that toolbar from then on. On a board and on the network they are at any zoom:
+ * the rows of the one are six pixels apart and those of the other twelve, and a toolbar over one would cover those above it.
  *
  * @param {number} zoom The map's zoom.
  * @param {boolean} stacked Whether the workspace is narrow.
  * @param {boolean} coarse Whether the pointer is a finger.
- * @param {boolean} board Whether the map is a board.
+ * @param {boolean} board Whether the map is a board, or the network.
  * @returns {boolean} Whether they are.
  */
 export const toolsAway = (zoom: number, stacked: boolean, coarse: boolean, board: boolean = false): boolean =>
@@ -132,7 +132,7 @@ export const toolsAway = (zoom: number, stacked: boolean, coarse: boolean, board
  * @param {number} zoom The map's zoom.
  * @param {boolean} stacked Whether the workspace is narrow.
  * @param {boolean} coarse Whether the pointer is a finger, for which it is taller.
- * @param {boolean} board Whether the map is a board.
+ * @param {boolean} board Whether the map is a board, or the network.
  * @returns {number} The room.
  */
 export const toolbarRoom = (zoom: number, stacked: boolean, coarse: boolean, board: boolean = false): number =>
@@ -162,8 +162,8 @@ export type Tool = {
 };
 
 /** What each arrangement is called. */
-export const ARRANGE_LABELS: Record<Arrangement, keyof Labels> = {
-    columns: 'hubv2_arrange_columns', board: 'hubv2_arrange_board',
+export const ARRANGE_LABELS: Record<Drawn, keyof Labels> = {
+    columns: 'hubv2_arrange_columns', board: 'hubv2_arrange_board', network: 'hubv2_arrange_network',
 };
 
 /** What the toolbar is drawn from. */
@@ -175,7 +175,7 @@ export type ToolFacts = {
     // Picking by area: whether it is on, and whether it can be used now; absent for a reader, and where only a finger points.
     area?: {on: boolean, usable: boolean} | null,
     // How the map is arranged, and whether there is anything to arrange; absent where nothing is said of it.
-    arrange?: {now: Arrangement, usable: boolean} | null,
+    arrange?: {now: Drawn, usable: boolean} | null,
     // Relating by pressing two: whether it is on, and whether there is anything to relate; absent for a reader.
     relate?: {on: boolean, usable: boolean} | null,
     // Whether the words of those two have room, whether the toolbar gives way to share its line (isTight()), and whether the map is
@@ -196,7 +196,7 @@ export type ToolFacts = {
  * @param {boolean} worded Whether its word has room.
  * @returns {object} The button.
  */
-const arrangeTool = (labels: Labels, {now, usable}: {now: Arrangement, usable: boolean}, worded: boolean): Tool => {
+const arrangeTool = (labels: Labels, {now, usable}: {now: Drawn, usable: boolean}, worded: boolean): Tool => {
     const [{icon, turns}, word] = [specOf(arrangeAction(now)), labels[ARRANGE_LABELS[now]]];
     const name = fill(labels.hubv2_arrange_now, word);
     return {id: 'arrange', icon, turns, name, tip: name, word: worded ? word : undefined, disabled: !usable, opens: 'menu'};

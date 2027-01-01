@@ -1,4 +1,4 @@
-import{EXPAND_ALL_BOUND as c,visibleCount as b}from"./expandall";import{drawnSet as w}from"./lenses";import{readEnds as P}from"./lineends";import{OPENED as y}from"./whereused";/**
+import{EXPAND_ALL_BOUND as c}from"./expandall";import{readEnds as w}from"./lineends";import{OPENED as b}from"./whereused";/**
  * Opening the way to the ends of the relations a line stands for, when they are in closed branches.
  *
  * As many relations as a lens opens the uses of (whereused.ts), and of several no more cards than "Expand all" draws.
@@ -6,4 +6,4 @@ import{EXPAND_ALL_BOUND as c,visibleCount as b}from"./expandall";import{drawnSet
  * @module     local_dimensions/hubv2/linebranches
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const g=(t,r)=>t.length>1&&b(r)>=c,A=async(t,r)=>{const i=t.slice(0,y),a=new Map(i.flat().map(e=>[e,r.above(e)])),s=[...a].filter(([,e])=>e===null).map(([e])=>e);if(s.length>0){const e=await r.read(s);s.forEach((n,o)=>a.set(n,e[o]?.found?e[o].pathids??[]:null))}const p=[];for(const e of i){if(g(t,r.tree()))break;p.push(e);for(const n of e){const o=a.get(n);o&&await r.open(n,o)}}const d=[...new Set(p.flat())].filter(e=>r.tree().nodes[e]===void 0),{found:m,gone:f,unread:l}=await P(d,r.witness(),r.read);for(const[e,{pathids:n}]of m)await r.open(e,n??[]);const u=w(r.tree());return{opened:i.filter(e=>e.every(n=>u.has(n))).length,gone:f,unread:l}};export{g as isFull,A as openEnds};
+ */const y=(t,n)=>t.length>1&&n>=c,E=async(t,n)=>{const a=t.slice(0,b),s=new Map(a.flat().map(e=>[e,n.above(e)])),i=[...s].filter(([,e])=>e===null).map(([e])=>e);if(i.length>0){const e=await n.read(i);i.forEach((r,o)=>s.set(r,e[o]?.found?e[o].pathids??[]:null))}const p=[];for(const e of a){if(y(t,n.shown().size))break;p.push(e);for(const r of e){const o=s.get(r);o&&await n.open(r,o)}}const d=[...new Set(p.flat())].filter(e=>n.tree().nodes[e]===void 0),{found:m,gone:f,unread:l}=await w(d,n.witness(),n.read);for(const[e,{pathids:r}]of m)await n.open(e,r??[]);const u=n.shown();return{opened:a.filter(e=>e.every(r=>u.has(r))).length,gone:f,unread:l}};export{y as isFull,E as openEnds};
