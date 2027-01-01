@@ -1,4 +1,4 @@
-import{HAIR as t}from"./viewportfeed";/**
+import{HAIR as r}from"./viewportfeed";/**
  * What a zoom leaves of a card: all of it, its name alone at a size that is read, or its colour (Design System D210).
  *
  * The name is as large on the screen at any zoom of its step, so a map of another size gives it more room or less, and never
@@ -12,4 +12,4 @@ import{HAIR as t}from"./viewportfeed";/**
  * @module     local_dimensions/hubv2/cardstep
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const r=.62,n=.34,p=o=>{const e=o+t;return e>=r?"whole":e>=n?"names":"blocks"},a=o=>p(o.zoom),m=(o,e)=>o==="whole"||o==="names"&&!e;export{n as NAMES_FROM,r as WHOLE_FROM,m as opensOnCard,a as stepAt,p as stepOf};
+ */const n=.62,p=.34,s=o=>{const e=o+r;return e>=n?"whole":e>=p?"names":"blocks"},c=o=>s(o.zoom),m=(o,e)=>o==="whole"||o==="names"&&!e,t={fine:.5,coarse:.92},l=(o,e)=>o+r>=(e?t.coarse:t.fine);export{p as NAMES_FROM,t as ROW_OPENS_FROM,n as WHOLE_FROM,m as opensOnCard,l as opensOnRow,c as stepAt,s as stepOf};

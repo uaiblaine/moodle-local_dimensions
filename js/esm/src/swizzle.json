@@ -7,11 +7,19 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/ArrangeButton": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Bar": {
     "eject": "risky",
     "wrap": "risky"
   },
   "hubv2/BarMenu": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/BoardFrames": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -148,6 +156,10 @@
     "wrap": "risky"
   },
   "hubv2/MapFoot": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/MapNote": {
     "eject": "risky",
     "wrap": "risky"
   },

@@ -32,7 +32,7 @@ const hearPresses = /* @__PURE__ */ __name((box, host) => {
     }
     if (phase === "pressed" && !withinReach(press.from, pointer)) {
       phase = "drawing";
-      host.begins?.();
+      host.begins?.(press);
     }
     if (phase === "drawing") {
       host.follows?.(pointer, press);

@@ -2,10 +2,11 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * The map's own toolbar: zoom, fit, the overview map, and with the map alone "Expand all" and "Collapse all" (toolgroups.ts says
- * what it holds). On a narrow workspace it is zoom and fit alone, and fit leads back from the whole tree.
+ * The map's own toolbar: zoom, fit, the overview map, how the map is arranged, and relating two (toolgroups.ts says what it
+ * holds). On a narrow workspace it is zoom and fit alone, and fit leads back from the whole tree.
  *
- * One Tab stop, right after the map's, with the arrows between its buttons (toolbarkeys.ts). It hears the map's view and keeps
+ * One Tab stop, right after the map's, with the arrows between its buttons (toolbarkeys.ts); the menu that one of them opens has
+ * its own keys, which React brings here all the same. It hears the map's view and keeps
  * the whole per cent alone, and whether that is the view of the whole tree, so a pan draws nothing here again.
  *
  * @module     local_dimensions/hubv2/MapTools
@@ -13,6 +14,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { Fragment, useRef, useState } from "react";
+import ArrangeButton from "./ArrangeButton";
+import { iconClass } from "./commands";
 import { mapTools } from "./toolgroups";
 import { toolbarKey } from "./toolbarkeys";
 import { useViewValue } from "./useviewvalue";
@@ -24,7 +27,7 @@ const looksOf = /* @__PURE__ */ __name(({ text, word }) => {
   return word === void 0 ? "local-dimensions-hubv2-iconbtn local-dimensions-tip" : "local-dimensions-hubv2-iconbtn local-dimensions-hubv2-worded local-dimensions-tip";
 }, "looksOf");
 const never = /* @__PURE__ */ __name(() => false, "never");
-const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, isWhole = never, onRun }) => {
+const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, isWhole = never, onRun, arrange }) => {
   const percent = useViewValue(read, subscribe, percentOf);
   const whole = useViewValue(read, subscribe, isWhole);
   const [stop, setStop] = useState("zoomout");
@@ -33,6 +36,9 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
   const tools = groups.flat();
   const active = Math.max(0, tools.findIndex((tool) => tool.id === stop));
   const onKeyDown = /* @__PURE__ */ __name((event) => {
+    if (!event.currentTarget.contains(event.target)) {
+      return;
+    }
     const next = toolbarKey(tools.length, active, event, rtl);
     if (next !== null) {
       event.preventDefault();
@@ -40,7 +46,27 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
       buttons.current[tools[next].id]?.focus();
     }
   }, "onKeyDown");
-  const button = /* @__PURE__ */ __name((tool) => /* @__PURE__ */ jsxDEV(
+  const button = /* @__PURE__ */ __name((tool) => tool.opens && arrange ? /* @__PURE__ */ jsxDEV(
+    ArrangeButton,
+    {
+      labels,
+      rtl,
+      tool,
+      menu: arrange,
+      stop: tools[active].id === tool.id,
+      keep: (element) => {
+        buttons.current[tool.id] = element;
+      },
+      onFocus: () => setStop(tool.id)
+    },
+    tool.id,
+    false,
+    {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
+      lineNumber: 126,
+      columnNumber: 9
+    }
+  ) : /* @__PURE__ */ jsxDEV(
     "button",
     {
       ref: (element) => {
@@ -61,14 +87,14 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
         }
       },
       children: [
-        tool.text ?? /* @__PURE__ */ jsxDEV("i", { className: `fa ${tool.icon}`, "aria-hidden": "true" }, void 0, false, {
+        tool.text ?? /* @__PURE__ */ jsxDEV("i", { className: iconClass(tool), "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-          lineNumber: 137,
+          lineNumber: 152,
           columnNumber: 27
         }),
         tool.word === void 0 ? null : /* @__PURE__ */ jsxDEV("span", { children: tool.word }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-          lineNumber: 138,
+          lineNumber: 153,
           columnNumber: 47
         })
       ]
@@ -77,7 +103,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-      lineNumber: 117,
+      lineNumber: 132,
       columnNumber: 9
     }
   ), "button");
@@ -91,13 +117,13 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
       children: groups.map((group, index) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
         index > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-tool-sep", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-          lineNumber: 147,
+          lineNumber: 162,
           columnNumber: 34
         }) : null,
         group.map(button)
       ] }, group[0].id, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-        lineNumber: 146,
+        lineNumber: 161,
         columnNumber: 17
       }))
     },
@@ -105,7 +131,7 @@ const MapTools = /* @__PURE__ */ __name(({ labels, rtl, facts, read, subscribe, 
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapTools.tsx",
-      lineNumber: 143,
+      lineNumber: 158,
       columnNumber: 9
     }
   );

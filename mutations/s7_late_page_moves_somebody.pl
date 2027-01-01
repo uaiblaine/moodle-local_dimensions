@@ -1,1 +1,1 @@
-s/return stayed \?/return stayed || true ?/;
+s/return \Kstayed \?\? stays\(\)(?= \? first)/true/;

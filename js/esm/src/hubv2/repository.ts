@@ -90,6 +90,29 @@ export const browse = (frameworkid: number, parentid: number, limitfrom: number,
     call<NodePage>('local_dimensions_browse_structure', {frameworkid, parentid, limitfrom, limitnum});
 
 /**
+ * Pages of several parents' children in one request, each with what became of it. Core runs the calls in order and stops at the
+ * first it refuses, so that those after it never ran, and end as it did. With no answer at all, none in time included, each ends
+ * in that.
+ *
+ * @param {number} frameworkid The framework.
+ * @param {Array} pages The parents, and how many of their children are before the page.
+ * @param {number} limitnum The page size.
+ * @returns {Promise} Resolves with them in the same order.
+ */
+export const browseMany = async(frameworkid: number, pages: {parent: number, from: number}[], limitnum: number):
+Promise<PromiseSettledResult<NodePage>[]> => {
+    const calls = pages.map(({parent, from}) => ({
+        methodname: 'local_dimensions_browse_structure', args: {frameworkid, parentid: parent, limitfrom: from, limitnum},
+    }));
+    try {
+        const ajax = await load('core/ajax');
+        return await inTime(Promise.allSettled(ajax.call(calls))) as PromiseSettledResult<NodePage>[];
+    } catch (reason) {
+        return pages.map(() => ({status: 'rejected', reason}));
+    }
+};
+
+/**
  * One competency, fresh, with its ancestor chain.
  *
  * @param {number} competencyid The competency.

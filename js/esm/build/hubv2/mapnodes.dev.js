@@ -1,7 +1,9 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * The cards as React Flow takes them, from the graph's: with the size it measured, or in a large map with one told beforehand.
+ * The cards as React Flow takes them, from the graph's: once it measured one, or in a large map before that, with its size told. A
+ * card is as large as its box, so that is what is told: the same card is another size as the map is arranged in another way, and
+ * would have the old one until it is measured again.
  *
  * Of a large map the library makes only the cards in sight. One it has no measure of it makes all the same, to measure it: 2,000
  * cards that would each be there once. So each is told its size, which is its box's, and where its lines end, which is what the
@@ -26,7 +28,10 @@ const handlesOf = /* @__PURE__ */ __name(({ width = 0, height = 0, data }, rtl) 
   const target = { ...rtl ? right : left, type: "target" };
   return data.kind === "more" ? [target] : [target, { ...rtl ? left : right, type: "source" }];
 }, "handlesOf");
-const sizedNodes = /* @__PURE__ */ __name((nodes, measured, rtl) => isMany(nodes.length) ? nodes.map((node) => ({ ...node, measured: { width: node.width, height: node.height }, handles: handlesOf(node, rtl) })) : nodes.map((node) => measured[node.id] ? { ...node, measured: measured[node.id] } : node), "sizedNodes");
+const sizedNodes = /* @__PURE__ */ __name((nodes, measured, rtl) => isMany(nodes.length) ? nodes.map((node) => ({ ...node, measured: { width: node.width, height: node.height }, handles: handlesOf(node, rtl) })) : nodes.map((node) => measured[node.id] ? { ...node, measured: {
+  width: node.width ?? measured[node.id].width,
+  height: node.height ?? measured[node.id].height
+} } : node), "sizedNodes");
 const FAR = "local-dimensions-hubv2-nodefar";
 const farNodes = /* @__PURE__ */ __name((nodes, step) => step === "blocks" ? nodes.map((node) => isNamedFar(node.data) ? { ...node, className: FAR } : node) : nodes, "farNodes");
 const toldNodes = /* @__PURE__ */ __name((nodes, { stop, standing, kept, fingers }) => nodes.map((node) => {

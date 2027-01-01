@@ -17,7 +17,7 @@ import { useState } from "react";
 import { BAR_TIP } from "./barfit";
 import { LENSES, MEASURES } from "./insights";
 import Menu from "./Menu";
-import { DISPLAY_LABELS, lensGroups, viewItems } from "./viewmenu";
+import { DISPLAY_LABELS, arrangeGroups, lensGroups, viewItems } from "./viewmenu";
 const Pages = /* @__PURE__ */ __name(({ facts, offered, rtl, mac, buttonRef, onOpen, run }) => {
   const { labels } = facts;
   const [page, setPage] = useState("top");
@@ -26,6 +26,7 @@ const Pages = /* @__PURE__ */ __name(({ facts, offered, rtl, mac, buttonRef, onO
   const names = {
     top: labels.hubv2_viewmenu,
     lens: labels.hubv2_lens,
+    arrange: labels.hubv2_arrange,
     display: labels.managecompetencies_displayoptions
   };
   const out = /* @__PURE__ */ __name(() => {
@@ -37,7 +38,7 @@ const Pages = /* @__PURE__ */ __name(({ facts, offered, rtl, mac, buttonRef, onO
       out();
       return;
     }
-    if (page === "top" && (id === "lens" || id === "display")) {
+    if (page === "top" && (id === "lens" || id === "arrange" || id === "display")) {
       setPage(id);
       return;
     }
@@ -62,7 +63,7 @@ const Pages = /* @__PURE__ */ __name(({ facts, offered, rtl, mac, buttonRef, onO
       name: "view",
       label: names[page],
       items: viewItems(facts, page, lenses),
-      groups: lensGroups(labels),
+      groups: { ...lensGroups(labels), ...arrangeGroups(labels) },
       anchor: buttonRef.current,
       pane: null,
       rtl,
@@ -81,7 +82,7 @@ const Pages = /* @__PURE__ */ __name(({ facts, offered, rtl, mac, buttonRef, onO
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BarMenu.tsx",
-      lineNumber: 120,
+      lineNumber: 121,
       columnNumber: 9
     }
   ) : null;
@@ -111,7 +112,7 @@ const BarMenu = /* @__PURE__ */ __name((props) => {
         onKeyDown,
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-ellipsis-vertical", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BarMenu.tsx",
-          lineNumber: 180,
+          lineNumber: 181,
           columnNumber: 17
         })
       },
@@ -119,18 +120,18 @@ const BarMenu = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/BarMenu.tsx",
-        lineNumber: 168,
+        lineNumber: 169,
         columnNumber: 13
       }
     ),
     open ? /* @__PURE__ */ jsxDEV(Pages, { ...props }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BarMenu.tsx",
-      lineNumber: 182,
+      lineNumber: 183,
       columnNumber: 21
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/BarMenu.tsx",
-    lineNumber: 167,
+    lineNumber: 168,
     columnNumber: 9
   });
 }, "BarMenu");

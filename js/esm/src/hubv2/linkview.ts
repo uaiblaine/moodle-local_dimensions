@@ -34,7 +34,7 @@ import type {Tree} from './tree';
 export type CapsulePlace = 'map' | 'strip' | 'foot';
 
 /** What the person has to know of the lines meanwhile. */
-export type LinkNote = 'unread' | 'waits' | 'reading' | 'many' | null;
+export type LinkNote = 'unread' | 'waits' | 'reading' | 'many' | 'board' | null;
 
 /** Which panes are drawn, or are linked in. */
 type Panes = {outline: boolean, map: boolean};
@@ -113,6 +113,8 @@ export type NoteFacts = {
     // Whether the page waits to be drawn again, and whether the map draws only some of the lines.
     waits: boolean,
     many: boolean,
+    // Whether the map is a board, which never draws all of them; not when not said.
+    board?: boolean,
 };
 
 /**
@@ -121,7 +123,7 @@ export type NoteFacts = {
  * @param {object} facts What decides.
  * @returns {string|null} The note, null for none.
  */
-export const linkNote = ({relates, status, known, waits, many}: NoteFacts): LinkNote => {
+export const linkNote = ({relates, status, known, waits, many, board = false}: NoteFacts): LinkNote => {
     if (relates && status === 'failed') {
         return 'unread';
     }
@@ -131,5 +133,6 @@ export const linkNote = ({relates, status, known, waits, many}: NoteFacts): Link
     if (relates && !known) {
         return 'reading';
     }
-    return relates && many ? 'many' : null;
+    const some = board ? 'board' : 'many';
+    return relates && many ? some : null;
 };

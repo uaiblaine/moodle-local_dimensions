@@ -40,7 +40,7 @@ export type PressHost = {
     // Whether a press that goes down is one to follow.
     takes: (event: PointerEvent, press: MapPress) => boolean,
     // It went further than a click does, and where it is, then and at each move after.
-    begins?: () => void,
+    begins?: (press: MapPress) => void,
     follows?: (pointer: Point, press: MapPress) => void,
     // It is over: where, when and whether it travelled. Answers whether the click that ends it is kept from everybody.
     ends: (press: MapPress, up: {pointer: Point, at: number, travelled: boolean}) => boolean,
@@ -89,7 +89,7 @@ export const hearPresses = (box: HTMLElement, host: PressHost): Presses => {
         }
         if (phase === 'pressed' && !withinReach(press.from, pointer)) {
             phase = 'drawing';
-            host.begins?.();
+            host.begins?.(press);
         }
         if (phase === 'drawing') {
             host.follows?.(pointer, press);

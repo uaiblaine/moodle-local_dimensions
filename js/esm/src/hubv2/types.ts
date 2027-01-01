@@ -389,6 +389,8 @@ export type HubProps = PlaceProps & {
     layout: 'outline' | 'map' | 'both',
     /** The lens when it mounts (hub_map::LENSES): the address's, else the saved one, else none. */
     lens: 'none' | 'usage' | 'rules' | 'relations',
+    /** How the map is arranged when it mounts (hub_map::ARRANGEMENTS): the saved one, else Columns; absent from an older page. */
+    arrangement?: 'columns' | 'board',
     /** The bulk dock's appearance choices (hub_map::appearance_options()); null for a reader, absent from an older page. */
     appearance?: AppearanceOptions | null,
     /** Whether a plugin listens for the panel's companion sections (hub_map::has_panel_sections()); absent from an older page. */

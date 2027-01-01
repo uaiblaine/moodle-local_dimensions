@@ -1,0 +1,15 @@
+import{wholeZoom as O}from"./footroom";import{competencyKey as B}from"./graph";import{branchTarget as V,roomTop as v}from"./keynav";import{ancestors as T}from"./tree";import{HAIR as k}from"./viewportfeed";/**
+ * Where a board opens. The whole of it, where that is large enough for its rows to be told apart; else over one domain, that of the
+ * current competency, with its frame's top at the head of the map and "Fit everything" one press away.
+ *
+ * On a narrow workspace, and in a low window, it always opens over a domain: as wide as the map has it, and the edge of the next
+ * one in sight. Where the columns are one domain's competencies, its card, which heads them all, is in sight with the first.
+ *
+ * And where a map by columns stands that was not there as the page opened: by the same rule, over the current card.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/firstview
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const x=.55,y=.75,R={narrow:16,wide:32},F=12,L=({boxes:t,frames:o,onedomain:e},r,n,s)=>{const i=n===null?[]:[...T(r,n),n].map(B);return{boxes:t,narrow:s,frame:o.find(({key:a})=>i.includes(a))??o[0]??null,current:n===null?null:t[B(n)]??null,lone:e===null?null:t[e]??null}},A=(t,o,e,r,n)=>{const{narrow:s,rtl:i}=n,a=s?R.narrow:R.wide,[l,m]=[a-t.x*e,r-a-(t.x+t.width)*e],w=i?m:l;if(s||t.width*e>r-2*a)return w;const p=(r-t.width*e)/2-t.x*e,d=r-a-Math.max(...o.map(c=>c.x+c.width))*e,u=a-Math.min(...o.map(c=>c.x))*e;return d>u?i?d:u:Math.min(u,Math.max(d,p))},D=(t,o)=>{if(!o)return t;const[e,r]=[Math.min(t.x,o.x),Math.min(t.y,o.y)];return{x:e,y:r,width:Math.max(t.x+t.width,o.x+o.width)-e,height:t.y+t.height-r}},E=({boxes:t,frame:o,current:e,narrow:r,lone:n},s,i)=>{const{view:a,obstacles:l,foot:m,head:w}=s,p=Object.values(t);if(!o||!r&&O(p,{...a,foot:m,head:w,heads:!1})+k>=x)return null;const d=P=>Math.floor((a.width-2*R.narrow)/P.width*1e3)/1e3,u=D(o,n),c=r&&d(u)<x?o:u,h=r?Math.min(1,Math.max(c===o?y:x,d(c))):y,b={x:Math.round(A(r?c:o,p,h,a.width,{narrow:r,rtl:i})),y:Math.round(v(l,a,F)-u.y*h),zoom:h},g=e&&V(e,[],b,a,l,i);return g?{x:Math.round(a.width/2-g.x*h),y:Math.round(a.height/2-g.y*h),zoom:h}:b},G=(t,{reading:o})=>t?.status!=="reading"&&!o,f=16,K=(t,o,e,r)=>{const{view:n,obstacles:s,foot:i,head:a}=e;if(!o||O(t,{...n,foot:i,head:a})+k>=x)return null;const l=y,[m,w]=[v(s,n,f),Math.min(n.to??n.height,n.height-i)-f],p=w-Math.max(...t.map(({y:h,height:b})=>h+b))*l,d=m-Math.min(...t.map(({y:h})=>h))*l,u=(m+w-o.height*l)/2-o.y*l,c={x:Math.round(A(o,t,l,n.width,{narrow:!1,rtl:r})),y:Math.round(p>d?d:Math.min(d,Math.max(p,u))),zoom:l},M=V(o,[],c,n,s,r);return M?{x:Math.round(n.width/2-M.x*l),y:Math.round(n.height/2-M.y*l),zoom:l}:c},U=(t,o)=>{const{tree:e,current:r,stacked:n,low:s,rtl:i}=o,a=n||s;return t&&{narrow:a,cards:Object.keys(t.boxes).length,view:l=>E(L(t,e,r,a),l,i)}};export{y as OVER_DOMAIN,x as WHOLE_FROM,U as boardFraming,L as boardOpening,E as boardView,G as isAnswered,K as lateView};

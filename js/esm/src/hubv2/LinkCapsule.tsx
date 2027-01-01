@@ -29,7 +29,8 @@
  * narrow page gives its place to what can be done with the one chosen. To relate: what reads the relations again; another for the
  * one that was chosen last, by its name; the pairs made in this visit, each with what undoes it (madepairs.ts); and the search,
  * which is there all through, for the first of a pair and for the second. To change the parent of the one chosen: the top level,
- * and "Move to", which has the search and every place. And the way out, which is never cut.
+ * and "Move to", which has the search and every place. And the way out, which is never cut. On a narrow page all of it takes two
+ * lines at the most: what is said or can be done, with the pairs and the search, over the kinds and the way out.
  *
  * It says nothing to a screen reader by itself: the workspace's live region says each sentence, once.
  *
@@ -124,8 +125,9 @@ const Made = ({labels, made, list}: Pick<LinkCapsuleProps, 'labels' | 'made' | '
     const words = fillCount(labels, 'hubv2_link_made', made.length);
     return (
         <>
-            <button type="button" className="btn btn-outline-secondary" data-action="link-made" aria-haspopup="dialog"
-                aria-expanded={open} aria-controls={open ? id : undefined} title={labels.hubv2_link_madetitle}
+            <button type="button" className="btn btn-outline-secondary local-dimensions-hubv2-capsule-made"
+                data-action="link-made" aria-haspopup="dialog" aria-expanded={open}
+                aria-controls={open ? id : undefined} title={labels.hubv2_link_madetitle}
                 onClick={(event) => setAnchor(open ? null : event.currentTarget)}>
                 {words}
             </button>
@@ -211,6 +213,38 @@ const PlacesRoom = ({labels, place, kind, child}: Pick<LinkCapsuleProps, 'labels
     </>
 ));
 
+/** The notes that only tell what the map draws: on a narrow page they give way to what can be done, and are back after it. */
+const LESSER: LinkNote[] = ['many', 'board'];
+
+/**
+ * Whether what can be done with the last one is offered: on a narrow page a refusal has its line.
+ *
+ * @param {object} props The capsule's props.
+ * @returns {boolean} Whether it is.
+ */
+const offersAgain = ({again, stacked, refused}: Pick<LinkCapsuleProps, 'again' | 'stacked' | 'refused'>): boolean =>
+    again !== null && !(stacked && refused !== null);
+
+/**
+ * The capsule's classes.
+ *
+ * @param {object} props The capsule's props.
+ * @param {boolean} kinds Whether the choice of the kind is drawn.
+ * @returns {string} The classes.
+ */
+const classesOf = (props: LinkCapsuleProps, kinds: boolean): string => {
+    const {place, low, refused, note, stacked, kind, made} = props;
+    const states: [boolean, string][] = [
+        [low, 'local-dimensions-hubv2-capsule--low'],
+        // What can be done with the last one says enough: there is nothing else to know.
+        [offersAgain(props) && refused === null && (note === null || (stacked && LESSER.includes(note))),
+            'local-dimensions-hubv2-capsule--known'],
+        [kind === 'relate' && made.length > 0, 'local-dimensions-hubv2-capsule--hasmade'],
+        [kinds, 'local-dimensions-hubv2-capsule--kinds'],
+    ];
+    return [PLACES[place], ...states.filter(([on]) => on).map(([, name]) => name)].join(' ');
+};
+
 /** What the focus goes to from a button that went: the search, else the choice of the kind, else the way out. */
 const NEXT = ['[data-action="link-search"]', '[role="radio"][aria-checked="true"]', '[data-action="link-done"]'];
 
@@ -221,7 +255,7 @@ const NEXT = ['[data-action="link-search"]', '[role="radio"][aria-checked="true"
  * @returns {ReactNode} The capsule.
  */
 const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
-    const {labels, rtl, place, kind, onKind, stacked, name, refused, note, low, input, draws, again, made, list, child, searching,
+    const {labels, rtl, place, kind, onKind, stacked, name, refused, note, input, draws, again, made, list, child, searching,
         search, onSearch, onAgain, onRetry, onDone, onRoom} = props;
     const box = useRef<HTMLDivElement>(null);
     const keys = useKeysLast(input);
@@ -240,16 +274,12 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
     const says = refused ?? linkSays(labels, kind, name, keys ? 'keys' : pointed, searching);
     const notes: Record<Exclude<LinkNote, null>, string> = {
         unread: labels.hubv2_link_unread, waits: labels.hubv2_link_waits, reading: labels.hubv2_link_reading,
-        many: labels.hubv2_link_many,
+        many: labels.hubv2_link_many, board: labels.hubv2_board_lines,
     };
     const kinds = !stacked || name === null;
-    const classes = [PLACES[place], ...(low ? ['local-dimensions-hubv2-capsule--low'] : []),
-        // What can be done with the last one says enough: there is nothing else to know.
-        ...(again === null || refused !== null || note !== null ? [] : ['local-dimensions-hubv2-capsule--known']),
-        ...(kinds ? ['local-dimensions-hubv2-capsule--kinds'] : [])];
     return (
         <div ref={box} role="group" aria-label={labels[KIND_WORDS[kind].name]} data-region="link-capsule"
-            className={classes.join(' ')} onKeyDown={heldKey} {...held}>
+            className={classesOf(props, kinds)} onKeyDown={heldKey} {...held}>
             {kinds ? <LinkKinds labels={labels} rtl={rtl} kind={kind} onKind={onKind} /> : null}
             <div className="local-dimensions-hubv2-capsule-words">
                 <p data-region="link-says" title={says} className={refused === null ? 'local-dimensions-hubv2-capsule-says'
@@ -262,7 +292,7 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
                     <p className="local-dimensions-hubv2-capsule-note" data-note={note} title={notes[note]}>{notes[note]}</p>
                 )}
             </div>
-            {again === null ? null : (
+            {again === null || !offersAgain(props) ? null : (
                 <button type="button" className="btn btn-outline-secondary local-dimensions-hubv2-capsule-again"
                     data-action="link-again" title={fill(labels.hubv2_link_again, again)} onClick={onAgain}>
                     <span>{fill(labels.hubv2_link_again, again)}</span>

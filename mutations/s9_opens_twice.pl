@@ -1,1 +1,1 @@
-s/ \|\| opensOnCard\(step, coarse\)//;
+s/ : opensOnCard\(step, coarse\)\)/ : false)/;

@@ -27,10 +27,14 @@ const stepOf = /* @__PURE__ */ __name((zoom) => {
 }, "stepOf");
 const stepAt = /* @__PURE__ */ __name((view) => stepOf(view.zoom), "stepAt");
 const opensOnCard = /* @__PURE__ */ __name((step, coarse) => step === "whole" || step === "names" && !coarse, "opensOnCard");
+const ROW_OPENS_FROM = { fine: 0.5, coarse: 0.92 };
+const opensOnRow = /* @__PURE__ */ __name((zoom, coarse) => zoom + HAIR >= (coarse ? ROW_OPENS_FROM.coarse : ROW_OPENS_FROM.fine), "opensOnRow");
 export {
   NAMES_FROM,
+  ROW_OPENS_FROM,
   WHOLE_FROM,
   opensOnCard,
+  opensOnRow,
   stepAt,
   stepOf
 };

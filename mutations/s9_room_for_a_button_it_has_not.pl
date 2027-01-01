@@ -1,1 +1,1 @@
-s/opens \&\& !opensOnCard\(stepOf\(zoom\), coarse\) \?/opens ?/;
+s/opens \&\& !opensOnCard\(stepOf\(zoom\), coarse\)/opens/;

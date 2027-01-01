@@ -1,1 +1,1 @@
-s/onlyRenderVisibleElements=\{isMany\(graph\.nodes\.length\)\}/onlyRenderVisibleElements={false}/;
+s/onlyRenderVisibleElements=\{many \|\| had\}/onlyRenderVisibleElements={false}/;

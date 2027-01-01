@@ -4,9 +4,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * Which relations the map draws, between which cards, and the one a press is on.
  *
  * At rest they are the current card's; under the lens, and while a press relates two, all of the structure's, but for a structure
- * with so many that the map would be slow (drawsAll()): then those of the current card and of the one chosen. A relation whose end
- * is not drawn leads to the nearest card above it that is, so a closed branch hides none: those that then join the same two cards
- * are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
+ * with so many that the map would be slow, and on a board (drawsAll()): then those of the current card and of the one chosen. A
+ * relation whose end is not drawn leads to the nearest card above it that is, so a closed branch hides none: those that then join
+ * the same two cards are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
  *
  * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
  * without dashes, which is what a browser takes long for, and as one path (crowdOf()): an element for each is what it takes longest
@@ -33,7 +33,7 @@ const pairsShown = /* @__PURE__ */ __name(({ all, lens, first = null, current, r
   const others = current !== null && related !== null ? all.filter(([a, b]) => a !== current && b !== current) : all;
   return [...lens ? others : others.filter((pair) => pair.includes(first)), ...own];
 }, "pairsShown");
-const drawsAll = /* @__PURE__ */ __name((all, lens, linking) => lens || linking && (all?.length ?? 0) <= LINKS_MAX, "drawsAll");
+const drawsAll = /* @__PURE__ */ __name((all, lens, linking, board = false) => !board && (lens || linking && (all?.length ?? 0) <= LINKS_MAX), "drawsAll");
 const relatedOf = /* @__PURE__ */ __name((id, facts) => id === null ? /* @__PURE__ */ new Set() : new Set(pairsShown({ ...facts, lens: true }).filter((pair) => pair.includes(id)).map(([a, b]) => a === id ? b : a)), "relatedOf");
 const endOf = /* @__PURE__ */ __name((id, { drawn, above }) => {
   if (drawn.has(id)) {

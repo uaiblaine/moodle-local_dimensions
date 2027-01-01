@@ -55,6 +55,16 @@ final class hub_map {
     public const string DEFAULT_LENS = 'none';
 
     /**
+     * @var string[] The arrangements of the workspace's map that are kept from one visit to the next. Kept in step with
+     * ARRANGEMENTS in js/esm/src/hubv2/mapview.ts and STRUCTURE_ARRANGEMENTS in amd/src/central/preferences.js
+     * (hub_workspace_contract_test).
+     */
+    public const array ARRANGEMENTS = ['columns', 'board'];
+
+    /** @var string The arrangement of a map nobody arranged in another way. */
+    public const string DEFAULT_ARRANGEMENT = 'columns';
+
+    /**
      * @var array The narrowest and the widest each pane may be saved at, in pixels, by its member of the display
      * preference. Kept in step with OUTLINE_WIDTH in js/esm/src/hubv2/outlinewidth.ts and PANEL_WIDTH in panelwidth.ts
      * (hub_workspace_contract_test).
@@ -143,6 +153,8 @@ final class hub_map {
         'custombgcolor',
         'customtextcolor',
         'framework_gone',
+        'hubv2_a11y_blocks',
+        'hubv2_a11y_board',
         'hubv2_a11y_collapsed',
         'hubv2_a11y_controls',
         'hubv2_a11y_expanded',
@@ -167,6 +179,20 @@ final class hub_map {
         'hubv2_area',
         'hubv2_area_off',
         'hubv2_area_on',
+        'hubv2_arrange',
+        'hubv2_arrange_board',
+        'hubv2_arrange_columns',
+        'hubv2_arrange_now',
+        'hubv2_arrange_short',
+        'hubv2_board_cut',
+        'hubv2_board_held',
+        'hubv2_board_held_small',
+        'hubv2_board_lines',
+        'hubv2_board_onedomain',
+        'hubv2_board_onedomain_short',
+        'hubv2_board_reading',
+        'hubv2_board_some',
+        'hubv2_board_some_short',
         'hubv2_branch_failed',
         'hubv2_branch_opening',
         'hubv2_branches_failed',
@@ -309,6 +335,8 @@ final class hub_map {
         'hubv2_classicgone',
         'hubv2_classicgone_reader',
         'hubv2_classicgone_touch',
+        'hubv2_cmd_arrangeboard',
+        'hubv2_cmd_arrangecolumns',
         'hubv2_cmd_backfindings',
         'hubv2_cmd_check',
         'hubv2_cmd_lensnone',
@@ -493,6 +521,7 @@ final class hub_map {
         'hubv2_insights_loading',
         'hubv2_insights_retry',
         'hubv2_keys',
+        'hubv2_keys_blocks',
         'hubv2_keys_choose',
         'hubv2_keys_click',
         'hubv2_keys_close',
@@ -1063,6 +1092,17 @@ final class hub_map {
     }
 
     /**
+     * How a structure section of the display preference has the map arranged. It is only a word, matched exactly.
+     *
+     * @param array $structure The section, stored or sent.
+     * @return string One of ARRANGEMENTS, '' when it names none of them.
+     */
+    public static function clean_arrangement(array $structure): string {
+        $named = $structure['arrangement'] ?? null;
+        return in_array($named, self::ARRANGEMENTS, true) ? $named : '';
+    }
+
+    /**
      * A stored or sent display preference without the members only the classic hub read.
      *
      * @param array $display The preference, decoded.
@@ -1080,9 +1120,9 @@ final class hub_map {
     }
 
     /**
-     * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the lens and what
-     * the workspace's panes are drawn at are the stored ones, each unless the write carries a valid one, and what only the
-     * classic hub read is dropped, which a page left open over the upgrade still sends.
+     * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the lens, how the map
+     * is arranged and what the workspace's panes are drawn at are the stored ones, each unless the write carries a valid one,
+     * and what only the classic hub read is dropped, which a page left open over the upgrade still sends.
      *
      * The mark that the classic view is gone (`classicgone`) is the upgrade's to make: a write takes it away by naming it
      * false, and no write makes it or, by leaving it out, loses it.
@@ -1117,7 +1157,9 @@ final class hub_map {
         if (in_array($structure['lens'] ?? null, self::LENSES, true)) {
             $kept['lens'] = $structure['lens'];
         }
-        $members = ['lens' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false];
+        // An unknown one is '', which is filtered out: the stored one stays.
+        $kept += array_filter(['arrangement' => self::clean_arrangement($structure)]);
+        $members = ['lens' => '', 'arrangement' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false];
         // What was never chosen is not written down as if it had been.
         $kept += array_filter(array_intersect_key($stored['structure'], $members));
         $structure = array_diff_key($structure, $members) + $kept;
@@ -1242,8 +1284,9 @@ final class hub_map {
      * @param bool $classicgone Whether the viewer is still to be told that the classic view is gone.
      * @param bool $linkgone Whether the address names a competency that is not here ({@see link_gone()}).
      * @return array Keys: framework, context, wayout, frame ({@see frame()}), structures, rtl, linkgone, roots, pagesize,
-     *     rulesmodules, courseoutcomes, moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a
-     *     plugin adds panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone.
+     *     rulesmodules, courseoutcomes, moduleoutcomes, reveal, layout, lens, arrangement, appearance (null for a reader),
+     *     sections (whether a plugin adds panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel,
+     *     panelhidden), classicgone.
      */
     public static function props(
         ?competency_framework $framework,
@@ -1300,6 +1343,8 @@ final class hub_map {
             'layout' => $layout,
             // The workspace's first lens; it then keeps the address, the pane and the preference in step itself.
             'lens' => in_array($lens, self::LENSES, true) ? $lens : self::DEFAULT_LENS,
+            // How its map is arranged at first; what is chosen on the page then has the word (usearrange.ts).
+            'arrangement' => self::clean_arrangement($display) ?: self::DEFAULT_ARRANGEMENT,
             // The bulk dock's "Set appearance" choices; a reader has no dock, so none.
             'appearance' => $canmanage ? self::appearance_options() : null,
             // Whether any plugin listens for the panel's companion sections: without one the panel never asks.

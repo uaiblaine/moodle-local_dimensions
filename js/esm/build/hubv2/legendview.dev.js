@@ -54,7 +54,7 @@ const usageBody = /* @__PURE__ */ __name((labels, index, measure) => {
     list: unused > 0 ? listing(labels, "usage", unused) : null
   };
 }, "usageBody");
-const rulesBody = /* @__PURE__ */ __name((labels, index) => {
+const rulesBody = /* @__PURE__ */ __name((labels, index, board) => {
   const total = index.answer.rules.length;
   if (total === 0) {
     return { entries: [], notice: labels.hubv2_lens_rules_empty, list: null };
@@ -84,7 +84,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
         key: "counted",
         swatch: MARK_CLASSES.counted,
         reach: MARK_REACH.counted,
-        line: "solid",
+        line: board ? null : "solid",
         label: labels.hubv2_lens_rule_counts,
         count: null,
         row: null
@@ -103,7 +103,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
     list: listing(labels, "rules", total)
   };
 }, "rulesBody");
-const relationsBody = /* @__PURE__ */ __name((labels, index, away) => {
+const relationsBody = /* @__PURE__ */ __name((labels, index, away, board) => {
   const total = index.answer.pairs.length;
   if (total === 0) {
     return { entries: [], notice: labels.hubv2_lens_pairs_empty, list: null };
@@ -141,16 +141,16 @@ const relationsBody = /* @__PURE__ */ __name((labels, index, away) => {
         row: NUMBER
       }
     ],
-    notice: "",
+    notice: board ? labels.hubv2_board_lines : "",
     list: listing(labels, "relations", total)
   };
 }, "relationsBody");
 const NOTHING = { entries: [], notice: "", list: null };
-const bodyOf = /* @__PURE__ */ __name((labels, lens, index, measure, away) => {
+const bodyOf = /* @__PURE__ */ __name((labels, lens, index, measure, away, board) => {
   if (lens === "usage") {
     return usageBody(labels, index, measure);
   }
-  return lens === "rules" ? rulesBody(labels, index) : relationsBody(labels, index, away);
+  return lens === "rules" ? rulesBody(labels, index, board) : relationsBody(labels, index, away, board);
 }, "bodyOf");
 const statusOf = /* @__PURE__ */ __name((state) => {
   if (state.status === "failed") {
@@ -158,7 +158,7 @@ const statusOf = /* @__PURE__ */ __name((state) => {
   }
   return state.index ? "ready" : "reading";
 }, "statusOf");
-const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = false) => {
+const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = false, board = false) => {
   if (lens === "none") {
     return null;
   }
@@ -167,7 +167,7 @@ const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = 
   return {
     title,
     about: measured ? fill(labels.hubv2_lens_usageof, title) : "",
-    ...state.index ? bodyOf(labels, lens, state.index, measure, away) : NOTHING,
+    ...state.index ? bodyOf(labels, lens, state.index, measure, away, board) : NOTHING,
     status: statusOf(state)
   };
 }, "lensLegend");

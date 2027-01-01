@@ -23,12 +23,14 @@
 
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {BOARD} from '../../src/hubv2/boardlayout';
+import {ROW_OPENS_FROM} from '../../src/hubv2/cardstep';
 import {CARD} from '../../src/hubv2/graph';
 import {GRID} from '../../src/hubv2/layout';
 import {bandOf} from '../../src/hubv2/Outline';
 import {BAND_FRAME, BOX_FRAME, ROW_FRAME, WHOLE_TOOLBAR, toolsWidth} from '../../src/hubv2/outlinewidth';
 import {DIVIDER} from '../../src/hubv2/panelwidth';
-import {TOOLS_ZOOM, TOOLS_ZOOM_WIDE} from '../../src/hubv2/toolgroups';
+import {CRAMPED, TOOLS_ZOOM, TOOLS_ZOOM_WIDE} from '../../src/hubv2/toolgroups';
 import type {StructureNode} from '../../src/hubv2/types';
 import {FLOATS_PROPERTY} from '../../src/hubv2/usefloats';
 import {ZOOM_STEPS, zoomValue} from '../../src/hubv2/viewportfeed';
@@ -130,12 +132,51 @@ describe('the map\'s foot', () => {
         const px = (value: string): number => parseFloat(value) * (value.endsWith('rem') ? 16 : 1);
         expect(rule(`${P}maptools`)).toMatchObject({'flex': '0 1 auto', 'max-width': '100%'});
         expect(rule(button)).toEqual({'flex': '0 1 auto', 'width': '2rem', 'min-width': '1.75rem'});
-        expect(css).toContain(`@media (pointer: coarse) {\n    ${button} {\n        width: 2.75rem;\n        height: 2.75rem;`);
-        // The map alone: six icons and the per cent, two separators, eight gaps, on a map of 292 pixels. A phone\'s has three.
+        expect(css).toContain(`\n    ${button} {\n        width: 2.75rem;\n        height: 2.75rem;`);
+        // A manager's: six icons, the per cent, the menu with its chevron (16 and 12 pixels), two separators, and a gap between
+        // each, on a map of 292 pixels, where the per cent goes, and on the narrowest that has it.
         const separator = px(rule(`${P}tool-sep`).width) + 2 * 2;
-        const least = 6 * px(rule(button)['min-width']) + px(rule(`${P}maptools ${P}percent`)['min-width']) + 2 * separator
-            + 8 * px(rule(`${P}maptools`).gap) + 2 * px(rule(`${P}maptools`).padding) + 2;
-        expect(least).toBeLessThanOrEqual(292 - 2 * px(rule(`${P}mapfoot`)['inset-inline']));
+        const menu = rule(`${P}maptools ${P}arrange`);
+        expect(menu.flex).toBe('none');
+        const least = (gaps: number): number => 6 * px(rule(button)['min-width']) + 2 * separator
+            + 16 + 12 + px(menu.gap) + 2 * px(menu['padding-inline']) + gaps * px(rule(`${P}maptools`).gap)
+            + 2 * px(rule(`${P}maptools`).padding) + 2;
+        const inset = 2 * px(rule(`${P}mapfoot`)['inset-inline']);
+        expect(least(8)).toBeLessThanOrEqual(292 - inset);
+        const percent = px(rule(`${P}maptools ${P}percent`)['min-width']);
+        expect(least(9) + percent).toBeLessThanOrEqual(CRAMPED - inset);
+    });
+
+    it('has a note that folds to its few words, whose button a finger can press and takes no more of the map for it', () => {
+        const fold = rule(`${P}mapnote${P}mapnote--folds`);
+        // What it is taller for the finger it takes back from the lines beside it.
+        expect(parseFloat(fold.padding)).toBe(-parseFloat(fold['margin-block']));
+        expect(css).toContain(`@media (pointer: coarse) {\n    ${P}mapnote--folds {\n        min-height: 2.75rem;`);
+        expect(rule(`:root ${P}mapnote--folds:focus-visible`).outline).toContain('--local-dimensions-focus-ring');
+        // It stands beside the map's own tools on a phone, what gave way to nothing being over both.
+        const [high] = css.split('@media (min-height: 30.01rem) {').slice(1).map((block) => block.split('\n}\n')[0])
+            .filter((block) => block.includes('fartools'));
+        ['fartools', 'mapend', 'linetools--foot'].forEach((part) => expect(high).toContain(`${P}stacked ${P}${part}`));
+        expect(high.match(/order: 1;/g)).toHaveLength(2);
+    });
+
+    it('has the folded sheet on the line of the map\'s tools in a low window, and never over the bar', () => {
+        const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0])
+            .filter((block) => block.includes('--local-dimensions-hubv2-peekwide:')).join();
+        const peek = low.split(`${P}stacked${P}layout-map ${P}main ${P}peek {`)[1].split('}')[0];
+        // The map goes on under it: by all of its height and what it stands off the foot.
+        const under = 'margin-bottom: calc(-0.5rem - var(--local-dimensions-hubv2-peekline));';
+        expect(low).toContain(`${P}layout-map ${P}panes:has(~ ${P}peek) {\n        ${under}`);
+        expect(peek).toMatch(/min-height: var\(--local-dimensions-hubv2-peekline\);\s*margin-block: 0 0\.5rem;/);
+        // Its button is a finger's at the least, and the tools end before it.
+        expect(low).toMatch(/peekwide: max\(3\.5rem,/);
+        expect(low).toMatch(/mapfoot \{\s*inset-inline-end: calc\([^;]*var\(--local-dimensions-hubv2-peekwide\)/);
+        expect(parseFloat(rule(`${P}peek ${P}peek-open`).width)).toBeGreaterThanOrEqual(2.75);
+    });
+
+    it('has the current card\'s first button as an icon where its toolbar shares a low window\'s line, its word still read', () => {
+        expect(rule(`${P}fartools--tight ${P}tool-primary > span`)).toMatchObject(
+            {'position': 'absolute', 'clip-path': 'inset(50%)'});
     });
 
     it('has no card under the column headings: the map is cut where their strip ends, and a card\'s toolbar is not', () => {
@@ -683,7 +724,7 @@ describe('the frame in a narrow workspace\'s place', () => {
 
 describe('what is said of a wait, of nothing found and of a failure', () => {
     it.each(['frameslow', 'search-wait', 'palette-none', 'framesaid', 'oempty-title', 'oempty-text', 'failed > p',
-        'insights-failed > p', 'legend-failed > span'].map((name) => [name]))(
+        'insights-failed > p', 'legend-failed > span', 'mapnote', 'mapnote-words'].map((name) => [name]))(
         'ends at its own end on a page written right to left: %s', (name) => {
             const said = rules.filter(({names}) => names.some((selector) => selector.endsWith(`-hubv2-${name}`)));
             expect(said.map(({body}) => body).join()).toContain('unicode-bidi: plaintext;');
@@ -1071,6 +1112,16 @@ describe('what says that a press links two', () => {
         expect(rule(`${P}capsule ${P}capsule-again`)).toMatchObject({'flex': '0 1 auto', 'min-width': '0'});
     });
 
+    it('has the pairs and the search beside what is said on a narrow page, over the kinds and the way out: two lines', () => {
+        const S = `${P}stacked `;
+        // All of the first line but for the two, which come with it whatever is said.
+        const beside = (name: string): number => parseFloat(rule(`${S}${P}${name}`)['--local-dimensions-hubv2-linkbeside']);
+        expect([beside('capsule'), beside('capsule--hasmade')]).toEqual([3.5, 9]);
+        [`${S}${P}capsule--kinds > ${P}capsule-words`, `${S}${P}capsule ${P}capsule-again`].forEach((part) =>
+            expect(rule(part)['--local-dimensions-hubv2-linkwords']).toContain('var(--local-dimensions-hubv2-linkbeside)'));
+        expect(css).toMatch(/capsule--kinds > \S+capsule-made,\n[^{]*\{\s*order: -1;/);
+    });
+
     it('leaves the top level to the view options in a low window, where the way out and "Move to" stay', () => {
         const low = css.split('@media (max-height: 30rem) {').slice(1).map((block) => block.split('\n}\n')[0]).join('\n');
         expect(low).toMatch(/\.local-dimensions-hubv2-stacked \S+capsule \S+capsule-root \{\s*display: none;/);
@@ -1200,4 +1251,84 @@ describe('forced colours', () => {
         // Three classes and an element: more than core's three, less than the ring's four.
         edges.forEach((name) => expect([name.split('.').length - 1, /^\S+ li\./.test(name)]).toEqual([3, true]));
     });
+});
+
+describe('a board', () => {
+    const P = '.local-dimensions-hubv2-';
+    const ZOOM = 'var(--local-dimensions-hubv2-zoom)';
+    const [ROW, TITLE] = [`${P}card-row`, `${P}card-title`];
+    const rem = (value: string): number => parseFloat(value) * 16;
+    const sum = (value: string): number => [...value.matchAll(/(\d+)px/g)].reduce((all, [, number]) => all + Number(number), 0);
+    const lines = (count: number, size: number, tall: number, step: number): number => count * size * tall / step;
+
+    it('has a row as tall as its layout counts on: two lines of its name and the room over and under them', () => {
+        const row = rule(`${P}card${ROW}`);
+        expect([row.height, row.width]).toEqual(['100%', '100%']);
+        const {'font-size': size} = rule(`${ROW} ${TITLE}`);
+        expect(2 * rem(size) * Number(rule(TITLE)['line-height']) + 2 * rem(row.padding.split(' ')[0])).toBe(BOARD.row);
+    });
+
+    it('has in a row as many lines of a name as are whole there, at every zoom that shows it', () => {
+        const title = rule(`${ROW}${P}card-names ${TITLE}`);
+        expect(title).toMatchObject({'font-size': `calc(9px / ${ZOOM})`, 'line-height': '1.05'});
+        // Two from 40 per cent, but for one that has a lens's strip there, and one under that.
+        expect([0.5, 0.4].every((step) => lines(2, 9, 1.05, step) <= BOARD.row)).toBe(true);
+        expect(lines(2, 9, 1.05, 0.34)).toBeGreaterThan(BOARD.row);
+        const one = rules.filter(({names, body}) => names[0].includes(ROW)
+            && body.includes('white-space: nowrap')).flatMap(({names}) => names);
+        expect(one.map((name) => name.replace(/\s+/g, ' '))).toEqual([
+            `${P}canvas[data-zoomstep="0.34"] ${ROW}${P}card-names ${TITLE}`,
+                `${P}canvas[data-zoomstep="0.4"] ${ROW}${P}card-lensed ${TITLE}`]);
+        // With the strip at its foot from 50 per cent: closer, and over it.
+        const reached = `${ROW}${P}card-reached`;
+        const strip = rule(`${ROW} > ${P}card-reach`);
+        const foot = sum(rule(`${ROW}${P}card-names${P}card-reached`)['padding-block']);
+        expect(foot).toBeGreaterThanOrEqual(parseFloat(strip.height) + parseFloat(strip.bottom));
+        expect(lines(2, 9, Number(rule(`${reached} ${TITLE}`)['line-height']), 0.5) + foot).toBeLessThanOrEqual(BOARD.row);
+    });
+
+    it('has a row\'s button as tall as the row, which is 24 pixels of the screen from where it has one', () => {
+        expect(rem(rule(`${P}card${ROW}`).padding.split(' ')[0]) + rem(rule(`${ROW} > ${P}open`).margin.split(' ')[0])).toBe(0);
+        expect(rule(`${ROW}${P}card-names > ${P}open`).margin).toBe('0 -6px 0 0');
+        expect([rule(`${ROW}${P}card-reached > ${P}open`)['margin-block'],
+            BOARD.row * ROW_OPENS_FROM.fine]).toEqual(['0 calc(-6px - 3px)',
+            24]);
+    });
+
+    it('has the name of a domain from furthest off over the head of its frame, and over no row', () => {
+        const head = rule(`${P}card${P}card-far-head`);
+        const [out, wide, tall] = [parseFloat(head.margin), sum(head.width), sum(head.height)];
+        expect([out > -BOARD.pad, wide + out < CARD.width + BOARD.pad, tall + out < CARD.height + BOARD.headgap]).toEqual([true,
+            true, true]);
+        // Both lines of it over the strip, at the least zoom too.
+        const strip = rule(`${P}canvas[data-zoomstep="0.2"] ${P}card-far-head > ${P}card-reach`);
+        expect(4 + lines(2, 9, 1, 0.2) + parseFloat(strip.height) + parseFloat(strip.bottom)).toBeLessThanOrEqual(tall);
+        const both = `${P}canvas[data-zoomstep="0.2"]\n${P}card-far-head${P}card-reached ${TITLE}`;
+        expect(says(both)).toContain('-webkit-line-clamp: 2');
+    });
+
+    it('has a row\'s box in the middle of its start edge, and off the name of the row over it', () => {
+        const box = rule(`${ROW} > ${P}cardpick`);
+        // Half of what is pressed: the box and the room round it.
+        const half = (16 + 2 * rem(rule(`${P}cardpick`).padding)) / 2;
+        expect([box.top, box['inset-inline-start']]).toEqual([`calc(50% - ${half / 16}rem)`, `-${half / 16}rem`]);
+        expect(css.indexOf(`\n${ROW} > ${P}cardpick {`)).toBeGreaterThan(css.indexOf(`\n${P}cardpick {`));
+    });
+
+    it('has a frame as thin at any zoom, in its domain\'s colour or in none, and the line round it that a band has', () => {
+        const frame = rule(`${P}boardframe`);
+        expect([frame.border, frame.outline]).toEqual([`calc(1px / ${ZOOM}) solid var(--local-dimensions-hubv2-frame)`,
+            `calc(1px / ${ZOOM}) solid var(--local-dimensions-line)`]);
+        expect(says('.local-dimensions-hubv2-layout')).toContain('--local-dimensions-hubv2-frame: var(--local-dimensions-line);');
+        expect(rule(`${P}band`).outline).toBe('1px solid var(--local-dimensions-line)');
+        expect(frame['z-index']).toBeUndefined();
+    });
+});
+
+it('has what is drawn where the cards will be wait for them, and the lines that are on them not', () => {
+    const P = '.local-dimensions-hubv2-';
+    const glides = `${P}canvas ${P}map--glides`;
+    ['boardframe', 'linecrowd', 'linemarks', 'edge-relation'].forEach((part) =>
+        expect(says(`${glides} ${P}${part}`)).toContain('opacity: 0;'));
+    expect(css).not.toContain(`${P}map--glides .react-flow__edge`);
 });

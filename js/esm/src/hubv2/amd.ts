@@ -64,9 +64,9 @@ export type ErrorsModule = {notifyError: (error: unknown) => Promise<void>};
 
 /**
  * Local_dimensions/central/preferences: the hub's saved display choices, among them the outline's display options
- * (structure.id, .tax, .rule) and the workspace's lens and panes (structure.lens, .outlinewidth, .panelwidth,
- * .panelhidden). Only a store the page seeded knows the viewer's. `classicgone` is written false once the line that says that
- * the classic view is gone was closed, and never anything else.
+ * (structure.id, .tax, .rule), the workspace's lens, how its map is arranged and its panes (structure.lens, .arrangement,
+ * .outlinewidth, .panelwidth, .panelhidden). Only a store the page seeded knows the viewer's. `classicgone` is written false once
+ * the line that says that the classic view is gone was closed, and never anything else.
  */
 export type PreferencesModule = {
     getDisplay: () => {structure: Record<string, unknown>},
