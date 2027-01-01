@@ -66,9 +66,11 @@ class competency_usage extends external_api {
      *
      * @param int $competencyid Competency id.
      * @return array Keys: courses, activities, templates (lists of display rows).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(int $competencyid): array {
         $params = self::validate_parameters(self::execute_parameters(), ['competencyid' => $competencyid]);
+        helper::require_no_guest();
         $competencyid = $params['competencyid'];
 
         // Checked in the framework's own context, not the system one, so a competencyview grant in
