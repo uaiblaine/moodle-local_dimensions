@@ -71,6 +71,7 @@ class search_categories extends external_api {
      * @param bool $includehidden Whether hidden categories the viewer may see are included.
      * @param int $limitnum Page size.
      * @return array Keys: items (list of {id, name, frameworkcount, templatecount, hidden}), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(string $query = '', bool $includehidden = false, int $limitnum = 25): array {
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -78,6 +79,7 @@ class search_categories extends external_api {
             'includehidden' => $includehidden,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
         self::validate_context(context_system::instance());
         \core_competency\api::require_enabled();
 

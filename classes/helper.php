@@ -2596,6 +2596,22 @@ class helper {
     }
 
     /**
+     * Refuse a guest, whatever the site lets its guests read: the Competency hub is for people with an account.
+     *
+     * Core's pages of frameworks and templates ask for a capability alone, and its pages of plans refuse a guest first; the hub
+     * does as the second. Each service that a right to view is enough for asks it before it looks for anything, so a guest learns
+     * nothing of what is there.
+     *
+     * @return void
+     * @throws \moodle_exception noguest
+     */
+    public static function require_no_guest(): void {
+        if (isguestuser()) {
+            throw new \moodle_exception('noguest');
+        }
+    }
+
+    /**
      * Whether the user can read competency frameworks or learning plan templates in a context.
      *
      * The Competency hub context selector is shared by the Structure (frameworks) and

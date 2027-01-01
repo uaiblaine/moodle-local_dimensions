@@ -31,6 +31,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 use local_dimensions\local\plaintext;
 
 /**
@@ -57,11 +58,13 @@ class list_template_cohorts extends external_api {
      *
      * @param int $templateid Template id.
      * @return array Keys: cohorts (list of {cohortid, name, members, plans}).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(int $templateid): array {
         global $DB;
 
         $params = self::validate_parameters(self::execute_parameters(), ['templateid' => $templateid]);
+        helper::require_no_guest();
         $template = template::get_record(['id' => $params['templateid']]);
         if (!$template) {
             return ['cohorts' => []];
