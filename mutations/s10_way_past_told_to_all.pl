@@ -1,1 +1,1 @@
-s/sim\.standingOf\(id\)\?\.stops \? \(/sim.standingOf(id) ? (/;
+s/const stops = sim\.standingOf\(id\)\?\.stops === true;/const stops = sim.standingOf(id) !== null;/;

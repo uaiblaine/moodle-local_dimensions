@@ -259,6 +259,17 @@ describe('a card while a press links two', () => {
         expect(told(draw(CompetencyNode, competency({}, {standing: true})))).toBeNull();
     });
 
+    it('says why it is refused to the pointer alone while it has the focus by nobody\'s doing', () => {
+        const quiet = 'local-dimensions-hubv2-card-link-quiet';
+        const framework = {kind: 'framework', framework: {shortname: 'F'}, count: 1, findings: 0, impact: false, standing: true};
+        const card = draw(FrameworkNode, {...framework, link: {...looks.refused, quiet: true}});
+        expect([told(card), card.classList.contains(quiet)]).toEqual([null, true]);
+        fireEvent.mouseEnter(card);
+        expect(told(card)).toBe('Never');
+        const other = draw(FrameworkNode, {...framework, link: looks.refused});
+        expect([told(other), other.classList.contains(quiet)]).toEqual(['Never', false]);
+    });
+
     it('says to the keyboard what Enter makes of each, where that is another parent, and to the pointer where it goes', () => {
         const link = {look: 'open', words: 'Child of it', said: '', enter: 'Enter makes it the parent'} as const;
         const card = draw(CompetencyNode, competency({}, {link, standing: true}));
@@ -309,6 +320,14 @@ describe('a card in a simulation', () => {
             [[['stops'], []], [[], ['stops']], [[], []]]);
         expect(draw(CompetencyNode, competency({}, {mark: marked('stops'), place: 'row'})).querySelector(`${P}card-sign`))
             .toHaveTextContent('3/3');
+    });
+
+    it('has the name of such a row end before the sign on its corner, and of no other', () => {
+        const ends = (sign: SimSign, step: CanvasActions['step'], place: CompetencyData['place'] = 'row'): boolean => draw(
+            CompetencyNode, competency({}, {mark: marked(sign), place}), {step}).matches(`${P}card-signed`);
+        expect([ends('marked', 'names'), ends('stops', 'names')]).toEqual([true, true]);
+        expect([ends('marked', 'whole'), ends('marked', 'blocks'), ends('open', 'names'), ends('marked', 'names', 'card')])
+            .toEqual([false, false, false, false]);
     });
 
     it('has a bar across the line to its parent where the chain stops, and nowhere that no such line is', () => {

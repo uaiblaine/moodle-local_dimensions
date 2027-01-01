@@ -1,1 +1,1 @@
-s/place === 'foot' && pressed\.map \? foot : head/head/;
+s/ \|\| \(place === 'foot' && pressed\.map\) \? 'map'/ ? 'map'/;

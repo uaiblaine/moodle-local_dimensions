@@ -177,17 +177,30 @@ export const simMarks = (context: SimContext, sim: Simulation, ids: number[]): M
 export const flowsUp = (sim: Simulation, id: number): boolean => sim.isDone(id) && sim.partOf(id) !== null;
 
 /**
- * What the legend has in the place of the lens's entries: what follows, told whole, since what is not read has no mark.
+ * What the legend has in the place of the lens's entries: what follows, told whole, since what is not read has no mark. The two
+ * that warn of something are there while anybody has them: far away no words are left on the map to tell them.
  *
  * @param {object} labels The labels.
  * @param {object} sim What follows from the marks.
+ * @param {number} never How many rules can never be met, but those of whoever is marked.
  * @returns {Array} The entries.
  */
-export const simEntries = (labels: Labels, sim: Simulation): LegendEntry[] => ([
-    ['marked', labels.hubv2_sim_entry_marked, sim.marked.size],
-    ['byrule', labels.hubv2_sim_entry_byrule, sim.byrule.size],
-    ['stops', labels.hubv2_sim_entry_stops, stopsIn(sim).size],
-] as const).map(([sign, label, count]) => ({key: sign, swatch: '', reach: 0, line: null, label, count, row: null, sign}));
+export const simEntries = (labels: Labels, sim: Simulation, never: number): LegendEntry[] => {
+    const lacks = sim.touched.map(sim.standingOf).filter((standing) => standing && !standing.marked && isLacking(standing)).length;
+    const signs = [
+        ['marked', labels.hubv2_sim_entry_marked, sim.marked.size],
+        ['byrule', labels.hubv2_sim_entry_byrule, sim.byrule.size],
+        ['stops', labels.hubv2_sim_entry_stops, stopsIn(sim).size],
+        ...lacks > 0 ? [['lacks', labels.hubv2_sim_card_lacks, lacks] as const] : [],
+    ] as const;
+    return [
+        ...signs.map(([sign, label, count]): LegendEntry =>
+            ({key: sign, swatch: '', reach: 0, line: null, label, count, row: null, sign})),
+        // It has no sign of its own: it is told by its card, as in the lens.
+        ...never > 0 ? [{key: 'cannotfire', swatch: MARK_CLASSES.cannotfire, reach: MARK_REACH.cannotfire, line: null,
+            label: labels.hubv2_lens_rule_cannotfire, count: never, row: null}] : [],
+    ];
+};
 
 /**
  * What a press on each item does.

@@ -1,1 +1,1 @@
-s/fresh\.haschildren \? reloadBranch\(fresh\.id\) : Promise\.resolve\(\)/Promise.resolve()/;
+s/if \(!fresh\.haschildren \|\| !isBranchOld\(treeRef\.current, fresh\)\) \{/if (fresh) {/;

@@ -51,6 +51,7 @@ const labels = {
     'hubv2_rule_needed': 'Points needed', 'hubv2_rule_new': 'New', 'managecompetencies_norule': 'No rule',
     'hubv2_rule_fault_needed': 'ONE OR MORE', 'hubv2_rule_fault_points': 'NONE OR MORE',
     'hubv2_rule_fault_short': 'GIVE {$a->gives}, NEED {$a->needed}', 'hubv2_rule_sum': '{$a->gives} OF {$a->needed}',
+    'hubv2_sim_rulereal': 'FOR EVERYBODY',
     'hubv2_rule_erases': 'ERASES THE RULE', 'hubv2_rule_erasespoints': 'ERASES THE POINTS', 'hubv2_rule_none': 'DOES NOTHING',
     'hubv2_rule_notproficient': '{$a} COMPLETES NOTHING', 'hubv2_rule_later': 'LATER', 'hubv2_rule_unread': 'UNREAD',
     'central_rule_nochildren': 'NO CHILDREN', 'hubv2_rule_changed': 'CHANGED', 'hubv2_rule_left': 'LEFT: {$a}',
@@ -77,8 +78,9 @@ const HOUSE: RuleConfig = {ruletype: 'local_house\\competency_rule_house', ruleo
 const REFUSAL = {errorcode: 'nopermissions', message: 'You may not.'};
 
 const moves = {whenQuiet: jest.fn(() => Promise.resolve()), wrote: jest.fn(), notify: jest.fn(), tell: jest.fn()};
-const host = {put: jest.fn(), reread: jest.fn(() => Promise.resolve()), gone: jest.fn(), back: jest.fn()};
+const host = {put: jest.fn(), seen: jest.fn(), reread: jest.fn(() => Promise.resolve()), gone: jest.fn(), back: jest.fn()};
 let rules: Rules;
+let drawn: ReturnType<typeof render>;
 
 /** What happens once a window was left, and what is told of it. */
 type Late = [string, () => void, string];
@@ -95,10 +97,10 @@ type Kept = [string, () => void, string[], number];
 /**
  * The page: a row that has the focus, and the window.
  *
- * @param {object} props The structure's scale.
+ * @param {object} props The structure's scale, and whether a rule is simulated.
  * @returns {ReactNode} It.
  */
-const Page = ({scale = SCALE}: {scale?: typeof SCALE}): ReactNode => {
+const Page = ({scale = SCALE, simulating}: {scale?: typeof SCALE, simulating?: boolean}): ReactNode => {
     const lent = useRef<RuleHost | null>(host);
     rules = useRule(labels, 9, moves as unknown as Moves, lent);
     return (
@@ -106,7 +108,7 @@ const Page = ({scale = SCALE}: {scale?: typeof SCALE}): ReactNode => {
             <button type="button">Row</button>
             {rules.layer ? (
                 <RuleWindow key={rules.layer.serial} labels={labels} name={rules.layer.name} modules={MODULES} scale={scale}
-                    onRead={rules.read} onSave={rules.save} onClose={rules.close} onLostFocus={jest.fn()} />
+                    simulating={simulating} onRead={rules.read} onSave={rules.save} onClose={rules.close} onLostFocus={jest.fn()} />
             ) : null}
         </>
     );
@@ -220,7 +222,7 @@ const told = (): string[] => moves.tell.mock.calls.map(([words]) => words.text);
 beforeEach(() => {
     server = ruleServer();
     [...Object.values(moves), ...Object.values(host)].forEach((mock) => mock.mockClear());
-    render(<Page />);
+    drawn = render(<Page />);
     screen.getByRole('button', {name: 'Row'}).focus();
 });
 afterEach(() => jest.useRealTimers());
@@ -245,6 +247,29 @@ describe('the window', () => {
         expect(screen.getByRole('textbox', {name: 'Points needed'})).toHaveAccessibleDescription('7 OF 5');
         await press('Save changes');
         expect([server.reads(), server.sent]).toEqual([1, []]);
+    });
+
+    it('hands on what it read, before anything is saved, and nothing where there is nothing to hand on', async() => {
+        await open();
+        expect([host.seen.mock.calls.map(([node]) => node.id), host.put.mock.calls]).toEqual([[server.state.node.id], []]);
+        await press('Cancel');
+        host.seen.mockClear();
+        server.state.unread = new Error('Lost');
+        await open();
+        expect(host.seen).not.toHaveBeenCalled();
+    });
+
+    it('says while a rule is simulated that what it saves is no simulation, with what that takes away', async() => {
+        await open();
+        const save = (): HTMLElement => screen.getByRole('button', {name: 'Save changes'});
+        expect([save().getAttribute('aria-describedby'), screen.queryByText(/FOR EVERYBODY/)]).toEqual([null, null]);
+        drawn.rerender(<Page simulating />);
+        expect(save()).toHaveAccessibleDescription('FOR EVERYBODY');
+        choose('Rule', 'No rule');
+        expect(save()).toHaveAccessibleDescription('FOR EVERYBODY ERASES THE RULE');
+        // It is not a simulation that is saved.
+        await press('Save changes');
+        expect(server.state.rule).toMatchObject({ruletype: null});
     });
 
     it('offers to read again what could not be read', async() => {

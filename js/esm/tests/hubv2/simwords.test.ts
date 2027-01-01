@@ -22,7 +22,7 @@
  */
 
 import {follow, lookupIn, simulate} from '../../src/hubv2/simulation';
-import {drawnOf, heardOf, hintWords, itsWords, keptWords, plain, resultOf} from '../../src/hubv2/simwords';
+import {briefOf, drawnOf, heardOf, hintWords, itsWords, keptWords, plain, plainAll, resultOf} from '../../src/hubv2/simwords';
 import type {Result} from '../../src/hubv2/simwords';
 import type {Standing} from '../../src/hubv2/simulation';
 import type {ScaleValue, StructureNode} from '../../src/hubv2/types';
@@ -51,7 +51,7 @@ const lead = (rules: Record<number, Partial<StructureNode>>, marks: number[], of
 type Given = Parameters<typeof lead>;
 const drawn = (...given: Given): string => {
     const {result, nameOf} = lead(...given);
-    return plain(drawnOf(en, result, nameOf));
+    return plainAll(drawnOf(en, result, nameOf));
 };
 const heard = (...given: Given): string => {
     const {result, nameOf} = lead(...given);
@@ -73,7 +73,7 @@ describe('what is drawn', () => {
         expect(drawn({'2': points(2, [[11, 1, 1], [12, 1, 1], [13, 2, 0]])}, [13])).toBe(
             '“P”: 2 of 2 points, but 2 required children are missing.');
         const {result} = lead({'2': FIVE}, [12, 13]);
-        expect(plain(drawnOf(en, result, (id) => (id === 2 ? 'P' : '')))).toBe(
+        expect(plainAll(drawnOf(en, result, (id) => (id === 2 ? 'P' : '')))).toBe(
             '“P”: 5 of 5 points, but a required child is missing.');
     });
 
@@ -134,8 +134,34 @@ describe('what is drawn', () => {
     it('has every name as a part of its own, markup and all', () => {
         const {result} = lead({'1': every(OUTCOME.recommend), '2': every()}, [3, 11, 12, 13]);
         const words = drawnOf(en, result, (id) => `<b>${id}</b> {$a->does}`);
-        expect(words.filter(({name}) => name).map(({text}) => text)).toEqual(['<b>1</b> {$a->does}', '<b>2</b> {$a->does}']);
-        expect(words.filter(({name}) => !name).map(({text}) => text).join('|')).not.toMatch(/<b>|\{\$a/);
+        // With its quotes, which stay with it where it is cut and where a line ends; and each sentence apart.
+        expect(words.map((sentence) => sentence.filter(({name}) => name).map(({text}) => text))).toEqual(
+            [['“<b>1</b> {$a->does}”'], ['“<b>2</b> {$a->does}”']]);
+        expect(words.flat().filter(({name}) => !name).map(({text}) => text).join('|')).not.toMatch(/<b>|\{\$a|[“”]/);
+    });
+});
+
+describe('what is drawn where there is little room', () => {
+    const brief = (...given: Given): string => {
+        const {result, nameOf} = lead(...given);
+        return plain(briefOf(en, result, nameOf));
+    };
+
+    it.each<[string, Given, string]>([
+        ['a stop, over what is completed below it', [{'1': every(OUTCOME.recommend), '2': every()}, [3, 11, 12, 13]],
+            'Asks for a review (2 of 2 children) · “G”'],
+        ['what is completed, over what waits above it', [{'1': every(), '2': every()}, [11, 12, 13]],
+            'Completes (3 of 3 children) · “P”'],
+        ['how far it is', [{'2': every()}, [11]], '1 of 3 children so far · “P”'],
+        ['that a required one is missing', [{'2': FIVE}, [12, 13]], 'Required one missing (5 of 5 points) · “P”'],
+        ['a rule that does nothing', [{'2': every(OUTCOME.none)}, [11]], 'Does nothing · “P”'],
+        ['one who was marked before over a rule that is not met', [{'2': every()}, [2, 11]], '1 of 3 children so far · “P”'],
+        ['one who is marked without a rule', [{}, [2, 11]], 'Marked by you · “P”'],
+        ['one without a rule', [{}, [11]], 'No rule: nothing follows · “P”'],
+        ['one whose rule does not count it', [{'1': points(1, [[3, 1, 0]])}, [2]], 'Not counted by the rule · “G”'],
+        ['the top level', [{}, [1]], 'Top level: nothing follows · “G”'],
+    ])('is the result first and whose it is last: %s', (what, given, words) => {
+        expect(brief(...given)).toBe(words);
     });
 });
 
@@ -176,7 +202,7 @@ describe('in Portuguese', () => {
             [{'2': points(9, [[11, 1, 0]])}, [11]], [{'1': points(1, [[3, 1, 0]]), '2': every()}, [11, 12, 13]]];
         const all = cases.flatMap((given) => {
             const {result, nameOf} = lead(...given);
-            return [plain(drawnOf(pt, result, nameOf)), heardOf(pt, result, nameOf)];
+            return [plainAll(drawnOf(pt, result, nameOf)), heardOf(pt, result, nameOf), plain(briefOf(pt, result, nameOf))];
         });
         expect(all.filter((words) => /\{\$a|undefined| para ali| {2}/.test(words) || words === '')).toEqual([]);
         expect(all[0]).toBe('Termina em “G”: a regra dela pede uma revisão (2 de 2 filhas). Conclui “P” (3 de 3 filhas).');

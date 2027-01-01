@@ -32,8 +32,8 @@ import type {Labels} from '../../src/hubv2/strings';
 import {createTree, insertChildren, settleMove} from '../../src/hubv2/tree';
 import type {Placed, Tree} from '../../src/hubv2/tree';
 import type {FocusPlace} from '../../src/hubv2/undo';
-import {SILENCE, useMoves} from '../../src/hubv2/usemoves';
-import type {Moves, MovesHost} from '../../src/hubv2/usemoves';
+import {SILENCE, offersUndo, useMoves} from '../../src/hubv2/usemoves';
+import type {Moves, MovesHost, Notice, Toast} from '../../src/hubv2/usemoves';
 import {fakeCore} from './fakecore';
 import type {FakeCore} from './fakecore';
 
@@ -284,10 +284,25 @@ describe('the key that undoes, while a rule is simulated', () => {
         expect(undoKey()).toBe(true);
         await pass();
         expect([core.order(2), moves.current.toast?.undo]).toEqual([[21, 12], true]);
+        // Nor by the message or the commands, which ask the same.
+        act(() => moves.current.undo());
+        await pass();
+        expect([core.order(2), moves.current.undoable()]).toEqual([[21, 12], false]);
+        expect([true, false].map((held) => offersUndo(moves.current.toast as Toast, held))).toEqual([false, true]);
         marking = false;
+        expect(moves.current.undoable()).toBe(true);
         expect(undoKey()).toBe(false);
         await pass();
         expect(core.order(2)).toEqual([21]);
+    });
+});
+
+describe('the button of a message that undoes', () => {
+    it('is its own to say for what is no move, as that of a rule that was saved', () => {
+        const told = (notice?: Notice) => [true, false].map((held) => offersUndo({undo: true, notice}, held));
+        expect(told({undo: jest.fn(), back: jest.fn()})).toEqual([true, true]);
+        expect(told({undo: jest.fn(), back: jest.fn(), may: () => false})).toEqual([false, false]);
+        expect(offersUndo({undo: false}, false)).toBe(false);
     });
 });
 

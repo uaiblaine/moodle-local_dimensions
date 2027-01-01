@@ -19,7 +19,8 @@
  * There is a row for each parent whose rule counts something that is done, each chain from its lowest one up, so that it reads
  * down as it climbs (simulation.touched). A row has the parent's name, which goes there, whom it is under, what came of its
  * rule, and how many of its children are not loaded, since those take no mark. Where the chain stops it says what gets past it,
- * with the button that does that: on a narrow page the panel is under the capsule, and this is the one place that tells. Whoever
+ * with the button that does that: on a narrow page the panel is under the capsule, and this is the one place that tells. The same
+ * button takes the mark off again. Whoever
  * manages the competency has the window of its rule from here: the marks stay under it, and what is saved there is judged at
  * once.
  *
@@ -56,6 +57,8 @@ export type SimListHost = {
     // Its parent, null at the top level; and how many of its children are not loaded.
     parentOf: (id: number) => number | null,
     unreadOf: (id: number) => number,
+    // Whether its branch is open, so that what brings those is there to be pressed.
+    isOpen: (id: number) => boolean,
     // Whether the person may change its rule.
     mayset: (id: number) => boolean,
     onGo: (id: number) => void,
@@ -86,10 +89,11 @@ const saysOf = ({labels, sim, nameOf, id}: Pick<RowProps, 'labels' | 'sim' | 'na
  * @returns {ReactNode} The row.
  */
 const Row = (props: RowProps): ReactNode => {
-    const {labels, sim, id, nameOf, parentOf, unreadOf, mayset, onGo, onMark, onRule, nameRef} = props;
+    const {labels, sim, id, nameOf, parentOf, unreadOf, isOpen, mayset, onGo, onMark, onRule, nameRef} = props;
     const own = useId();
     const [parent, unread] = [parentOf(id), unreadOf(id)];
     const name = nameOf(id);
+    const stops = sim.standingOf(id)?.stops === true;
     return (
         <li data-item={id}>
             <SimSign sign={signOf(sim, id)} />
@@ -102,15 +106,14 @@ const Row = (props: RowProps): ReactNode => {
                     <bdi>{parent === null ? labels.hubv2_rootlevel : nameOf(parent)}</bdi>
                 </span>
                 <p id={`${own}-says`} dir="auto">{saysOf(props)}</p>
-                {unread > 0 ? <p>{fillCount(labels, 'hubv2_sim_unread', unread)}</p> : null}
-                {sim.standingOf(id)?.stops ? (
-                    <>
-                        <p>{labels.hubv2_sim_hint}</p>
-                        <button type="button" id={`${own}-mark`} className="btn btn-sm btn-outline-secondary" data-action="sim-mark"
-                            aria-labelledby={`${own}-mark ${own}-name`} onClick={() => onMark(id)}>
-                            {labels.hubv2_sim_markrated}
-                        </button>
-                    </>
+                {unread > 0 ? <p>{fillCount(labels, isOpen(id) ? 'hubv2_sim_unreadmore' : 'hubv2_sim_unread', unread)}</p> : null}
+                {stops ? <p>{labels.hubv2_sim_hint}</p> : null}
+                {/* One button for both, which keeps the focus from the one to the other. */}
+                {stops || sim.marked.has(id) ? (
+                    <button type="button" id={`${own}-mark`} className="btn btn-sm btn-outline-secondary" data-action="sim-mark"
+                        aria-labelledby={`${own}-mark ${own}-name`} onClick={() => onMark(id)}>
+                        {stops ? labels.hubv2_sim_markrated : labels.hubv2_sim_takeoff}
+                    </button>
                 ) : null}
             </div>
             {mayset(id) ? (
@@ -135,8 +138,8 @@ const List = ({labels, id, anchor, onClose, rtl, onGo, onRule, ...rest}: SimList
     const list = useRef<HTMLUListElement>(null);
     const first = useRef<HTMLButtonElement>(null);
     const {touched} = rest.sim;
-    // Whose row had the focus: the button that marks goes with its press, and the name is what is left there. A mark may give the
-    // row another place.
+    // Whose row had the focus: the button that marks goes once the chain goes on by itself, and the name is what is left there. A
+    // mark may give the row another place.
     const at = useRef<number | null>(null);
     const held = useHeldFocus(() => list.current?.querySelector<HTMLElement>(`[data-item="${at.current}"] button`)
         ?? first.current);

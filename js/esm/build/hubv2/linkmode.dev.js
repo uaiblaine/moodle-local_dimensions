@@ -249,6 +249,16 @@ const REFUSALS = {
   inside: "hubv2_drag_self"
 };
 const refusalOf = /* @__PURE__ */ __name((labels, why, name) => fill(labels[REFUSALS[why]], name), "refusalOf");
+const refusedWith = /* @__PURE__ */ __name((act, was, next) => {
+  if (act.act === "draw") {
+    return null;
+  }
+  return (act.act === "drop" ? was?.first : next?.first) ?? null;
+}, "refusedWith");
+const stillRefused = /* @__PURE__ */ __name((mode, { id, why, of }, facts) => {
+  const verdict = verdictOf({ ...mode, first: of }, id, facts);
+  return verdict.kind === "refused" && verdict.why === why;
+}, "stillRefused");
 const aimWords = /* @__PURE__ */ __name((labels, kind, verdict, { id, name }, held) => {
   switch (verdict.kind) {
     case "refused":
@@ -289,6 +299,14 @@ const lookOf = /* @__PURE__ */ __name((labels, mode, id, facts, nameOf) => {
     ...mode.kind === "parent" ? { enter: enterWords(labels, id, nameOf(mode.first)) } : {}
   };
 }, "lookOf");
+const quietAt = /* @__PURE__ */ __name((looks, id) => {
+  const look = looks && id !== null ? looks(id) : null;
+  if (!looks || look?.look !== "refused") {
+    return looks;
+  }
+  const quiet = { ...look, quiet: true };
+  return (other) => other === id ? quiet : looks(other);
+}, "quietAt");
 const looksIn = /* @__PURE__ */ __name((labels, mode, facts, nameOf) => mode && ((id) => lookOf(labels, mode, id, facts, nameOf)), "looksIn");
 export {
   KIND_WORDS,
@@ -298,8 +316,11 @@ export {
   looksIn,
   pointedWay,
   pressStep,
+  quietAt,
   refusalOf,
+  refusedWith,
   step,
+  stillRefused,
   verdictOf
 };
 //# sourceMappingURL=linkmode.dev.js.map

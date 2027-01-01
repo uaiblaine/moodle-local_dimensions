@@ -376,22 +376,25 @@ address (`&lens=usage`, `rules`, `relations`).
 
 **Simulate a rule** answers what the rules of a framework would do before anybody is rated by them. It is in the **Lens** menu, in the
 legend of the Rules lens, in the panel under how a competency is completed, and in the commands; on a narrow page it is in **View options**,
-under **Lens**. It writes nothing and is in no address and no preference, so whoever sees the framework has it.
+under **Lens**. No mark is saved, and it is in no address and no preference, so whoever sees the framework has it.
 
 While it is on, a press on a card or a row, or Enter, marks that competency as if a person had been rated proficient in it, and takes the mark
 off again. It selects nothing, so the panel goes on describing the parent whose children are marked. What follows is worked out as the platform
 does it: a rule that is met and is set to **Mark as complete** completes its competency when the scale's default value is a proficient one, and
 the rule above is looked at next. One that asks for a review, adds evidence, does nothing or gives a value that is not proficient ends the
-chain there. It holds for **a person not rated yet**, as what stands over the map says all along.
+chain there. It holds for **a person not rated yet**, as what stands over the map says all along, and only while it is true: when a
+rule or the children change meanwhile, what follows now takes its place.
 
 - **Each card and row has a sign of its own shape**: a full circle with a tick where the person marked it, a ring with a tick where its rule
   completed it, a ring with a square where the chain stops, a circle with an exclamation mark where a rule has enough points and lacks a required
   child, and an empty ring for the rest. A card says how far its rule is ("3 of 5 points so far", "Asks for a review · 3 of 3 children"), and a row
   keeps those numbers. On the map in columns a wide line leads from what is done to its parent, and a bar crosses the line above a competency
-  where the chain stops. The legend counts the first three.
+  where the chain stops. The legend counts the first three, and the fourth and the rules that can never be met while there is any.
 - **What follows**, a button with a number, lists the parents the marks have reached, each chain from its lowest one up: what came of the rule,
-  which required children are missing, and how many children are not loaded. A name goes to its competency. Where the chain stops, **Mark as rated by a
-  person** shows what would come after it. Whoever manages a competency has **Set the rule** there, and what is saved is judged at once.
+  which required children are missing, and how many children are not loaded. A name goes to its competency. Where the chain stops, **Mark as rated
+  proficient** shows what would come after it, and **Take the mark off** takes that back. Whoever manages a competency has **Set the rule** there. That is
+  no simulation: it changes the rule for everybody, as its window says, and what is saved is judged at once. Nothing else of the framework is changed or
+  undone meanwhile.
 - **In the simulation**, in the panel, says the same of the selected competency.
 - **Start again** takes every mark off. **Leave the simulation**, one Escape, another lens, **Relate** and **Change parent** end it, and the marks
   are back when it begins again in the same visit.

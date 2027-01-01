@@ -1,1 +1,1 @@
-s/ \|\| \(isall && item\.children === 0\)//;
+s/ \|\| \(rule\.type === 'all' && item\.children === 0\)//;

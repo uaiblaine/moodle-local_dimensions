@@ -528,6 +528,38 @@ const REFUSALS: Record<Why, string> = {
  */
 export const refusalOf = (labels: Labels, why: Why, name: string): string => fill(labels[REFUSALS[why]], name);
 
+/** A refusal of a press: of which item, why, and who was chosen then. */
+export type Refusal<W> = {id: number, why: W, of: number | null};
+
+/**
+ * Who was chosen as an act was refused, which the mode after it does not always tell: a line is refused with whom it was drawn
+ * from, and the start of one with nobody.
+ *
+ * @param {object} act The act.
+ * @param {object|null} was The mode before it.
+ * @param {object|null} next The mode after it.
+ * @returns {number|null} The competency, null for nobody.
+ */
+export const refusedWith = (act: PressAct, was: LinkMode, next: LinkMode): number | null => {
+    if (act.act === 'draw') {
+        return null;
+    }
+    return (act.act === 'drop' ? was?.first : next?.first) ?? null;
+};
+
+/**
+ * Whether a press would still be refused, and for the same reason: what was true of it may not be any more, as once a move ended.
+ *
+ * @param {object} mode The mode.
+ * @param {object} refusal The refusal.
+ * @param {object} facts What the mode asks, as of now.
+ * @returns {boolean} Whether it is.
+ */
+export const stillRefused = (mode: NonNullable<LinkMode>, {id, why, of}: Refusal<Why>, facts: LinkFacts): boolean => {
+    const verdict = verdictOf({...mode, first: of}, id, facts);
+    return verdict.kind === 'refused' && verdict.why === why;
+};
+
 /** An item, as its words need it. */
 export type Named = {id: number, name: string};
 
@@ -562,10 +594,10 @@ export const aimWords = (labels: Labels, kind: LinkKind, verdict: Verdict, {id, 
  * How an item looks while the mode is on: the one chosen, one that can be the second, one related to it already, or one refused;
  * what is said of it by the pointer or the focus, and in its name, '' for nothing; what the one chosen is to the other, in words on
  * it; and, where Enter does what cannot be told from any other card, what it does, for whoever has the keyboard on the item. One
- * that is `told` looks as ever, but for its words.
+ * that is `told` looks as ever, but for its words; and one refused that is `quiet` says and shows that to the pointer alone.
  */
 export type LinkLook = {look: 'first' | 'open' | 'related' | 'refused' | 'told', words: string, said: string, part?: string,
-    enter?: string};
+    enter?: string, quiet?: true};
 
 /**
  * What Enter makes of an item that can be the parent of the one chosen: a slip of the kind would move a whole branch.
@@ -607,6 +639,22 @@ export const lookOf = (labels: Labels, mode: NonNullable<LinkMode>, id: number, 
     }
     return {look: 'open', words, said: '',
         ...(mode.kind === 'parent' ? {enter: enterWords(labels, id, nameOf(mode.first as number))} : {})};
+};
+
+/**
+ * How every item looks, but for one that is refused and has the focus because the mode gave it: nobody went there or pressed it.
+ *
+ * @param {Function|null} looks What tells it of an item, null while the mode is off.
+ * @param {number|null} id That one, null for none.
+ * @returns {Function|null} The same, with that one quiet.
+ */
+export const quietAt = (looks: ((id: number) => LinkLook | null) | null, id: number | null): typeof looks => {
+    const look = looks && id !== null ? looks(id) : null;
+    if (!looks || look?.look !== 'refused') {
+        return looks;
+    }
+    const quiet: LinkLook = {...look, quiet: true};
+    return (other) => (other === id ? quiet : looks(other));
 };
 
 /**

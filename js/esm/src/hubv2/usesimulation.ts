@@ -18,7 +18,8 @@
  *
  * What a press says hangs on the press, and not on a text that changed: the mode asks for it as it marks (heard()), with the tree
  * and the rules as they are then. What changes under the marks with no press, a rule that is saved or a branch that is read, is
- * said here, and only when something else comes of it: a name that arrives is no news.
+ * said here, and only when something else comes of it: a name that arrives is no news. Once whoever was pressed last is not in the
+ * tree any more, gone or moved to where nobody looked, what is told is of the mark put last of those that are.
  *
  * A run is kept for as long as the marks, the tree, the rules and the scale are the same ones, so that a press works it out once:
  * the mode asks before the drawing does.
@@ -34,10 +35,10 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import type {InsightsIndex} from './insights';
 import type {LinkLook} from './linkmode';
 import {simLooks} from './simmarks';
-import type {Simulating} from './simmode';
-import {follow, lookupIn, simulate} from './simulation';
+import type {Mark, Simulating} from './simmode';
+import {follow, lookupIn, neverMet, simulate} from './simulation';
 import type {Lookup, Simulation, Standing, Step} from './simulation';
-import {chainWords, drawnOf, heardOf, keptWords, plain, resultOf} from './simwords';
+import {briefOf, chainWords, drawnOf, heardOf, keptWords, plain, resultOf} from './simwords';
 import type {Words} from './simwords';
 import type {Labels} from './strings';
 import type {Tree} from './tree';
@@ -59,8 +60,11 @@ export type SimHost = SimSource & {
 
 /** A simulation. */
 export type SimulationOf = {
-    // What is drawn, null while it is off. `says` is null while there is nothing to say but what to do; `whole` is all of it.
-    drawn: {sim: Simulation, says: Words | null, whole: string} | null,
+    // What is drawn, null while it is off. `says` is its sentences, null while there is nothing to say but what to do; `brief` what
+    // is drawn of them where there is little room; `whole` is all of it.
+    drawn: {sim: Simulation, says: Words[] | null, brief: Words | null, whole: string} | null,
+    // How many rules can never be met, but those of whoever is marked; none while it is off.
+    never: number,
     // What follows from the marks, the same object for as long as that is so; null while it is off.
     sim: Simulation | null,
     // How each item looks, null while it is off.
@@ -76,7 +80,36 @@ export type SimulationOf = {
 const NO_MARKS: readonly number[] = [];
 
 /** A run, and what it was worked out from. */
-type Run = {source: SimSource, at: Lookup, marks: readonly number[], sim: Simulation};
+type Run = {source: SimSource, at: Lookup, marks: readonly number[], sim: Simulation, never: () => readonly number[]};
+
+/**
+ * What a function answers, worked out the first time it is asked.
+ *
+ * @param {Function} work The function.
+ * @returns {Function} The same, at no cost after that.
+ */
+const once = <T extends unknown>(work: () => T): (() => T) => {
+    let kept: {answer: T} | null = null;
+    return () => {
+        kept ??= {answer: work()};
+        return kept.answer;
+    };
+};
+
+/**
+ * Whom what is told is of: the last one pressed, or else the last that is marked and there.
+ *
+ * @param {object} mode The mode.
+ * @param {Function} at Looks a competency up.
+ * @returns {object|null} The mark, null while nothing was pressed and where none of them is there.
+ */
+const toldOf = ({last, marks}: Simulating, at: Lookup): Mark | null => {
+    if (!last || at(last.id)) {
+        return last;
+    }
+    const id = [...marks].reverse().find((one) => at(one));
+    return id === undefined ? null : {id, on: true};
+};
 
 /**
  * Works simulations out, each once.
@@ -90,21 +123,25 @@ const runner = (): ((source: SimSource, marks: readonly number[]) => Run) => {
         const same = last !== null && last.source.tree === tree && last.source.index === index && last.source.values === values;
         if (!last || !same || last.marks !== marks) {
             const at = last && same ? last.at : lookupIn(tree, index, values);
-            last = {source, at, marks, sim: simulate(marks, at)};
+            // No mark changes it, so a press does not look at everybody again.
+            const never = last && same ? last.never : once(() => neverMet(Object.keys(tree.nodes).map(Number), at));
+            last = {source, at, marks, sim: simulate(marks, at), never};
         }
         return last;
     };
 };
 
 /**
- * What tells one way up from another: whom it goes through, and what comes of each rule, that of whoever was pressed among them.
+ * What tells one way up from another: whom it begins at and goes through, and what comes of each rule, that of whoever was pressed
+ * among them.
  *
+ * @param {number} from Whom it begins at.
  * @param {Array} steps The way.
  * @param {object|null} own How far the rule of whoever was pressed is, null without one.
  * @returns {string} It.
  */
-const wayOf = (steps: Step[], own: Standing | null): string => [own?.state ?? '', ...steps.map(({kind, id, marked, standing}) =>
-    `${id} ${kind} ${marked} ${standing?.state ?? ''}`)].join('|');
+const wayOf = (from: number, steps: Step[], own: Standing | null): string => [from, own?.state ?? '',
+    ...steps.map(({kind, id, marked, standing}) => `${id} ${kind} ${marked} ${standing?.state ?? ''}`)].join('|');
 
 /**
  * The simulation.
@@ -121,8 +158,9 @@ export const useSimulation = (labels: Labels, host: SimHost): SimulationOf => {
     const now = mode && run({tree, index, values}, mode.marks);
     const sim = now?.sim ?? null;
     const last = mode?.last ?? null;
-    const steps = now && last && now.at(last.id) ? follow(now.sim, last.id, now.at) : null;
-    const way = steps && last && sim && wayOf(steps, sim.standingOf(last.id));
+    const told = now && mode && toldOf(mode, now.at);
+    const steps = now && told ? follow(now.sim, told.id, now.at) : null;
+    const way = steps && told && sim && wayOf(told.id, steps, sim.standingOf(told.id));
     // What was last said, by the press it came from.
     const said = useRef<{last: unknown, way: string | null}>({last: null, way: null});
     useEffect(() => {
@@ -131,7 +169,10 @@ export const useSimulation = (labels: Labels, host: SimHost): SimulationOf => {
         if (last !== null && before.last === last && way !== null && before.way !== null && before.way !== way) {
             const source = latest.current;
             const {at, sim: then} = run(source, source.mode?.marks ?? NO_MARKS);
-            source.say(plain(chainWords(labels, resultOf(last, then, follow(then, last.id, at)), source.nameOf)));
+            const mark = source.mode && toldOf(source.mode, at);
+            if (mark) {
+                source.say(plain(chainWords(labels, resultOf(mark, then, follow(then, mark.id, at)), source.nameOf)));
+            }
         }
     }, [labels, run, last, way]);
     const looks = useMemo(() => sim && simLooks(labels, sim), [labels, sim]);
@@ -172,12 +213,14 @@ export const useSimulation = (labels: Labels, host: SimHost): SimulationOf => {
         if (!mode || !sim) {
             return null;
         }
-        if (last && steps) {
-            const result = resultOf(last, sim, steps);
-            return {sim, says: drawnOf(labels, result, nameOf), whole: plain(chainWords(labels, result, nameOf))};
+        if (told && steps) {
+            const result = resultOf(told, sim, steps);
+            return {sim, says: drawnOf(labels, result, nameOf), brief: briefOf(labels, result, nameOf),
+                whole: plain(chainWords(labels, result, nameOf))};
         }
         const kept = mode.marks.length > 0 ? keptWords(labels, mode.marks.length, sim.marked.size) : null;
-        return {sim, says: kept, whole: kept ? plain(kept) : ''};
+        return {sim, says: kept && [kept], brief: kept, whole: kept ? plain(kept) : ''};
     };
-    return {...acts, drawn: drawn(), sim, looks};
+    const never = now ? now.never().filter((id) => !now.sim.marked.has(id)).length : 0;
+    return {...acts, drawn: drawn(), never, sim, looks};
 };

@@ -34,8 +34,9 @@ const labels = shipped('en');
 const [onClear, onDone] = [jest.fn(), jest.fn()];
 const NONE: Simulating = {kind: 'simulate', marks: [], last: null};
 const SOME: Simulating = {kind: 'simulate', marks: [1], last: {id: 1, on: true}};
-const SAYS: SimCapsuleProps['says'] = [{text: 'Stops at “', name: false}, {text: '<i>P</i>', name: true},
-    {text: '”.', name: false}];
+const SAYS: SimCapsuleProps['says'] = [[{text: 'Stops at ', name: false}, {text: '“<i>P</i>”', name: true},
+    {text: '.', name: false}], [{text: 'Completes ', name: false}, {text: '“Q”', name: true}]];
+const ALL = 'Stops at “<i>P</i>”. Completes “Q”';
 
 /**
  * What its list needs, for some marks under a rule of every child.
@@ -44,7 +45,8 @@ const SAYS: SimCapsuleProps['says'] = [{text: 'Stops at “', name: false}, {tex
  * @returns {object} It.
  */
 const listOf = (marks: number[]): SimCapsuleProps['list'] => ({rtl: false, nameOf: (id) => `C${id}`, parentOf: () => null,
-    unreadOf: () => 0, mayset: () => false, onGo: () => undefined, onMark: () => undefined, onRule: () => undefined,
+    unreadOf: () => 0, isOpen: () => false, mayset: () => false,
+    onGo: () => undefined, onMark: () => undefined, onRule: () => undefined,
     sim: simulate(marks, lookupIn(planted({'2': every()}), null, scaleOf()))});
 
 /**
@@ -55,8 +57,8 @@ const listOf = (marks: number[]): SimCapsuleProps['list'] => ({rtl: false, nameO
  */
 const draw = (props: Partial<SimCapsuleProps> = {}): ((next: Partial<SimCapsuleProps>) => void) => {
     const {result} = renderHook(() => useLastInput());
-    const all: SimCapsuleProps = {labels, place: 'map', mode: NONE, says: null, whole: '', refused: null, of: null, waits: false,
-        low: false, input: result.current, onClear, onDone, onRoom: () => undefined, list: listOf([]), ...props};
+    const all: SimCapsuleProps = {labels, place: 'map', mode: NONE, says: null, brief: null, whole: '', refused: null, of: null,
+        waits: false, low: false, input: result.current, onClear, onDone, onRoom: () => undefined, list: listOf([]), ...props};
     const {rerender} = render(<SimCapsule {...all} />);
     return (next) => rerender(<SimCapsule {...all} {...next} />);
 };
@@ -66,13 +68,17 @@ const says = (): string | undefined => region('sim-says').textContent?.trim();
 beforeEach(() => [onClear, onDone].forEach((mock) => mock.mockClear()));
 
 describe('its first line', () => {
-    it('is there whatever else is said, and says first for whom it is', () => {
+    it('is there whatever else is said, and says first for whom it is; in fewer words where it has less room', () => {
         const again = draw();
-        ([{}, {mode: SOME, says: SAYS}, {refused: 'NO'}, {waits: true}, {low: true}, {place: 'foot'}, {place: 'strip'}] as const)
+        ([{}, {mode: SOME, says: SAYS}, {refused: 'NO'}, {waits: true}, {place: 'foot'}, {place: 'strip'}] as const)
             .forEach((props) => {
                 again(props);
-                expect(region('sim-about').textContent).toBe('Simulation for a person not rated yet · nothing is saved');
+                expect(region('sim-about').textContent).toBe('Simulation for a person not rated yet · marks not saved');
             });
+        (['map', 'foot', 'strip'] as const).forEach((place) => {
+            again({low: true, place});
+            expect(region('sim-about').textContent).toBe('Marks not saved · person not rated yet');
+        });
     });
 });
 
@@ -86,17 +92,29 @@ describe('its sentence', () => {
 
     it('is what follows, each name apart and as text, with all of it in the tooltip', () => {
         draw({mode: SOME, says: SAYS, whole: 'THE CHAIN'});
-        expect([says(), region('sim-says').title]).toEqual(['Stops at “<i>P</i>”.', 'THE CHAIN']);
+        expect([says(), region('sim-says').title]).toEqual([ALL, 'THE CHAIN']);
         // The parts stand in the order of the words, whichever way the page is read.
         expect(['sim-says', 'sim-about'].map((name) => region(name).dir)).toEqual(['auto', 'auto']);
-        expect([...region('sim-says').querySelectorAll('bdi')].map((name) => name.textContent)).toEqual(['<i>P</i>']);
+        expect([...region('sim-says').querySelectorAll('bdi')].map((name) => name.textContent)).toEqual(['“<i>P</i>”', '“Q”']);
+        // A place that has no room for the second drops it whole.
+        expect([...region('sim-says').children].map((part) => part.textContent)).toEqual(['Stops at “<i>P</i>”.', 'Completes “Q”']);
+    });
+
+    it('is what came of it alone where there is little room, and what a press does before that', () => {
+        const again = draw({low: true, mode: SOME, says: SAYS, brief: [{text: 'Asks · ', name: false}, {text: '“P”', name: true}],
+            whole: 'THE CHAIN'});
+        expect([says(), region('sim-says').title]).toEqual(['Asks · “P”', 'THE CHAIN']);
+        again({low: true, of: 'P', whole: '', brief: null});
+        expect(says()).toBe('Press to mark as proficient');
+        fireEvent.keyDown(document.body, {key: 'ArrowDown'});
+        expect(says()).toBe('The arrows choose and Enter marks as proficient. Esc leaves.');
     });
 
     it('gives its place to why a press marked nobody', () => {
         const again = draw({mode: SOME, says: SAYS, refused: 'NO'});
         expect(says()).toBe('NO');
         again({refused: null});
-        expect(says()).toBe('Stops at “<i>P</i>”.');
+        expect(says()).toBe(ALL);
     });
 
     it('tells that the page waits from when it does until something is marked again, and not after that', () => {
@@ -105,9 +123,9 @@ describe('its sentence', () => {
         expect(says()).toBe('There is something new to show once you leave the simulation.');
         const next = {...SOME, last: {id: 1, on: true}};
         again({mode: next, says: SAYS, waits: true});
-        expect(says()).toBe('Stops at “<i>P</i>”.');
+        expect(says()).toBe(ALL);
         again({mode: {...SOME, last: {id: 2, on: true}}, says: SAYS, waits: true});
-        expect(says()).toBe('Stops at “<i>P</i>”.');
+        expect(says()).toBe(ALL);
     });
 });
 
@@ -129,6 +147,14 @@ describe('its buttons', () => {
         expect(screen.getByRole('button', {name: 'Start again'})).toBe(button);
         expect([button.getAttribute('aria-disabled'), button.hasAttribute('disabled'), document.activeElement]).toEqual(
             ['true', false, button]);
+    });
+
+    it('are told to do without words where the letters are large', () => {
+        const again = draw({slim: true});
+        const slim = (): boolean => region('sim-capsule').classList.contains('local-dimensions-hubv2-capsule--slim');
+        expect(slim()).toBe(true);
+        again({slim: false});
+        expect(slim()).toBe(false);
     });
 
     it('have the list of what follows before them, whose focus goes to the way out as the last mark goes', () => {

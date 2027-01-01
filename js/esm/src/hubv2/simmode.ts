@@ -40,7 +40,8 @@ export type Mark = {id: number, on: boolean};
 export type Simulating = {
     kind: 'simulate',
     marks: readonly number[],
-    // Null until something is pressed, and once every mark was taken off.
+    // Null until something is pressed, and once no mark is left. It outlives its competency: it is the press, and while that is not
+    // there what is told is of another mark (usesimulation.ts).
     last: Mark | null,
 };
 
@@ -110,7 +111,7 @@ export const simStep = (mode: Simulating, act: {act: string, id?: number, ids?: 
             const gone = act.ids ?? [];
             const marks = mode.marks.filter((id) => !gone.includes(id));
             return {mode: marks.length === mode.marks.length ? mode
-                : {...mode, marks, last: mode.last && gone.includes(mode.last.id) ? null : mode.last}, does: null};
+                : {...mode, marks, last: marks.length === 0 ? null : mode.last}, does: null};
         }
         case 'back':
         case 'end':
@@ -119,6 +120,17 @@ export const simStep = (mode: Simulating, act: {act: string, id?: number, ids?: 
             return {mode, does: null};
     }
 };
+
+/**
+ * Whether a press would still mark nobody: a rule that is changed, or a mark that goes, may have ended what it was refused for.
+ *
+ * @param {object} mode The mode.
+ * @param {object} refusal The refusal.
+ * @param {object} facts What the mode asks, as of now.
+ * @returns {boolean} Whether it would.
+ */
+export const stillUnmarked = ({marks}: Simulating, {id, why}: {id: number, why: SimWhy}, {completed}: SimFacts): boolean =>
+    why === 'structure' || completed?.(id, marks) === true;
 
 /** The words of each refusal. */
 const WHY: Record<SimWhy, string> = {structure: 'hubv2_sim_structure', already: 'hubv2_sim_already'};

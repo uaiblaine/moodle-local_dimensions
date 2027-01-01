@@ -11,20 +11,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Version `2026100587`.
 
 - **Simulate a rule** is in the menu of the lens, in the legend of the Rules lens, in the panel under how a competency is completed, and in the commands.
-  While it is on, a press marks a competency as if a person had been rated proficient in it, and takes the mark off again. Nothing is written, and it is in
+  While it is on, a press marks a competency as if a person had been rated proficient in it, and takes the mark off again. No mark is saved, and it is in
   no address and no preference. Whoever sees the structure has it, whether or not they may change it.
 - What says so stands over the map, over both panes or at the foot of a narrow page. Its first line says for whom it holds, *a person not rated yet*, and
-  that nothing is saved. Under it stands what the last mark leads to, the result first: what the rules complete, or where the chain ends and why, with the
-  value named when that is not proficient. A screen reader hears the whole chain.
+  that the marks are not saved. Under it stands what the last mark leads to, the result first: what the rules complete, or where the chain ends and why, with the
+  value named when that is not proficient. A screen reader hears the whole chain. In a low window both lines are shorter, and the second has the result alone.
+- What it says holds only while it is true: a rule that is changed, a child that somebody else adds or deletes, or a mark that goes with its competency puts
+  what follows now in its place. While nobody could count the children of a rule it says so, and never that the rule is met.
 - It begins on the current competency, whose branch is opened when it has a rule, and turns the Rules lens on. Another lens, *Relate competencies* or one
   Escape ends it, and the marks are back when it begins again in the same visit.
 - **Each card and row shows what came of it by a sign of its own shape**: marked, completed by its rule, where the chain stops, a required child missing, or none of
   these. The card's line says how far its rule is, with what came of it first, and the row keeps the numbers, with *pt* after points. A wide line leads from what is done to
-  its parent, and a bar crosses the one above a competency where the chain stops. The legend counts what is marked, what a rule completed and where chains stop.
+  its parent, and a bar crosses the one above a competency where the chain stops. The legend counts what is marked, what a rule completed and where chains stop, and, while there is
+  any, where a required child is missing and which rules can never be met.
 - ***What follows*** lists the parents the marks have reached, a chain after another: what came of each rule, which required children are missing and how many are not loaded.
-  It leads to each, marks the one where a chain stops as rated by a person, and opens the window of its rule for whoever manages it.
+  It leads to each, marks the one where a chain stops as rated proficient, takes that off again, and opens the window of its rule for whoever manages it. That window says
+  that it changes the rule for everybody: only the marks are a simulation.
 - The panel tells it of the selected competency under *In the simulation*.
-- Ctrl+Z takes no move back meanwhile.
+- No move, relation or hidden structure is taken back meanwhile, by Ctrl+Z, by *Undo* in a message or from a relation's line. Each is back after it.
 
 ### Changed
 
@@ -32,14 +36,17 @@ Version `2026100587`.
 
 - The panel says what a rule does as the platform does it: it completes the competency only for whoever has no rating yet; and one that adds evidence or asks
   for a review says that it does not complete it.
-- A competency that is read again with another number of children than its branch has them read again, wherever that happens.
+- A competency that is read again with another number of children than its branch has them read again, wherever that happens, and both are shown at once.
+- Each card's description says what Enter does while a press relates, gives a parent or marks, and no longer that it selects.
 
 ### Fixed
 
 Version `2026100587`.
 
 - What says that a press relates two, or gives a competency another parent, no longer lies over the current card of the map. In a low window, and on a narrow page whose map
-  is mostly out of sight, the page goes to the map as it begins.
+  is mostly out of sight, the page goes to the map as it begins. What the person moves after that stays there as the view changes.
+- In a low window the row that the keys go to is no longer hidden under what stands at the foot: the page gives the outline the window first.
+- Why a press was refused is no longer told once it is not so any more, and the structure is not drawn as refused only because a mode gave it the focus.
 
 ### Added: the network of relations
 

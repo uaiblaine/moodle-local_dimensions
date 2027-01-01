@@ -478,6 +478,18 @@ describe('the message about a move', () => {
         restore();
     });
 
+    it('leaves it in sight too as what stands at the window\'s foot comes, as what says that a press marks', () => {
+        const listRef = createRef<HTMLUListElement>();
+        const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 90, offsetHeight: 20});
+        const {again} = draw({listRef, active: 'none'});
+        row('c11').focus();
+        again({listRef, active: 'none'});
+        expect(listRef.current?.scrollTop).toBe(0);
+        again({listRef, active: 'none', dock: 44});
+        expect(listRef.current?.scrollTop).toBe(10);
+        restore();
+    });
+
     it('does not bring a row further into sight under the pointer that presses it', () => {
         const restore = sized({clientHeight: 100, scrollHeight: 500, offsetTop: 90, offsetHeight: 20});
         const listRef = createRef<HTMLUListElement>();

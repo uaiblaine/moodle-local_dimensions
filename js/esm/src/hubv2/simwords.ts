@@ -18,8 +18,10 @@
  * is heard, which is also the drawn one's tooltip; the line of a card and the end of a row (simmarks.ts); and what the list
  * (SimList.tsx) and the panel (SimPanel.tsx) say of one rule.
  *
- * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
- * place cuts each by itself: nothing else of a sentence is ever what is cut first. What is heard goes up the whole chain, a
+ * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, each with the
+ * quotes round it, which the place cuts each by itself: nothing else of a sentence is ever what is cut first. Its sentences are
+ * apart too, for a place that drops the second before it cuts a name of the first; and where there is not the room for one there
+ * is the result alone, with its name last (briefOf()). What is heard goes up the whole chain, a
  * sentence for each parent. Both are made of the same sentences, so they cannot contradict each other.
  *
  * Nothing it says of a parent calls the chain ended by its state alone: whoever is marked goes on, whatever their rule does
@@ -46,8 +48,8 @@ export type Words = Part[];
 /** What a competency is called, '' while nobody told. */
 type NameOf = (id: number) => string;
 
-/** A placeholder of a string. */
-const HOLDER = /\{\$a->(\w+)\}/;
+/** A placeholder of a string, with the quotes that stand right round it. */
+const HOLDER = /([“„«"]?)\{\$a->(\w+)\}([”“»"]?)/;
 
 /**
  * A name, as a part.
@@ -58,17 +60,36 @@ const HOLDER = /\{\$a->(\w+)\}/;
 const named = (text: string): Words => [{text, name: true}];
 
 /**
- * A string with its placeholders filled by words, which keep their own parts.
+ * A string with its placeholders filled by words, which keep their own parts. The quotes round a name are of its part: cut, or at
+ * the end of a line, they stay with it.
  *
  * @param {string} template The string.
  * @param {object} values What fills each placeholder.
  * @returns {Array} The parts.
  */
 const compose = (template: string, values: Record<string, Words | string>): Words =>
-    template.split(HOLDER).flatMap((piece, at): Words => {
-        const value = at % 2 === 0 ? piece : values[piece] ?? '';
-        return typeof value === 'string' ? [{text: value, name: false}] : value;
+    template.split(HOLDER).flatMap((piece, at, all): Words => {
+        if (at % 4 === 0) {
+            return [{text: piece, name: false}];
+        }
+        if (at % 4 !== 2) {
+            return [];
+        }
+        const [value, open, close] = [values[piece] ?? '', all[at - 1], all[at + 1]];
+        if (typeof value !== 'string' && value.length === 1 && value[0].name) {
+            return [{text: `${open}${value[0].text}${close}`, name: true}];
+        }
+        const words = typeof value === 'string' ? [{text: value, name: false}] : value;
+        return [{text: open, name: false}, ...words, {text: close, name: false}];
     }).filter(({text}) => text !== '');
+
+/**
+ * The sentences that are said.
+ *
+ * @param {Array} sentences The sentences; null for one that is not.
+ * @returns {Array} Them.
+ */
+const saidOf = (sentences: (Words | null)[]): Words[] => sentences.filter((words): words is Words => words !== null);
 
 /**
  * Sentences one after another.
@@ -76,7 +97,7 @@ const compose = (template: string, values: Record<string, Words | string>): Word
  * @param {Array} sentences The sentences; null for one that is not said.
  * @returns {Array} The parts.
  */
-const inTurn = (sentences: (Words | null)[]): Words => sentences.filter((words): words is Words => words !== null)
+const inTurn = (sentences: (Words | null)[]): Words => saidOf(sentences)
     .flatMap((words, at) => (at === 0 ? words : [{text: ' ', name: false}, ...words]));
 
 /**
@@ -86,6 +107,14 @@ const inTurn = (sentences: (Words | null)[]): Words => sentences.filter((words):
  * @returns {string} The text.
  */
 export const plain = (words: Words): string => words.map(({text}) => text).join('');
+
+/**
+ * Sentences, as one text.
+ *
+ * @param {Array} sentences The sentences.
+ * @returns {string} The text.
+ */
+export const plainAll = (sentences: Words[]): string => plain(inTurn(sentences));
 
 /** The string of how far a rule is, by what it counts. */
 const COUNTS: Record<Standing['of'], string> = {children: 'hubv2_sim_children', points: 'hubv2_sim_points'};
@@ -101,6 +130,14 @@ export const countOf = (labels: Labels, {of, have, need}: Pick<Standing, 'of' | 
     const key = need === 1 ? `${COUNTS[of]}_one` : COUNTS[of];
     return plain(compose(labels[key], {have: String(have), need: String(need)}));
 };
+
+/**
+ * Whether a rule waits for more children or points, and not for a required child alone.
+ *
+ * @param {object} standing The standing.
+ * @returns {boolean} Whether it does.
+ */
+const isWaiting = (standing: Standing): boolean => standing.state === 'waits' && !isLacking(standing);
 
 /**
  * Whether a rule has enough points and lacks a required child.
@@ -270,6 +307,19 @@ export const heardOf = (labels: Labels, result: Result, nameOf: NameOf): string 
 };
 
 /**
+ * What of a way up is news: what is above somebody who was marked before is as it was.
+ *
+ * @param {Array} steps The way.
+ * @returns {object} Where it got to, those it completed, and whether it has ended there.
+ */
+const newsOf = (steps: Step[]): {last: Step | undefined, done: Step[], ends: boolean} => {
+    const before = steps.findIndex(({marked}) => marked);
+    const news = before === -1 ? steps : steps.slice(0, before + 1);
+    const last = news[news.length - 1];
+    return {last, done: news.filter(({goes, marked}) => goes && !marked), ends: last?.marked || last?.standing?.stops === true};
+};
+
+/**
  * What is drawn of it, the result first: where the chain ends, then the highest competency it completes, with how many more; or the
  * other way round where it has not ended, and only waits. What is above somebody who was marked before is as it was, and is heard
  * but not drawn.
@@ -277,24 +327,58 @@ export const heardOf = (labels: Labels, result: Result, nameOf: NameOf): string 
  * @param {object} labels The labels.
  * @param {object} result The result.
  * @param {Function} nameOf What a competency is called.
- * @returns {Array} The words.
+ * @returns {Array} The sentences.
  */
-export const drawnOf = (labels: Labels, result: Result, nameOf: NameOf): Words => {
+export const drawnOf = (labels: Labels, result: Result, nameOf: NameOf): Words[] => {
     const {mark, steps} = result;
-    const before = steps.findIndex(({marked}) => marked);
-    const news = before === -1 ? steps : steps.slice(0, before + 1);
-    const done = news.filter(({goes, marked}) => goes && !marked);
-    const last = news[news.length - 1];
+    const {last, done, ends} = newsOf(steps);
     if (!last || done.length === 0) {
         const only = last && stepWords(labels, last, mark.id, nameOf);
-        return inTurn([only ?? compose(labels.hubv2_sim_top, {name: named(nameOf(mark.id))}), ownWords(labels, result, nameOf)]);
+        return saidOf([only ?? compose(labels.hubv2_sim_top, {name: named(nameOf(mark.id))}), ownWords(labels, result, nameOf)]);
     }
     const [highest, more] = [done[done.length - 1], done.length - 1];
     const completes = more === 0 ? stepWords(labels, highest, mark.id, nameOf)
         : compose(labels.hubv2_sim_completesmore, {name: named(nameOf(highest.id as number)), more: String(more)});
     const end = stepWords(labels, last, highest.id as number, nameOf);
-    const ends = last.marked || last.standing?.stops === true;
-    return inTurn([...(ends ? [end, completes] : [completes, last === highest ? null : end]), ownWords(labels, result, nameOf)]);
+    return saidOf([...(ends ? [end, completes] : [completes, last === highest ? null : end]), ownWords(labels, result, nameOf)]);
+};
+
+/**
+ * What came of one parent, in a few words without its name: of one that was marked before, what its rule has by now.
+ *
+ * @param {object} labels The labels.
+ * @param {object} step The parent.
+ * @returns {string} The words.
+ */
+const outcomeOf = (labels: Labels, {kind, marked, standing}: Step): string => {
+    if (marked && !standing) {
+        return labels.hubv2_sim_card_marked;
+    }
+    if (kind === 'rule' && standing) {
+        const [first, second] = cardWords(labels, standing).line;
+        const count = countOf(labels, standing);
+        if (isWaiting(standing)) {
+            return fill(labels.hubv2_sim_card_sofar, count);
+        }
+        return second === undefined || standing.state === 'nothing' ? first : `${first} (${second})`;
+    }
+    return kind === 'uncounted' ? labels.hubv2_sim_brief_uncounted : labels.hubv2_sim_brief_norule;
+};
+
+/**
+ * What is drawn of it where there is one line and little of that: what came of the parent the way got to, or of the highest it
+ * completed, then whose that is, which is what is cut.
+ *
+ * @param {object} labels The labels.
+ * @param {object} result The result.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array} The words.
+ */
+export const briefOf = (labels: Labels, {mark, steps}: Result, nameOf: NameOf): Words => {
+    const {last, done, ends} = newsOf(steps);
+    const told = ends || done.length === 0 ? last : done[done.length - 1];
+    const words = told && told.kind !== 'top' ? outcomeOf(labels, told) : labels.hubv2_sim_brief_top;
+    return [{text: `${words} · `, name: false}, {text: `“${nameOf(told?.id ?? mark.id)}”`, name: true}];
 };
 
 /**

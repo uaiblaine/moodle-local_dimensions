@@ -752,7 +752,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   (`touched`), or a rule that does nothing would be a stop before anything is pressed (`simmarks.ts`).
 - **A look of a simulation is a sign first** (`SimSign.tsx`, one shape each), which a row, the legend, the list and the panel have too. *Done* is the one thing on a lens in
   the success tone: it is a state and no value of the lens.
-- **What comes over the map gives the cards back what it covers** (`useuncovered.ts`), once, for each of the modes; what stands over a card's edge is part of its
+- **A competency read again with another number of children is put with them, at once** (`recount.ts`), and an answer that is judged with them goes through
+  `after()`. A branch that is `stale` tells nothing of a rule of every child. A mark that left the tree is asked about by `useawaymarks.ts`, whatever took it out.
+- **Nothing is undone while a rule is simulated but that rule**: every way asks `moves.undoable()` or `offersUndo()`; a message of another kind says so by `may`.
+- **What comes over the map gives the cards back what it covers** (`useuncovered.ts`), once, for each of the modes, wherever it stands; what stands over a card's edge is part of its
   box then (`withOver()`), or the capsule lies on the sign. Gates of these: `mutations/hub_simulate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.

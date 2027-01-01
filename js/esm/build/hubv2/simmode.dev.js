@@ -42,7 +42,7 @@ const simStep = /* @__PURE__ */ __name((mode, act, facts) => {
     case "gone": {
       const gone = act.ids ?? [];
       const marks = mode.marks.filter((id) => !gone.includes(id));
-      return { mode: marks.length === mode.marks.length ? mode : { ...mode, marks, last: mode.last && gone.includes(mode.last.id) ? null : mode.last }, does: null };
+      return { mode: marks.length === mode.marks.length ? mode : { ...mode, marks, last: marks.length === 0 ? null : mode.last }, does: null };
     }
     case "back":
     case "end":
@@ -51,11 +51,13 @@ const simStep = /* @__PURE__ */ __name((mode, act, facts) => {
       return { mode, does: null };
   }
 }, "simStep");
+const stillUnmarked = /* @__PURE__ */ __name(({ marks }, { id, why }, { completed }) => why === "structure" || completed?.(id, marks) === true, "stillUnmarked");
 const WHY = { structure: "hubv2_sim_structure", already: "hubv2_sim_already" };
 const unmarkedFor = /* @__PURE__ */ __name((labels, why, name) => fill(labels[WHY[why]], name), "unmarkedFor");
 export {
   simBegun,
   simStep,
+  stillUnmarked,
   unmarkedFor
 };
 //# sourceMappingURL=simmode.dev.js.map

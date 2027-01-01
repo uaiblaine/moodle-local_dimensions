@@ -35,9 +35,9 @@ import {useLinkMode} from '../../src/hubv2/uselinkmode';
 import type {Link, LinkHost} from '../../src/hubv2/uselinkmode';
 import {useSimulation} from '../../src/hubv2/usesimulation';
 import type {SimulationOf} from '../../src/hubv2/usesimulation';
-import {plain} from '../../src/hubv2/simwords';
+import {plain, plainAll} from '../../src/hubv2/simwords';
 import {shipped} from './shipped';
-import {OUTCOME, every, planted, scaleOf} from './simplant';
+import {OUTCOME, every, planted, points, scaleOf} from './simplant';
 
 jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
 
@@ -143,7 +143,7 @@ const press = (...ids: number[]): void => ids.forEach((id) => act(() => {
 const escape = (): void => act(() => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
 });
-const drawn = (): string => plain(simulation.drawn?.says ?? []);
+const drawn = (): string => plainAll(simulation.drawn?.says ?? []);
 const heard = (): string => seen.said[seen.said.length - 1];
 
 beforeEach(() => {
@@ -290,8 +290,43 @@ describe('what changes under the marks', () => {
         stage({'2': every()});
         begin();
         press(11, 12, 13);
-        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[2], childcount: 4})));
+        seen.said = [];
+        // While nobody knows who they are nothing is told of them, least of all that the rule is met.
+        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[2], childcount: 2})));
+        expect([drawn(), simulation.sim?.byrule.size]).toEqual(['Stops at “P”: its rule is of children nobody could count.', 0]);
+        act(() => setTree((tree) => insertChildren(tree, 2, {items: [11, 12, 13].map((id) => tree.nodes[id]), total: 4})));
         expect(drawn()).toBe('“P”: 3 of 4 children so far.');
+    });
+
+    it('takes back what a press was refused for, once that is not so any more, and leaves what is', () => {
+        stage({'1': every(), '2': every()});
+        begin();
+        press(11, 12, 13, 2);
+        seen.said = [];
+        act(() => setNames({'2': 'P renamed'}));
+        expect([link.refused, seen.said]).toEqual(['Its rule completes it already', []]);
+        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[2], ...every(OUTCOME.recommend), readat: 2})));
+        expect([link.refused, drawn(), seen.said]).toEqual([null,
+            'Stops at “P renamed”: its rule asks for a review (3 of 3 children).',
+            ['Stops at “P renamed”: its rule asks for a review (3 of 3 children).']]);
+        // Nor is it back with the rule.
+        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[2], ...every(), readat: 3})));
+        expect(link.refused).toBeNull();
+        // That the structure takes no mark is so for good.
+        press(ROOT);
+        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[2], ...every(OUTCOME.evidence), readat: 4})));
+        expect(link.refused).toBe('Only competencies can be marked');
+    });
+
+    it('counts the rules that can never be met, but for whoever is marked over theirs', () => {
+        stage({'2': points(9, [[11, 1, 0]]), '3': points(9, [[12, 1, 0]])});
+        begin();
+        press(11);
+        expect(simulation.never).toBe(2);
+        press(2);
+        expect(simulation.never).toBe(1);
+        act(() => setTree((tree) => putFresh(tree, {...tree.nodes[3], ...points(1, [[12, 1, 0]]), readat: 2})));
+        expect(simulation.never).toBe(0);
     });
 
     it('works a press out once, for the ear and for the eye', () => {
@@ -307,6 +342,47 @@ describe('what changes under the marks', () => {
 });
 
 describe('a mark', () => {
+    /**
+     * Somebody else deleted one of P's children, and the branch is read again with the rest.
+     *
+     * @param {number} id The child.
+     * @returns {void}
+     */
+    const lose = (id: number): void => act(() => {
+        link.forget([id], planted());
+        setTree((tree) => insertChildren(tree, 2, {items: [11, 12, 13].filter((one) => one !== id).map((one) => tree.nodes[one]),
+            total: 2}));
+    });
+
+    it('that was the last one pressed goes with its competency, and what is told is of the last that is left', () => {
+        stage({'2': every()});
+        begin();
+        press(11, 12);
+        seen.said = [];
+        lose(12);
+        expect([link.simulating?.marks, drawn(), seen.said]).toEqual(
+            [[11], '“P”: 1 of 2 children so far.', ['“P”: 1 of 2 children so far.']]);
+    });
+
+    it('whose competency was moved to where nobody looked stays, and never reads as if it were back', () => {
+        stage({'2': every()});
+        begin();
+        press(11, 12);
+        act(() => setTree((tree) => removeNode(tree, 12)));
+        expect([link.simulating?.marks, drawn()]).toEqual([[11, 12], '“P”: 1 of 2 children so far.']);
+        act(() => setTree((tree) => removeNode(tree, 11)));
+        expect(drawn()).toBe('2 marks count once their branch is opened.');
+    });
+
+    it('that was the only one is told to be gone', () => {
+        stage({'2': every(OUTCOME.complete)});
+        begin();
+        press(12);
+        seen.said = [];
+        lose(12);
+        expect([link.simulating?.marks, seen.said, drawn()]).toEqual([[], ['All marks were taken off.'], '']);
+    });
+
     it('goes with its competency and with one above it, whether the simulation is on or not', () => {
         stage({'2': every()});
         begin();

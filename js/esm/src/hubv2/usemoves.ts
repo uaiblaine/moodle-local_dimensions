@@ -100,6 +100,17 @@ export type Toast = MoveWords & {
     standing: Standing[],
 };
 
+/**
+ * Whether a message has its button that undoes. That of a move or of a relation goes while nothing of the structure is undone, and
+ * is back after that; any other is its own to say.
+ *
+ * @param {object} toast The message.
+ * @param {boolean} held Whether nothing is undone (MovesHost.undoHeld).
+ * @returns {boolean} Whether it has.
+ */
+export const offersUndo = ({undo, notice}: Pick<Toast, 'undo' | 'notice'>, held: boolean): boolean =>
+    undo && (notice ? notice.may?.() !== false : !held);
+
 /** A move that would erase rules nobody agreed to: "Move to" asks, filled in; with what the competency was called by then. */
 export type Question = {ask: MoveAsk, rules: ErasedRule[], name: string};
 
@@ -132,7 +143,7 @@ export type MovesHost = {
     focus: (id: number) => void,
     focusPlace: () => FocusPlace,
     layerOpen: () => boolean,
-    // Whether the key that undoes means something else now, and undoes nothing; it does not when not said.
+    // Whether nothing is undone now, by the key, the message or the commands, and what could be is kept; it is not when not said.
     undoHeld?: () => boolean,
     // Whether a form or a dialogue is open or on its way, as of this moment and not as last drawn.
     taken: () => boolean,
@@ -641,11 +652,12 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
         };
 
         /**
-         * Whether the last thing done can be undone now. Not while another is out: the offer is of the one before.
+         * Whether the last thing done can be undone now. Not while another is out: the offer is of the one before. Nor while the
+         * workspace holds it: every way of undoing asks here.
          *
          * @returns {boolean} Whether it can.
          */
-        const undoable = (): boolean => offer !== null && !lane.busy();
+        const undoable = (): boolean => offer !== null && !lane.busy() && at().undoHeld?.() !== true;
 
         /**
          * Give what an Undo is about the focus, but not from the list of a line's relations: what is undone there is one of its
@@ -693,7 +705,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              * @returns {void}
              */
             undo: () => {
-                if (offer === null || lane.busy() || held()) {
+                if (offer === null || !undoable() || held()) {
                     return;
                 }
                 if (isRelation(offer)) {
@@ -842,7 +854,7 @@ export const useMoves = (labels: Labels, frameworkid: number, mac: boolean, host
              *
              * @returns {boolean} Whether to undo.
              */
-            takesKey: (): boolean => undoable() && at().undoHeld?.() !== true
+            takesKey: (): boolean => undoable()
                 && takesUndoKey(offer, at().focusPlace(), at().layerOpen()),
             /**
              * Let go of everything the page was waiting for when it was left, and read the move that was out again.

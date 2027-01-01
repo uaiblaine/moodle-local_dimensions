@@ -1,1 +1,1 @@
-s/return simulating \? 'marks' : 'pairs';/return simulating ? 'marks' : null;/;
+s/const first = came\.current !== mode;/const first = came.current !== mode \&\& mode === \x27marks\x27;/;

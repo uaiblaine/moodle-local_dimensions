@@ -31,13 +31,14 @@ const beginCount = /* @__PURE__ */ __name((item, rule) => {
   return { item, rule, parts, children: 0, points: 0, lacking };
 }, "beginCount");
 const partIn = /* @__PURE__ */ __name(({ parts }, child) => parts ? parts.get(child) ?? null : EVERY, "partIn");
+const isNever = /* @__PURE__ */ __name(({ item, rule, parts }) => rule.outcome !== "none" && (rule.never || rule.type === "all" && item.children === 0 || parts?.size === 0), "isNever");
 const judge = /* @__PURE__ */ __name((count, ismarked) => {
   const { item, rule, parts, children, points, lacking } = count;
   const isall = rule.type === "all";
   if (rule.outcome === "none") {
     return { state: "nothing", unknown: null };
   }
-  if (rule.never || isall && item.children === 0 || parts?.size === 0) {
+  if (isNever(count)) {
     return { state: "never", unknown: null };
   }
   if (!isall && !parts) {
@@ -195,6 +196,10 @@ const simulate = /* @__PURE__ */ __name((marks, at) => {
     }, "partOf")
   };
 }, "simulate");
+const neverMet = /* @__PURE__ */ __name((ids, at) => ids.filter((id) => {
+  const item = at(id);
+  return !!item?.rule && isNever(beginCount(item, item.rule));
+}), "neverMet");
 const follow = /* @__PURE__ */ __name((sim, id, at) => {
   const steps = [];
   let from = id;
@@ -222,7 +227,7 @@ const lookupIn = /* @__PURE__ */ __name((tree, index, framework) => {
       const node = tree.nodes[id];
       item = node ? {
         parent: node.parentid === ROOT ? null : node.parentid,
-        children: childrenOf(tree, id),
+        children: tree.branches[id]?.stale ? null : childrenOf(tree, id),
         rule: ruleAt(node, index),
         gives: givenBy(valuesOf(node, framework))
       } : null;
@@ -240,6 +245,7 @@ export {
   follow,
   keepMarks,
   lookupIn,
+  neverMet,
   simulate
 };
 //# sourceMappingURL=simulation.dev.js.map

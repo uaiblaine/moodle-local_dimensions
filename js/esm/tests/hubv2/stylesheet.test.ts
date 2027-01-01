@@ -395,6 +395,29 @@ describe('what came of a card in a simulation', () => {
         expect(rule(`${P}card-ends`)).toMatchObject({'border-inline-start': '3px solid var(--local-dimensions-info-ink)'});
     });
 
+    it('keeps the name of a board\'s row from under its sign, as large as that is at each zoom', () => {
+        const name = rule(`${P}card-signed${P}card-names ${P}card-title`);
+        expect(name['--local-dimensions-hubv2-disc']).toBe(rule(`${P}card-disc--keeps`)['--local-dimensions-hubv2-disc']);
+        // Half of the sign.
+        const reach = parseFloat(rule(`${P}card-disc`).width) / 2;
+        expect(name['margin-inline-end']).toBe(`calc(${reach}rem * var(--local-dimensions-hubv2-disc) - 2px)`);
+    });
+
+    it('drops a second sentence that has not the room for all of it beside the first, before a name of that is cut', () => {
+        [`${P}capsule--strip `, `${P}capsule--sim${P}capsule--low `].forEach((place) => {
+            expect(says(`${place}${P}capsule-follows`)).toMatch(/flex-wrap: wrap;[^]*height: 1\.25rem;/);
+            expect(says(`${place}${P}capsule-sentence`)).toContain('max-width: 100%;');
+        });
+    });
+
+    it('shows a refusal to the keyboard but where the mode put that, and to the pointer always', () => {
+        const names = rules.flatMap((one) => one.names).filter((one) => one.includes('card-link-refused'));
+        const [keys, pointer] = [':focus-visible', ':hover'].map((state) => names.filter((one) => one.includes(state)));
+        expect([keys.length, pointer.length].every((many) => many > 0)).toBe(true);
+        expect(keys.filter((one) => !one.includes(`:not(${P}card-link-quiet)`))).toEqual([]);
+        expect(pointer.filter((one) => one.includes('quiet'))).toEqual([]);
+    });
+
     it('takes no ground in the tree, where a ground is the current row\'s', () => {
         expect(rules.filter(({names, body}) => names.some((name) => /orow/.test(name) && /simsign|lens-done|lens-stops/.test(name))
             && /background/.test(body))).toEqual([]);

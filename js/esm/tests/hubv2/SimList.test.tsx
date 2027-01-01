@@ -45,7 +45,8 @@ const simOf = (marks: number[], rules: Record<number, Partial<StructureNode>> = 
 const draw = (props: Partial<SimListHost> = {}): ((next: Partial<SimListHost>) => void) => {
     const tree = planted(RULES);
     const host: SimListHost = {rtl: false, sim: simOf([11, 12, 13]), nameOf: (id) => tree.nodes[id]?.shortname ?? '',
-        parentOf: (id) => tree.nodes[id]?.parentid || null, unreadOf: () => 0, mayset: () => true, onGo, onMark, onRule, ...props};
+        parentOf: (id) => tree.nodes[id]?.parentid || null, unreadOf: () => 0, isOpen: () => false,
+        mayset: () => true, onGo, onMark, onRule, ...props};
     const {rerender} = render(<SimList labels={labels} {...host} />);
     return (next) => rerender(<SimList labels={labels} {...host} {...next} />);
 };
@@ -90,11 +91,16 @@ describe('its button', () => {
 
 describe('a row', () => {
     it('tells of a parent by its rule, under whom it is, and reads down as the chain climbs', () => {
-        draw({sim: simOf([2, 11]), unreadOf: (id) => (id === 2 ? 2 : 0)});
+        const again = draw({sim: simOf([2, 11]), unreadOf: (id) => (id === 2 ? 2 : 0)});
         const list = within(open()).getAllByRole('listitem');
         expect(list.map((item) => item.getAttribute('data-item'))).toEqual(['2', '1']);
         expect([says(2), says(1)]).toEqual([['Marked by you. Its rule has 1 of 3 children.',
             '2 of its children are not loaded: open its branch to mark them.'], ['Its rule has 1 of 2 children.']]);
+        // A branch that is open has what loads more of it, and not what opens it.
+        again({sim: simOf([2, 11]), unreadOf: (id) => (id === 2 ? 2 : 0), isOpen: (id) => id === 2});
+        expect(says(2)[1]).toBe('2 of its children are not loaded: load more of them to mark them.');
+        again({sim: simOf([2, 11]), unreadOf: (id) => (id === 2 ? 1 : 0), isOpen: (id) => id === 2});
+        expect(says(2)[1]).toBe('1 of its children is not loaded: load it to mark it.');
         expect(row(2)).toHaveTextContent(/^PG/);
         expect(row(1)).toHaveTextContent(/^GTop level/);
         expect([2, 1].map((id) => row(id).querySelector('[data-sign]')?.getAttribute('data-sign'))).toEqual(['marked', 'open']);
@@ -108,14 +114,22 @@ describe('a row', () => {
         expect([says(2), says(1)]).toEqual([['Its rule completes it (3 of 3 children).'],
             ['Its rule asks for a review (2 of 2 children).',
                 'The chain stops here. Mark it to see what follows once a person rates it proficient.']]);
-        const mark = screen.getByRole('button', {name: 'Mark as rated by a person G'});
+        const mark = screen.getByRole('button', {name: 'Mark as rated proficient G'});
         mark.focus();
         fireEvent.click(mark);
         expect(onMark).toHaveBeenCalledWith(1);
-        // The button goes with its press, and the focus stays with whom it was on, who is not the first.
+        // The same button takes the mark off, and keeps the focus from the one to the other.
         again({sim: simOf([1, 3, 11, 12, 13], rules)});
-        expect(screen.queryByRole('button', {name: /rated by a person/})).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('button', {name: 'G'}));
+        expect([mark.isConnected, document.activeElement, screen.queryByRole('button', {name: /rated proficient/})])
+            .toEqual([true, mark, null]);
+        expect(mark).toHaveAccessibleName('Take the mark off G');
+        fireEvent.click(mark);
+        expect(onMark.mock.calls).toEqual([[1], [1]]);
+        again({sim: simOf([3, 11, 12, 13], rules)});
+        expect([mark, document.activeElement]).toEqual([screen.getByRole('button', {name: 'Mark as rated proficient G'}), mark]);
+        // Once the rule itself completes it there is no mark to put or to take: the focus stays with whom it was on, not the first.
+        again({sim: simOf([3, 11, 12, 13], {'1': every(), '2': every()})});
+        expect([mark.isConnected, document.activeElement]).toEqual([false, screen.getByRole('button', {name: 'G'})]);
     });
 
     it('sets no rule for who may not', () => {

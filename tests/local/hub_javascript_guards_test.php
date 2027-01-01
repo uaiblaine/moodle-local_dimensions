@@ -1183,7 +1183,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $moves = $this->workspace_source('usemoves.ts');
         $this->assertMatchesRegularExpression('/if \(next\) \{\s*at\(\)\.clear\(\);\s*\}\s*asked = next;/', $moves);
         $this->assertStringContainsString('free: () => asked === null && !held(),', $moves);
-        $this->assertStringContainsString('if (offer === null || lane.busy() || held()) {', $moves);
+        $this->assertStringContainsString('if (offer === null || !undoable() || held()) {', $moves);
         // A dialogue on its way shows nothing: that it holds a step or an Undo back is told.
         $this->assertMatchesRegularExpression(
             '/^\s*if \(!at\(\)\.taken\(\)\) \{\s*return false;\s*\}.*at\(\)\.say\(words\);\s*return true;$/s',
@@ -1207,14 +1207,17 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_a_branch_with_another_number_of_children_is_read_again(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assert_in_order($this->between($hub, 'const putAgain = useCallback(', "\n    }, ["), [
-            'isBranchOld(',
-            'putFresh(',
-            'reloadBranch(fresh.id)',
             "choose(null, 'followed')",
+            'recount.put(fresh, {',
+            'read: readBranch',
         ]);
         // One that keeps an older number is put for nobody: what is left is its parent's own row, whose branch was just read.
         $this->assertStringNotContainsString('replaceNode(', $hub);
-        $this->assertSame(2, substr_count($hub, 'putFresh(current, '));
+        $this->assertSame(1, substr_count($hub, 'putFresh(current, '));
+        $this->assertStringContainsString(
+            'recount.after(readInsights(framework.id))',
+            $this->between($hub, 'const loadInsights = useCallback(', "\n    }, [")
+        );
         foreach (['refreshNode' => "\n    }, [", 'refreshNumbers' => "\n    }, [", 'putRead' => "\n    };"] as $puts => $end) {
             $this->assertStringContainsString('putAgain(', $this->between($hub, "const {$puts} = ", $end), $puts);
         }
@@ -1256,9 +1259,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * What the workspace does for a simulation, and what stands aside while it is on: whoever sees the structure is offered it, by
      * the registry, from each of its doors; it turns its lens on, reads the rules again once and opens the branch of who is
-     * current; another lens ends it; a competency that is gone takes its mark along before it leaves the tree; the key that undoes
-     * takes no move back, and no relation is undone from its line; and nothing is drawn from a card. What each comes to is Jest's
-     * (simulating.test.tsx, commands.test.ts, usemoves.test.tsx), wired as this holds it.
+     * current; another lens ends it; a competency that is gone takes its mark along before it leaves the tree, and one that left
+     * it is asked about; nothing takes a move, a relation or a structure's state back, by the key, the message or a line; the
+     * window of a rule says that it is none, and what it reads is judged; and nothing is drawn from a card. What each comes to is
+     * Jest's (simulating.test.tsx, useawaymarks.test.tsx, commands.test.ts, usemoves.test.tsx, RuleWindow.test.tsx), wired as this
+     * holds it.
      *
      * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out.
      *
@@ -1283,7 +1288,16 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('undoHeld: link.marking,', $this->between($hub, 'movesHost.current = {', "\n    };"));
         $context = $this->between($hub, 'const contextFor = (', "\n    };");
         $this->assertStringContainsString('simulating: link.marking(),', $context);
-        $this->assertStringContainsString('undoable: moves.undoable() && !link.marking(),', $context);
+        $this->assertStringContainsString('undo: offersUndo(toast, simulating)', $hub);
+        $this->assertStringContainsString(
+            '|| !link.marking()',
+            $this->between($hub, 'notify: (id, words, undo, way) =>', "\n            }),"),
+            'A structure that was hidden is shown again by its message.'
+        );
+        $this->assertMatchesRegularExpression('/useAwayMarks\(link\.simulating,[^;]*gone: branchGone,/', $hub);
+        $seen = $this->between($hub, 'seen: (fresh) => {', "\n        },");
+        $this->assert_in_order($seen, ['link.marking()', 'putRead(fresh);']);
+        $this->assertStringContainsString('simulating={simulating}', $this->between($hub, '<RuleWindow', '/>'));
         $drawn = $this->between($hub, 'const lines = useMapLines({', "\n    }, maplinesHost);");
         $this->assertStringContainsString('!simulating', $drawn);
         $this->assertStringContainsString('line: ofPairs(connector.line),', $hub);
@@ -1311,8 +1325,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
     /**
      * While a rule is simulated the cards, the rows, the lines and the legend show what follows from the marks and not what the
      * lens says, by one simulation; the rule's window is offered by the registry, for the competency asked about; and whatever a
-     * press means then, the map gives its cards back as what says so comes to lie over it. What each shows is Jest's
-     * (simmarks.test.ts, SimList.test.tsx, useuncovered.test.tsx), wired as this holds it.
+     * press means then, the map gives its cards back as what says so comes to lie over it, each card says what Enter does, and one
+     * that has the focus because the mode gave it is not drawn as refused. What each shows is Jest's (simmarks.test.ts,
+     * SimList.test.tsx, useuncovered.test.tsx, boardnote.test.ts, usegivenfocus.test.tsx), wired as this holds it.
      *
      * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: draw the lens's marks, its lines or its legend meanwhile; offer
      * the rule by the right to the structure; leave the modes that link two with their cards covered.
@@ -1322,7 +1337,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_a_simulation_is_shown_by_what_follows_from_it(): void {
         $hub = $this->workspace_source('Hub.tsx');
         $this->assertMatchesRegularExpression('/if \(sim\) \{\s*return simMarks\(/', $hub);
-        $this->assertMatchesRegularExpression('/\bsim \? \{[^}]*entries: simEntries\(labels, sim\)/', $hub);
+        $this->assertMatchesRegularExpression('/\bsim \? \{[^}]*entries: simEntries\(labels, sim,/', $hub);
         $decor = $this->between($hub, 'const decor = useMemo(', "\n    }), [");
         $this->assertStringContainsString('flowsUp(sim, child)', $decor);
         $this->assertMatchesRegularExpression('/counts: [^?]*!sim\b/', $decor);
@@ -1330,7 +1345,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $list = $this->between($hub, 'const simulatedList = (', "\n    });");
         $this->assertStringContainsString("mayset: (id) => actionState('rule', contextFor(id)) === 'enabled',", $list);
         $this->assertStringContainsString("onRule: (id) => runAction('rule', id),", $list);
-        $this->assertStringContainsString('useUncovered(liesOver(', $hub);
+        $this->assertStringContainsString('useUncovered(means, standsAt(', $hub);
+        $this->assertStringContainsString('walkWords(labels, mapway, means)', $hub);
+        $start = $this->between($hub, 'start: (first) => {', "\n        },");
+        $this->assert_in_order($start, ['focusStop();', 'handed.give(', 'return;']);
+        $this->assertStringContainsString('useGivenFocus([!linking, link.refused !== null].includes(true))', $hub);
     }
 
     /**

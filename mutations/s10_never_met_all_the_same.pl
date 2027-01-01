@@ -1,1 +1,1 @@
-s/if \(rule\.never \|\| /if (/;
+s/&& \(rule\.never \|\| /&& (/;

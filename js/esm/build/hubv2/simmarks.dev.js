@@ -85,11 +85,28 @@ const simMarks = /* @__PURE__ */ __name((context, sim, ids) => {
   return new Map(ids.map((id) => [id, markOf(context, sim, stops.has(id), id)]));
 }, "simMarks");
 const flowsUp = /* @__PURE__ */ __name((sim, id) => sim.isDone(id) && sim.partOf(id) !== null, "flowsUp");
-const simEntries = /* @__PURE__ */ __name((labels, sim) => [
-  ["marked", labels.hubv2_sim_entry_marked, sim.marked.size],
-  ["byrule", labels.hubv2_sim_entry_byrule, sim.byrule.size],
-  ["stops", labels.hubv2_sim_entry_stops, stopsIn(sim).size]
-].map(([sign, label, count]) => ({ key: sign, swatch: "", reach: 0, line: null, label, count, row: null, sign })), "simEntries");
+const simEntries = /* @__PURE__ */ __name((labels, sim, never) => {
+  const lacks = sim.touched.map(sim.standingOf).filter((standing) => standing && !standing.marked && isLacking(standing)).length;
+  const signs = [
+    ["marked", labels.hubv2_sim_entry_marked, sim.marked.size],
+    ["byrule", labels.hubv2_sim_entry_byrule, sim.byrule.size],
+    ["stops", labels.hubv2_sim_entry_stops, stopsIn(sim).size],
+    ...lacks > 0 ? [["lacks", labels.hubv2_sim_card_lacks, lacks]] : []
+  ];
+  return [
+    ...signs.map(([sign, label, count]) => ({ key: sign, swatch: "", reach: 0, line: null, label, count, row: null, sign })),
+    // It has no sign of its own: it is told by its card, as in the lens.
+    ...never > 0 ? [{
+      key: "cannotfire",
+      swatch: MARK_CLASSES.cannotfire,
+      reach: MARK_REACH.cannotfire,
+      line: null,
+      label: labels.hubv2_lens_rule_cannotfire,
+      count: never,
+      row: null
+    }] : []
+  ];
+}, "simEntries");
 const simLooks = /* @__PURE__ */ __name((labels, { marked, byrule }) => {
   const refused = { look: "refused", words: labels.hubv2_sim_structure, said: labels.hubv2_sim_structure };
   const open = { look: "open", words: labels.hubv2_sim_press, said: "" };

@@ -25,7 +25,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {indexInsights} from '../../src/hubv2/insights';
 import type {InsightsIndex} from '../../src/hubv2/insights';
-import {follow, keepMarks, lookupIn, simulate} from '../../src/hubv2/simulation';
+import {follow, keepMarks, lookupIn, neverMet, simulate} from '../../src/hubv2/simulation';
 import type {Lookup, Simulation} from '../../src/hubv2/simulation';
 import {ROOT, createTree, forgetBranch, insertChildren, removeNode, replaceNode} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
@@ -310,6 +310,17 @@ describe('the parents touched', () => {
         expect(simulate([7], at).touched).toEqual([5]);
         expect(simulate([1], at).touched).toEqual([]);
         expect(simulate([12, 13], lookupIn(treeOf(family(pointsRule(3, [[11, 3, 0]]))), null, scale())).touched).toEqual([]);
+    });
+});
+
+describe('the rules that can never be met', () => {
+    it('are told of whoever has one, and not of a rule that does nothing or that waits', () => {
+        const tree = treeOf([node(1, ROOT, {...pointsRule(9, [[2, 1, 0]]), haschildren: true}), node(2, 1),
+            node(3, ROOT, {...pointsRule(9, [[4, 1, 0]], 0), haschildren: true}), node(4, 3),
+            node(5, ROOT, {...pointsRule(1, [[6, 1, 0]]), haschildren: true}), node(6, 5)]);
+        const at = lookupIn(tree, null, scale());
+        expect(neverMet([1, 2, 3, 4, 5, 6, 99], at)).toEqual([1]);
+        expect(simulate([2], at).standingOf(1)?.state).toBe('never');
     });
 });
 

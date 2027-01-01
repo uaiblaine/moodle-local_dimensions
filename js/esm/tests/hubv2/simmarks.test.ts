@@ -132,13 +132,17 @@ describe('the lines and the legend', () => {
         expect(flowsUp(shown({'2': every()}, [11]).sim, 12)).toBe(false);
     });
 
-    it('count what is marked, what a rule completes and where the chain stops, and no more', () => {
-        const counts = (rules: Rules, marks: number[]) => simEntries(en, shown(rules, marks).sim)
+    it('count what is marked, what a rule completes and where the chain stops, and what warns while there is any', () => {
+        const counts = (rules: Rules, marks: number[], never: number = 0) => simEntries(en, shown(rules, marks).sim, never)
             .map(({sign, label, count, swatch}) => [sign, label, count, swatch]);
         expect(counts({'1': every(OUTCOME.recommend), '2': every()}, [3, 11, 12, 13])).toEqual([
             ['marked', 'Marked as proficient', 4, ''], ['byrule', 'Completed by their rule', 1, ''],
             ['stops', 'The chain stops there', 1, '']]);
         expect(counts({'2': every(OUTCOME.none)}, []).map(([, , count]) => count)).toEqual([0, 0, 0]);
+        expect(counts({'2': FIVE}, [12, 13], 2).slice(3)).toEqual([['lacks', 'Required one missing', 1, ''],
+            [undefined, 'Can never fire', 2, MARK_CLASSES.cannotfire]]);
+        // Whoever is marked over it lacks nobody, and the card says so.
+        expect(counts({'2': FIVE}, [2, 12, 13])).toHaveLength(3);
     });
 });
 

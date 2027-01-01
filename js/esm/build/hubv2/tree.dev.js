@@ -42,7 +42,8 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
   const next = copy(tree);
   forgive(next, parentid);
   const incoming = page.items.map((item) => item.id);
-  const previous = next.branches[parentid]?.ids ?? [];
+  const had = next.branches[parentid];
+  const previous = had?.ids ?? [];
   if (!append) {
     previous.filter((id) => !incoming.includes(id)).forEach((gone) => {
       pruneBelow(next, gone);
@@ -51,7 +52,7 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
     });
   }
   const kept = append ? previous.filter((id) => !incoming.includes(id)) : [];
-  next.branches[parentid] = { ids: [...kept, ...incoming], total: page.total };
+  next.branches[parentid] = { ids: [...kept, ...incoming], total: page.total, ...append && had?.stale ? { stale: true } : {} };
   page.items.forEach((item) => {
     next.nodes[item.id] = item;
   });
@@ -113,7 +114,10 @@ const isBranchOld = /* @__PURE__ */ __name((tree, fresh) => {
 const putFresh = /* @__PURE__ */ __name((tree, fresh) => {
   const next = replaceNode(tree, fresh);
   const branch = next.branches[fresh.id];
-  return branch && isBranchOld(tree, fresh) ? { ...next, branches: { ...next.branches, [fresh.id]: { ...branch, total: fresh.childcount ?? branch.total } } } : next;
+  return branch && isBranchOld(tree, fresh) ? { ...next, branches: {
+    ...next.branches,
+    [fresh.id]: { ...branch, total: fresh.childcount ?? branch.total, stale: true }
+  } } : next;
 }, "putFresh");
 const forgetBranch = /* @__PURE__ */ __name((tree, id) => {
   const next = copy(tree);
@@ -139,7 +143,11 @@ const removeNode = /* @__PURE__ */ __name((tree, id) => {
   next.expanded = next.expanded.filter((open) => open !== id);
   const branch = next.branches[node.parentid];
   if (branch) {
-    next.branches[node.parentid] = { ids: branch.ids.filter((other) => other !== id), total: Math.max(0, branch.total - 1) };
+    next.branches[node.parentid] = {
+      ...branch,
+      ids: branch.ids.filter((other) => other !== id),
+      total: Math.max(0, branch.total - 1)
+    };
   }
   return next;
 }, "removeNode");
@@ -152,7 +160,7 @@ const followMove = /* @__PURE__ */ __name((tree, node) => {
   const next = removeNode(tree, id);
   const branch = next.branches[parentid];
   if (branch) {
-    next.branches[parentid] = { ids: [...branch.ids, id], total: branch.total + 1 };
+    next.branches[parentid] = { ...branch, ids: [...branch.ids, id], total: branch.total + 1 };
     next.nodes[id] = node;
   }
   return next;

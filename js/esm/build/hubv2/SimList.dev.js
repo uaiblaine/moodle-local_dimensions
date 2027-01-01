@@ -7,7 +7,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * There is a row for each parent whose rule counts something that is done, each chain from its lowest one up, so that it reads
  * down as it climbs (simulation.touched). A row has the parent's name, which goes there, whom it is under, what came of its
  * rule, and how many of its children are not loaded, since those take no mark. Where the chain stops it says what gets past it,
- * with the button that does that: on a narrow page the panel is under the capsule, and this is the one place that tells. Whoever
+ * with the button that does that: on a narrow page the panel is under the capsule, and this is the one place that tells. The same
+ * button takes the mark off again. Whoever
  * manages the competency has the window of its rule from here: the marks stay under it, and what is saved there is judged at
  * once.
  *
@@ -33,14 +34,15 @@ const saysOf = /* @__PURE__ */ __name(({ labels, sim, nameOf, id }) => {
   return standing?.marked ? `${labels.hubv2_sim_card_marked}. ${words}` : words;
 }, "saysOf");
 const Row = /* @__PURE__ */ __name((props) => {
-  const { labels, sim, id, nameOf, parentOf, unreadOf, mayset, onGo, onMark, onRule, nameRef } = props;
+  const { labels, sim, id, nameOf, parentOf, unreadOf, isOpen, mayset, onGo, onMark, onRule, nameRef } = props;
   const own = useId();
   const [parent, unread] = [parentOf(id), unreadOf(id)];
   const name = nameOf(id);
+  const stops = sim.standingOf(id)?.stops === true;
   return /* @__PURE__ */ jsxDEV("li", { "data-item": id, children: [
     /* @__PURE__ */ jsxDEV(SimSign, { sign: signOf(sim, id) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-      lineNumber: 95,
+      lineNumber: 99,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-simlist-text", children: [
@@ -55,7 +57,7 @@ const Row = /* @__PURE__ */ __name((props) => {
           onClick: onGo,
           children: /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 99,
+            lineNumber: 103,
             columnNumber: 21
           })
         },
@@ -63,62 +65,56 @@ const Row = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-          lineNumber: 97,
+          lineNumber: 101,
           columnNumber: 17
         }
       ),
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-simlist-under", children: /* @__PURE__ */ jsxDEV("bdi", { children: parent === null ? labels.hubv2_rootlevel : nameOf(parent) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 102,
+        lineNumber: 106,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 101,
+        lineNumber: 105,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("p", { id: `${own}-says`, dir: "auto", children: saysOf(props) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 104,
+        lineNumber: 108,
         columnNumber: 17
       }),
-      unread > 0 ? /* @__PURE__ */ jsxDEV("p", { children: fillCount(labels, "hubv2_sim_unread", unread) }, void 0, false, {
+      unread > 0 ? /* @__PURE__ */ jsxDEV("p", { children: fillCount(labels, isOpen(id) ? "hubv2_sim_unreadmore" : "hubv2_sim_unread", unread) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 105,
+        lineNumber: 109,
         columnNumber: 31
       }) : null,
-      sim.standingOf(id)?.stops ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
-        /* @__PURE__ */ jsxDEV("p", { children: labels.hubv2_sim_hint }, void 0, false, {
-          fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-          lineNumber: 108,
-          columnNumber: 25
-        }),
-        /* @__PURE__ */ jsxDEV(
-          "button",
-          {
-            type: "button",
-            id: `${own}-mark`,
-            className: "btn btn-sm btn-outline-secondary",
-            "data-action": "sim-mark",
-            "aria-labelledby": `${own}-mark ${own}-name`,
-            onClick: () => onMark(id),
-            children: labels.hubv2_sim_markrated
-          },
-          void 0,
-          false,
-          {
-            fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 109,
-            columnNumber: 25
-          }
-        )
-      ] }, void 0, true, {
+      stops ? /* @__PURE__ */ jsxDEV("p", { children: labels.hubv2_sim_hint }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 107,
-        columnNumber: 21
-      }) : null
+        lineNumber: 110,
+        columnNumber: 26
+      }) : null,
+      stops || sim.marked.has(id) ? /* @__PURE__ */ jsxDEV(
+        "button",
+        {
+          type: "button",
+          id: `${own}-mark`,
+          className: "btn btn-sm btn-outline-secondary",
+          "data-action": "sim-mark",
+          "aria-labelledby": `${own}-mark ${own}-name`,
+          onClick: () => onMark(id),
+          children: stops ? labels.hubv2_sim_markrated : labels.hubv2_sim_takeoff
+        },
+        void 0,
+        false,
+        {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
+          lineNumber: 113,
+          columnNumber: 21
+        }
+      ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-      lineNumber: 96,
+      lineNumber: 100,
       columnNumber: 13
     }),
     mayset(id) ? /* @__PURE__ */ jsxDEV(
@@ -132,7 +128,7 @@ const Row = /* @__PURE__ */ __name((props) => {
         onClick: onRule,
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-diagram-project", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-          lineNumber: 119,
+          lineNumber: 122,
           columnNumber: 21
         })
       },
@@ -140,13 +136,13 @@ const Row = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 117,
+        lineNumber: 120,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-    lineNumber: 94,
+    lineNumber: 98,
     columnNumber: 9
   });
 }, "Row");
@@ -173,11 +169,11 @@ const List = /* @__PURE__ */ __name(({ labels, id, anchor, onClose, rtl, onGo, o
       tied: true,
       head: /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linelist-title", children: /* @__PURE__ */ jsxDEV("bdi", { children: labels.hubv2_sim_list }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 147,
+        lineNumber: 150,
         columnNumber: 72
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 147,
+        lineNumber: 150,
         columnNumber: 19
       }),
       children: /* @__PURE__ */ jsxDEV("div", { ...held, children: [
@@ -211,7 +207,7 @@ const List = /* @__PURE__ */ __name(({ labels, id, anchor, onClose, rtl, onGo, o
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-                lineNumber: 154,
+                lineNumber: 157,
                 columnNumber: 25
               }
             ))
@@ -220,7 +216,7 @@ const List = /* @__PURE__ */ __name(({ labels, id, anchor, onClose, rtl, onGo, o
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 149,
+            lineNumber: 152,
             columnNumber: 17
           }
         ),
@@ -229,21 +225,21 @@ const List = /* @__PURE__ */ __name(({ labels, id, anchor, onClose, rtl, onGo, o
           setShown(shown + PAGE);
         }, children: fill(labels.hubv2_loadmore, String(Math.min(PAGE, left))) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-          lineNumber: 169,
+          lineNumber: 172,
           columnNumber: 25
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-          lineNumber: 168,
+          lineNumber: 171,
           columnNumber: 21
         }) : null,
         /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-simlist-foot", dir: "auto", children: labels.hubv2_sim_foot }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-          lineNumber: 178,
+          lineNumber: 181,
           columnNumber: 17
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 148,
+        lineNumber: 151,
         columnNumber: 13
       })
     },
@@ -251,7 +247,7 @@ const List = /* @__PURE__ */ __name(({ labels, id, anchor, onClose, rtl, onGo, o
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-      lineNumber: 145,
+      lineNumber: 148,
       columnNumber: 9
     }
   );
@@ -281,22 +277,22 @@ const SimList = /* @__PURE__ */ __name(({ labels, ...host }) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-list-ul local-dimensions-hubv2-capsule-followicon", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 206,
+            lineNumber: 209,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-followword", children: fill(labels.hubv2_sim_follows, String(count)) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 207,
+            lineNumber: 210,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-followcount", "aria-hidden": "true", children: count }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 208,
+            lineNumber: 211,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-            lineNumber: 209,
+            lineNumber: 212,
             columnNumber: 17
           })
         ]
@@ -305,18 +301,18 @@ const SimList = /* @__PURE__ */ __name(({ labels, ...host }) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-        lineNumber: 203,
+        lineNumber: 206,
         columnNumber: 13
       }
     ),
     anchor ? /* @__PURE__ */ jsxDEV(List, { labels, ...host, id, anchor, onClose: () => setAnchor(null) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-      lineNumber: 211,
+      lineNumber: 214,
       columnNumber: 23
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/SimList.tsx",
-    lineNumber: 202,
+    lineNumber: 205,
     columnNumber: 9
   });
 }, "SimList");

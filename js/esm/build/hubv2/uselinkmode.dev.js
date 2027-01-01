@@ -27,10 +27,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { competencyKey } from "./graph";
-import { KIND_WORDS, linkSays, pressStep, refusalOf, verdictOf } from "./linkmode";
-import { unmarkedFor } from "./simmode";
+import { KIND_WORDS, linkSays, pressStep, refusalOf, refusedWith, stillRefused, verdictOf } from "./linkmode";
+import { stillUnmarked, unmarkedFor } from "./simmode";
 import { keepMarks } from "./simulation";
 import { fill } from "./strings";
 import { ROOT } from "./tree";
@@ -50,6 +50,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
   const kept = useRef([]);
   const count = useRef(0);
   const sent = useRef(/* @__PURE__ */ new Map());
+  const chosenthen = useRef(null);
   const acts = useMemo(() => {
     const at = /* @__PURE__ */ __name(() => host.current, "at");
     const take = /* @__PURE__ */ __name((act) => {
@@ -57,6 +58,7 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
       const { mode: next, does } = pressStep(was, act, at().facts());
       kept.current = next?.kind === "simulate" ? next.marks : kept.current;
       const [before, mode2] = [pairingOf(was), pairingOf(next)];
+      chosenthen.current = refusedWith(act, before, mode2);
       count.current += act.act !== "gone" && (next !== was || does !== null) ? 1 : 0;
       const first = mode2?.first ?? null;
       const called = first === null || first === before?.first ? name2 : at().nameOf(first);
@@ -85,6 +87,10 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
     const note = /* @__PURE__ */ __name((id, focused) => {
       sent.current.set(id, { acts: count.current, focused });
     }, "note");
+    const refuse = /* @__PURE__ */ __name((refused2) => {
+      held.current = { ...held.current, refused: refused2 };
+      at().say(refused2.words);
+    }, "refuse");
     const carry = /* @__PURE__ */ __name((does, from) => {
       switch (does?.does) {
         case "choose":
@@ -113,16 +119,26 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
           places(does.id);
           break;
         case "refuse":
-          held.current = { ...held.current, refused: refusalOf(labels, does.why, at().nameOf(does.id)) };
-          at().say(held.current.refused);
+          refuse({
+            marks: false,
+            id: does.id,
+            why: does.why,
+            of: chosenthen.current,
+            words: refusalOf(labels, does.why, at().nameOf(does.id))
+          });
           break;
         case "say":
         case "marked":
           at().say(says());
           break;
         case "unmarked":
-          held.current = { ...held.current, refused: unmarkedFor(labels, does.why, at().nameOf(does.id)) };
-          at().say(held.current.refused);
+          refuse({
+            marks: true,
+            id: does.id,
+            why: does.why,
+            of: null,
+            words: unmarkedFor(labels, does.why, at().nameOf(does.id))
+          });
           break;
         case "cleared":
           at().say(labels.hubv2_sim_cleared);
@@ -149,6 +165,24 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
     }, "over");
     const draw = /* @__PURE__ */ __name(() => setState(held.current), "draw");
     const acts2 = {
+      /**
+       * Let go of what the last press was refused for once that is not so any more, whatever ended it: a rule that was saved,
+       * a newer reading, a mark that went, a move that landed.
+       *
+       * @returns {void}
+       */
+      settle: /* @__PURE__ */ __name(() => {
+        const { mode: mode2, refused: refused2 } = held.current;
+        if (!mode2 || !refused2) {
+          return;
+        }
+        const facts = at().facts();
+        const still = mode2.kind === "simulate" ? refused2.marks && stillUnmarked(mode2, refused2, facts) : !refused2.marks && stillRefused(mode2, refused2, facts);
+        if (!still) {
+          held.current = { ...held.current, refused: null };
+          draw();
+        }
+      }, "settle"),
       /**
        * Whether it is on.
        *
@@ -497,6 +531,9 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
         kept.current = marks;
         if (held.current.mode?.kind === "simulate") {
           acts2.gone(lost);
+          if (marks.length === 0) {
+            at().say(labels.hubv2_sim_cleared);
+          }
         }
       }, "forget"),
       /**
@@ -535,13 +572,14 @@ const useLinkMode = /* @__PURE__ */ __name((labels, host, empty = false) => {
       acts.end();
     }
   }, [empty, on, acts]);
+  useLayoutEffect(() => acts.settle());
   return {
     ...acts,
     mode,
     simulating: state.mode?.kind === "simulate" ? state.mode : null,
     kind: mode?.kind ?? null,
     name,
-    refused,
+    refused: refused?.words ?? null,
     chosen: mode?.first ?? null,
     searching: searchOf(mode),
     again: mode?.last !== void 0 && mode.first === null && !mode.search ? last : null

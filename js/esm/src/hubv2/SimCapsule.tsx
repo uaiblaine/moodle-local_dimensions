@@ -18,9 +18,11 @@
  * out.
  *
  * Its first line is never cut: a rule does not do the same to somebody who is rated already, so without it every answer would be
- * wrong for them, and it says that nothing is saved. Under it stands what follows, the result first and each name cut by itself;
- * all of it is in the tooltip, and was heard. Why a press marked nobody takes that place until the next one, and so does that the
- * page has something new to show, until something is marked again.
+ * wrong for them, and it says that the marks are not saved. Under it stands what follows, the result first and each name cut by
+ * itself; all of it is in the tooltip, and was heard. On a low map and in a low window, where a line is short, the first says both
+ * in fewer words, and the second what came of it alone, whose that is last. Why a press marked nobody takes that place until the
+ * next one, or until that is not so any more, and so does that the page has something new to show, until something is marked
+ * again.
  *
  * Its buttons are the list of what follows (SimList.tsx), what takes every mark off, and the way out.
  *
@@ -33,12 +35,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useState} from 'react';
+import {Fragment, useEffect, useState} from 'react';
 import type {ReactNode} from 'react';
 import Capsule, {LOW_CAPSULE} from './Capsule';
 import type {CapsuleProps} from './Capsule';
 import type {Mark, Simulating} from './simmode';
-import {hintWords, plain} from './simwords';
+import {hintWords, plainAll} from './simwords';
 import SimList from './SimList';
 import type {SimListHost} from './SimList';
 import type {Words} from './simwords';
@@ -50,8 +52,10 @@ import type {LastInput} from './uselastinput';
 export type SimCapsuleProps = Pick<CapsuleProps, 'place' | 'onRoom'> & {
     labels: Labels,
     mode: Simulating,
-    // What the last mark led to, or that marks are back; null while there is only what to do. And all of it, for the tooltip.
-    says: Words | null,
+    // What the last mark led to, or that marks are back, a sentence each; null while there is only what to do. What is drawn of it
+    // on a low map. And all of it, for the tooltip.
+    says: Words[] | null,
+    brief: Words | null,
     whole: string,
     // Why the last press marked nobody, null for one that did.
     refused: string | null,
@@ -59,14 +63,19 @@ export type SimCapsuleProps = Pick<CapsuleProps, 'place' | 'onRoom'> & {
     of: string | null,
     // Whether the page waits to be drawn again with something new.
     waits: boolean,
-    // Whether what is seen of the map is so low that each line is one.
+    // Whether what is seen of the map, or the window by the size of the page's text, is so low that each line is one.
     low: boolean,
+    // Whether the page's text leaves its buttons too little width for a word.
+    slim?: boolean,
     input: LastInput,
     onClear: () => void,
     onDone: () => void,
     // What the list of what follows needs.
     list: SimListHost,
 };
+
+/** The class of one whose buttons have no room for a word. */
+const SLIM = 'local-dimensions-hubv2-capsule--slim';
 
 /** The sentence's classes: as ever, on a refusal, and where the page waits. */
 const SAYS = 'local-dimensions-hubv2-capsule-says local-dimensions-hubv2-capsule-follows';
@@ -88,13 +97,33 @@ const useWaitTold = (waits: boolean, last: Mark | null): boolean => {
 };
 
 /**
- * The sentence, its names apart.
+ * The sentences, each a part that is dropped whole, its names apart.
  *
  * @param {object} props The props.
- * @returns {ReactNode} It.
+ * @returns {ReactNode} Them.
  */
-const Sentence = ({words}: {words: Words}): ReactNode => words.map(({text, name}, at) => (name
-    ? <bdi key={at} className="local-dimensions-hubv2-capsule-name">{text}</bdi> : <span key={at}>{text}</span>));
+const Sentences = ({all}: {all: Words[]}): ReactNode => all.map((words, which) => (
+    <Fragment key={which}>
+        {which === 0 ? null : ' '}
+        <span className="local-dimensions-hubv2-capsule-sentence">
+            {words.map(({text, name}, at) => (name
+                ? <bdi key={at} className="local-dimensions-hubv2-capsule-name">{text}</bdi> : <span key={at}>{text}</span>))}
+        </span>
+    </Fragment>
+));
+
+/**
+ * What to do, or what follows.
+ *
+ * @param {object} props The capsule's.
+ * @param {boolean} keys Whether the person uses the keys.
+ * @returns {Array} The sentences.
+ */
+const sentencesOf = ({labels, says, brief, of, low}: SimCapsuleProps, keys: boolean): Words[] => {
+    const few = low ? brief && [brief] : says;
+    // A press is all there is to say in so short a line.
+    return few ?? [low && !keys ? [{text: labels.hubv2_sim_press, name: false}] : hintWords(labels, low ? null : of, keys)];
+};
 
 /**
  * The capsule.
@@ -103,24 +132,24 @@ const Sentence = ({words}: {words: Words}): ReactNode => words.map(({text, name}
  * @returns {ReactNode} The capsule.
  */
 const SimCapsule = (props: SimCapsuleProps): ReactNode => {
-    const {labels, place, mode, says, whole, refused, of, waits, low, input, onClear, onDone, onRoom, list} = props;
+    const {labels, place, mode, whole, refused, waits, low, slim = false, input, onClear, onDone, onRoom, list} = props;
     const keys = useKeysLast(input);
     const told = useWaitTold(waits, mode.last);
     const news = refused ?? (told ? labels.hubv2_sim_waiting : null);
-    const words = says ?? hintWords(labels, of, keys);
+    const sentences = sentencesOf(props, keys);
     const none = mode.marks.length === 0;
     return (
-        <Capsule label={labels.hubv2_sim} region="sim-capsule" place={place} classes={low
-            ? `local-dimensions-hubv2-capsule--sim ${LOW_CAPSULE}` : 'local-dimensions-hubv2-capsule--sim'}
-        next={['[data-action="link-done"]']} onRoom={onRoom}>
+        <Capsule label={labels.hubv2_sim} region="sim-capsule" place={place} next={['[data-action="link-done"]']} onRoom={onRoom}
+            classes={['local-dimensions-hubv2-capsule--sim', ...low ? [LOW_CAPSULE] : [], ...slim ? [SLIM] : []].join(' ')}>
             <div className="local-dimensions-hubv2-capsule-words">
                 {/* In one line their parts are boxes, which would stand in the page's order and not in that of the words. */}
                 <p data-region="sim-about" dir="auto" className="local-dimensions-hubv2-capsule-about">
-                    <span>{labels.hubv2_sim_whom}</span>{' · '}<span>{labels.hubv2_sim_notsaved}</span>
+                    {low ? <span>{labels.hubv2_sim_brief_about}</span>
+                        : <><span>{labels.hubv2_sim_whom}</span>{' · '}<span>{labels.hubv2_sim_notsaved}</span></>}
                 </p>
                 {news === null ? (
-                    <p data-region="sim-says" dir="auto" className={SAYS} title={whole || plain(words)}>
-                        <Sentence words={words} />
+                    <p data-region="sim-says" dir="auto" className={SAYS} title={whole || plainAll(sentences)}>
+                        <Sentences all={sentences} />
                     </p>
                 ) : (
                     <p data-region="sim-says" className={refused === null ? 'local-dimensions-hubv2-capsule-says' : REFUSED}

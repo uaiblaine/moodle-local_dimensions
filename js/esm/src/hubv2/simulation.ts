@@ -158,6 +158,15 @@ const beginCount = (item: SimItem, rule: SimRule): Count => {
 const partIn = ({parts}: Count, child: number): Part | null => (parts ? parts.get(child) ?? null : EVERY);
 
 /**
+ * Whether a parent's rule can never be met, whatever is marked.
+ *
+ * @param {object} count The parent.
+ * @returns {boolean} Whether that is so; not of one that does nothing, which core does not read.
+ */
+const isNever = ({item, rule, parts}: Pick<Count, 'item' | 'rule' | 'parts'>): boolean => rule.outcome !== 'none'
+    && (rule.never || (rule.type === 'all' && item.children === 0) || parts?.size === 0);
+
+/**
  * What comes of a parent's rule. What it is set to do goes first: core reads no rule that does nothing.
  *
  * @param {object} count The parent.
@@ -170,7 +179,7 @@ const judge = (count: Count, ismarked: boolean): Pick<Standing, 'state' | 'unkno
     if (rule.outcome === 'none') {
         return {state: 'nothing', unknown: null};
     }
-    if (rule.never || (isall && item.children === 0) || parts?.size === 0) {
+    if (isNever(count)) {
         return {state: 'never', unknown: null};
     }
     if (!isall && !parts) {
@@ -373,6 +382,18 @@ export const simulate = (marks: readonly number[], at: Lookup): Simulation => {
 };
 
 /**
+ * Those whose rule can never be met. No mark changes that, so whoever keeps it keeps it for as long as the lookup.
+ *
+ * @param {Array} ids The competencies to look at.
+ * @param {Function} at Looks a competency up.
+ * @returns {Array} Those of them.
+ */
+export const neverMet = (ids: readonly number[], at: Lookup): number[] => ids.filter((id) => {
+    const item = at(id);
+    return !!item?.rule && isNever(beginCount(item, item.rule));
+});
+
+/**
  * How far what happens to a competency carries: its parent, and on for as long as each is proficient by it, or marked itself.
  *
  * @param {object} sim The simulation.
@@ -401,8 +422,9 @@ export const follow = (sim: Simulation, id: number, at: Lookup): Step[] => {
 };
 
 /**
- * What a simulation reads of the workspace: each competency's rule by the newest reading, and the rest from the tree. Each is read
- * once, so whoever keeps it keeps it for one tree and one answer of the insights.
+ * What a simulation reads of the workspace: each competency's rule by the newest reading, and the rest from the tree. Nobody could
+ * count the children of a branch that is stale (tree.Branch). Each is read once, so whoever keeps it keeps it for one tree and one
+ * answer of the insights.
  *
  * @param {object} tree The tree.
  * @param {object|null} index The framework's insights, null while they are not read.
@@ -416,7 +438,8 @@ export const lookupIn = (tree: Tree, index: Pick<InsightsIndex, 'answer' | 'rule
         if (item === undefined) {
             const node = tree.nodes[id];
             item = node ? {
-                parent: node.parentid === ROOT ? null : node.parentid, children: childrenOf(tree, id), rule: ruleAt(node, index),
+                parent: node.parentid === ROOT ? null : node.parentid,
+                children: tree.branches[id]?.stale ? null : childrenOf(tree, id), rule: ruleAt(node, index),
                 gives: givenBy(valuesOf(node, framework)),
             } : null;
             read.set(id, item);

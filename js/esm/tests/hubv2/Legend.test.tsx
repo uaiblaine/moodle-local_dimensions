@@ -24,7 +24,7 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {createRef} from 'react';
 import type {ReactNode} from 'react';
-import Legend from '../../src/hubv2/Legend';
+import Legend, {TreeLegend} from '../../src/hubv2/Legend';
 import type {LegendPlace, LegendProps} from '../../src/hubv2/Legend';
 import type {LegendView} from '../../src/hubv2/legendview';
 import type {Labels} from '../../src/hubv2/strings';
@@ -33,6 +33,7 @@ const labels = new Proxy({}, {get: (words, key) => String(key)}) as unknown as L
 const lensRef = createRef<HTMLButtonElement>();
 const onList = jest.fn();
 const MAP: LegendPlace = {place: 'map', fold: null};
+const TREE: LegendPlace = {place: 'tree', fold: null};
 
 const VIEW: LegendView = {
     title: 'Rules', about: '', notice: '', status: 'ready', list: {label: 'List the rules', title: 'Rules (2)', count: 2},
@@ -99,8 +100,23 @@ describe('the legend', () => {
         const signs = (): (string | null)[] => [...document.querySelectorAll('li [data-sign]')]
             .map((sign) => sign.getAttribute('data-sign'));
         expect([signs(), document.querySelector('.local-dimensions-hubv2-swatchbox')]).toEqual([['stops'], null]);
-        rerender(legend({entries: sims}, {place: 'tree'}));
+        rerender(legend({entries: sims}, TREE));
         expect([signs(), screen.getAllByRole('listitem')[0].textContent]).toEqual([['stops'], 'The chain stops there1']);
+    });
+
+    it('folds in the tree too while it is asked to, until somebody opens it, and again the next time', () => {
+        const tree = (folds: boolean): ReactNode => <TreeLegend labels={labels} view={VIEW} onList={onList} onRetry={jest.fn()}
+            lensRef={lensRef} folds={folds} />;
+        const {rerender} = render(tree(false));
+        const fold = (): HTMLElement | null => screen.queryByRole('button', {name: 'Rules'});
+        expect([fold(), screen.queryAllByRole('listitem').length]).toEqual([null, 3]);
+        rerender(tree(true));
+        expect([fold()?.getAttribute('aria-expanded'), screen.queryAllByRole('listitem').length]).toEqual(['false', 0]);
+        fireEvent.click(fold() as HTMLElement);
+        expect([fold()?.getAttribute('aria-expanded'), screen.queryAllByRole('listitem').length]).toEqual(['true', 3]);
+        rerender(tree(false));
+        rerender(tree(true));
+        expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     });
 
     it('gives each swatch the strip its cards have, while the map is so far that they have one', () => {
@@ -125,7 +141,7 @@ describe('the legend', () => {
     });
 
     it('shows the rows\' signs in the tree, and leaves out what the tree does not draw', () => {
-        render(legend({}, {place: 'tree'}));
+        render(legend({}, TREE));
         expect(entries()).toEqual([
             ['With a rule1', ['fa fa-diagram-project']],
             ['Not used8', ['local-dimensions-hubv2-ometa-unused']],

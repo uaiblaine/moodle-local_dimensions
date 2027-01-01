@@ -612,7 +612,10 @@ final class hub_workspace_contract_test extends \basic_testcase {
      */
     public function test_the_legend_stands_in_each_view(): void {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
-        $this->assertStringContainsString('(legendprops && !panes.map ? <Legend {...legendprops} place="tree" /> : null)', $hub);
+        $this->assertMatchesRegularExpression(
+            '/\(legendprops && !panes\.map\s+\? <TreeLegend \{\.\.\.legendprops\}[^:]*: null\)/',
+            $hub
+        );
         $this->assertStringContainsString('legend={treeLegend()}', $hub);
         $this->assertStringContainsString('legend={legendprops}', $hub);
         $foot = $this->source('js/esm/src/hubv2/MapFoot.tsx');

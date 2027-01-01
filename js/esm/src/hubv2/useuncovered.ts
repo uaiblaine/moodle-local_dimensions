@@ -19,7 +19,10 @@
  * A map by columns that stood over the whole tree is put over it again in the room that is left. Any other has the card with the
  * Tab stop come from under it, unless it is on its way to another place already.
  *
- * It is once for each thing that comes: what the person moves after that stays where they put it, however tall the thing grows.
+ * It is once for each thing that comes, and that is one for as long as its mode lasts, wherever it stands: in a strip over both
+ * panes, over the map alone, at a narrow page's foot. What the person moves after that stays where they put it, however tall the
+ * thing grows. Once it stands elsewhere by another view, a card in sight that it comes to lie on is brought from under it, and
+ * nothing else moves.
  *
  * @module     local_dimensions/hubv2/useuncovered
  * @copyright  2026 Anderson Blaine
@@ -27,6 +30,7 @@
  */
 
 import {useEffect, useRef} from 'react';
+import type {Means, Stands} from './linkview';
 
 /** What it needs of the map, as of the moment something comes over it. */
 export type CoveredMap = {
@@ -37,34 +41,48 @@ export type CoveredMap = {
     // Whether it stands over the whole tree, and puts it over that again.
     whole: () => boolean,
     fit: () => void,
-    // Bring the card that has the Tab stop into the room that is left, where it is not there.
+    // Bring the card that has the Tab stop into the room that is left, where it is not there; and whether what came lies on it.
     bring: () => void,
+    covers: () => boolean,
 };
 
 /**
  * Give the map its cards back.
  *
- * @param {string|null} over What lies over the map's head, once it is measured; null for nothing.
+ * @param {string|null} mode What a press means besides selecting, null for nothing: whose thing it is that comes.
+ * @param {string|null} stands Where that stands once it is measured: over the map, or beside it; null until then.
  * @param {object} map The map.
  * @returns {void}
  */
-export const useUncovered = (over: string | null, map: CoveredMap): void => {
+export const useUncovered = (mode: Means | null, stands: Stands | null, map: CoveredMap): void => {
     const latest = useRef(map);
     latest.current = map;
+    // Of which mode something came already.
+    const came = useRef<string | null>(null);
     useEffect(() => {
-        const {show, leaves, whole, fit, bring} = latest.current;
-        if (over === null) {
+        const {show, leaves, whole, fit, bring, covers} = latest.current;
+        if (mode === null) {
+            came.current = null;
+        }
+        if (mode === null || stands === null) {
             return;
         }
-        // First: how much of the map is in sight decides where a card can be.
-        show();
+        const first = came.current !== mode;
+        came.current = mode;
+        if (stands !== 'map') {
+            return;
+        }
+        if (first) {
+            // Before the rest: how much of the map is in sight decides where a card can be.
+            show();
+        }
         if (leaves()) {
             return;
         }
         if (whole()) {
             fit();
-        } else {
+        } else if (first || covers()) {
             bring();
         }
-    }, [over]);
+    }, [mode, stands]);
 };

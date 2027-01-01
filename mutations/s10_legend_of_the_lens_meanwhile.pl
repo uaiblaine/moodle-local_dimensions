@@ -1,1 +1,1 @@
-s/return view && sim \? \{\.\.\.view, entries: simEntries\(labels, sim\)\} : view;/return view;/;
+s/return view && sim \? \{\.\.\.view, entries: simEntries\(labels, sim, neverfires\)\} : view;/return view;/;

@@ -401,6 +401,15 @@ const LINK_LOOKS: Record<Exclude<LinkLook['look'], 'told'>, string> = {
     refused: 'local-dimensions-hubv2-card-link-refused',
 };
 
+/**
+ * A card's classes for that.
+ *
+ * @param {object|null} link What it is to the press.
+ * @returns {Array} The classes.
+ */
+const linkClasses = (link: LinkLook | null): string[] => (link && link.look !== 'told'
+    ? [LINK_LOOKS[link.look], ...link.quiet ? ['local-dimensions-hubv2-card-link-quiet'] : []] : []);
+
 /** The dot a card's own parent joins it at, where that is what a line changes: it is no other than the card to press. */
 const DOT_UP = 'local-dimensions-hubv2-card-dot local-dimensions-hubv2-card-dot--start local-dimensions-hubv2-card-dot--up';
 
@@ -450,7 +459,7 @@ const linkWords = ({link, hovered, standing}: Omit<LinkWordsProps, 'id'>): strin
         return '';
     }
     const told = link.enter ?? (link.look === 'open' ? '' : link.words);
-    return standing && told ? told : (hovered && link.words) || '';
+    return standing && told && !link.quiet ? told : (hovered && link.words) || '';
 };
 
 /**
@@ -510,9 +519,7 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
     if (impact) {
         classes.push(IMPACT);
     }
-    if (link && link.look !== 'told') {
-        classes.push(LINK_LOOKS[link.look]);
-    }
+    classes.push(...linkClasses(link));
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined} title={step === 'blocks' ? framework.shortname : undefined}
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
@@ -574,9 +581,7 @@ const cardClasses = (selected: boolean, mark: ItemMark | null, impact: boolean, 
     if (impact) {
         classes.push(IMPACT);
     }
-    if (link && link.look !== 'told') {
-        classes.push(LINK_LOOKS[link.look]);
-    }
+    classes.push(...linkClasses(link));
     return classes;
 };
 
@@ -736,6 +741,18 @@ const FarSigns = ({data}: {data: CompetencyData}): ReactNode => {
     );
 };
 
+/**
+ * Whether a row of a board has its name alone with a sign on its corner, which the name is to end before.
+ *
+ * @param {object} data The node's data.
+ * @param {string} step What the zoom leaves of a card.
+ * @returns {boolean} Whether it has.
+ */
+const isSignedRow = (data: CompetencyData, step: CardStep): boolean => {
+    const sign = data.mark?.meta?.sign;
+    return data.place === 'row' && step === 'names' && sign !== undefined && sign !== 'open';
+};
+
 /** The disc of a sign: one of what is done, stops or lacks somebody is as large on the screen at any zoom; the empty one is not. */
 const DISC = 'local-dimensions-hubv2-card-disc';
 const DISC_KEEPS = 'local-dimensions-hubv2-card-disc local-dimensions-hubv2-card-disc--keeps';
@@ -784,7 +801,8 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
     const classes = [...cardClasses(!!selected, mark, impact, picked, link), ...placeClasses(data), ...farClasses(data, step),
         ...lensClasses(data as CompetencyData),
         ...(step === 'blocks' && !named && colour ? [COLOURED] : []),
-        ...(step !== 'whole' && mark && mark.reach > 0 ? [REACHED] : [])];
+        ...(step !== 'whole' && mark && mark.reach > 0 ? [REACHED] : []),
+        ...(isSignedRow(data as CompetencyData, step) ? ['local-dimensions-hubv2-card-signed'] : [])];
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
             title={step === 'blocks' && !named ? node.shortname : undefined}

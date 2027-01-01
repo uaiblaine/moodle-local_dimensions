@@ -41,14 +41,14 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import type {Pane} from './focusreturn';
 import {competencyKey} from './graph';
-import {KIND_WORDS, linkSays, pressStep, refusalOf, verdictOf} from './linkmode';
-import type {Does, LinkFacts, LinkKind, LinkMode, LinkWay, PressAct, PressMode, Verdict} from './linkmode';
-import {unmarkedFor} from './simmode';
-import type {SimDoes, Simulating} from './simmode';
+import {KIND_WORDS, linkSays, pressStep, refusalOf, refusedWith, stillRefused, verdictOf} from './linkmode';
+import type {Does, LinkFacts, LinkKind, LinkMode, LinkWay, PressAct, PressMode, Refusal, Verdict, Why} from './linkmode';
+import {stillUnmarked, unmarkedFor} from './simmode';
+import type {SimDoes, SimWhy, Simulating} from './simmode';
 import {keepMarks} from './simulation';
 import {fill} from './strings';
 import type {Labels} from './strings';
@@ -94,7 +94,8 @@ export type Link = {
     mode: LinkMode,
     simulating: Simulating | null,
     kind: LinkKind | null,
-    // The first chosen and what it is called, null for none; and why the last press was refused, null once anything else was done.
+    // The first chosen and what it is called, null for none; and why the last press was refused, null once anything else was done
+    // or that is not so any more.
     chosen: number | null,
     name: string | null,
     refused: string | null,
@@ -167,7 +168,10 @@ export type Link = {
 };
 
 /** What the mode is drawn from. */
-type State = {mode: PressMode, name: string | null, last: string, refused: string | null};
+type State = {mode: PressMode, name: string | null, last: string, refused: Refused | null};
+
+/** Why the last press did nothing: the words, and what they are so for. */
+type Refused = {words: string} & ({marks: false} & Refusal<Why> | {marks: true} & Refusal<SimWhy>);
 
 /** The mode while it is off. */
 const OFF: State = {mode: null, name: null, last: '', refused: null};
@@ -211,6 +215,8 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
     // How many acts there were; and, of each move asked for, how many by then and which item had the focus.
     const count = useRef(0);
     const sent = useRef(new Map<number, {acts: number, focused: string | null}>());
+    // Who was chosen as the last act came, for a refusal of it.
+    const chosenthen = useRef<number | null>(null);
     const acts = useMemo(() => {
         /**
          * What the workspace does.
@@ -230,6 +236,7 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
             const {mode: next, does} = pressStep(was, act, at().facts());
             kept.current = next?.kind === 'simulate' ? next.marks : kept.current;
             const [before, mode] = [pairingOf(was), pairingOf(next)];
+            chosenthen.current = refusedWith(act, before, mode);
             // What is gone went by itself, and what changes nothing was no act of the person's.
             count.current += act.act !== 'gone' && (next !== was || does !== null) ? 1 : 0;
             const first = mode?.first ?? null;
@@ -284,6 +291,17 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
         };
 
         /**
+         * Tell why a press did nothing.
+         *
+         * @param {object} refused Why.
+         * @returns {void}
+         */
+        const refuse = (refused: Refused): void => {
+            held.current = {...held.current, refused};
+            at().say(refused.words);
+        };
+
+        /**
          * Do what a press asks for.
          *
          * @param {object|null} does What.
@@ -320,16 +338,16 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
                     places(does.id);
                     break;
                 case 'refuse':
-                    held.current = {...held.current, refused: refusalOf(labels, does.why, at().nameOf(does.id))};
-                    at().say(held.current.refused as string);
+                    refuse({marks: false, id: does.id, why: does.why, of: chosenthen.current,
+                        words: refusalOf(labels, does.why, at().nameOf(does.id))});
                     break;
                 case 'say':
                 case 'marked':
                     at().say(says());
                     break;
                 case 'unmarked':
-                    held.current = {...held.current, refused: unmarkedFor(labels, does.why, at().nameOf(does.id))};
-                    at().say(held.current.refused as string);
+                    refuse({marks: true, id: does.id, why: does.why, of: null,
+                        words: unmarkedFor(labels, does.why, at().nameOf(does.id))});
                     break;
                 case 'cleared':
                     at().say(labels.hubv2_sim_cleared);
@@ -378,6 +396,25 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
         const draw = (): void => setState(held.current);
 
         const acts = {
+            /**
+             * Let go of what the last press was refused for once that is not so any more, whatever ended it: a rule that was saved,
+             * a newer reading, a mark that went, a move that landed.
+             *
+             * @returns {void}
+             */
+            settle: () => {
+                const {mode, refused} = held.current;
+                if (!mode || !refused) {
+                    return;
+                }
+                const facts = at().facts();
+                const still = mode.kind === 'simulate' ? refused.marks && stillUnmarked(mode, refused, facts)
+                    : !refused.marks && stillRefused(mode, refused, facts);
+                if (!still) {
+                    held.current = {...held.current, refused: null};
+                    draw();
+                }
+            },
             /**
              * Whether it is on.
              *
@@ -727,6 +764,10 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
                 kept.current = marks;
                 if (held.current.mode?.kind === 'simulate') {
                     acts.gone(lost);
+                    if (marks.length === 0) {
+                        // What was last heard came of them.
+                        at().say(labels.hubv2_sim_cleared);
+                    }
                 }
             },
             /**
@@ -765,9 +806,11 @@ export const useLinkMode = (labels: Labels, host: RefObject<LinkHost | null>, em
             acts.end();
         }
     }, [empty, on, acts]);
+    // After each drawing: what ends a refusal is drawn somewhere, and it is not to be seen beside that.
+    useLayoutEffect(() => acts.settle());
     return {
         ...acts, mode, simulating: state.mode?.kind === 'simulate' ? state.mode : null,
-        kind: mode?.kind ?? null, name, refused, chosen: mode?.first ?? null, searching: searchOf(mode),
+        kind: mode?.kind ?? null, name, refused: refused?.words ?? null, chosen: mode?.first ?? null, searching: searchOf(mode),
         again: mode?.last !== undefined && mode.first === null && !mode.search ? last : null,
     };
 };

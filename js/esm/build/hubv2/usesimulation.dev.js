@@ -5,7 +5,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * What a press says hangs on the press, and not on a text that changed: the mode asks for it as it marks (heard()), with the tree
  * and the rules as they are then. What changes under the marks with no press, a rule that is saved or a branch that is read, is
- * said here, and only when something else comes of it: a name that arrives is no news.
+ * said here, and only when something else comes of it: a name that arrives is no news. Once whoever was pressed last is not in the
+ * tree any more, gone or moved to where nobody looked, what is told is of the mark put last of those that are.
  *
  * A run is kept for as long as the marks, the tree, the rules and the scale are the same ones, so that a press works it out once:
  * the mode asks before the drawing does.
@@ -18,9 +19,23 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { simLooks } from "./simmarks";
-import { follow, lookupIn, simulate } from "./simulation";
-import { chainWords, drawnOf, heardOf, keptWords, plain, resultOf } from "./simwords";
+import { follow, lookupIn, neverMet, simulate } from "./simulation";
+import { briefOf, chainWords, drawnOf, heardOf, keptWords, plain, resultOf } from "./simwords";
 const NO_MARKS = [];
+const once = /* @__PURE__ */ __name((work) => {
+  let kept = null;
+  return () => {
+    kept ??= { answer: work() };
+    return kept.answer;
+  };
+}, "once");
+const toldOf = /* @__PURE__ */ __name(({ last, marks }, at) => {
+  if (!last || at(last.id)) {
+    return last;
+  }
+  const id = [...marks].reverse().find((one) => at(one));
+  return id === void 0 ? null : { id, on: true };
+}, "toldOf");
 const runner = /* @__PURE__ */ __name(() => {
   let last = null;
   return (source, marks) => {
@@ -28,12 +43,17 @@ const runner = /* @__PURE__ */ __name(() => {
     const same = last !== null && last.source.tree === tree && last.source.index === index && last.source.values === values;
     if (!last || !same || last.marks !== marks) {
       const at = last && same ? last.at : lookupIn(tree, index, values);
-      last = { source, at, marks, sim: simulate(marks, at) };
+      const never = last && same ? last.never : once(() => neverMet(Object.keys(tree.nodes).map(Number), at));
+      last = { source, at, marks, sim: simulate(marks, at), never };
     }
     return last;
   };
 }, "runner");
-const wayOf = /* @__PURE__ */ __name((steps, own) => [own?.state ?? "", ...steps.map(({ kind, id, marked, standing }) => `${id} ${kind} ${marked} ${standing?.state ?? ""}`)].join("|"), "wayOf");
+const wayOf = /* @__PURE__ */ __name((from, steps, own) => [
+  from,
+  own?.state ?? "",
+  ...steps.map(({ kind, id, marked, standing }) => `${id} ${kind} ${marked} ${standing?.state ?? ""}`)
+].join("|"), "wayOf");
 const useSimulation = /* @__PURE__ */ __name((labels, host) => {
   const { mode, tree, index, values, nameOf } = host;
   const [run] = useState(runner);
@@ -42,8 +62,9 @@ const useSimulation = /* @__PURE__ */ __name((labels, host) => {
   const now = mode && run({ tree, index, values }, mode.marks);
   const sim = now?.sim ?? null;
   const last = mode?.last ?? null;
-  const steps = now && last && now.at(last.id) ? follow(now.sim, last.id, now.at) : null;
-  const way = steps && last && sim && wayOf(steps, sim.standingOf(last.id));
+  const told = now && mode && toldOf(mode, now.at);
+  const steps = now && told ? follow(now.sim, told.id, now.at) : null;
+  const way = steps && told && sim && wayOf(told.id, steps, sim.standingOf(told.id));
   const said = useRef({ last: null, way: null });
   useEffect(() => {
     const before = said.current;
@@ -51,7 +72,10 @@ const useSimulation = /* @__PURE__ */ __name((labels, host) => {
     if (last !== null && before.last === last && way !== null && before.way !== null && before.way !== way) {
       const source = latest.current;
       const { at, sim: then } = run(source, source.mode?.marks ?? NO_MARKS);
-      source.say(plain(chainWords(labels, resultOf(last, then, follow(then, last.id, at)), source.nameOf)));
+      const mark = source.mode && toldOf(source.mode, at);
+      if (mark) {
+        source.say(plain(chainWords(labels, resultOf(mark, then, follow(then, mark.id, at)), source.nameOf)));
+      }
     }
   }, [labels, run, last, way]);
   const looks = useMemo(() => sim && simLooks(labels, sim), [labels, sim]);
@@ -86,14 +110,20 @@ const useSimulation = /* @__PURE__ */ __name((labels, host) => {
     if (!mode || !sim) {
       return null;
     }
-    if (last && steps) {
-      const result = resultOf(last, sim, steps);
-      return { sim, says: drawnOf(labels, result, nameOf), whole: plain(chainWords(labels, result, nameOf)) };
+    if (told && steps) {
+      const result = resultOf(told, sim, steps);
+      return {
+        sim,
+        says: drawnOf(labels, result, nameOf),
+        brief: briefOf(labels, result, nameOf),
+        whole: plain(chainWords(labels, result, nameOf))
+      };
     }
     const kept = mode.marks.length > 0 ? keptWords(labels, mode.marks.length, sim.marked.size) : null;
-    return { sim, says: kept, whole: kept ? plain(kept) : "" };
+    return { sim, says: kept && [kept], brief: kept, whole: kept ? plain(kept) : "" };
   }, "drawn");
-  return { ...acts, drawn: drawn(), sim, looks };
+  const never = now ? now.never().filter((id) => !now.sim.marked.has(id)).length : 0;
+  return { ...acts, drawn: drawn(), never, sim, looks };
 }, "useSimulation");
 export {
   useSimulation

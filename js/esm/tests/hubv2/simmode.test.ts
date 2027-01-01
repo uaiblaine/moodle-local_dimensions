@@ -115,8 +115,9 @@ describe('the marks', () => {
         expect(pressStep(none, {act: 'clear'}, FACTS)).toEqual({mode: none, does: null});
     });
 
-    it('go with their competency, and what the last one led to with that one', () => {
-        expect(pressStep(ON, {act: 'gone', ids: [2, 7]}, FACTS).mode).toEqual({...ON, marks: [1], last: null});
+    it('go with their competency, and with the last of them that anything was pressed', () => {
+        expect(pressStep(ON, {act: 'gone', ids: [2, 7]}, FACTS).mode).toEqual({...ON, marks: [1]});
+        expect(pressStep(ON, {act: 'gone', ids: [1, 2]}, FACTS).mode).toEqual({...ON, marks: [], last: null});
         expect(pressStep(ON, {act: 'gone', ids: [1]}, FACTS).mode).toEqual({...ON, marks: [2]});
         expect(pressStep(ON, {act: 'gone', ids: [7]}, FACTS).mode).toBe(ON);
     });

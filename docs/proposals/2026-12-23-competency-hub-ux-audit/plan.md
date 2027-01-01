@@ -527,6 +527,8 @@ sheet last: 120 of 1,366 related, of 1,800, open with no task of 50 ms in produc
 - Six words of the hub said more than core does. The three of the panel were mended. Left: "it repeats that child's result" of the structure check is true of a rule that completes only; the legend's "With a rule"
   counts rules of outcome None, which core never reads; the check has no finding for a rule that does nothing or gives a value that is not proficient.
 - The window of the links does not say that a course completes a rule only where "Push course ratings to individual learning plans" is on.
+- Two reviewers read it: what was true as it was said and was not any more, what wrote under "nothing is saved", and what a low window hid is mended. Left on purpose: a rule of every child is judged by an old number of children
+  when somebody else adds one, or swaps one for another, and nobody reads the parent again, since the insights bring the rules and not the children's ids (state5); and *Refresh* begins anew, without the mode and its marks (state8).
 - Worth asking for later: *Mark every child* of a parent, and a person's own ratings as the start, which needs a service.
 - Not looked at: Safari, a real finger, a screen reader, the site itself. `hub-simulate` is in `shots.json`, to be taken on the demo site.
 - The Design System follows in its own pull request: `node-card.md` (the sign on the corner), `canvas-links.md` (a mode that marks).

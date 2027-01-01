@@ -25,6 +25,7 @@ import {
     hasBranch, insertChildren, isBranchOld, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, putFresh,
     removeNode, replaceNode, setExpanded, settleMove, unreadOf, visibleItems,
 } from '../../src/hubv2/tree';
+import type {Tree} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 import {levelsOf, pageOf, treeOf} from './trees';
 
@@ -99,6 +100,18 @@ describe('the tree', () => {
         // Immutable: the original is untouched.
         expect(isExpanded(tree, 1)).toBe(false);
         expect(setExpanded(tree, ROOT, false)).toBe(tree);
+    });
+
+    it('is stale from when its parent was read with another number of children until they are read again', () => {
+        const old = insertChildren(createTree({items: [node(1, ROOT, true)], total: 1}), 1,
+            {items: [node(11, 1), node(12, 1)], total: 3});
+        const stale = putFresh(old, {...node(1, ROOT, true), childcount: 2});
+        const is = (one: Tree): boolean => one.branches[1].stale === true;
+        expect([old, putFresh(old, {...node(1, ROOT, true), childcount: 3}), stale].map(is)).toEqual([false, false, true]);
+        // A further page, a child that goes: neither tells who the others are.
+        expect([insertChildren(stale, 1, {items: [node(13, 1)], total: 3}, true), removeNode(stale, 12)].map(is))
+            .toEqual([true, true]);
+        expect(is(insertChildren(stale, 1, {items: [node(11, 1)], total: 1}))).toBe(false);
     });
 
     it('appends a further page after the loaded children, without duplicates', () => {

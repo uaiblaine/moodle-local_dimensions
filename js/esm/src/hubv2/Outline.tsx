@@ -858,15 +858,16 @@ const Outline = (props: OutlineProps): ReactNode => {
         }
     }, [landed, covered, roomy, listRef]);
 
-    // The row the keyboard is on stays in sight as a message comes over the tree's foot: after a question it did not move. Under a
-    // mouse all stays, or the next press would be on another row.
+    // The row the keyboard is on stays in sight as a message comes over the tree's foot, after a question it did not move; and as
+    // what says what a press means, or the dock, comes to the window's. Under a mouse all stays, or the next press would be on
+    // another row.
     useEffect(() => {
         const list = listRef.current;
         const row = list?.querySelector<HTMLElement>('[role="treeitem"]:focus-visible');
-        if (list && row && covered > 0 && roomy) {
+        if (list && row && covered + dock > 0 && roomy) {
             bringIntoSight(list, row, covered, 'keys');
         }
-    }, [covered, roomy, listRef]);
+    }, [covered, dock, roomy, listRef]);
 
     useEditorInSight(listRef, editor, covered);
 

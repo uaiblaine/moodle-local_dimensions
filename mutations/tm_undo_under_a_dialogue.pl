@@ -1,1 +1,1 @@
-s/ \|\| lane\.busy\(\) \|\| held\(\)\)/ || lane.busy())/;
+s/ \|\| !undoable\(\) \|\| held\(\)\)/ || !undoable())/;

@@ -2,7 +2,7 @@
 Feature: Simulate a rule in the Competency hub's workspace
   In order to know whether the rules of a framework complete what they should before anybody is rated by them
   As a person who works with the framework's competencies
-  I need to mark competencies as if somebody were proficient in them, and see what follows with nothing saved
+  I need to mark competencies as if somebody were proficient in them, and see what follows with no mark saved
 
   Background:
     Given the following config values are set as admin:
@@ -41,7 +41,7 @@ Feature: Simulate a rule in the Competency hub's workspace
     And I should see "Theme A1" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     When I click on ".local-dimensions-hubv2-lensbtn" "css_element"
     And I click on "//*[@role='menu'][@aria-label='Lens']//button[@role='menuitemcheckbox'][normalize-space(.)='Simulate a rule']" "xpath_element"
-    Then I should see "nothing is saved" in the "[data-region='sim-about']" "css_element"
+    Then I should see "marks not saved" in the "[data-region='sim-about']" "css_element"
     And I should see "Lens: rules" in the ".local-dimensions-hubv2-lensbtn" "css_element"
     When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 1']" "xpath_element"
     Then I should see "“Theme A1”: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
@@ -58,9 +58,10 @@ Feature: Simulate a rule in the Competency hub's workspace
     And I should see "1" in the ".local-dimensions-hubv2-canvas .local-dimensions-hubv2-legend [data-entry='stops']" "css_element"
     # What gets past it is in the list of what follows.
     When I click on "What follows (3)" "button" in the "[data-region='sim-capsule']" "css_element"
-    And I click on "Mark as rated by a person" "button" in the "[data-region='sim-list']" "css_element"
+    And I click on "Mark as rated proficient" "button" in the "[data-region='sim-list']" "css_element"
     Then I should see "Completes “Domain A” (2 of 2 children)." in the "[data-region='sim-says']" "css_element"
-    And the focused element is "Theme A2" "button" in the "[data-region='sim-list']" "css_element"
+    # The same button takes it off again, and has the focus.
+    And the focused element is "Take the mark off" "button" in the "[data-region='sim-list']" "css_element"
     And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element" should contain "Completed by its rule"
     # None of it is there once the page is drawn again.
     When I reload the page
@@ -112,6 +113,7 @@ Feature: Simulate a rule in the Competency hub's workspace
     When I click on "What follows (3)" "button" in the "[data-region='sim-capsule']" "css_element"
     And I click on "Set the rule of “Theme A2”" "button" in the "[data-region='sim-list']" "css_element"
     Then "[data-region='sim-list']" "css_element" should not exist
+    And I should see "This changes the rule for everybody." in the "Rule of “Theme A2”" "dialogue"
     When I set the field "When it is met" in the "Rule of “Theme A2”" "dialogue" to "Mark as complete"
     And I click on "Save changes" "button" in the "Rule of “Theme A2”" "dialogue"
     Then I should see "Completes “Domain A” and 1 more below it." in the "[data-region='sim-says']" "css_element"
@@ -129,7 +131,7 @@ Feature: Simulate a rule in the Competency hub's workspace
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 3']" "xpath_element"
     Then I should see "Stops at “Theme A2”" in the "[data-region='sim-says']" "css_element"
     When I click on "What follows (1)" "button" in the "[data-region='sim-capsule']" "css_element"
-    Then "Mark as rated by a person" "button" should exist in the "[data-region='sim-list']" "css_element"
+    Then "Mark as rated proficient" "button" should exist in the "[data-region='sim-list']" "css_element"
     And "Set the rule of" "button" should not exist in the "[data-region='sim-list']" "css_element"
 
   Scenario: On a narrow page it is begun from the view options, and left by its button

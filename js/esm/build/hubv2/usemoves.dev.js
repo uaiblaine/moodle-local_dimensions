@@ -43,6 +43,7 @@ import { readForMove, sendMoves } from "./repository";
 import { fill, fillObject } from "./strings";
 import { isRelation, offerAfter, takesUndoKey } from "./undo";
 const SILENCE = 1e3;
+const offersUndo = /* @__PURE__ */ __name(({ undo, notice }, held) => undo && (notice ? notice.may?.() !== false : !held), "offersUndo");
 const dialogueKey = /* @__PURE__ */ __name((question) => question ? `ask-${question.ask.id}-${question.rules.map((rule) => rule.id).join("-")}` : "menu", "dialogueKey");
 const unsent = /* @__PURE__ */ __name((ask) => ({
   ask,
@@ -311,7 +312,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         post({ ...unread(shown), standing: shown.standing.map(unread) });
       }
     }, "wrote");
-    const undoable = /* @__PURE__ */ __name(() => offer !== null && !lane.busy(), "undoable");
+    const undoable = /* @__PURE__ */ __name(() => offer !== null && !lane.busy() && at().undoHeld?.() !== true, "undoable");
     const giveFocus = /* @__PURE__ */ __name((id) => {
       if (at().focusPlace() !== "list") {
         at().focus(id);
@@ -347,7 +348,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        * @returns {void}
        */
       undo: /* @__PURE__ */ __name(() => {
-        if (offer === null || lane.busy() || held()) {
+        if (offer === null || !undoable() || held()) {
           return;
         }
         if (isRelation(offer)) {
@@ -502,7 +503,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
        *
        * @returns {boolean} Whether to undo.
        */
-      takesKey: /* @__PURE__ */ __name(() => undoable() && at().undoHeld?.() !== true && takesUndoKey(offer, at().focusPlace(), at().layerOpen()), "takesKey"),
+      takesKey: /* @__PURE__ */ __name(() => undoable() && takesUndoKey(offer, at().focusPlace(), at().layerOpen()), "takesKey"),
       /**
        * Let go of everything the page was waiting for when it was left, and read the move that was out again.
        *
@@ -569,6 +570,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
 export {
   SILENCE,
   dialogueKey,
+  offersUndo,
   useMoves
 };
 //# sourceMappingURL=usemoves.dev.js.map

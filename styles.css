@@ -11636,6 +11636,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     margin: 0 -6px 0 0;
 }
 
+/* A sign on a row's corner reaches into it by about half of what it is, and the name ends before that. */
+.local-dimensions-hubv2-card-signed.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    --local-dimensions-hubv2-disc: min(2.5, 1 / var(--local-dimensions-hubv2-zoom));
+
+    margin-inline-end: calc(0.625rem * var(--local-dimensions-hubv2-disc) - 2px);
+}
+
 /* On the network the name leaves a line to the domain, and is one line itself under a half with the strip of a lens at the foot. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-names {
     padding-block: 0;
@@ -15400,6 +15407,11 @@ button.local-dimensions-hubv2-linkname:hover {
     margin-bottom: 0.25rem;
 }
 
+/* In the tree it stands at the page's foot, and what it says over its buttons would be off the window. */
+.local-dimensions-hubv2-legend-tree.local-dimensions-hubv2-legend-folds {
+    justify-content: space-between;
+}
+
 /* Open on a narrow workspace it leaves the map most of itself: what it says scrolls between its two buttons. */
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-body {
     max-height: calc(var(--local-dimensions-hubv2-mapheight) * 0.4 - 3.25rem);
@@ -16304,7 +16316,8 @@ button.local-dimensions-hubv2-linkname:hover {
     font-weight: 600;
 }
 
-/* A name has up to half of the line, so that two of them and the words between are in the two lines there are. */
+/* A name has up to half of the line, so that two of them and the words between are in the two lines there are. Its quotes are in
+   it. */
 .local-dimensions-hubv2-capsule-name {
     --local-dimensions-hubv2-namewide: min(14rem, 50%);
 
@@ -16374,25 +16387,37 @@ button.local-dimensions-hubv2-linkname:hover {
     display: none;
 }
 
-/* In one line the words around the names stay whole for as long as there is room for them, and the names share what is left. It is
-   as wide as what it holds, so that one in another direction than the page's begins where the page does. */
+/* In one line a second sentence that has not the room for all of it goes to a line under this one, which nobody sees. Of the first
+   the words around the names stay whole for as long as there is room for them, and the names share what is left. It is as wide as
+   what it holds, so that one in another direction than the page's begins where the page does. */
 .local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows,
 .local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows {
     display: flex;
-    white-space: pre;
+    flex-wrap: wrap;
+    column-gap: 0.25rem;
     width: fit-content;
     max-width: 100%;
+    height: 1.25rem;
 }
 
-.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows > span,
-.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows > span {
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: pre;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence > span,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence > span {
     flex: none;
 }
 
 /* Once the names gave way as far as they do. */
-.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows > span:last-child,
-.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows > span:last-child {
-    flex-shrink: 0.001;
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence > span,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence > span:last-child {
+    flex-shrink: 0.00001;
     min-width: 0;
     overflow: hidden;
     text-align: left;
@@ -16407,24 +16432,48 @@ button.local-dimensions-hubv2-linkname:hover {
     max-width: none;
 }
 
-/* Whom it holds for has the line first; that nothing is saved is cut before it takes another. */
-.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about {
-    display: flex;
-    white-space: pre;
+/* With the tree alone one button gives up its word as the one beside it does. On a narrow page what it says has a line of its own
+   over them, also where the letters make that page low. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low.local-dimensions-hubv2-capsule--foot
+.local-dimensions-hubv2-capsule-find > span {
+    display: none;
 }
 
-.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about > span:first-child {
-    flex: none;
-    max-width: 100%;
-    white-space: normal;
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low.local-dimensions-hubv2-capsule--foot
+.local-dimensions-hubv2-capsule-find > .fa {
+    margin-inline-end: 0;
 }
 
-.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about > span:last-child {
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low {
+    flex-wrap: wrap;
+}
+
+/* It is last there, and is what is cut, as far as it has to be. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-name:last-child {
     min-width: 0;
+}
+
+/* Both of what it says there are of one weight, in words few enough for the line. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about > span {
+    font-weight: 400;
+}
+
+/* Where the page's text leaves the buttons no width the list's is an icon with its number there too. */
+.local-dimensions-hubv2-capsule--slim .local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followicon {
+    display: inline;
+    margin-inline-end: 0.375rem;
+}
+
+.local-dimensions-hubv2-capsule--slim .local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followcount {
+    display: inline;
+}
+
+.local-dimensions-hubv2-capsule--slim .local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followword {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    text-align: left;
-    text-overflow: ellipsis;
-    unicode-bidi: plaintext;
+    clip-path: inset(50%);
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-leave,
@@ -16916,7 +16965,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 /* One that cannot be chosen is quiet, its name read all the same; pointed at, or with the keyboard on it, it is whole again with
-   the edge of a refusal. */
+   the edge of a refusal; but not with the keyboard where the mode itself put that. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused {
     background-color: transparent;
     box-shadow: none;
@@ -16934,7 +16983,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-linking .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused:hover,
 .local-dimensions-hubv2-linking
-.react-flow__node:focus-visible > .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused {
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused:not(.local-dimensions-hubv2-card-link-quiet) {
     --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
     --local-dimensions-hubv2-card-edge-style: dashed;
     --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-danger-ink);
@@ -16944,7 +16993,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-card-link-refused:hover
 :is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain),
-.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused:not(.local-dimensions-hubv2-card-link-quiet)
 :is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain) {
     color: var(--local-dimensions-ink);
     opacity: 1;

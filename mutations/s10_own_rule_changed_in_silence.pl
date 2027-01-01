@@ -1,1 +1,1 @@
-s/\[own\?\.state \?\? '', \.\.\.steps/[...steps/;
+s/\[from, own\?\.state \?\? '',/[from,/;

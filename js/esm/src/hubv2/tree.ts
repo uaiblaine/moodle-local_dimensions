@@ -33,8 +33,11 @@ import type {NodePage, StructureNode} from './types';
 /** The parent id of the root competencies: the framework itself. */
 export const ROOT = 0;
 
-/** The loaded part of one parent's children. */
-export type Branch = {ids: number[], total: number};
+/**
+ * The loaded part of one parent's children. It is `stale` from when the parent was read with another number of them until they are
+ * read again: who they are is not known then, and nothing that counts them can be told.
+ */
+export type Branch = {ids: number[], total: number, stale?: true};
 
 /** The whole client-side tree. */
 export type Tree = {
@@ -122,7 +125,8 @@ export const insertChildren = (tree: Tree, parentid: number, page: NodePage, app
     const next = copy(tree);
     forgive(next, parentid);
     const incoming = page.items.map((item) => item.id);
-    const previous = next.branches[parentid]?.ids ?? [];
+    const had = next.branches[parentid];
+    const previous = had?.ids ?? [];
     if (!append) {
         previous.filter((id) => !incoming.includes(id)).forEach((gone) => {
             pruneBelow(next, gone);
@@ -131,7 +135,8 @@ export const insertChildren = (tree: Tree, parentid: number, page: NodePage, app
         });
     }
     const kept = append ? previous.filter((id) => !incoming.includes(id)) : [];
-    next.branches[parentid] = {ids: [...kept, ...incoming], total: page.total};
+    // A further page says nothing of those before it.
+    next.branches[parentid] = {ids: [...kept, ...incoming], total: page.total, ...(append && had?.stale ? {stale: true} : {})};
     page.items.forEach((item) => {
         next.nodes[item.id] = item;
     });
@@ -303,7 +308,8 @@ export const isBranchOld = (tree: Tree, fresh: StructureNode): boolean => {
 
 /**
  * Put a competency as it was just read, with the number of children it has now: a branch loaded before counts as many from then
- * on, whether or not it can be read again. Only for one that comes from the server: what is changed here keeps an older number.
+ * on, whether or not it can be read again, and is stale until it is. Only for one that comes from the server: what is changed here
+ * keeps an older number.
  *
  * @param {object} tree The tree.
  * @param {object} fresh The competency.
@@ -313,7 +319,8 @@ export const putFresh = (tree: Tree, fresh: StructureNode): Tree => {
     const next = replaceNode(tree, fresh);
     const branch = next.branches[fresh.id];
     return branch && isBranchOld(tree, fresh)
-        ? {...next, branches: {...next.branches, [fresh.id]: {...branch, total: fresh.childcount ?? branch.total}}} : next;
+        ? {...next, branches: {...next.branches,
+            [fresh.id]: {...branch, total: fresh.childcount ?? branch.total, stale: true}}} : next;
 };
 
 /**
@@ -384,7 +391,8 @@ export const removeNode = (tree: Tree, id: number): Tree => {
     next.expanded = next.expanded.filter((open) => open !== id);
     const branch = next.branches[node.parentid];
     if (branch) {
-        next.branches[node.parentid] = {ids: branch.ids.filter((other) => other !== id), total: Math.max(0, branch.total - 1)};
+        next.branches[node.parentid] = {...branch, ids: branch.ids.filter((other) => other !== id),
+            total: Math.max(0, branch.total - 1)};
     }
     return next;
 };
@@ -406,7 +414,7 @@ export const followMove = (tree: Tree, node: StructureNode): Tree => {
     const next = removeNode(tree, id);
     const branch = next.branches[parentid];
     if (branch) {
-        next.branches[parentid] = {ids: [...branch.ids, id], total: branch.total + 1};
+        next.branches[parentid] = {...branch, ids: [...branch.ids, id], total: branch.total + 1};
         next.nodes[id] = node;
     }
     return next;

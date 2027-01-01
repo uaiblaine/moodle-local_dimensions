@@ -14,7 +14,10 @@ the panel describes.
 3. **A press marks and does not select.** If it selected, nobody could look at a parent without marking it. What leads to another parent is the list of
    what follows, the search, F8 and the legend's list.
 4. **It is one of what a press can mean** (`PressMode`), beside *Relate* and *Change parent*, and takes their place at once.
-5. **What follows is worked out at each drawing, and never kept**: a rule saved meanwhile changes the sentence, the cards, the list and the legend together.
+5. **What follows is worked out at each drawing, and never kept**: a rule saved meanwhile changes the sentence, the cards, the list and the legend together. So does what a press was refused for, which is
+   told only while it is so, in *Relate* and *Change parent* too.
+6. **The marks are a simulation, and the rule's window is not.** The first line says that the marks are not saved, and the window says that it changes the rule for everybody. It is the one thing that writes to the
+   structure meanwhile, with its own *Undo*: no move, relation or hidden structure is taken back before the mode is over, by the key, a message or a line, and what could be taken back is kept.
 
 ## 2. What follows (`simulation.ts`)
 
@@ -26,6 +29,10 @@ nothing is not even judged, as core returns before it reads it; another plugin's
 
 **One reading of a rule, the newest** (`completion.ruleAt()`), for the panel and for this: each reading has the order it was asked for. What a child gives comes from its parent's rule by the
 same reading (`partOf()`), and not from the lens's index.
+
+**What somebody else changes meanwhile.** A competency read with another number of children than its branch is put together with them once they are read, and the insights that come meanwhile wait for that (`recount.ts`). Where
+they cannot be read the branch is stale (`tree.Branch`): its rule is told as one nobody could count for, and never as met. A mark whose competency is not in the tree any more is asked about (`useawaymarks.ts`): it goes
+with one that is gone for good and stays with one that was moved. What is told is then of the last mark that is there. What the rule's window reads is judged at once.
 
 ## 3. What is shown
 
@@ -45,15 +52,18 @@ same reading (`partOf()`), and not from the lens's index.
   them apart. While it is on no other line is coloured.
 - **The current one keeps its own edge** over any of them.
 - **In a name** the state comes first, then the numbers, then what it gives.
-- **The legend** has three entries in the place of the lens's: marked, completed by their rule, the chain stops. It is folded as the mode begins on a low map, and where the size of the page's text leaves the
-  map no height.
+- **The legend** has three entries in the place of the lens's: marked, completed by their rule, the chain stops; and, only while somebody has them, a required child missing and a rule that can never be met, since from far
+  away no words are left on the map to tell those. It is folded as the mode begins on a low map, and where the size of the page's text leaves the map no height; in the tree too, in a window that is low or slim by the
+  size of that text (`usetextroom.ts`).
+- **On a board read from far** the name of a row ends before the sign on its corner.
 - **A chain stops only where something is done**: a rule that does nothing stops it from the start, but there is no chain yet.
 
-**The capsule** has for whom it holds in its first line, which never gives way, then the result of the last press, each name cut by itself; then *What follows (n)*, *Start again* and the way out, which is not
+**The capsule** has for whom it holds in its first line, which never gives way, then the result of the last press, each name cut by itself with its quotes. In one line a second sentence is dropped before a name of the first is cut. Where the map or the window is low the first line is shorter, and the
+second has what came of the parent alone, with its name last. Then *What follows (n)*, *Start again* and the way out, which is not
 called *Done*: in Portuguese that is the word for completing a competency.
 
 **The list** (`SimList.tsx`) has a row for each parent the marks have reached, each chain from its lowest one up: the name, which goes there, whom it is under, what came of the rule, the required children that
-are missing by name, how many are not loaded. Where the chain stops it says what gets past it, with the button that does it, since on a narrow page the panel is out of reach. *Set the rule* is the registry's own action, for
+are missing by name, how many are not loaded. Where the chain stops it says what gets past it, with the button that does it, since on a narrow page the panel is out of reach; the same button takes the mark off. *Set the rule* is the registry's own action, for
 whoever manages that competency; the window gives the focus back to the list's button.
 
 **The panel** says the same of the current one under *In the simulation*, right under how it is completed.
@@ -61,7 +71,9 @@ whoever manages that competency; the window gives the focus back to the list's b
 ## 4. What the map gives back
 
 What says what a press means lies over the map's head, or at the foot of a narrow page. As it comes the card with the Tab stop is brought clear of it, or a map that stood over the whole tree is put over that again in the
-room that is left (`useuncovered.ts`); in a low window the page goes to the map first. It is so for *Relate* and *Change parent* too, whose capsule lay over the current card.
+room that is left (`useuncovered.ts`); in a low window the page goes to the map first. It is so for *Relate* and *Change parent* too, whose capsule lay over the current card. It is once for each
+mode, wherever the capsule stands: as the view changes, only a card in sight that it comes to lie on is brought from under it. In a low window with the tree alone the page gives the outline the window before the list scrolls, or
+the row that the keys go to would be over the list's own head (`scroller.ts`). The structure, which has the focus as a mode begins with nobody chosen, is not drawn as refused for that (`usegivenfocus.ts`).
 
 ## 5. Where it differs from board 17
 

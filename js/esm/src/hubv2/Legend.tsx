@@ -18,7 +18,8 @@
  *
  * On the map it is a capsule at the foot, with the swatches of the cards, which have their strip while the cards do: the key is
  * read where it is needed. A narrow map folds it to its title, a button that opens it, and the list's button, without its word.
- * With the tree alone it is the last part of the tree's column, with the signs the rows use, and covers no row.
+ * With the tree alone it is the last part of the tree's column, with the signs the rows use, and covers no row; in a window too low
+ * for the two it folds there too, while rows are pressed one after another (TreeLegend).
  *
  * It is no live region: the workspace says a lens once it is on (uselenssaid.ts).
  *
@@ -27,7 +28,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useId} from 'react';
+import {useEffect, useId, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import type {CardStep} from './cardstep';
 import {useHeldFocus} from './heldfocus';
@@ -123,8 +124,8 @@ const SimulateButton = ({labels, folded, onSimulate = null}: Pick<LegendProps, '
     </button>
 ) : null);
 
-/** Where it stands: on the map, whose fold a narrow one has, or in the tree. */
-export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolean, toggle: () => void} | null};
+/** Where it stands, and its fold where it has one. */
+export type LegendPlace = {place: 'tree' | 'map', fold: {folded: boolean, toggle: () => void} | null};
 
 /**
  * What stands before an entry's words: the look of the map's cards and lines, or the sign of the tree's rows.
@@ -186,7 +187,8 @@ const Entries = ({entries, tree, step}: {entries: LegendEntry[], tree: boolean, 
  */
 const classOf = (tree: boolean, folds: boolean): string => {
     if (tree) {
-        return 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-tree';
+        return folds ? 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-tree local-dimensions-hubv2-legend-folds'
+            : 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-tree';
     }
     return folds ? 'local-dimensions-hubv2-legend local-dimensions-hubv2-legend-folds' : 'local-dimensions-hubv2-legend';
 };
@@ -202,7 +204,7 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
     const about = useId();
     const held = useHeldFocus(() => lensRef.current);
     const tree = props.place === 'tree';
-    const fold = props.place === 'map' ? props.fold : null;
+    const {fold} = props;
     const folded = fold !== null && fold.folded;
     // What went wrong is never folded away, and there is nothing to say before the answer.
     const open = view.status === 'failed' || (!folded && view.status === 'ready');
@@ -260,6 +262,28 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
             ) : null}
         </div>
     );
+};
+
+/**
+ * The legend in the tree.
+ *
+ * @param {object} props The legend's, and whether it is one that folds: it is folded then, until somebody opens it.
+ * @returns {ReactNode} The legend.
+ */
+export const TreeLegend = ({folds, ...props}: LegendProps & {folds: boolean}): ReactNode => {
+    const [folded, setFolded] = useState(true);
+    useEffect(() => {
+        if (folds) {
+            setFolded(true);
+        }
+    }, [folds]);
+    /**
+     * Open it, or fold it.
+     *
+     * @returns {void}
+     */
+    const toggle = (): void => setFolded(!folded);
+    return <Legend {...props} place="tree" fold={folds ? {folded, toggle} : null} />;
 };
 
 export default Legend;
