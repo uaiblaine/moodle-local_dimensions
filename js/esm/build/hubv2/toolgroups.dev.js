@@ -25,6 +25,7 @@ const LOW_PAGE = "(max-height: 30rem)";
 const TIGHT = 750;
 const isTight = /* @__PURE__ */ __name((low, width) => low && width < TIGHT, "isTight");
 const CRAMPED = 330;
+const hasFarTools = /* @__PURE__ */ __name((structure, stacked, board) => !(structure && stacked && board), "hasFarTools");
 const FAR_ROOM = { coarse: 60, fine: 42 };
 const farRoom = /* @__PURE__ */ __name((comes, beside, coarse = true) => {
   if (!comes || beside) {
@@ -162,6 +163,7 @@ export {
   ZOOM,
   farRoom,
   fitOptions,
+  hasFarTools,
   isTight,
   mapTools,
   toolbarRoom,

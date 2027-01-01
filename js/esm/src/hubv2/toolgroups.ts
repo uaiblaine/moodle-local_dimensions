@@ -71,6 +71,17 @@ export const isTight = (low: boolean, width: number): boolean => low && width < 
 /** Under this width of a map, in pixels, a manager's toolbar would leave it with all of its buttons as narrow as they get. */
 export const CRAMPED = 330;
 
+/**
+ * Whether the current item's toolbar stands at the map's foot at all once no card has one. The structure's does not on a narrow
+ * board: it would take a line of the little there is of the map, for what the bar's menu has.
+ *
+ * @param {boolean} structure Whether the current item is the structure.
+ * @param {boolean} stacked Whether the workspace is narrow.
+ * @param {boolean} board Whether the map is a board.
+ * @returns {boolean} Whether it does.
+ */
+export const hasFarTools = (structure: boolean, stacked: boolean, board: boolean): boolean => !(structure && stacked && board);
+
 /** How tall that toolbar is, a finger's and a mouse's, with the gap under it, in pixels. */
 const FAR_ROOM = {coarse: 60, fine: 42};
 

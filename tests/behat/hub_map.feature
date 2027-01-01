@@ -115,7 +115,9 @@ Feature: Read the cards of the Competency hub's map and use the tools at its foo
     And I reload the page
     And I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
     And I should see "Domain 9" in the ".local-dimensions-hubv2-canvas" "css_element"
-    When I click on "Expand all" "button"
+    # With the map alone it is in the menu of how that is arranged.
+    When I click on "Map arrangement: Columns" "button"
+    And I click on "Expand all" "button" in the "//*[@role='menu'][@aria-label='Map arrangement']" "xpath_element"
     And I set the focus on the ".local-dimensions-hubv2-canvas .react-flow__node[tabindex='0']" "css_element"
     And I press the home key
     Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Behat framework,')]" "xpath_element"

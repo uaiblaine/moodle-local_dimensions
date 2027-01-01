@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {bringIntoSight, overKeyboard, pageSight, showInPart, showPane} from '../../src/hubv2/scroller';
+import {bringIntoSight, overKeyboard, pageHead, pageSight, showInPart, showPane} from '../../src/hubv2/scroller';
 import type {PageScroll} from '../../src/hubv2/scroller';
 
 /** The window's height in this page. */
@@ -184,6 +184,20 @@ describe('a pane that somebody is led to', () => {
         const map = drawMap({stays: false});
         showPane(map);
         expect(map.getBoundingClientRect().top).toBe(60);
+    });
+
+    it('is told what will stand at the page\'s head, with the bar still in its place over the pane or gone with the page', () => {
+        const map = drawMap({});
+        expect([pageHead(map), pageSight(map).top]).toEqual([117, 380]);
+        expect(pageHead(drawMap({stays: false}))).toBe(60);
+        // What says over both panes that a press links two stays there as the bar does.
+        const strip = document.querySelector('.local-dimensions-hubv2-bar-stacked') as HTMLElement;
+        strip.className = 'local-dimensions-hubv2-capsule--strip';
+        [strip.style.position, strip.style.top] = ['sticky', '60px'];
+        expect(pageHead(document.querySelector('p') as HTMLElement)).toBe(165);
+        strip.remove();
+        document.querySelector('.local-dimensions-hubv2-layout')?.classList.add('local-dimensions-hubv2-expanded');
+        expect(pageHead(document.querySelector('p') as HTMLElement)).toBe(0);
     });
 
     it('stays where enough of it is in sight, or all there is', () => {

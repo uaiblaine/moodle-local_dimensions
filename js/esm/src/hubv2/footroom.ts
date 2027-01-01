@@ -105,6 +105,17 @@ export const wholeZoom = (boxes: Rect[], map: {width: number, height: number, fo
 };
 
 /**
+ * How much of the page's foot the folded sheet takes of what is in sight. In a low window it shares the line of the map's tools
+ * (styles.css), and takes none of a map; of the tree it does.
+ *
+ * @param {number} height How tall it is, in pixels.
+ * @param {boolean} low Whether the window is a low one.
+ * @param {boolean} onmap Whether the map is drawn.
+ * @returns {number} The height, in pixels.
+ */
+export const peekRoom = (height: number, low: boolean, onmap: boolean): number => (low && onmap ? 0 : height);
+
+/**
  * How wide the toolbar will be.
  *
  * @param {boolean} tight Whether it gives way.

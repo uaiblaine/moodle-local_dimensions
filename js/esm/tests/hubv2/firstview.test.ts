@@ -22,7 +22,7 @@
 
 import {boardLayout} from '../../src/hubv2/boardlayout';
 import type {BoardPlan} from '../../src/hubv2/boardlayout';
-import {OVER_DOMAIN, WHOLE_FROM, boardFraming, boardOpening, boardView} from '../../src/hubv2/firstview';
+import {OVER_DOMAIN, WHOLE_FROM, boardFraming, boardOpening, boardView, isAnswered} from '../../src/hubv2/firstview';
 import {wholeZoom} from '../../src/hubv2/footroom';
 import {boardItems} from '../../src/hubv2/graph';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
@@ -125,4 +125,10 @@ it('is what frames the map only where there is a board, and says how much of it 
     expect([boardFraming(plan, {...facts, stacked: true})?.narrow, boardFraming(plan, {...facts,
         low: true})?.narrow]).toEqual([true, true]);
     expect(boardFraming(plan, facts)?.view(LAPTOP)).toBeNull();
+});
+
+it('is framed over what is there once the legend has its answer and the board is read', () => {
+    const [read, reads] = [{reading: false}, {reading: true}];
+    expect([isAnswered(null, read), isAnswered({status: 'ready'}, read)]).toEqual([true, true]);
+    expect([isAnswered({status: 'reading'}, read), isAnswered(null, reads)]).toEqual([false, false]);
 });

@@ -32,8 +32,10 @@ import {wholeZoom} from './footroom';
 import {competencyKey} from './graph';
 import {branchTarget, roomTop} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
+import type {LegendView} from './legendview';
 import {ancestors} from './tree';
 import type {Tree} from './tree';
+import type {BoardReads} from './useboardreads';
 import {HAIR} from './viewportfeed';
 
 /** The least zoom at which a board opens whole, and the one at which it opens over a domain, or on a narrow map the least one. */
@@ -130,6 +132,16 @@ export const boardView = ({boxes, frame, current, narrow}: BoardOpening, map: Bo
     return target ? {x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom}
         : opened;
 };
+
+/**
+ * Whether what a first view of the map is framed over is all there: the legend's answer, and what a board reads by itself.
+ *
+ * @param {object|null} legend The legend, null without a lens.
+ * @param {object} reads How the board's reading is.
+ * @returns {boolean} Whether it is.
+ */
+export const isAnswered = (legend: Pick<LegendView, 'status'> | null, {reading}: Pick<BoardReads, 'reading'>): boolean =>
+    legend?.status !== 'reading' && !reading;
 
 /** What frames a board needs of it (useframing.ts). */
 export type BoardFraming = {

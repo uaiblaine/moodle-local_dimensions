@@ -177,6 +177,25 @@ const settle = async(): Promise<void> => {
 const bottoms = (): unknown[] => flow.fitView.mock.calls.map((call) =>
     (call as unknown as [{padding: {bottom: string}}])[0].padding.bottom);
 
+/**
+ * Have the map be at once where it is sent. Before every test: what glides() has it do outlives the test that asked for it, and the
+ * next one to send the map somewhere would leave an interval of the real clock behind, which moves the map of the tests after it.
+ *
+ * @returns {void}
+ */
+const atOnce = (): void => {
+    [flow.fitView, flow.setCenter, flow.setViewport].forEach((move) => move.mockReset());
+    flow.fitView.mockImplementation(async() => {
+        view = {...FRAMED};
+        return true;
+    });
+    flow.setCenter.mockImplementation(async() => true);
+    flow.setViewport.mockImplementation(async(next: Viewport) => {
+        view = next;
+        return true;
+    });
+};
+
 beforeEach(() => {
     foot = 40;
     view = {x: 0, y: 0, zoom: 1};
@@ -201,6 +220,7 @@ beforeEach(() => {
         disconnect = jest.fn();
     } as unknown as typeof ResizeObserver;
     jest.clearAllMocks();
+    atOnce();
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(0)));
     const rects: Record<string, () => DOMRect> = {
         'local-dimensions-hubv2-mapfoot': () => at(16, map.top + map.height - 16 - foot, 568, foot),
@@ -266,16 +286,7 @@ describe('the first view', () => {
     });
 });
 
-/** Have the map be at once where it is sent. */
-const atOnce = (): void => {
-    flow.setViewport.mockImplementation(async(next: Viewport) => {
-        view = next;
-        return true;
-    });
-};
-
 describe('a board', () => {
-    beforeEach(atOnce);
     const OVER: Viewport = {x: -30, y: 12, zoom: 0.75};
     const tops = (): unknown[] => flow.fitView.mock.calls.map((call) =>
         (call as unknown as [{padding: {top: string}}])[0].padding.top);
@@ -356,7 +367,6 @@ describe('a board', () => {
 });
 
 describe('a map arranged in another way', () => {
-    beforeEach(atOnce);
     const OVER: Viewport = {x: -30, y: 12, zoom: 0.75};
 
     /**
@@ -538,20 +548,7 @@ describe('a foot that grows while somebody has the map in their hand', () => {
 
 describe('a map on its way to a view', () => {
     beforeEach(() => jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']}));
-    afterEach(() => {
-        jest.useRealTimers();
-        [flow.setCenter, flow.setViewport].forEach((move) => move.mockReset());
-        flow.fitView.mockReset();
-        flow.fitView.mockImplementation(async() => {
-            view = {...FRAMED};
-            return true;
-        });
-        flow.setCenter.mockImplementation(async() => true);
-        flow.setViewport.mockImplementation(async(next: Viewport) => {
-            view = next;
-            return true;
-        });
-    });
+    afterEach(() => jest.useRealTimers());
     const pass = (ms: number): Promise<void> => act(async() => {
         await jest.advanceTimersByTimeAsync(ms);
     });
@@ -1237,18 +1234,24 @@ describe('what the page shows of the map', () => {
 });
 
 describe('showing the map for what is asked by a key', () => {
+    afterEach(() => {
+        window.innerHeight = 768;
+    });
+
     /**
      * How far the page scrolls for a map of 500 pixels in a window of 768.
      *
      * @param {number} top Where the map begins.
      * @param {boolean} narrow Whether the panes stand one under the other.
+     * @param {HTMLElement} inside What it stands in.
      * @returns {number} The distance.
      */
-    const scrolled = (top: number, narrow: boolean): number => {
+    const scrolled = (top: number, narrow: boolean, inside?: HTMLElement): number => {
         const scrollBy = jest.fn();
         window.scrollBy = scrollBy;
         const canvas = document.createElement('div');
         canvas.getBoundingClientRect = () => at(0, top, 600, 500);
+        inside?.append(canvas);
         showMap(canvas, narrow);
         return scrollBy.mock.calls.reduce((sum, [{top: by}]) => sum + by, 0);
     };
@@ -1256,6 +1259,20 @@ describe('showing the map for what is asked by a key', () => {
     it('scrolls to one under the window\'s end, and to a part of one where nothing stands beside it', () => {
         expect([scrolled(800, true), scrolled(400, true), scrolled(200, true)]).toEqual([532, 132, 0]);
     });
+
+    it.each([['stays at the page\'s head', 'sticky', 350], ['goes with the page, as in a low window', 'static', 393]])(
+        'scrolls to one right under a bar that %s', (says, position, far) => {
+            window.innerHeight = 500;
+            const workspace = document.createElement('div');
+            workspace.className = 'local-dimensions-hubv2-layout';
+            workspace.innerHTML = `<div class="local-dimensions-hubv2-bar-stacked" style="position: ${position}; top: -50px">
+                </div>`;
+            const bar = workspace.firstElementChild as HTMLElement;
+            Object.defineProperty(bar, 'offsetHeight', {value: 93});
+            // In its place still, over the map: by that the map would begin where the page can be seen already.
+            bar.getBoundingClientRect = () => at(0, 300, 390, 93);
+            expect(scrolled(393, true, workspace)).toBe(far);
+        });
 
     it('leaves one beside the tree alone, unless the page hardly shows it', () => {
         expect([scrolled(400, false), scrolled(700, false)]).toEqual([0, 432]);
@@ -1300,7 +1317,6 @@ describe('a map whose cards glide', () => {
     const WHOLE = {x: 32, y: 56, zoom: 1};
 
     beforeEach(() => {
-        atOnce();
         time = 1000;
         window.matchMedia = (() => ({matches: false})) as unknown as typeof window.matchMedia;
         jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(time)));

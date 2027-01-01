@@ -23,7 +23,8 @@
 import type {Labels} from '../../src/hubv2/strings';
 import {WHOLE_FROM, opensOnCard, stepOf} from '../../src/hubv2/cardstep';
 import {
-    TIGHT, TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, isTight, mapTools, toolbarRoom, toolsAway, wholeView,
+    TIGHT, TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, hasFarTools, isTight, mapTools, toolbarRoom, toolsAway,
+    wholeView,
 } from '../../src/hubv2/toolgroups';
 import type {ToolFacts} from '../../src/hubv2/toolgroups';
 
@@ -203,6 +204,12 @@ describe('a board', () => {
         });
         // The control: in Columns a card carries it from 50 per cent.
         expect([toolsAway(1, false, false), toolbarRoom(1, false, false)]).toEqual([false, 32]);
+    });
+
+    it('has none for the structure on a narrow one, whose bar has the same in its menu', () => {
+        expect(hasFarTools(true, true, true)).toBe(false);
+        expect([hasFarTools(false, true, true), hasFarTools(true, false, true), hasFarTools(true, true, false)])
+            .toEqual([true, true, true]);
     });
 
     it('is framed with no room for headings, which it has not', () => {

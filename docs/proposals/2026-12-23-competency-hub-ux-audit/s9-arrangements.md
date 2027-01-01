@@ -1,6 +1,6 @@
 # S9 of the Competency hub: Arrange
 
-The design of the stage, with every decision taken on it as it stands. Part 1 is built (`2026100584`) and told as built; parts 2 and 3 are to be
+The design of the stage, with every decision taken on it as it stands. Parts 1 (`2026100584`) and 2 (`2026100585`) are built and told as built; part 3 is to be
 built, and where a picture and the text differ the numbers here are the ones measured on the pictures, in Outfit, with HUBUX's 43 names in Portuguese.
 
 Files without a folder are in `js/esm/src/hubv2/`; class names lose their prefix `local-dimensions-hubv2-`. "Card" is an item of the map, "row" one of
@@ -10,7 +10,7 @@ the panel, *Go to* or an address does. "Map's pixels" are those of a map at 100 
 ## 1. What shapes the rest
 
 1. **A place is a box.** Whoever asks where a card is reads how large it is from the same box. Two cards are of one column where they end at one edge.
-2. **What the map draws is its own list, and not "what the tree has open".** One pure function, `mapItems()`, will answer which items, in which order,
+2. **What the map draws is its own list, and not "what the tree has open".** One pure function, `mapItems()`, answers which items, in which order,
    under which parent; the map's walk, cards, lines and picking read it, and the tree goes on with its own. An arrangement opens nothing in the
    tree; selecting does, since the tree always shows the way to the current one.
 3. **The current one is on the map, or the map says why not.** Whoever is led to a competency with no card there is taken to an arrangement that has
@@ -33,7 +33,7 @@ The tree is the one that always works: whatever the map shows, it stays whole.
 | Part | Name | Gate |
 |---|---|---|
 | **1**, done in `2026100584` | Large and far: sections 2 to 4 | Tier 2 with Behat |
-| **2** | Board by domain, its choice kept, the glide: sections 5 to 9 | Tier 2 with Behat, and `hub_map_test` on both databases |
+| **2**, done in `2026100585` | Board by domain, its choice kept, the glide, the low window: sections 5 to 9 | Tier 2 with Behat, and `hub_map_test` on both databases |
 | **3** | One branch alone, and the network: sections 10 to 12 | Tier 3 with Behat: one reading service |
 
 For all: strings in `lang/en`, `lang/pt_br`, `hub_map::STRINGS` and `strings.ts` in one order; no table, no new preference (one member more in
@@ -106,7 +106,7 @@ A window closed over a phone's keyboard puts the page back where that took it fr
 
 ---
 
-# Part 2. Board by domain
+# Part 2. Board by domain (built)
 
 ## 5. Where one chooses
 
@@ -115,13 +115,17 @@ arrangement: Columns", one stop of the toolbar's walk. `ArrangeButton.tsx` over 
 `menuitemradio`: *Columns* (`fa-bars-staggered`), *Board by domain* (`fa-table`), in part 3 *Network of relations* (`fa-circle-nodes`); then *Expand all*
 and *Collapse all*, which leave the map's toolbar for it and are hidden where they would show nothing. The tree's own toolbar keeps its two.
 
-- The words of the arrangement and of *Relate* go together, from a map of 580 px on.
-- By key: the menu, and a command for each that is not in force. On a narrow page, "Arrangement" in View options, on a page with "Back".
+- The words of the arrangement and of *Relate* go together, from a map of 580 px on (`WORDED`). Under 330 px the per cent goes too (`CRAMPED`), or a
+  manager's toolbar would leave the map.
+- By key: the menu, and a command for each that is not in force. On a narrow page, "Arrangement" in View options, on a page with "Back"; *Expand all*
+  stays under *Display options* there.
+- Every way goes through `runAction()` to one function, `arrangeMap()`.
 - With no competency the button is `aria-disabled` and the map is Columns.
 
 **A choice** draws the map in it, with the cards gliding and the view going to where that arrangement was left in this visit, else to its first view. The
 current one, the picks, the lens, a mode with its first chosen and the checker's place stay; an open line closes. The focus stays on the button.
-Said once: "Board by domain. 43 competencies."
+Said once: "Board by domain. 43 competencies.", and once the board is read, in a region of its own, what it does not show (`usearrangesaid.ts`). A page
+that opens on a stored board says nothing by itself: the note is there to be read.
 
 **Kept** as `structure.arrangement` in `local_dimensions_central_display`, `'columns'` or `'board'`; anything else is none saved. It goes the lens's way:
 `hub_map::ARRANGEMENTS` and `clean_display()`, `helper::get_central_prefs()`, `preferences.js` with `CHOSEN_ONLY`, `usearrange.ts`, the metadata's words.
@@ -135,12 +139,14 @@ the tree has open. So nothing closes on it. A branch not read has a button at it
 tree without opening it there; one that was lost has its words and "Try again".
 
 **Reading it** (`boardreads.ts`, `useboardreads.ts`): a level at a time, each when all of it fits under 500 competencies, which the nodes' `childcount`
-tells beforehand; else nothing of it, and "104 of 2,001 shown" in the legend's place, with "Open the others one at a time." A thin domain has to be thin.
+tells beforehand; else nothing of it, and a note at the map's foot (`MapNote.tsx`): "103 of 2000 competencies here. Open the others one at a time." A thin
+domain has to be thin. On a narrow or a low map the note folds to "103 of 2000", a button, as soon as the current one's toolbar stands beside it.
 
 - One request of up to 25 calls, one at a time. Each call settles alone: what came is used, what never ran is asked once more.
 - **One ledger of what is being read, by parent, for every reader** (a press, the next page, the board, a path): who asks for a branch on its way waits
   for that answer, and a first page never prunes a longer branch unless it was a reload.
-- What the board lost is kept by the board, never as an open branch of the tree.
+- What the board lost is kept by the board, never as an open branch of the tree (`strand()`).
+- The number of competencies is never less than the tree tells of (`tree.knownCount()`): others add some while a page is open.
 - A page that brings nothing new ends the branch for that walk: it is read once more from its start, then left with "Load more".
 
 **Where it all stands** (`boardlayout.ts`, map's pixels):
@@ -170,7 +176,7 @@ never over a row; name 9px / zoom in two lines, strip 14 tall, 10 under 25 %. A 
 it; 14 and 5 at `blocks`.
 
 **Frames** (`BoardFrames.tsx`): lowest layer, `aria-hidden`, `radius-xl`, 1px / zoom in the domain's own colour through `isHexColour()`, `line` where it
-has none and always in the dark mode; the ground a `::before` of `surface` at 0.55. No headings and no lines of the hierarchy.
+has none, and a `line` round it that keeps a dark colour apart from a dark page, as a band has; the ground a `::before` of `surface` at 0.55. No headings and no lines of the hierarchy.
 
 **First view** (`firstview.ts`): the whole from **55 %** up, else 75 % over the current one's domain, with *Fit everything* one press away. It is owed until
 the reading ends, or until a hand or a key moves the map.
@@ -189,19 +195,31 @@ What the map does not show, and why, is written on it and not only spoken.
 | Page Down, Page Up (new, map only) | the next, the previous domain | the same | the next, the previous group |
 | the rest | as today | as today | as today, but those of section 12 |
 
-They stay the tree's own on the board: the way across is in the list of the keys and in the board's description. `navOrder(tree, view)` answers the map's
-walk, and whoever falls back on the structure's card falls back on the first of the order. On the network a tie of the side keys goes to the one above, and
+They stay the tree's own on the board: the way across is in the list of the keys and in the board's description. Page Up from below a domain goes to that
+domain first; on a board of one domain the page keys go by its columns. `mapOrder()` answers the map's walk, and whoever falls back on the structure's card falls back on the first of the order. On the network a tie of the side keys goes to the one above, and
 the opposite key goes back to where one came from.
 
 ## 8. Framing and the glide
 
 `useFraming` gains `shape`, a key of the view; each shape keeps its last view for the visit.
 
-**The glide** (`glide.ts`, `useglide.ts` inside `MapCanvas`): 320 ms, eased, for every change of places. A new card starts where its parent was; one that
-goes, goes at once. The hierarchy's lines are on their cards at each frame; relations' lines and frames wait for the end. The card one pressed stays under
-the pointer. In Columns the view moves with a branch only when what opened would be out of sight, and in 200 ms. None under reduced motion, on the first
-drawing, or past `MANY`; a hidden page ends it at once. `track('glide')` has Behat wait. To beat: p95 of 33 ms a frame with 200 cards in "Both", or its own
-limit goes down.
+**The glide** (`glide.ts`, `useglide.ts`): for every change of places, eased, 320 ms for an arrangement and 200 for the rest. A new card starts where the
+nearest above it that was drawn stood, under the others until it is in place; one that goes, goes at once. The hierarchy's lines are on their cards at
+each frame; relations' lines and frames wait for the end.
+
+- **One clock** for the cards and the view, drawn in one frame. While it runs the map goes by it alone, and a way React Flow had begun is taken over. "Fit"
+  is worked out for the places the cards are going to (`toolgroups.wholeView()`), since React Flow answers only for where they are.
+- **The card one pressed stays under the pointer**, glide or not, until what it was pressed for is there. For a change nobody pressed a card for (*Expand
+  all*, *Collapse all*, a branch opened in the tree, a page read) the current one is held if it is in sight, else the card nearest to the middle; chosen once
+  and kept until somebody moves the map. If it goes away its nearest ancestor takes its place.
+- In Columns the view moves with a branch only when what opened would be out of sight: a second press at the same point can miss the card then.
+- **A hand has the view at once, and never the cards**: a press holds the card it comes down on; a wheel, a drag or a press on the ground hold none.
+- None under reduced motion, on the first drawing, while a redrawn workspace is put back, or past `MANY`; a hidden page ends it at once.
+  `track('glide')` has Behat wait.
+
+**A low window** (up to 30rem high): the bar has one line, the map's tools and the current one's share another (`toolgroups.isTight()`, under 750 px of
+map), the folded sheet stands beside them, and a press on *Map* or on an arrangement brings the page to the map (`useshownmap.ts`); by key it goes there with
+the first key that goes to a card. Not as the page opens.
 
 ## 9. Words, and how it is proved
 
@@ -213,23 +231,21 @@ limit goes down.
 | `hubv2_board_reading`, `hubv2_board_held` | Reading the board…; Open the others one at a time. | Lendo o quadro…; Abra as demais uma de cada vez. |
 | `hubv2_board_onedomain` | This structure has one domain, so the columns are its competencies. | Esta estrutura tem um domínio só, então as colunas são as competências dele. |
 | `hubv2_board_lines` | On the board only the lines of the current one are drawn. | No quadro, só as linhas da atual são desenhadas. |
+| `hubv2_board_some` | {$a->shown} of {$a->total} competencies here. | {$a->shown} de {$a->total} competências aqui. |
+| `hubv2_board_some_short`, `hubv2_board_onedomain_short` | {$a->shown} of {$a->total}; One domain | {$a->shown} de {$a->total}; Um domínio só |
+| `hubv2_a11y_board` | the board's own keys, for a screen reader, in place of the tree's | the same |
 | `hubv2_a11y_blocks` | Page Down and Page Up go to the next and the previous first-level competency. | Page Down e Page Up vão para a competência seguinte e a anterior do primeiro nível. |
-| `hubv2_key_blocks` | Next or previous first-level competency, on the map | Competência seguinte ou anterior do primeiro nível, no mapa |
+| `hubv2_keys_blocks` | Next or previous first-level competency, on the map | Competência seguinte ou anterior do primeiro nível, no mapa |
 
 **Security**: a person changes how their own hub looks, through core's preference service; both doors clean by `ARRANGEMENTS`, an unknown word keeps what is
 stored, and a page left open writes none. Tests first: `hub_map_test`, a known arrangement kept beside an unknown one, a write that names none beside one
 that does.
 
-**Jest**: `mapview`, `boardlayout` (no two boxes overlap, 1 to 20 domains; 200 flat and one long among eight), `boardreads` (a reader that reorders
-between two pages; a request whose second call fails), `useboardreads`, `firstview`, `glide`, `useglide`, `usearrange`, `ArrangeButton`, `BoardFrames`; the keys' table
-in `keynav`. **Behat**, `hub_arrange.feature`: the board shows what the tree has closed and leaves it so; it is remembered; by keyboard alone; a press opens
-the way in the tree; two are related on it; Columns, pan, Board, Columns; on a narrow page. **Gates**, `mutations/hub_arrange.conf`: `s9_board_opens_the_tree`,
-`s9_board_closes`, `s9_board_reads_half_a_level`, `s9_board_reads_for_ever`, `s9_board_a_call_a_request`, `s9_board_framed_before_read`, `s9_tools_on_a_row`,
-`s9_board_draws_every_line`, `s9_unknown_arrangement_kept`, `s9_arrangement_written_back`, `s9_view_of_another_shape`, `s9_page_key_by_one`,
-`s9_left_closes_on_the_board`, `s9_glide_past_many`, `s9_glide_under_reduced_motion`, `s9_pressed_card_slides`, `s9_expand_all_shows_nowhere`.
-
-**To look at before it merges**: right to left, the dots of a cut Latin name; "Both"; the lenses other than use; focus, picked and found cards; forced colours;
-the frames in the dark.
+**Jest**: `mapview`, `boardlayout` (no two boxes overlap, 0 to 20 domains; 200 flat and one long among eight), `boardreads`, `useboardreads` (a request whose
+second call fails; a branch that never comes whole), `readledger`, `firstview`, `glide`, `useglide`, `usearrange`, `usearrangesaid`, `useshownmap`, `ArrangeButton`,
+`BoardFrames`, `boardnote`; the keys' table in `keynav`; the sheet's measures in `stylesheet`. **Behat**, `hub_arrange.feature`: the board shows what the tree has
+closed and leaves it so, until one is selected; it is kept for the next visit, and so is the way back; by keyboard alone; two are related on it; on a narrow
+page. **Gates**: `mutations/hub_board.conf`.
 
 ---
 

@@ -82,6 +82,26 @@ export const pageSight = (inside: HTMLElement): {top: number, bottom: number} =>
  */
 export const siteBarHeight = (): number => document.querySelector<HTMLElement>(SITE_BAR)?.offsetHeight ?? 0;
 
+/**
+ * How much of the window is taken at its head once the page has been scrolled to a pane: by the workspace's bar or by what says
+ * over both panes that a press links two, where those stay there, else by the site's. pageSight() says what is taken as the page
+ * is now, with the bar still in its place over the panes: who scrolls by that stops before the page has moved.
+ *
+ * @param {HTMLElement} pane The pane.
+ * @returns {number} The height, in pixels.
+ */
+export const pageHead = (pane: HTMLElement): number => {
+    const workspace = pane.closest('.local-dimensions-hubv2-layout');
+    const own = workspace?.querySelector<HTMLElement>(`${BAR}, ${STRIP}`);
+    const {position, top} = own ? window.getComputedStyle(own) : {position: 'static', top: ''};
+    if (own && position === 'sticky') {
+        // As tall as it is, less how far over the window's top it sticks.
+        return own.offsetHeight + (parseFloat(top) || 0);
+    }
+    // In a low window the workspace's bar goes with the page, and an expanded workspace lies over the site's.
+    return workspace?.classList.contains('local-dimensions-hubv2-expanded') ? 0 : siteBarHeight();
+};
+
 /** How much of a pane is enough to be led somewhere on it: a card, its toolbar, the map's tools and their margins, in pixels. */
 const ENOUGH = 240;
 
@@ -98,14 +118,8 @@ export const showPane = (pane: HTMLElement): void => {
     if (Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) >= Math.min(ENOUGH, box.height)) {
         return;
     }
-    const workspace = pane.closest('.local-dimensions-hubv2-layout');
-    const bar = workspace?.querySelector<HTMLElement>(BAR);
-    const over = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? 0 : siteBarHeight();
-    const {position, top} = bar ? window.getComputedStyle(bar) : {position: 'static', top: ''};
-    // What of the bar stays there is as tall as the bar less how far over the window's top it sticks; in a low window none does.
-    const stuck = bar && position === 'sticky' ? bar.offsetHeight + (parseFloat(top) || 0) : over;
     // At once: core's pages scroll smoothly, and the map is placed by where the page is.
-    (scrollerOf(pane) as HTMLElement).scrollBy({top: box.top - stuck, behavior: 'instant'});
+    (scrollerOf(pane) as HTMLElement).scrollBy({top: box.top - pageHead(pane), behavior: 'instant'});
 };
 
 /** How far from the edges of the window, or of what stands there, a row stays, in pixels. */

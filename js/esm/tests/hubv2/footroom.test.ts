@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {FAR_TIGHT, FAR_WIDTH, comingRoom, footHeight, wholeZoom} from '../../src/hubv2/footroom';
+import {FAR_TIGHT, FAR_WIDTH, comingRoom, footHeight, peekRoom, wholeZoom} from '../../src/hubv2/footroom';
 import type {FarFacts} from '../../src/hubv2/footroom';
 import {boxesAt} from './boxes';
 
@@ -52,6 +52,10 @@ const mapOf = (width: number, parts: number[], tall = 40): HTMLElement => {
 /** A column so tall that all of it is seen at 40 per cent of the map above, and one that is at 80. */
 const TALL = boxesAt({f: {x: 0, y: 0}, c1: {x: 300, y: 1000}});
 const LOW = boxesAt({f: {x: 0, y: 0}, c1: {x: 300, y: 400}});
+
+it('is taken by the folded sheet, but of a map in a low window, whose tools it stands beside', () => {
+    expect([peekRoom(70, false, true), peekRoom(70, true, false), peekRoom(70, true, true)]).toEqual([70, 70, 0]);
+});
 
 describe('the zoom at which all is seen', () => {
     it('is the lesser of what the two sides give, and 1 at the most', () => {

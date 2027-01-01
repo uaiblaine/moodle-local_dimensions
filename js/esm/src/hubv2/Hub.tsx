@@ -112,7 +112,6 @@ import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
 import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses, relatedCount, withRelations} from './insights';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
 import {lensLegend, listsNothing} from './legendview';
-import type {LegendView} from './legendview';
 import Legend from './Legend';
 import type {LegendProps} from './Legend';
 import LinkCapsule from './LinkCapsule';
@@ -132,11 +131,11 @@ import ClassicGone from './ClassicGone';
 import {CheckButton} from './LensPanel';
 import MapFoot from './MapFoot';
 import type {MapFootProps} from './MapFoot';
-import {LOW_PAGE, toolbarRoom, toolsAway} from './toolgroups';
+import {LOW_PAGE, hasFarTools, toolbarRoom, toolsAway} from './toolgroups';
 import type {ToolFacts, ToolId} from './toolgroups';
 import {drawnPane, focusPlace, focusReturn, mayLand, mayTakeFocus} from './focusreturn';
 import type {LayerOrigin, Pane, WalkFrom} from './focusreturn';
-import {comingRoom} from './footroom';
+import {comingRoom, peekRoom} from './footroom';
 import {useHeldFocus} from './heldfocus';
 import {suggestIdnumber} from './idnumber';
 import DragLayer, {dropWords} from './DragLayer';
@@ -168,7 +167,7 @@ import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js
 import {load, notifyError} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
-import {boardFraming} from './firstview';
+import {boardFraming, isAnswered} from './firstview';
 import {
     branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead,
 } from './keynav';
@@ -253,7 +252,6 @@ import {useArea} from './usearea';
 import {useArrange} from './usearrange';
 import {useArrangeSaid} from './usearrangesaid';
 import {readingWords, useBoardReads} from './useboardreads';
-import type {BoardReads} from './useboardreads';
 import {useBulk} from './usebulk';
 import type {BulkHost} from './usebulk';
 import {useBulkRuns} from './usebulkruns';
@@ -423,15 +421,6 @@ const cardAt = (event: ReactMouseEvent): {id: number, element: HTMLElement} | nu
     const id = itemOf(element?.dataset.id ?? '');
     return element && id !== null ? {id, element} : null;
 };
-
-/**
- * Whether what a first view of the map is framed over is all there: the legend's answer, and what a board reads by itself.
- *
- * @param {object|null} legend The legend, null without a lens.
- * @param {object} reads How the board's reading is.
- * @returns {boolean} Whether it is.
- */
-const isAnswered = (legend: LegendView | null, reads: BoardReads): boolean => legend?.status !== 'reading' && !reads.reading;
 
 /**
  * The map's classes.
@@ -6570,8 +6559,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 line={node ? peekLine(labels, usage.state, node.coursecount) : {words: `${seen} · ${framework.contextname}`}}
                 back={wayBack()}
                 onOpen={() => seeDetails()}
-                // In a low window it shares the line of the map's tools, and takes none of it (styles.css).
-                onRoom={(height) => setCoverroom(low && panes.map ? 0 : height)}
+                onRoom={(height) => setCoverroom(peekRoom(height, low, panes.map))}
             />
         );
     };
@@ -6824,8 +6812,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const farTools = (): MapFootProps['far'] => {
         const id = selected ?? ROOT;
-        if (stacked && board && id === ROOT) {
-            // It would take a line of the little there is of the map, for what the bar's menu has.
+        if (!hasFarTools(id === ROOT, stacked, board)) {
             return null;
         }
         const held = away ? toolsFor(id, 'map', false) : null;

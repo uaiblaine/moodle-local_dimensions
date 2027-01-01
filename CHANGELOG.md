@@ -6,6 +6,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: the map as a board, a column for each domain
+
+Version `2026100585`.
+
+- **A button in the map's toolbar says how the map is arranged, and changes it**: *Columns*, as it was, or *Board by domain*. Each first-level
+  competency has a column of its own in a frame of its colour, with all that is below it as rows, so that a structure is seen whole and a domain with
+  little under it shows. The commands have both, and on a narrow page *View options* has *Arrangement*. It is remembered for the next visit.
+- **Nothing has to be opened on the board, and nothing closes there.** It shows what is in branches the outline has closed, and leaves the outline as
+  it is; selecting a competency opens the way to it there. Up to 500 competencies are read by themselves, a whole level at a time; of a larger
+  structure the map says how many are there ("103 of 2000"), and each row not read yet has a button that brings what is below it.
+- A structure of 43 competencies opens whole on a page of 1366 by 768, at 59 %. Where that would be too small to read it opens over the domain
+  of the selected competency, with *Fit everything* one press away. Each arrangement goes back to where it was left.
+- **The keys are the outline's**: Up and Down go through everything, Right brings what is not read or goes to it, Left goes to the parent. **Page Down and
+  Page Up** go to the next and the previous first-level competency, in Columns too.
+- On the board only the selected competency's relations have lines, as its legend says, and its tools stand at the map's foot, since the rows are
+  close together. Relating two, changing a parent, picking by area, the lenses and the check work as in Columns.
+- A structure with a single domain has its competencies as columns, and the map says so.
+
+### Changed: the cards glide to their new places
+
+Version `2026100585`.
+
+- **When a branch opens or closes, when more is loaded and when the arrangement changes, the cards go to where they will be in a fifth to a third of a
+  second**, and the card that was pressed stays under the pointer. Before, everything jumped, and a second press at the same place met another card.
+- *Expand all* and *Collapse all* keep the selected competency, or what was in the middle, where it was. *Collapse all* could leave the map empty.
+- Nothing glides for who asked their system for less motion, nor with more than 200 cards.
+
+### Changed
+
+Version `2026100585`.
+
+- ***Expand all* and *Collapse all* are in the menu of the arrangement** when the map stands alone, and no longer buttons of its toolbar. The
+  outline's own two buttons stay.
+- After *Load more* on the map the first competency it brought has the focus, also for a mouse.
+
+### Fixed
+
+Version `2026100585`.
+
+- **On a phone lying down the map has room.** The bar has one line, the map's tools, the selected competency's and the folded details share another, and
+  pressing *Map* brings the page to it. Of a window of 643 by 290 the map has 80 to 88 % free; it had 62 to 72.
+- By keyboard, going to a card of a map that was below the window's end left the page where it was, with the focus out of sight. Opening
+  a relation's line from the panel did as well on a page that had not been scrolled.
+- On a phone, the bar shown while competencies are related took three lines once a pair was made; it takes two.
+- The number of competencies in the bar counts those that others added since the page was opened, once they are seen.
+
 ### Changed: a framework of thousands no longer stops the map
 
 Version `2026100584`.

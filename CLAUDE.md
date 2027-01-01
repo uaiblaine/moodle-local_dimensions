@@ -506,7 +506,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **What is in sight is what the window shows** (`scroller.pageSight()`: the site's bar and what of ours stays under it, the window's end,
   the bulk dock or the peek: `COVERS`), not what the pane is tall: under a page's header of 265 px the panes end below the window. The
   map is placed by it (`measureMap()`, `keynav.middleTarget()`), and so is a row of the tree; the page scrolls for a row only under the
-  keyboard, and for the map only when somebody is led to a card on a narrow page (`showPane()`). A card is centred with
+  keyboard, and for the map when somebody is led to a card on a narrow page (`showPane()`) or, in a low window, has pressed for the map
+  or walks it by key (`useshownmap.ts`). What stands over a pane once the page has gone to it is `pageHead()`: `pageSight()` takes the bar where it
+  is now, and who scrolled by that stopped before the page had moved. A card is centred with
   `setViewport()` and a measured width: React Flow's `setCenter()` counts on the width it heard of last, which on opening is of
   before the panes had theirs.
 - **The card is 232 by 72 px, one number in three places**: `CARD` (`layout.ts`), the stylesheet and `GRID` beside it, which leaves
@@ -563,6 +565,36 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **What puts the page back after a phone's keyboard is `keepPage()`** (`pagekept.ts`), before the focus returns, and never over a scroll of the
   person's: Safari moves the page for a field in a layer fixed to the window. Gates of all these since "A place on the map is a box":
   `mutations/hub_large_map.conf`.
+- **What the map draws is its own list, and not what the tree has open** (`mapview.mapItems()`, worked out in `usemapview.ts`): the board has what the
+  tree has closed. So whoever asks who is drawn, or for the next item, says of which pane: `mapdrawn` or `drawn`, `isSeen()` for either,
+  `stopsOf(pane)` for the walk. With the outline closed a row picked on the board was told as "not shown in the tree".
+- **The board opens nothing in the tree, and selecting on it does**: who sees one competency in the map has the way to it in the outline, and who only looks
+  finds the outline as it was. What the board lost is noted by `strand()` (`usebranches.ts`), never by `miss()`, which opens the branch.
+- **The board reads a level whole or not at all** (`boardreads.ts`): half of one makes a domain look thin, and thin is what the board is read for.
+- **Who reads a branch goes by the one ledger** (`readledger.ts`; `ask()` for one, `hold()` for several): two readers of one branch each counted from what was
+  read as they asked, and the first page of one took out what the second of the other had brought.
+- **A reading that goes on by itself ends by striking off what brings nothing new** (`useboardreads.ts`): somebody who moves competencies between
+  two pages kept it going for ever. No gate breaks the whole condition of its loop: the test then spins until its process has no memory left.
+- **The board's measures are `BOARD`'s** (`boardlayout.ts`), and the stylesheet's of a row, its button and a frame's head are worked out from it in
+  `stylesheet.test.ts`. Domains stand in lines by their number alone, or a branch that is read would send one to another line.
+- **On the board the current one's toolbar is at the map's foot at every zoom** (`toolsAway()`): rows are six pixels apart. A row has its own button by
+  `opensOnRow()`, and under that zoom the toolbar has it.
+- **A first view is owed until what it is framed over is there** (`isAnswered()`), or until a hand or a key moves the map: a board framed before it was read
+  showed its first level alone. What is read by itself next joins that condition. Each arrangement has a view of its own (`shape`, `shapeLeft()`).
+- **The arrangement changes through `arrangeMap()` alone** (`test_an_arrangement_is_chosen_by_one_way`), which closes what goes by where the cards were, and
+  is written as the lens is, after the choice and by no other write (`CHOSEN_ONLY`): a page left open would put the old one back.
+- **While the cards glide there is one clock, for them and for the view** (`useglide.ts`): the map goes nowhere but by `move()` of `useframing.ts`, which hands
+  its way to it. With two clocks the card under the pointer trembled by a frame.
+- **`graph.boxes` has where the cards will be, and not where they are on their way**: what is drawn there waits at `opacity: 0` (`map--glides`), and a
+  Behat step that reads places waits for the cards to rest and not for the view alone (`wait_for_map_to_rest()`).
+- **A press that will move cards is told to the clock** (`glide.press()`, with what says that it is there), or its card slides from under the pointer; one
+  that brings nothing is taken back (`forget()`), or the next change would hold it.
+- **What gives way in a low window is decided once** (`toolgroups.isTight()`, `useLowMap()`, `LOW_PAGE`): two toolbars in two lines left no row of the map
+  in sight at 643 by 290.
+- **A dry run does not show a gate that still matches and breaks another line**: after code is moved, what each pattern changes is compared with what it
+  changed before. Gates of all these since "What the map draws is its own list": `mutations/hub_board.conf`.
+- **A test's fake of the map that takes its time runs by a fake clock** (`glides()` in `useframing.test.tsx`), and what it was told to do is taken back before
+  each test: an interval of the real clock went on under the tests after it, and moved their map on a loaded machine.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and
   what is told and offered back comes from the two lists, since core answers a new pair and one that was there with the same `true`. The three
   answers are looked at one by one, and a later reading offers no Undo. Core's facts: `tests/fixtures/core_relation_cases.json`, which core

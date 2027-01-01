@@ -64,6 +64,7 @@ const boardView = /* @__PURE__ */ __name(({ boxes, frame, current, narrow }, map
   const target = current && branchTarget(current, [], opened, view, obstacles, rtl);
   return target ? { x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom } : opened;
 }, "boardView");
+const isAnswered = /* @__PURE__ */ __name((legend, { reading }) => legend?.status !== "reading" && !reading, "isAnswered");
 const boardFraming = /* @__PURE__ */ __name((plan, facts) => {
   const { tree, current, stacked, low, rtl } = facts;
   const narrow = stacked || low;
@@ -84,6 +85,7 @@ export {
   WHOLE_FROM,
   boardFraming,
   boardOpening,
-  boardView
+  boardView,
+  isAnswered
 };
 //# sourceMappingURL=firstview.dev.js.map

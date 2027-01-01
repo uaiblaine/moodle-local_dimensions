@@ -46,6 +46,7 @@ const wholeZoom = /* @__PURE__ */ __name((boxes, map) => {
     (map.height - sides.top - sides.bottom) / (bottom - top)
   );
 }, "wholeZoom");
+const peekRoom = /* @__PURE__ */ __name((height, low, onmap) => low && onmap ? 0 : height, "peekRoom");
 const farWidth = /* @__PURE__ */ __name((tight, opens, coarse) => {
   const pointer = coarse ? "coarse" : "fine";
   return tight ? FAR_TIGHT[pointer] : FAR_WIDTH[pointer][opens ? "opens" : "bare"];
@@ -76,6 +77,7 @@ export {
   FAR_WIDTH,
   comingRoom,
   footHeight,
+  peekRoom,
   wholeZoom
 };
 //# sourceMappingURL=footroom.dev.js.map

@@ -834,7 +834,27 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'it is said once it is chosen' => '/useArrangeSaid\(labels, \{\s*chosen: arranged\.chosen\.arrangement,/',
             'a low window goes to it' => '/useShownMap\(canvasRef, arranged\.drawn, low,/',
             'and for a key' => '/showForKey\(canvasRef\.current, low, input\.keys\(\)\);/',
-            'the folded sheet takes none of a low map' => '/setCoverroom\(low && panes\.map \? 0 : height\)/',
+            'the folded sheet takes none of a low map' => '/setCoverroom\(peekRoom\(height, low, panes\.map\)\)/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+    }
+
+    /**
+     * The clock the cards glide by is told what was pressed, which it holds under the pointer, and lets go of what was refused; and
+     * nothing glides on a map that is being put back. What comes of it is held in useglide.test.tsx and useframing.test.tsx.
+     *
+     * Change that must make it fail: take any of these out of js/esm/src/hubv2/Hub.tsx.
+     *
+     * @return void
+     */
+    public function test_the_clock_of_the_glide_is_told_what_was_pressed(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'a map that is put back stands still' => '/restores: \(\) => restores\.current,/',
+            'what opens is held where it was pressed' => '/glide\.press\(\{key: competencyKey\(id\), done: isOpen\}\);/',
+            'what was refused holds nothing' => '/if \(!isOpen\(\)\) \{\s*glide\.forget\(competencyKey\(id\)\);/',
         ];
         foreach ($told as $what => $token) {
             $this->assertMatchesRegularExpression($token, $hub, $what);

@@ -49,7 +49,7 @@ import type {Beside} from './toolgroups';
 import {viewMotion} from './motion';
 import type {ViewMotion} from './motion';
 import {pageShift} from './outlinerows';
-import {pageSight} from './scroller';
+import {pageHead, pageSight} from './scroller';
 import type {Glide, GlideWay} from './useglide';
 import {useHand} from './usehand';
 import type {MapBack} from './useview';
@@ -128,7 +128,7 @@ export const showMap = (canvas: HTMLElement | null, narrow: boolean): void => {
         return;
     }
     const [box, sight] = [canvas.getBoundingClientRect(), pageSight(canvas)];
-    const shift = pageShift(box.top, box.bottom, sight.top, sight.bottom);
+    const shift = pageShift(box.top, box.bottom, pageHead(canvas), sight.bottom);
     if (shift !== 0 && (narrow || Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) < LEAST_SIGHT)) {
         window.scrollBy({top: shift, behavior: 'instant'});
     }

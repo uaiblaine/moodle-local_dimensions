@@ -29,7 +29,7 @@ import { openingView } from "./openingview";
 import { ZOOM, fitOptions, wholeView } from "./toolgroups";
 import { viewMotion } from "./motion";
 import { pageShift } from "./outlinerows";
-import { pageSight } from "./scroller";
+import { pageHead, pageSight } from "./scroller";
 import { useHand } from "./usehand";
 const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
@@ -59,7 +59,7 @@ const showMap = /* @__PURE__ */ __name((canvas, narrow) => {
     return;
   }
   const [box, sight] = [canvas.getBoundingClientRect(), pageSight(canvas)];
-  const shift = pageShift(box.top, box.bottom, sight.top, sight.bottom);
+  const shift = pageShift(box.top, box.bottom, pageHead(canvas), sight.bottom);
   if (shift !== 0 && (narrow || Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) < LEAST_SIGHT)) {
     window.scrollBy({ top: shift, behavior: "instant" });
   }
