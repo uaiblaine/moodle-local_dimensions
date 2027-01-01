@@ -13,9 +13,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useState } from "react";
-const MapNote = /* @__PURE__ */ __name(({ note, gives }) => {
+const MapNote = /* @__PURE__ */ __name(({ note, gives, scant = false }) => {
   const [opened, setOpened] = useState(false);
-  if (!gives || note.brief === "") {
+  if (!gives && !scant || note.brief === "") {
     return /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-mapnote", "data-region": "map-note", "aria-hidden": note.waits ? true : void 0, children: [
       note.text,
       note.again ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -42,20 +42,26 @@ const MapNote = /* @__PURE__ */ __name(({ note, gives }) => {
       type: "button",
       "data-region": "map-note",
       "aria-label": note.text,
+      title: scant && !opened ? note.text : void 0,
       "aria-expanded": opened,
       className: "local-dimensions-hubv2-mapnote local-dimensions-hubv2-mapnote--folds",
       onClick: () => setOpened(!opened),
       children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-mapnote-words", children: [
-        opened ? note.text : note.brief,
+        scant && !opened ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-info", "aria-hidden": "true" }, void 0, false, {
+          fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
+          lineNumber: 60,
+          columnNumber: 37
+        }) : null,
+        opened ? note.text : !scant && note.brief,
         " ",
         /* @__PURE__ */ jsxDEV("i", { className: `fa ${opened ? "fa-chevron-down" : "fa-chevron-up"}`, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
-          lineNumber: 60,
+          lineNumber: 62,
           columnNumber: 17
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapNote.tsx",
-        lineNumber: 58,
+        lineNumber: 59,
         columnNumber: 13
       })
     },

@@ -20,6 +20,7 @@ import { track } from "./pending";
 import { fill } from "./strings";
 import { ROOT, hasBranch, isWithin } from "./tree";
 import { useAnnouncer } from "./useannouncer";
+import { useWentOn } from "./usewenton";
 const STOP = "stop";
 const useBranchAlone = /* @__PURE__ */ __name((facts, host) => {
   const { view, tree, selected, adrift, carried, restored, drawn } = facts;
@@ -51,6 +52,7 @@ const useBranchAlone = /* @__PURE__ */ __name((facts, host) => {
     }
     host.current?.settle();
     setLost(false);
+    host.current?.reach();
     show(next ?? { ...now, only: null });
     tell({ how, id: now.only, name: named.current?.name ?? "", view: now, whom });
   }, [host, tell]);
@@ -66,10 +68,11 @@ const useBranchAlone = /* @__PURE__ */ __name((facts, host) => {
     tell(null);
     show({ ...next ?? now, only: id });
     announce(fill(words.hubv2_branch_only, named.current.name));
-    if (known.nodes[id] && (current === null || !isWithin(known, current, id))) {
+    const stays = current !== null && isWithin(known, current, id);
+    if (known.nodes[id] && !stays) {
       at.choose(id);
     }
-    owed.current = competencyKey(id);
+    owed.current = competencyKey(next && stays ? current : id);
     at.draw();
   }, [announce, host, tell]);
   const leave = useCallback((focus) => {
@@ -81,6 +84,7 @@ const useBranchAlone = /* @__PURE__ */ __name((facts, host) => {
     const { view: now, show } = latest.current;
     host.current?.settle();
     setLost(false);
+    host.current?.reach();
     show(next);
     tell({
       how,
@@ -103,7 +107,7 @@ const useBranchAlone = /* @__PURE__ */ __name((facts, host) => {
   }, [end, leaveFor, host]);
   const gone = useCallback((ids) => {
     const { view: { only: id }, treeRef: { current: known } } = latest.current;
-    if (id !== null && known.nodes[id] && ids.some((other) => isWithin(known, id, other))) {
+    if (id !== null && ids.some((other) => isWithin(known, id, other))) {
       end("gone", "");
     }
   }, [end]);
@@ -158,11 +162,14 @@ const useBranchAlone = /* @__PURE__ */ __name((facts, host) => {
   const again = useCallback(() => {
     const before = leftRef.current;
     if (before && before.view.arrangement === "network") {
+      const { view: now, labels: words } = latest.current;
       host.current?.settle();
       named.current = before.id === null ? named.current : { id: before.id, name: before.name };
       latest.current.show(before.view);
       tell(null);
-      announce(latest.current.labels.hubv2_arrange_network);
+      if (before.view.only !== now.only) {
+        announce(fill(words.hubv2_branch_only, before.name));
+      }
       owed.current = STOP;
       host.current?.draw();
     } else if (before && before.id !== null) {
@@ -198,11 +205,14 @@ const useNoParents = /* @__PURE__ */ __name((on, kept, leave) => {
 const useOwedFocus = /* @__PURE__ */ __name((owed, drawn, boxes, focus, stop = () => null) => {
   useEffect(() => {
     const asked = owed.current;
-    const key = asked !== null && !boxes[asked] ? stop() : asked;
+    const key = asked !== null && !boxes[asked] ? stop(asked) : asked;
     if (key !== null && drawn && boxes[key]) {
       owed.current = null;
       focus(key);
     }
+  });
+  useWentOn(() => owed.current !== null, () => {
+    owed.current = null;
   });
 }, "useOwedFocus");
 export {

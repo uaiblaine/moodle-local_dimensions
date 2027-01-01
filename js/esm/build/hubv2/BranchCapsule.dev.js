@@ -34,21 +34,31 @@ const underOf = /* @__PURE__ */ __name((box) => {
   return clear ? 0 : other.offsetTop + other.offsetHeight + GAP;
 }, "underOf");
 const LEAST = 320;
-const besideOf = /* @__PURE__ */ __name((box, card) => {
+const besideOf = /* @__PURE__ */ __name((box, cards) => {
   const [width, left, right] = [box.parentElement?.clientWidth ?? 0, box.offsetLeft, box.offsetLeft + box.offsetWidth];
-  const clear = card === null || left >= card.x + card.width + GAP || right + GAP <= card.x || box.offsetTop >= card.y + card.height + GAP || box.offsetTop + box.offsetHeight + GAP <= card.y;
-  if (clear) {
+  const level = cards.filter((card) => box.offsetTop < card.y + card.height + GAP && box.offsetTop + box.offsetHeight + GAP > card.y);
+  if (level.every((card) => left >= card.x + card.width + GAP || right + GAP <= card.x)) {
     return null;
   }
+  const [first, last] = [Math.min(...level.map(({ x }) => x)), Math.max(...level.map((card) => card.x + card.width))];
   const rtl = window.getComputedStyle(box).direction === "rtl";
   const edge = rtl ? width - right : left;
-  const rooms = [card.x - GAP - edge, width - edge - card.x - card.width - GAP];
+  const rooms = [first - GAP - edge, width - edge - last - GAP];
   const [start, end] = rtl ? rooms.reverse() : rooms;
   if (start >= LEAST) {
     return { side: "start", width: start };
   }
   return end >= LEAST ? { side: "end", width: end } : null;
 }, "besideOf");
+const TOOLS = ".local-dimensions-hubv2-maptools";
+const cornerOf = /* @__PURE__ */ __name((box, under) => {
+  const tools = under > 0 ? box.parentElement?.querySelector(TOOLS) : null;
+  if (!tools || !box.parentElement) {
+    return 0;
+  }
+  const top = tools.getBoundingClientRect().top - box.parentElement.getBoundingClientRect().top;
+  return under + box.offsetHeight + GAP > top ? Math.round(Math.max(top, under)) : 0;
+}, "cornerOf");
 const usePlace = /* @__PURE__ */ __name((box, { onRoom, beside, left, alone, shuns }) => {
   const sided = useRef(null);
   const message = alone ? null : left?.text ?? null;
@@ -64,19 +74,28 @@ const usePlace = /* @__PURE__ */ __name((box, { onRoom, beside, left, alone, shu
       sided.current = message;
       delete element.dataset.side;
       element.style.removeProperty("max-width");
-      const place2 = message === null ? null : besideOf(element, shuns?.() ?? null);
+      const place2 = message === null ? null : besideOf(element, shuns?.() ?? []);
       if (place2) {
         element.dataset.side = place2.side;
         element.style.setProperty("max-width", `${Math.floor(place2.width)}px`);
       }
     }
+    delete element.dataset.place;
+    element.removeAttribute("title");
     const under = underOf(element);
+    const corner = alone ? cornerOf(element, under) : 0;
     if (under > 0) {
-      element.style.setProperty(TOP, `${under}px`);
+      element.style.setProperty(TOP, `${corner || under}px`);
     } else {
       element.style.removeProperty(TOP);
     }
     const { beside: other, onRoom: tell } = latest.current;
+    if (corner > 0) {
+      element.dataset.place = "corner";
+      element.title = element.getAttribute("aria-label") ?? "";
+      tell(other);
+      return;
+    }
     tell(under > 0 ? other + GAP + element.offsetHeight : Math.max(other, element.offsetHeight));
   };
   useLayoutEffect(() => place.current());
@@ -123,7 +142,9 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
   const classes = [
     "local-dimensions-hubv2-branchcapsule",
     ...alone ? [] : ["local-dimensions-hubv2-branchcapsule--left"],
-    ...heads ? ["local-dimensions-hubv2-branchcapsule--heads"] : []
+    ...heads ? ["local-dimensions-hubv2-branchcapsule--heads"] : [],
+    // On a narrow page what can be done is on the last line, with the way out, and the words have theirs for themselves.
+    ...[left, alone?.onRetry].some((act) => act) ? ["local-dimensions-hubv2-branchcapsule--acts"] : []
   ];
   return /* @__PURE__ */ jsxDEV(
     "div",
@@ -141,23 +162,23 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
       children: [
         alone ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-code-branch", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-          lineNumber: 227,
+          lineNumber: 261,
           columnNumber: 22
         }) : null,
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-branchcapsule-words", children: [
           /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-branchcapsule-name", title: words, children: words }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-            lineNumber: 229,
+            lineNumber: 263,
             columnNumber: 17
           }),
           alone && alone.note !== "" ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-branchcapsule-note", "data-region": "branch-note", title: alone.note, children: alone.note }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-            lineNumber: 231,
+            lineNumber: 265,
             columnNumber: 21
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-          lineNumber: 228,
+          lineNumber: 262,
           columnNumber: 13
         }),
         alone?.onRetry ? /* @__PURE__ */ jsxDEV(
@@ -173,7 +194,7 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-            lineNumber: 237,
+            lineNumber: 271,
             columnNumber: 17
           }
         ) : null,
@@ -185,30 +206,31 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
             "data-action": "branch-again",
             title: left.back,
             "aria-label": left.back,
+            dir: "auto",
             onClick: left.onBack,
             children: left.of === void 0 ? /* @__PURE__ */ jsxDEV("span", { children: left.back }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-              lineNumber: 246,
+              lineNumber: 280,
               columnNumber: 46
             }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
               /* @__PURE__ */ jsxDEV("span", { children: before }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-                lineNumber: 248,
+                lineNumber: 282,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-branchcapsule-of", children: left.of }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-                lineNumber: 249,
+                lineNumber: 283,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("span", { children: after }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-                lineNumber: 250,
+                lineNumber: 284,
                 columnNumber: 29
               })
             ] }, void 0, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-              lineNumber: 247,
+              lineNumber: 281,
               columnNumber: 25
             })
           },
@@ -216,7 +238,7 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-            lineNumber: 243,
+            lineNumber: 277,
             columnNumber: 17
           }
         ) : null,
@@ -231,7 +253,7 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
             onClick: close,
             children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-              lineNumber: 258,
+              lineNumber: 292,
               columnNumber: 17
             })
           },
@@ -239,7 +261,7 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-            lineNumber: 255,
+            lineNumber: 289,
             columnNumber: 13
           }
         )
@@ -249,7 +271,7 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/BranchCapsule.tsx",
-      lineNumber: 224,
+      lineNumber: 258,
       columnNumber: 9
     }
   );
@@ -257,6 +279,7 @@ const BranchCapsule = /* @__PURE__ */ __name((props) => {
 var BranchCapsule_default = BranchCapsule;
 export {
   besideOf,
+  cornerOf,
   BranchCapsule_default as default,
   underOf
 };

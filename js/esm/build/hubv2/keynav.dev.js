@@ -192,6 +192,13 @@ const nodeName = /* @__PURE__ */ __name((labels, info) => {
 }, "nodeName");
 const overlaps = /* @__PURE__ */ __name((a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, "overlaps");
 const roomTop = /* @__PURE__ */ __name((obstacles, view, margin) => Math.max((view.from ?? 0) + margin, ...obstacles.filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2).map((strip) => strip.y + strip.height + margin / 2)), "roomTop");
+const FOOT_MARGIN = 16;
+const UNDER = { most: 12, least: 4 };
+const underLine = /* @__PURE__ */ __name(({ view, obstacles, foot = 0, line = 0 }, margin, need) => {
+  const roof = roomTop(obstacles, view, margin);
+  const spare = (Math.min((view.to ?? view.height) - margin, view.height - foot - FOOT_MARGIN) - line - need) / 2;
+  return line === 0 || spare < UNDER.least ? roof : Math.max(roof, line + Math.min(UNDER.most, spare));
+}, "underLine");
 const isClear = /* @__PURE__ */ __name((box, { view, obstacles, margin }) => box.x >= margin && box.y >= roomTop(obstacles, view, margin) && box.x + box.width <= view.width - margin && box.y + box.height <= (view.to ?? view.height) - margin && !obstacles.some((obstacle) => overlaps(box, obstacle)), "isClear");
 const middleTarget = /* @__PURE__ */ __name((node, zoom, view, obstacles, margin = 16, bare = null) => {
   const width = node.width * zoom;
@@ -339,6 +346,7 @@ export {
   roomTop,
   survivorKey,
   typeAhead,
+  underLine,
   underTarget
 };
 //# sourceMappingURL=keynav.dev.js.map

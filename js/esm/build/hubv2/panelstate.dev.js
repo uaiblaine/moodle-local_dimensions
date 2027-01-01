@@ -90,7 +90,7 @@ const keepView = /* @__PURE__ */ __name((view) => {
 const UNSAID = "columns";
 let left = /* @__PURE__ */ new Map();
 const mapLeft = /* @__PURE__ */ __name((frameworkid, shape = UNSAID) => {
-  const one = left.get(shape);
+  const one = shape === null ? void 0 : left.get(shape);
   return one?.frameworkid === frameworkid ? one : null;
 }, "mapLeft");
 const keepMapLeft = /* @__PURE__ */ __name((now) => {

@@ -15,11 +15,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { competencyKey } from "./graph";
+import { survivorKey } from "./keynav";
 import { networkLayout } from "./network";
 import { fill, fillCount, fillObject } from "./strings";
 import { ROOT, ancestors } from "./tree";
 const NAMED = 3;
 const aboveOf = /* @__PURE__ */ __name((id, { tree, paths }) => tree.nodes[id] ? ancestors(tree, id) : paths.get(id) ?? [], "aboveOf");
+const isUnder = /* @__PURE__ */ __name((id, other, { tree, of, paths }) => {
+  const read = tree.nodes[id] ? null : of(id);
+  return id === other || (read?.status === "read" ? read.pathids : aboveOf(id, { tree, paths })).includes(other);
+}, "isUnder");
+const goneWith = /* @__PURE__ */ __name((ids, facts) => [...ids, ...[...facts.paths.keys()].filter((id) => ids.some((other) => isUnder(id, other, facts)))], "goneWith");
+const pairsLeft = /* @__PURE__ */ __name((pairs, gone) => {
+  const left = pairs.filter((pair) => !pair.some((id) => gone.has(id)));
+  return left.length === pairs.length ? pairs : left;
+}, "pairsLeft");
+const successorOf = /* @__PURE__ */ __name(({ order, pairs }, id, gone) => {
+  const stay = new Set(pairsLeft(pairs, gone).flat());
+  const walk = order.filter((item) => stay.has(item.id));
+  return walk.length > 0 ? survivorKey(order, walk, competencyKey(id)) : null;
+}, "successorOf");
 const wantedOf = /* @__PURE__ */ __name((ids, facts) => [.../* @__PURE__ */ new Set([...ids, ...ids.flatMap((id) => aboveOf(id, facts).slice(0, 1))])], "wantedOf");
 const knownOf = /* @__PURE__ */ __name(({ ids, pairs }, { tree, of }) => {
   const isKnown = /* @__PURE__ */ __name((id) => tree.nodes[id] !== void 0 || of(id).status === "read", "isKnown");
@@ -115,9 +130,13 @@ const centreAfter = /* @__PURE__ */ __name((centre, pairs, before) => {
 export {
   centreAfter,
   drawNetwork,
+  goneWith,
+  isUnder,
   knownOf,
+  pairsLeft,
   relatedWords,
   sideOf,
+  successorOf,
   wantedOf
 };
 //# sourceMappingURL=networkview.dev.js.map

@@ -36,6 +36,8 @@ const OVER_MAP = ".local-dimensions-hubv2-capsule--map";
 const OVERLAYS = ".local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-branchcapsule, .local-dimensions-hubv2-fartools, .local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools";
 const FOOT = ".local-dimensions-hubv2-mapfoot";
 const FOOT_STANDS = 16;
+const CANVAS = ".local-dimensions-hubv2-canvas";
+const BRANCH_LINE = '.local-dimensions-hubv2-branchcapsule:not([data-place="corner"])';
 const LEAST_SIGHT = CARD.height + 32;
 const mapSight = /* @__PURE__ */ __name((sight, top, height) => {
   const from = Math.max(0, sight.top - top);
@@ -53,7 +55,13 @@ const measureMap = /* @__PURE__ */ __name((canvas, but = null) => {
     return { x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height };
   });
   const sight = pageSight(canvas);
-  return { view: { width: box.width, height: box.height, ...mapSight(sight, box.top, box.height) }, obstacles, sight };
+  const line = canvas.querySelector(BRANCH_LINE)?.getBoundingClientRect().bottom;
+  return {
+    view: { width: box.width, height: box.height, ...mapSight(sight, box.top, box.height) },
+    obstacles,
+    sight,
+    ...line === void 0 ? {} : { line: line - box.top }
+  };
 }, "measureMap");
 const SIZE_RESTS = 120;
 const showMap = /* @__PURE__ */ __name((canvas, narrow) => {
@@ -66,13 +74,16 @@ const showMap = /* @__PURE__ */ __name((canvas, narrow) => {
     window.scrollBy({ top: shift, behavior: "instant" });
   }
 }, "showMap");
-const coveredFoot = /* @__PURE__ */ __name((canvas) => {
+const coveredFoot = /* @__PURE__ */ __name((canvas, few = false) => {
   const foot = canvas?.querySelector(FOOT);
   if (!canvas || !foot) {
     return 0;
   }
   const box = canvas.getBoundingClientRect();
-  return Math.round(Math.min(box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS, box.height / 2));
+  return Math.round(Math.min(
+    box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS,
+    few ? box.height - LEAST_SIGHT : box.height / 2
+  ));
 }, "coveredFoot");
 const LOW_SIGHT = 480;
 const useLowMap = /* @__PURE__ */ __name((canvas, on) => {
@@ -97,6 +108,25 @@ const useLowMap = /* @__PURE__ */ __name((canvas, on) => {
   }, [canvas, on]);
   return on && low;
 }, "useLowMap");
+const SCANT_SIGHT = 22;
+const useScantMap = /* @__PURE__ */ __name((foot) => {
+  const [scant, setScant] = useState(false);
+  const latest = useRef(() => void 0);
+  latest.current = () => {
+    const canvas = foot.current?.closest(CANVAS) ?? null;
+    const box = canvas?.getBoundingClientRect();
+    const { from, to } = canvas && box ? mapSight(pageSight(canvas), box.top, box.height) : { from: 0, to: Infinity };
+    const text = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+    setScant(to - from < SCANT_SIGHT * text);
+  };
+  useLayoutEffect(() => latest.current());
+  useEffect(() => {
+    const again = /* @__PURE__ */ __name(() => latest.current(), "again");
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, []);
+  return scant;
+}, "useScantMap");
 const NARROW_MARGIN = 16;
 const opensNarrow = /* @__PURE__ */ __name(({ opening, board }) => board ? board.narrow : !!opening?.(), "opensNarrow");
 const sameView = /* @__PURE__ */ __name((left, now) => left !== null && left.x === now.x && left.y === now.y && left.zoom === now.zoom, "sameView");
@@ -114,6 +144,7 @@ const cardAim = /* @__PURE__ */ __name((card, bare, by) => (from, { view, obstac
   }
   return by === "least" ? branchTarget(box, [], from, view, obstacles) : panTarget(box, from, view, obstacles, void 0, bare);
 }, "cardAim");
+const stillAim = /* @__PURE__ */ __name((card, bare) => (from, measure) => panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null : cardAim(card, bare, "least")(from, measure) ?? cardAim(card, bare, "middle")(from, measure), "stillAim");
 const leadAim = /* @__PURE__ */ __name((card, bare) => (from, { view, obstacles }) => {
   const named = stepOf(from.zoom) !== "blocks";
   const zoom = named ? from.zoom : READ_ZOOM;
@@ -169,7 +200,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   }, []);
   const rests = useCallback(() => {
     const { flow, canvas, glide: glide2, restores, shape: drawn2 } = latest.current;
-    if (canvas.current === null || stood.current === null || shaped.current !== drawn2 || restores?.() || glide2?.runs()) {
+    if (canvas.current === null || stood.current === null || drawn2 === null || shaped.current !== drawn2 || restores?.() || glide2?.runs()) {
       return false;
     }
     return framing.current === null && placing.current === null && !reframes.current && !(waited.current && sameView(early.current, flow.getViewport()));
@@ -200,7 +231,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   }, []);
   const wholeOptions = useCallback(() => {
     const { canvas, reserve, head = 0, board, beside } = latest.current;
-    over.current = coveredFoot(canvas.current) + (reserve?.() ?? 0);
+    over.current = coveredFoot(canvas.current, latest.current.few) + (reserve?.() ?? 0);
     const width = canvas.current?.clientWidth ?? 0;
     const margin = opensNarrow(latest.current) ? NARROW_MARGIN : void 0;
     return fitOptions(over.current, { width, ...beside() }, margin, head, !board);
@@ -232,7 +263,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       const { canvas, opening, board, later, head = 0, reserve, rtl = false } = latest.current;
       const column = opening?.() ?? null;
       const measure = column || board || late.current ? measureMap(canvas.current) : null;
-      const covered = coveredFoot(canvas.current) + (reserve?.() ?? 0);
+      const covered = coveredFoot(canvas.current, latest.current.few) + (reserve?.() ?? 0);
       const map = measure && !column ? { ...measure, head, foot: covered } : null;
       const domain = (map && (board ? board.view : later)?.(map)) ?? null;
       return measure && column ? openingView(column, measure, rtl) : domain;
@@ -270,7 +301,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       return null;
     }
     const { view, obstacles } = measure;
-    const covered = coveredFoot(canvas.current);
+    const covered = coveredFoot(canvas.current, latest.current.few);
     const top = roomTop(obstacles, view, 0);
     const bottom = Math.min(view.to ?? view.height, view.height - (covered > 0 ? covered + FOOT_STANDS : 0));
     return { x: (0 - x) / zoom, y: (top - y) / zoom, width: view.width / zoom, height: Math.max(0, bottom - top) / zoom };
@@ -303,7 +334,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
   }, [seenBefore]);
   const noteWhole = useCallback((back) => {
     if (back.whole) {
-      [whole.current, over.current] = [back.view, coveredFoot(latest.current.canvas.current)];
+      [whole.current, over.current] = [back.view, coveredFoot(latest.current.canvas.current, latest.current.few)];
     }
   }, []);
   const frame = useCallback(() => {
@@ -377,7 +408,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     if (!opensNarrow(latest.current) || !sameView(whole.current, viewport)) {
       return false;
     }
-    if (coveredFoot(canvas.current) > over.current) {
+    if (coveredFoot(canvas.current, latest.current.few) > over.current) {
       travel(PLACING.card, () => ({ to: null, move: fit })).catch(() => null);
     }
     return true;
@@ -537,7 +568,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     }
     shaped.current = shape;
     [whole.current, waited.current] = [null, false];
-    if (stood.current === null) {
+    if (shape === null || stood.current === null) {
       return;
     }
     const { flow, was } = latest.current;
@@ -557,8 +588,12 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       await show(motion);
       early.current = flow.getViewport();
     }, "go");
-    travel(PLACING.way, () => ({ to: null, move: go })).then(() => take(true)).catch(() => null);
-  }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole]);
+    const stop = latest.current.stop?.();
+    travel(PLACING.way, () => ({ to: null, move: go })).then(() => {
+      take(true);
+      return latest.current.stop?.() !== stop && rests() ? sendTo("card", cardAim(() => latest.current.current(), null, "least")) : null;
+    }).catch(() => null);
+  }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole, rests, sendTo]);
   useEffect(() => take(typeof ResizeObserver === "undefined"), [foot, dock, shows, cardsread, take]);
   const drawn = foot > 0;
   useEffect(() => {
@@ -600,6 +635,18 @@ const useFraming = /* @__PURE__ */ __name((options) => {
      */
     go: /* @__PURE__ */ __name((aim, way = "card") => sendTo(way, aim), "go"),
     /**
+     * For a card that came.
+     *
+     * @param {Array} before Where those were that were there before it.
+     * @param {Function} aim The aim to it.
+     * @returns {void}
+     */
+    join: /* @__PURE__ */ __name((before, aim) => {
+      const seen = seenFrom(latest.current.flow.getViewport());
+      const all = seen !== null && before.every(({ x, y, width, height }) => x >= seen.x && y >= seen.y && x + width <= seen.x + seen.width && y + height <= seen.y + seen.height);
+      (all ? travel(PLACING.way, () => ({ to: null, move: fit })) : sendTo("card", aim)).catch(() => null);
+    }, "join"),
+    /**
      * To another zoom, over the map's middle: of the zoom it will have, since the next press comes before the step is over.
      *
      * @param {Function} by The zoom, given that one.
@@ -619,7 +666,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
      */
     isWhole: /* @__PURE__ */ __name((view) => sameView(whole.current, view), "isWhole"),
     rests
-  }), [travel, sendTo, fit, show, rests]);
+  }), [travel, sendTo, fit, show, rests, seenFrom]);
 }, "useFraming");
 export {
   OVERLAYS,
@@ -631,7 +678,9 @@ export {
   measureMap,
   sameView,
   showMap,
+  stillAim,
   useFraming,
-  useLowMap
+  useLowMap,
+  useScantMap
 };
 //# sourceMappingURL=useframing.dev.js.map

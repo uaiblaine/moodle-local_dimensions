@@ -5,7 +5,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * Whatever is done to a competency goes by the tree: its menu, its form, its panel. So a press on a card the tree lacks reads the
  * way to it first, and what was asked of it is done then, once: a second press of a double click joins the first. Who goes on to
- * another competency meanwhile is not brought back.
+ * another competency meanwhile is not brought back, and a command opens nothing over who has walked on from its card.
  *
  * @module     local_dimensions/hubv2/usenetworkways
  * @copyright  2026 Anderson Blaine
@@ -19,6 +19,7 @@ import { isModified } from "./keynav";
 import { sideOf } from "./networkview";
 import { track } from "./pending";
 import { CARD_NODE } from "./usefingers";
+import { useWentOn } from "./usewenton";
 const SIDES = { ArrowRight: true, ArrowLeft: false };
 const useSides = /* @__PURE__ */ __name(() => {
   const last = useRef(null);
@@ -35,14 +36,24 @@ const useSides = /* @__PURE__ */ __name(() => {
     return to === null ? "" : competencyKey(to);
   }, []);
 }, "useSides");
+const ifStill = /* @__PURE__ */ __name((act) => {
+  const had = document.activeElement;
+  return () => {
+    const active = document.activeElement;
+    if (active === had || active === null || active === document.body) {
+      act();
+    }
+  };
+}, "ifStill");
 const useOnceThere = /* @__PURE__ */ __name((host) => {
   const asked = useRef(null);
-  return useCallback((id, act) => {
+  return useCallback((id, what, here) => {
     const at = host.current;
     if (at.has(id)) {
-      act();
+      what();
       return;
     }
+    const act = here ? ifStill(what) : what;
     if (asked.current?.id === id) {
       asked.current.acts.push(act);
       return;
@@ -74,6 +85,20 @@ const useOnceThere = /* @__PURE__ */ __name((host) => {
     })).catch(notifyError);
   }, [host]);
 }, "useOnceThere");
+const useNewcomer = /* @__PURE__ */ __name((drawing, made, join) => {
+  const before = useRef(null);
+  const latest = useRef({ made, join });
+  latest.current = { made, join };
+  const boxes = drawing?.boxes ?? null;
+  useEffect(() => {
+    const was = before.current;
+    before.current = boxes;
+    const came = was && boxes ? Object.keys(boxes).find((key) => !was[key] && latest.current.made.some((pair) => pair.map(competencyKey).includes(key))) : void 0;
+    if (was && came !== void 0) {
+      latest.current.join(came, Object.values(was));
+    }
+  }, [boxes]);
+}, "useNewcomer");
 const useStateFocus = /* @__PURE__ */ __name((stage, place, owed) => {
   const before = useRef(stage);
   const latest = useRef(owed);
@@ -81,7 +106,7 @@ const useStateFocus = /* @__PURE__ */ __name((stage, place, owed) => {
   useEffect(() => {
     const was = before.current;
     before.current = stage;
-    if (stage !== "none" && stage !== "lost" || was === stage) {
+    if (stage !== "none" && stage !== "lost") {
       return;
     }
     const active = document.activeElement;
@@ -92,7 +117,26 @@ const useStateFocus = /* @__PURE__ */ __name((stage, place, owed) => {
     }
   }, [stage, place]);
 }, "useStateFocus");
+const useLedOnceRead = /* @__PURE__ */ __name((waiting, quietly, network, drawn, lead, untold) => {
+  useEffect(() => {
+    const id = waiting.current === null ? null : competencyOf(waiting.current);
+    if (id === null || !network.on || network.waits || drawn.has(id)) {
+      return;
+    }
+    if (network.lacks(id)) {
+      [waiting.current, quietly.current] = [null, false];
+      untold();
+    } else if (!lead(id)) {
+      [waiting.current, quietly.current] = [null, false];
+    }
+  });
+  useWentOn(() => waiting.current !== null && network.on && network.waits, () => {
+    quietly.current = true;
+  });
+}, "useLedOnceRead");
 export {
+  useLedOnceRead,
+  useNewcomer,
   useOnceThere,
   useSides,
   useStateFocus

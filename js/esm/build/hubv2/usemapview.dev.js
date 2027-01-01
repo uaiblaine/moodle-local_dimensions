@@ -50,7 +50,7 @@ const drawingNow = /* @__PURE__ */ __name((tree, facts, last) => {
     return networkDrawing(tree, network, view.only);
   }
   const { there, read } = standing(tree, view.only, adrift);
-  const held = !read && last?.only === view.only && standing(last.tree, view.only, adrift).read ? last.tree : null;
+  const held = !read && last && standing(last.tree, view.only, adrift).read ? last.tree : null;
   if (held) {
     return drawingOf(held, facts, tree);
   }
@@ -91,7 +91,10 @@ const useMapView = /* @__PURE__ */ __name((facts) => {
   const lead = useCallback((id) => {
     const { view: shows, show, adrift: lost, network: net, kept } = latest.current;
     if (net?.on && id !== ROOT && net.shows(shows, id) === null) {
-      return true;
+      if (net.stage === "lost") {
+        latest.current.untold?.();
+      }
+      return net.stage !== "lost";
     }
     const led = viewFor(shows, id, {
       kept: kept ?? shows.arrangement,
@@ -108,7 +111,7 @@ const useMapView = /* @__PURE__ */ __name((facts) => {
     }
     return led !== null;
   }, [treeRef]);
-  const has = useCallback((id) => stops("map").some((stop) => stop.kind !== "more" && stop.id === id), [stops]);
+  const has = useCallback((id) => stops("map").some((stop) => stop.id === id), [stops]);
   return { items, only, tree: drawing.tree, plan, drawn, intree, order, stops, lead, has };
 }, "useMapView");
 export {

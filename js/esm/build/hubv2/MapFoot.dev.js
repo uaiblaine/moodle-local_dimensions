@@ -26,6 +26,7 @@ import MapTools from "./MapTools";
 import { fewTools } from "./itemtools";
 import { Toolbar } from "./Toolbar";
 import { CRAMPED, isTight } from "./toolgroups";
+import { useScantMap } from "./useframing";
 import { useRoom } from "./useroom";
 import { useWords } from "./usewords";
 const MINIMAP = { width: 140, height: 96 };
@@ -76,6 +77,7 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
   const worded = useWords(box, low, facts.arrange?.now ?? "");
   const narrow = room.narrow || stacked;
   const { tight } = room;
+  const scant = useScantMap(box) && facts.arrange?.now === "network";
   const minimap = props.minimap && !stacked && !tight;
   const tools = far?.tools ?? NO_TOOLS;
   const [opened, setOpened] = useState(false);
@@ -112,7 +114,7 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 165,
+        lineNumber: 168,
         columnNumber: 13
       }
     ),
@@ -134,38 +136,38 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 172,
+        lineNumber: 175,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 170,
+      lineNumber: 173,
       columnNumber: 17
     }) : null,
-    note ? /* @__PURE__ */ jsxDEV(MapNote, { note, gives: (room.narrow || low) && (far !== null || !!line) }, void 0, false, {
+    note ? /* @__PURE__ */ jsxDEV(MapNote, { note, gives: (room.narrow || low) && (far !== null || !!line), scant }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 176,
+      lineNumber: 179,
       columnNumber: 21
     }) : null,
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 179,
+        lineNumber: 182,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 180,
+        lineNumber: 183,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 178,
+      lineNumber: 181,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 164,
+    lineNumber: 167,
     columnNumber: 9
   });
 }, "MapFoot");

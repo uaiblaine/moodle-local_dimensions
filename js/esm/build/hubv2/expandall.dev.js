@@ -18,6 +18,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { ROOT, hasBranch, isExpanded, setExpanded, visibleItems } from "./tree";
 const EXPAND_ALL_BOUND = 500;
 const visibleCount = /* @__PURE__ */ __name((tree, from = ROOT) => visibleItems(tree, { from }).filter((item) => item.kind === "competency").length, "visibleCount");
+const rootOpened = /* @__PURE__ */ __name((tree, from) => from !== ROOT && hasBranch(tree, from) ? setExpanded(tree, from, true) : tree, "rootOpened");
 const expandStep = /* @__PURE__ */ __name((tree, bound, pagesize, lost = /* @__PURE__ */ new Set(), from = ROOT) => {
   const closed = visibleItems(tree, { from }).flatMap((item) => item.kind === "competency" && tree.nodes[item.id]?.haschildren && !lost.has(item.id) && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{ id: item.id, depth: item.depth }] : []);
   if (closed.length === 0) {
@@ -49,6 +50,7 @@ export {
   EXPAND_ALL_BOUND,
   collapseAll,
   expandStep,
+  rootOpened,
   visibleCount
 };
 //# sourceMappingURL=expandall.dev.js.map

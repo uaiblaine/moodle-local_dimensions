@@ -14,7 +14,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { branchTarget, roomTop } from "./keynav";
+import { branchTarget, underLine } from "./keynav";
 import { TOOLS_ZOOM } from "./toolgroups";
 const START = 64;
 const MARGIN = 16;
@@ -39,7 +39,7 @@ const openingView = /* @__PURE__ */ __name(({ top, current }, map, rtl) => {
   const start = START + width + MARGIN <= view.width ? START : MARGIN;
   const opened = {
     x: Math.round((rtl ? view.width - start - width : start) - top.x * zoom),
-    y: Math.round(roomTop(obstacles, view, MARGIN) + (view.height < ROOMY ? 0 : TOOLBAR_RISES) - top.y * zoom),
+    y: Math.round(underLine(map, MARGIN, top.height * zoom) + (view.height < ROOMY ? 0 : TOOLBAR_RISES) - top.y * zoom),
     zoom
   };
   if (!current) {

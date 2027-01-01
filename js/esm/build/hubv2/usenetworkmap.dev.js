@@ -12,20 +12,30 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withRelations } from "./insights";
 import { networkItems } from "./network";
-import { centreAfter, drawNetwork, knownOf, wantedOf } from "./networkview";
+import {
+  centreAfter,
+  drawNetwork,
+  goneWith,
+  isUnder,
+  knownOf,
+  pairsLeft,
+  successorOf,
+  wantedOf
+} from "./networkview";
 import { ROOT, ancestors, isWithin } from "./tree";
 import { useNetwork } from "./usenetwork";
 const useFramedShape = /* @__PURE__ */ __name((shape, framed) => {
-  const last = useRef(shape);
+  const first = useRef(shape);
   if (framed) {
-    last.current = shape;
+    first.current = null;
   }
-  return last.current;
+  return framed || first.current === shape ? shape : null;
 }, "useFramedShape");
 const NO_PAIRS = [];
+const NO_PATHS = /* @__PURE__ */ new Map();
 const NO_CARDS = { boxes: {}, cards: /* @__PURE__ */ new Map(), beside: /* @__PURE__ */ new Map() };
 const NOBODY = { ids: [], groups: [], pairs: [], outside: /* @__PURE__ */ new Set(), shown: 0, total: 0, centre: null };
 const useNetworkMap = /* @__PURE__ */ __name((facts) => {
@@ -35,27 +45,29 @@ const useNetworkMap = /* @__PURE__ */ __name((facts) => {
   latest.current = facts;
   const { index: told, status } = insights;
   const above = current === null || !tree.nodes[current] ? null : ancestors(tree, current).join();
+  const [left, setLeft] = useState(/* @__PURE__ */ new Set());
   const index = useMemo(
     () => on && told && current !== null && above !== null && listed ? withRelations(told, current, above.split(",").filter((id) => id !== "").map(Number), listed) : told,
     [on, told, current, above, listed]
   );
   const { only, centre: fixed = null } = view;
   const was = useRef(null);
+  const pairs = useMemo(() => index && pairsLeft(index.pairs, left), [index, left]);
+  const paths = index?.paths;
   const items = useMemo(
-    () => on && index ? networkItems(index.pairs, index.paths, { only, centre: centreAfter(fixed, index.pairs, was.current) }) : NOBODY,
-    [on, index, only, fixed]
+    () => on && pairs && paths ? networkItems(pairs, paths, { only, centre: centreAfter(fixed, pairs, was.current) }) : NOBODY,
+    [on, pairs, paths, only, fixed]
   );
   useEffect(() => {
-    was.current = on && index ? items : null;
-  }, [on, index, items]);
+    was.current = items;
+  }, [items]);
   const round = items.centre;
   useEffect(() => {
     const { view: now, show } = latest.current;
-    if (on && round !== null && now.arrangement === "network" && now.centre !== round) {
+    if (on && round !== null && now.centre !== round) {
       show({ ...now, centre: round });
     }
   }, [on, round]);
-  const paths = index?.paths;
   const wanted = useMemo(() => paths ? wantedOf(items.ids, { tree, paths }) : [], [items, tree, paths]);
   const reads = useNetwork({
     active: on,
@@ -88,17 +100,34 @@ const useNetworkMap = /* @__PURE__ */ __name((facts) => {
     () => draws && paths && counts ? drawNetwork(items, known.ids, { labels, tree, of, paths, counts }) : null,
     [draws, items, known, labels, tree, of, paths, counts]
   );
-  const shows = useCallback((one, id) => index === null ? null : networkItems(index.pairs, index.paths, { only: one.only, centre: one.centre ?? null }).ids.includes(id), [index]);
+  const shows = useCallback((one, id) => !pairs || !paths ? null : networkItems(pairs, paths, { only: one.only, centre: one.centre ?? null }).ids.includes(id), [pairs, paths]);
+  const lacks = useCallback(
+    (id) => on && !waits && items.ids.includes(id) && !known.ids.includes(id),
+    [on, waits, items, known]
+  );
+  const ofRef = useRef(of);
+  ofRef.current = of;
+  const placed = useCallback(() => ({
+    tree: latest.current.tree,
+    of: ofRef.current,
+    paths: latest.current.insights.index?.paths ?? NO_PATHS
+  }), []);
+  const gone = useCallback((ids) => {
+    const under2 = goneWith(ids, placed());
+    setLeft((now) => /* @__PURE__ */ new Set([...now, ...under2]));
+  }, [placed]);
+  const under = useCallback((id, other) => isUnder(id, other, placed()), [placed]);
+  const after = useCallback((id, other) => drawing ? successorOf(drawing, id, new Set(goneWith([other], placed()))) : null, [drawing, placed]);
   const missing = useCallback((id) => {
-    if (!on || index === null || items.ids.includes(id)) {
+    if (!on || !pairs || !paths || items.ids.includes(id)) {
       return null;
     }
-    if (!index.pairs.some((pair) => pair.includes(id))) {
+    if (!pairs.some((pair) => pair.includes(id))) {
       return "unrelated";
     }
-    const isInside = only === null || index.paths.get(id)?.includes(only) || isWithin(tree, id, only);
+    const isInside = only === null || paths.get(id)?.includes(only) || isWithin(tree, id, only);
     return isInside ? "far" : "outside";
-  }, [on, index, items, only, tree]);
+  }, [on, pairs, paths, items, only, tree]);
   const nodeOf = useCallback((id) => drawing?.tree.nodes[id], [drawing]);
   const stage = /* @__PURE__ */ __name(() => {
     if (!on) {
@@ -112,6 +141,7 @@ const useNetworkMap = /* @__PURE__ */ __name((facts) => {
     }
     return index === null || known.lost ? "lost" : "none";
   }, "stage");
+  const mark = useMemo(() => drawing ? `${items.centre}:${known.ids.join()}` : "", [drawing, items.centre, known]);
   const reread = index === null ? facts.reread : again;
   const isLost = index === null ? status === "failed" : known.lost;
   return {
@@ -121,6 +151,7 @@ const useNetworkMap = /* @__PURE__ */ __name((facts) => {
     pairs: on ? drawing?.pairs ?? NO_PAIRS : null,
     graph: on ? drawing ?? NO_CARDS : null,
     framed: !on || drawing !== null,
+    of: mark,
     shown: known.ids.length,
     total: items.total,
     centre: items.centre,
@@ -128,6 +159,10 @@ const useNetworkMap = /* @__PURE__ */ __name((facts) => {
     missing,
     waits,
     shows,
+    lacks,
+    gone,
+    under,
+    after,
     retry: on && isLost ? reread : null
   };
 }, "useNetworkMap");
