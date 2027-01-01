@@ -1,1 +1,1 @@
-s/'picks', 'expanded'\]/'expanded', 'picks']/;
+s/'picks', 'branch', 'expanded'\]/'expanded', 'picks', 'branch']/;

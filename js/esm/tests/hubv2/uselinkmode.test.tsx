@@ -76,7 +76,7 @@ const useStage = (): void => {
     const moveshost = useRef<MovesHost | null>(null);
     const relationshost = useRef<RelationsHost | null>({nameOf: (id) => `C${id}`, put: () => undefined, drop: () => undefined});
     moves = useMoves(labels, 9, false, moveshost);
-    relations = useRelations(labels, moves, relationshost);
+    relations = useRelations(labels, 9, moves, relationshost);
     moveshost.current = {
         nameOf: (id: number) => `C${id}`, say: (words: string) => seen.said.push(words.trim()), taken: () => false,
         layerOpen: () => false,

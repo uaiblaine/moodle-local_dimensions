@@ -1,1 +1,1 @@
-s/pairs\.length > 1 && visibleCount/visibleCount/;
+s/pairs\.length > 1 \&\& drawn/drawn/;

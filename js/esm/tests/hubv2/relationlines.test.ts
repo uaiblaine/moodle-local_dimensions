@@ -100,7 +100,9 @@ describe('which relations are drawn', () => {
             .toEqual([true, false, true]);
         expect([drawsAll(many(LINKS_MAX + 1), true, true), drawsAll(all, false, false)]).toEqual([true, false]);
         // On a board never: they would cross every column.
-        expect([drawsAll(all, true, false, true), drawsAll(all, false, true, true)]).toEqual([false, false]);
+        expect([drawsAll(all, true, false, 'board'), drawsAll(all, false, true, 'board')]).toEqual([false, false]);
+        // The network is all of them, with no lens and nobody relating two.
+        expect(drawsAll(many(LINKS_MAX + 1), false, false, 'network')).toBe(true);
     });
 
     it('say whom one is related to, by the list of the current one where there is one', () => {

@@ -20,7 +20,8 @@
  * On a narrow workspace, and in a low window, it always opens over a domain: as wide as the map has it, and the edge of the next
  * one in sight. Where the columns are one domain's competencies, its card, which heads them all, is in sight with the first.
  *
- * And where a map by columns stands that was not there as the page opened: by the same rule, over the current card.
+ * And where a map by columns stands that was not there as the page opened: by the same rule, over the current card. So does the
+ * network of relations, each time it opens, from a lesser zoom, since its cards have their words there.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -32,9 +33,10 @@
 import type {BoardPlan} from './boardlayout';
 import {wholeZoom} from './footroom';
 import {competencyKey} from './graph';
-import {branchTarget, roomTop} from './keynav';
-import type {MapView, Rect, Viewport} from './keynav';
+import {branchTarget, underLine} from './keynav';
+import type {LinedMap, Rect, Viewport} from './keynav';
 import type {LegendView} from './legendview';
+import type {Pair} from './relationlines';
 import {ancestors} from './tree';
 import type {Tree} from './tree';
 import type {BoardReads} from './useboardreads';
@@ -43,6 +45,9 @@ import {HAIR} from './viewportfeed';
 /** The least zoom at which a board opens whole, and the one at which it opens over a domain, or on a narrow map the least one. */
 export const WHOLE_FROM = 0.55;
 export const OVER_DOMAIN = 0.75;
+
+/** The least zoom at which a network opens whole. */
+export const NETWORK_FROM = 0.5;
 
 /** How far a frame stands from the map's edge, on a narrow map and on a wide one, in pixels. */
 const MARGIN = {narrow: 16, wide: 32};
@@ -57,7 +62,8 @@ export type BoardOpening = {
     frame: Rect | null,
     // The current competency's box, null for the structure's card.
     current: Rect | null,
-    // The card of the only domain, where the columns are its competencies and no frame holds it; null elsewhere.
+    // The card that heads all the columns and no frame holds: of the only domain, or of the branch that stands alone; null
+    // elsewhere.
     lone: Rect | null,
     narrow: boolean,
 };
@@ -69,20 +75,28 @@ export type BoardOpening = {
  * @param {object} tree The tree.
  * @param {number|null} current The competency, null for the structure.
  * @param {boolean} narrow Whether the map is a narrow or a low one.
+ * @param {number|null} only The competency whose branch stands alone, null for the structure.
  * @returns {object} It.
  */
-export const boardOpening = ({boxes, frames, onedomain}: BoardPlan, tree: Tree, current: number | null, narrow: boolean
-): BoardOpening => {
+export const boardOpening = ({boxes, frames, onedomain}: BoardPlan, tree: Tree, current: number | null, narrow: boolean,
+    only: number | null = null): BoardOpening => {
+    const head = onedomain ?? (only === null ? null : competencyKey(only));
     const above = current === null ? [] : [...ancestors(tree, current), current].map(competencyKey);
     return {
         boxes, narrow, frame: frames.find(({key}) => above.includes(key)) ?? frames[0] ?? null,
         current: current === null ? null : boxes[competencyKey(current)] ?? null,
-        lone: onedomain === null ? null : boxes[onedomain] ?? null,
+        lone: head === null ? null : boxes[head] ?? null,
     };
 };
 
-/** The map it opens on: what is seen of it, what stands on it, and how much of its foot and of its head is covered. */
-export type BoardMap = {view: MapView, obstacles: Rect[], foot: number, head: number};
+/**
+ * The map it opens on: what is seen of it, what stands on it, and how much of its foot and of its head is covered; and how far down
+ * what tells of one branch alone reaches there, 0 or nothing where nothing does.
+ */
+export type BoardMap = LinedMap & {foot: number, head: number};
+
+/** What of a board has to be seen under what stands at the map's head: a card and two rows, in pixels. */
+const LEAST_BOARD = 150;
 
 /**
  * Where a frame stands across the map: from its start as a narrow map has it, and in the middle of a wide one, but for a board
@@ -114,7 +128,7 @@ const across = (frame: Rect, boxes: Rect[], zoom: number, width: number, how: {n
 };
 
 /**
- * What a board opens over: a frame, and with it the card of the only domain, which stands over the columns.
+ * What a board opens over: a frame, and with it the card that heads all the columns, which stands over them.
  *
  * @param {object} frame The frame.
  * @param {object|null} lone That card, null where each column is a domain.
@@ -158,7 +172,7 @@ export const boardView = ({boxes, frame, current, narrow, lone}: BoardOpening, m
     const opened = {
         x: Math.round(across(narrow ? over : frame, all, zoom, view.width, {narrow, rtl})),
         // Short of the structure's card, which stands over the first line of them; but for the only domain's, beside it.
-        y: Math.round(roomTop(obstacles, view, HEAD) - both.y * zoom), zoom,
+        y: Math.round(underLine(map, HEAD, LEAST_BOARD) - both.y * zoom), zoom,
     };
     const target = current && branchTarget(current, [], opened, view, obstacles, rtl);
     return target ? {x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom}
@@ -170,10 +184,11 @@ export const boardView = ({boxes, frame, current, narrow, lone}: BoardOpening, m
  *
  * @param {object|null} legend The legend, null without a lens.
  * @param {object} reads How the board's reading is.
+ * @param {boolean} waits Whether a network is being read.
  * @returns {boolean} Whether it is.
  */
-export const isAnswered = (legend: Pick<LegendView, 'status'> | null, {reading}: Pick<BoardReads, 'reading'>): boolean =>
-    legend?.status !== 'reading' && !reading;
+export const isAnswered = (legend: Pick<LegendView, 'status'> | null, {reading}: Pick<BoardReads, 'reading'>,
+    waits: boolean = false): boolean => legend?.status !== 'reading' && !reading && !waits;
 
 /** The least room round the cards at the head and the foot of a map that is seen over one of them, in pixels. */
 const ROUND = 16;
@@ -187,15 +202,18 @@ const ROUND = 16;
  * @param {object|null} current The current card's box, null while it is not drawn.
  * @param {object} map The map.
  * @param {boolean} rtl Whether the page is written from right to left.
+ * @param {object} how From which zoom the whole can be read, and whether the map has headings.
  * @returns {object|null} The view, null for that of the whole map.
  */
-export const lateView = (boxes: Rect[], current: Rect | null, map: BoardMap, rtl: boolean): Viewport | null => {
+export const lateView = (boxes: Rect[], current: Rect | null, map: BoardMap, rtl: boolean,
+    {from, heads}: {from: number, heads: boolean} = {from: WHOLE_FROM, heads: true}): Viewport | null => {
     const {view, obstacles, foot, head} = map;
-    if (!current || wholeZoom(boxes, {...view, foot, head}) + HAIR >= WHOLE_FROM) {
+    if (!current || wholeZoom(boxes, {...view, foot, head, heads}) + HAIR >= from) {
         return null;
     }
     const zoom = OVER_DOMAIN;
-    const [roof, floor] = [roomTop(obstacles, view, ROUND), Math.min(view.to ?? view.height, view.height - foot) - ROUND];
+    const roof = underLine(map, ROUND, current.height * zoom);
+    const floor = Math.min(view.to ?? view.height, view.height - foot) - ROUND;
     const least = floor - Math.max(...boxes.map(({y, height}) => y + height)) * zoom;
     const most = roof - Math.min(...boxes.map(({y}) => y)) * zoom;
     const middle = (roof + floor - current.height * zoom) / 2 - current.y * zoom;
@@ -221,13 +239,13 @@ export type BoardFraming = {
  * A board as what frames the map takes it.
  *
  * @param {object|null} plan The board, null in Columns.
- * @param {object} facts The tree, the current competency, whether the workspace is narrow or the window low, and which way the page
- *     is written.
+ * @param {object} facts The tree, the current competency, the one whose branch stands alone, whether the workspace is narrow or the
+ *     window low, and which way the page is written.
  * @returns {object|null} It, null in Columns.
  */
-export const boardFraming = (plan: BoardPlan | null, facts: {tree: Tree, current: number | null, stacked: boolean, low: boolean,
-    rtl: boolean}): BoardFraming | null => {
-    const {tree, current, stacked, low, rtl} = facts;
+export const boardFraming = (plan: BoardPlan | null, facts: {tree: Tree, current: number | null, only?: number | null,
+    stacked: boolean, low: boolean, rtl: boolean}): BoardFraming | null => {
+    const {tree, current, only, stacked, low, rtl} = facts;
     const narrow = stacked || low;
     return plan && {
         narrow, cards: Object.keys(plan.boxes).length,
@@ -237,6 +255,60 @@ export const boardFraming = (plan: BoardPlan | null, facts: {tree: Tree, current
          * @param {object} map The map.
          * @returns {object|null} The view, null for all of it.
          */
-        view: (map) => boardView(boardOpening(plan, tree, current, narrow), map, rtl),
+        view: (map) => boardView(boardOpening(plan, tree, current, narrow, only), map, rtl),
     };
 };
+
+/**
+ * Who of a network is related to most, from whom its group is laid out: that explains the picture where nobody is current.
+ *
+ * @param {Array} pairs The relations.
+ * @returns {number|null} The competency, the first of several; null without any.
+ */
+export const mostRelated = (pairs: Pair[]): number | null => {
+    const counts = new Map<number, number>();
+    pairs.flat().forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
+    return [...counts.keys()].reduce<number | null>((best, id) =>
+        ((counts.get(id) ?? 0) > (best === null ? 0 : counts.get(best) ?? 0) ? id : best), null);
+};
+
+/**
+ * A network of relations as what frames the map takes it.
+ *
+ * @param {boolean} on Whether the map is one.
+ * @param {object} boxes Where its cards are.
+ * @param {object} facts The current competency, whom the network is drawn round, its relations, whether the workspace is narrow or
+ *     the window low, and which way the page is written.
+ * @returns {object|null} It, null on another map.
+ */
+export const networkFraming = (on: boolean, boxes: Record<string, Rect>, facts: {current: number | null, centre?: number | null,
+    pairs?: Pair[] | null, stacked: boolean, low: boolean, rtl: boolean}): BoardFraming | null => {
+    const {current, centre = null, pairs, stacked, low, rtl} = facts;
+    const over = [current, centre, mostRelated(pairs ?? [])]
+        .map((id) => (id === null ? undefined : boxes[competencyKey(id)])).find((box) => box);
+    const all = Object.values(boxes);
+    return on ? {
+        narrow: stacked || low, cards: all.length,
+        /**
+         * Where it opens: nowhere while it has no card, since what is framed then waits for the first of them.
+         *
+         * @param {object} map The map.
+         * @returns {object|null} The view, null for all of it.
+         */
+        view: (map) => (all.length === 0 ? {x: 0, y: 0, zoom: 1} : lateView(all,
+            over ?? all[0], map, rtl, {from: NETWORK_FROM, heads: false})),
+    } : null;
+};
+
+/**
+ * What frames a map that is not by columns.
+ *
+ * @param {object|null} plan The board, null for none.
+ * @param {boolean} network Whether the map is a network.
+ * @param {object} boxes Where its cards are.
+ * @param {object} facts What decides where either opens.
+ * @returns {object|null} It, null in Columns.
+ */
+export const apartFraming = (plan: BoardPlan | null, network: boolean, boxes: Record<string, Rect>,
+    facts: Parameters<typeof boardFraming>[1] & {centre?: number | null, pairs?: Pair[] | null}): BoardFraming | null =>
+    (network ? networkFraming(network, boxes, facts) : boardFraming(plan, facts));

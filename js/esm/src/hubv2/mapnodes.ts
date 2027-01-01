@@ -38,6 +38,46 @@ import {isNamedFar, withEnter} from './graph';
 import type {CanvasNode} from './graph';
 import {isMany} from './mapsize';
 
+/** How deep what a card is made of is compared: the card, what it is drawn with, and what that holds. */
+const DEEP = 4;
+
+/**
+ * Whether two values say the same.
+ *
+ * @param {unknown} one The one.
+ * @param {unknown} other The other.
+ * @param {number} deep How deep they are compared; what is further down has to be the very same.
+ * @returns {boolean} Whether they do.
+ */
+const isAlike = (one: unknown, other: unknown, deep: number = DEEP): boolean => {
+    if (Object.is(one, other)) {
+        return true;
+    }
+    if (deep === 0 || typeof one !== 'object' || typeof other !== 'object' || one === null || other === null) {
+        return false;
+    }
+    const [had, has] = [one as Record<string, unknown>, other as Record<string, unknown>];
+    const keys = Object.keys(had);
+    return keys.length === Object.keys(has).length && keys.every((key) => key in has && isAlike(had[key], has[key], deep - 1));
+};
+
+/**
+ * The cards, each the very object it was where it says the same: the graph is built anew with every press, and a card that is
+ * another object is drawn again, by this and by the library.
+ *
+ * @param {Array} nodes The cards.
+ * @param {Array} before What they were.
+ * @returns {Array} The cards; the same array where all of them are as they were.
+ */
+export const sameNodes = (nodes: CanvasNode[], before: CanvasNode[]): CanvasNode[] => {
+    const had = new Map(before.map((node) => [node.id, node]));
+    const now = nodes.map((node) => {
+        const was = had.get(node.id);
+        return was && isAlike(was, node) ? was : node;
+    });
+    return now.length === before.length && now.every((node, at) => node === before[at]) ? before : now;
+};
+
 /** The sizes the library measured, by key. */
 export type Measured = Record<string, {width: number, height: number}>;
 

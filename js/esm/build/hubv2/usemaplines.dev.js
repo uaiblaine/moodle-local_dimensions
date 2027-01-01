@@ -18,6 +18,7 @@ import { askedFrom, stillAt } from "./focusreturn";
 import { withinReach } from "./gestures";
 import { FRAMEWORK_ID, competencyKey } from "./graph";
 import { escapeHtml } from "./html";
+import { drawnSet } from "./lenses";
 import { isFull, openEnds } from "./linebranches";
 import LineTools, { lineName } from "./LineTools";
 import { track } from "./pending";
@@ -48,6 +49,7 @@ const useCardAfter = /* @__PURE__ */ __name((boxes, host) => {
   }, [card, boxes, host]);
   return setCard;
 }, "useCardAfter");
+const isOnItsWay = /* @__PURE__ */ __name(({ status }, host) => status === "loading" || host?.waits?.() === true, "isOnItsWay");
 const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narrow, drawnmap }, lines, host) => {
   const [wanted, setWanted] = useState(null);
   const from = useRef({ had: null, text: "" });
@@ -57,7 +59,7 @@ const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narr
     }
   }, [wanted]);
   useEffect(() => {
-    if (wanted === null || current === wanted.id && related.status === "loading") {
+    if (wanted === null || current === wanted.id && isOnItsWay(related, host.current)) {
       return;
     }
     const at = host.current;
@@ -69,11 +71,16 @@ const useWalk = /* @__PURE__ */ __name(({ labels, current, related, canvas, narr
       at.draw("map");
       return;
     }
-    setWanted(null);
     if (!goes || wanted.drew && !drawnmap) {
+      setWanted(null);
       return;
     }
     const keys = lines.of(wanted.id);
+    if (keys.length === 0 && some && at.leadOut?.(related.items.map(({ id }) => id))) {
+      setWanted({ ...wanted });
+      return;
+    }
+    setWanted(null);
     if (keys.length > 0) {
       showMap(canvas.current, narrow);
       lines.show(keys, { pane: wanted.pane, key: competencyKey(wanted.id), drew: wanted.drew });
@@ -115,6 +122,8 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     lens,
     first,
     hidden,
+    network,
+    named,
     current,
     related,
     boxes,
@@ -124,7 +133,8 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     read,
     subscribe,
     relations,
-    uses
+    uses,
+    frameworkid
   } = facts;
   const lines = useLines({
     drawnmap,
@@ -134,6 +144,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     current,
     first,
     hidden,
+    network,
     boxes,
     rtl,
     lens,
@@ -193,6 +204,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
   }, "tellGone");
   const [listed, setListed] = useState([]);
   const names = useLineNames(open?.line.pairs.length === 1 ? open.line.pairs[0] : listed, {
+    frameworkid,
     /**
      * A competency as the tree or the current one's list has it.
      *
@@ -200,7 +212,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
      * @returns {object|null} Its name and its ID number, null for one nobody read.
      */
     known: /* @__PURE__ */ __name((id) => {
-      const seen = at().tree().nodes[id] ?? related.items.find((item) => item.id === id);
+      const seen = at().tree().nodes[id] ?? named?.(id) ?? related.items.find((item) => item.id === id);
       return seen ? { name: seen.shortname, idnumber: seen.idnumber } : null;
     }, "known"),
     witness,
@@ -259,10 +271,11 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     }
     return under.length > 0 || open !== null;
   }, "press");
+  const readNodes = /* @__PURE__ */ __name((ids) => getNodes(frameworkid, ids), "readNodes");
   const goTo = /* @__PURE__ */ __name((id) => {
     const path = above(id);
     close();
-    track("reveal", (path === null ? getNodes([id]).then(([answer]) => answer.found ? answer.pathids ?? [] : null) : Promise.resolve(path)).then((pathids) => at().reveal(id, pathids))).catch(notifyError);
+    track("reveal", (path === null ? readNodes([id]).then(([answer]) => answer.found ? answer.pathids ?? [] : null) : Promise.resolve(path)).then((pathids) => at().reveal(id, pathids))).catch(notifyError);
   }, "goTo");
   const undo = /* @__PURE__ */ __name((pair) => {
     const [a, b] = currentFirst(pair, at().selected());
@@ -273,13 +286,14 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     relations.write({ a, b, on: false }).catch(notifyError);
   }, "undo");
   const openBranches = /* @__PURE__ */ __name((line) => {
-    if (isFull(line.pairs, at().tree())) {
+    const shown = /* @__PURE__ */ __name(() => at().shown?.() ?? drawnSet(at().tree()), "shown");
+    if (isFull(line.pairs, shown().size)) {
       tell(labels.hubv2_line_full, "info");
       return;
     }
     const hung = cardOf(line, at().selected(), drawn);
     leave(true);
-    track("uses", openEnds(line.pairs, { tree: at().tree, above, witness, read: getNodes, open: at().open })).then(({ opened, gone, unread }) => {
+    track("uses", openEnds(line.pairs, { tree: at().tree, shown, above, witness, read: readNodes, open: at().open })).then(({ opened, gone, unread }) => {
       askCard(hung);
       if (gone.length > 0) {
         tellGone();
@@ -325,7 +339,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 545,
+      lineNumber: 590,
       columnNumber: 9
     }
   ) : null;

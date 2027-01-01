@@ -14,11 +14,15 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { ROOT, childrenOf, visibleItems } from "./tree";
+import { ROOT, ancestors, childrenOf, visibleItems } from "./tree";
 const PAGES_A_REQUEST = 25;
-const boardStep = /* @__PURE__ */ __name((tree, bound, pagesize, left) => {
-  const drawn = visibleItems(tree, { all: true }).flatMap((item) => item.kind === "competency" ? [item] : []);
-  const parents = [{ id: ROOT, depth: 0 }, ...drawn.filter(({ id }) => tree.nodes[id].haschildren)];
+const boardStep = /* @__PURE__ */ __name((tree, bound, pagesize, left, from = ROOT) => {
+  if (from !== ROOT && !tree.nodes[from]?.haschildren) {
+    return { pages: [], held: false };
+  }
+  const drawn = visibleItems(tree, { from, all: true }).flatMap((item) => item.kind === "competency" ? [item] : []);
+  const above = from === ROOT ? 0 : ancestors(tree, from).length + 1;
+  const parents = [{ id: from, depth: above }, ...drawn.filter(({ id }) => tree.nodes[id].haschildren)];
   const short = parents.filter(({ id }) => !left.has(id)).map(({ id, depth }) => ({ id, depth, read: tree.branches[id]?.ids.length ?? 0, total: childrenOf(tree, id) })).filter(({ id, read, total }) => tree.branches[id] === void 0 || total !== null && read < total);
   if (short.length === 0) {
     return { pages: [], held: false };

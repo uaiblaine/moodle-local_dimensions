@@ -38,7 +38,8 @@ const toolsAway = /* @__PURE__ */ __name((zoom, stacked, coarse, board = false) 
 const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse, board = false) => toolsAway(zoom, stacked, coarse, board) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
 const ARRANGE_LABELS = {
   columns: "hubv2_arrange_columns",
-  board: "hubv2_arrange_board"
+  board: "hubv2_arrange_board",
+  network: "hubv2_arrange_network"
 };
 const arrangeTool = /* @__PURE__ */ __name((labels, { now, usable }, worded) => {
   const [{ icon, turns }, word] = [specOf(arrangeAction(now)), labels[ARRANGE_LABELS[now]]];

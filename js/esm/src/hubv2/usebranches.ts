@@ -60,8 +60,9 @@ export type BranchesHost = {
     commit: (update: (current: Tree) => Tree) => void,
     // Read a page of a parent's children: the first one, or the one after those that are loaded.
     read: (parent: number, append: boolean) => Promise<NodePage>,
-    // Whether the map is a board, which draws what the tree has closed; not when not said.
-    onboard?: () => boolean,
+    // Whether the map draws a parent's children though the tree has it closed, as a board does of any and a branch that stands
+    // alone of its own; not when not said.
+    onboard?: (parent: number) => boolean,
 };
 
 /** The branches. */
@@ -219,7 +220,7 @@ export const useBranches = (host: BranchesHost): Branches => {
      * @returns {Promise} Ends as the reading does.
      */
     const orNote = useCallback((asked: Asked, read: () => Promise<void>): Promise<void> => read().catch((error: unknown) => {
-        if (latest.current.onboard?.()) {
+        if (latest.current.onboard?.(asked.parent)) {
             note([asked]);
         }
         throw error;
@@ -253,7 +254,7 @@ export const useBranches = (host: BranchesHost): Branches => {
         }
         if (wanted) {
             miss([asked]);
-        } else if (latest.current.onboard?.()) {
+        } else if (latest.current.onboard?.(asked.parent)) {
             strand([asked]);
         }
     }, [miss, strand]);

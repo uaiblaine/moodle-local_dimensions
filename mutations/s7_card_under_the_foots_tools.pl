@@ -1,1 +1,1 @@
-s/ \.local-dimensions-hubv2-fartools, '/ '/;
+s/'\.local-dimensions-hubv2-fartools, /'/;

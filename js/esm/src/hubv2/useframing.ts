@@ -55,9 +55,13 @@ import type {Glide, GlideWay} from './useglide';
 import {useHand} from './usehand';
 import type {MapBack} from './useview';
 
+/** What says over the map that a press links two, which has the middle of its head. */
+export const OVER_MAP = '.local-dimensions-hubv2-capsule--map';
+
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
 export const OVERLAYS =
-    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, '
+    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-branchcapsule, '
+    + '.local-dimensions-hubv2-fartools, '
     + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, '
     + '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools';
 
@@ -72,7 +76,15 @@ type Sight = {top: number, bottom: number};
  * The map's size, what of it is in sight and what stands on it, in pixels from its top left corner; and the part of the window it
  * was seen in.
  */
-export type MapMeasure = {view: MapView, obstacles: Rect[], sight: Sight};
+export type MapMeasure = {view: MapView, obstacles: Rect[], sight: Sight,
+    // How far down what tells of one branch alone reaches at its head; not said where nothing does.
+    line?: number};
+
+/** The map's box. */
+const CANVAS = '.local-dimensions-hubv2-canvas';
+
+/** What tells of one branch alone (BranchCapsule.tsx). */
+const BRANCH_LINE = '.local-dimensions-hubv2-branchcapsule:not([data-place="corner"])';
 
 /** The least of the map that a card is placed by, in pixels: a card and the room round it. */
 const LEAST_SIGHT = CARD.height + 32;
@@ -110,7 +122,9 @@ export const measureMap = (canvas: HTMLElement | null, but: HTMLElement | null =
         return {x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height};
     });
     const sight = pageSight(canvas);
-    return {view: {width: box.width, height: box.height, ...mapSight(sight, box.top, box.height)}, obstacles, sight};
+    const line = canvas.querySelector(BRANCH_LINE)?.getBoundingClientRect().bottom;
+    return {view: {width: box.width, height: box.height, ...mapSight(sight, box.top, box.height)}, obstacles, sight,
+        ...line === undefined ? {} : {line: line - box.top}};
 };
 
 /** How long after the last change of the map's size a card is brought back, in ms: a divider being dragged is not at rest. */
@@ -137,18 +151,21 @@ export const showMap = (canvas: HTMLElement | null, narrow: boolean): void => {
 
 /**
  * How much of the map's foot is covered: from the top of what stands there down to where it would rest. Never more than half
- * the map, or a tree would be framed in what is left.
+ * the map, or a tree would be framed in what is left; but where a few cards are all there is, which are seen in what is left
+ * however little that be, and nowhere else.
  *
  * @param {HTMLElement|null} canvas The map's box.
+ * @param {boolean} few Whether that is so.
  * @returns {number} The height, in pixels.
  */
-export const coveredFoot = (canvas: HTMLElement | null): number => {
+export const coveredFoot = (canvas: HTMLElement | null, few: boolean = false): number => {
     const foot = canvas?.querySelector<HTMLElement>(FOOT);
     if (!canvas || !foot) {
         return 0;
     }
     const box = canvas.getBoundingClientRect();
-    return Math.round(Math.min(box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS, box.height / 2));
+    return Math.round(Math.min(box.bottom - foot.getBoundingClientRect().top - FOOT_STANDS,
+        few ? box.height - LEAST_SIGHT : box.height / 2));
 };
 
 /** Under this much of the map in sight, in pixels, what stands at its head has one line (LinkCapsule.tsx): 30rem. */
@@ -189,6 +206,48 @@ export const useLowMap = (canvas: RefObject<HTMLElement | null>, on: boolean): b
     return on && low;
 };
 
+/** Under this much of the map in sight, in the page's text size, what is written on a map of a few cards is an icon. */
+const SCANT_SIGHT = 22;
+
+/**
+ * Whether so little of the map's height is in sight that a line of words would take the room of its cards: by the size of the
+ * page's text, which the words have and what else stands there.
+ *
+ * It is known before anything is written there: the map is framed by what stands on it as it is first drawn.
+ *
+ * @param {object} foot Something in the map.
+ * @returns {boolean} Whether it is.
+ */
+export const useScantMap = (foot: RefObject<HTMLElement | null>): boolean => {
+    const [scant, setScant] = useState(false);
+    const latest = useRef<() => void>(() => undefined);
+    /**
+     * Measure it.
+     *
+     * @returns {void}
+     */
+    latest.current = (): void => {
+        const canvas = foot.current?.closest<HTMLElement>(CANVAS) ?? null;
+        const box = canvas?.getBoundingClientRect();
+        const {from, to} = canvas && box ? mapSight(pageSight(canvas), box.top, box.height) : {from: 0, to: Infinity};
+        const text = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+        setScant(to - from < SCANT_SIGHT * text);
+    };
+    // After each drawing: the page may have been scrolled, or its text made larger.
+    useLayoutEffect(() => latest.current());
+    useEffect(() => {
+        /**
+         * Measure it again.
+         *
+         * @returns {void}
+         */
+        const again = (): void => latest.current();
+        window.addEventListener('resize', again);
+        return () => window.removeEventListener('resize', again);
+    }, []);
+    return scant;
+};
+
 /** The margin round the whole tree on a narrow workspace, in pixels. */
 const NARROW_MARGIN = 16;
 
@@ -202,8 +261,11 @@ export type FramingOptions = {
     shows: unknown,
     // Whether what stands there is drawn as it will be: a legend that waits for its answer is not.
     settled: boolean,
-    // How the map is arranged, another value for each shape; one shape when not said.
-    shape?: string,
+    // Whether the map may have a few cards and no more, as a network; not when not said.
+    few?: boolean,
+    // How the map is arranged, another value for each shape; one shape when not said. Null while it has no card to be framed over:
+    // where it stands is nobody's then, and whichever shape comes next goes to its own view.
+    shape?: string | null,
     // How many cards the map has, by which it goes somewhere (motion.viewMotion()); a small one when not said.
     cards?: number,
     // The clock the cards glide by, and where each of them will be then; none where nothing glides.
@@ -313,6 +375,19 @@ export const cardAim = (card: CardAt, bare: Rect | null, by: 'middle' | 'least')
 };
 
 /**
+ * What brings a card into sight that gets the focus where the map was put back as it was left: it stays there for as long as none
+ * of the card is out of sight or covered, however near to what stands on the map, which was placed clear of it.
+ *
+ * @param {Function} card Its box at a zoom, with the room of its toolbar.
+ * @param {object} bare Its box alone.
+ * @returns {Function} The aim.
+ */
+export const stillAim = (card: CardAt, bare: Rect): Aim => (from, measure) =>
+    (panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null
+        // Where the least move has no way round what covers it, to the middle of what is seen.
+        : cardAim(card, bare, 'least')(from, measure) ?? cardAim(card, bare, 'middle')(from, measure));
+
+/**
  * What leads somebody to a card. One that is in sight with its name, clear of what stands on the map, stays where it is, and the
  * map as the person had it; one that is not comes in by the least. The map is larger afterwards only where cards of that size have
  * no name (cardstep.stepOf()): round the card, so that it stays where it was.
@@ -347,6 +422,8 @@ export type Framing = {
     // stays; and to another zoom over the map's middle, by the one it will have.
     fit: () => void,
     go: (aim: Aim, way?: 'way' | 'card') => Promise<void>,
+    // Over the whole again where all there was before had been in sight, and else to an aim: for a card that comes.
+    join: (before: Rect[], aim: Aim) => void,
     zoom: (by: (zoom: number) => number) => void,
     isWhole: (view: Viewport) => boolean,
     // Whether it stands where somebody has it, as of this moment: on no way, and owed no first view.
@@ -450,7 +527,8 @@ export const useFraming = (options: FramingOptions): Framing => {
      */
     const rests = useCallback((): boolean => {
         const {flow, canvas, glide, restores, shape: drawn} = latest.current;
-        if (canvas.current === null || stood.current === null || shaped.current !== drawn || restores?.() || glide?.runs()) {
+        if (canvas.current === null || stood.current === null || drawn === null || shaped.current !== drawn
+            || restores?.() || glide?.runs()) {
             return false;
         }
         return framing.current === null && placing.current === null && !reframes.current
@@ -510,7 +588,7 @@ export const useFraming = (options: FramingOptions): Framing => {
      */
     const wholeOptions = useCallback((): FitViewOptions => {
         const {canvas, reserve, head = 0, board, beside} = latest.current;
-        over.current = coveredFoot(canvas.current) + (reserve?.() ?? 0);
+        over.current = coveredFoot(canvas.current, latest.current.few) + (reserve?.() ?? 0);
         const width = canvas.current?.clientWidth ?? 0;
         const margin = opensNarrow(latest.current) ? NARROW_MARGIN : undefined;
         return fitOptions(over.current, {width, ...beside()}, margin, head, !board);
@@ -568,7 +646,7 @@ export const useFraming = (options: FramingOptions): Framing => {
             const {canvas, opening, board, later, head = 0, reserve, rtl = false} = latest.current;
             const column = opening?.() ?? null;
             const measure = column || board || late.current ? measureMap(canvas.current) : null;
-            const covered = coveredFoot(canvas.current) + (reserve?.() ?? 0);
+            const covered = coveredFoot(canvas.current, latest.current.few) + (reserve?.() ?? 0);
             const map = measure && !column ? {...measure, head, foot: covered} : null;
             const domain = (map && (board ? board.view : later)?.(map)) ?? null;
             return measure && column ? openingView(column, measure, rtl) : domain;
@@ -637,7 +715,7 @@ export const useFraming = (options: FramingOptions): Framing => {
             return null;
         }
         const {view, obstacles} = measure;
-        const covered = coveredFoot(canvas.current);
+        const covered = coveredFoot(canvas.current, latest.current.few);
         const top = roomTop(obstacles, view, 0);
         const bottom = Math.min(view.to ?? view.height, view.height - (covered > 0 ? covered + FOOT_STANDS : 0));
         return {x: (0 - x) / zoom, y: (top - y) / zoom, width: view.width / zoom, height: Math.max(0, bottom - top) / zoom};
@@ -706,7 +784,7 @@ export const useFraming = (options: FramingOptions): Framing => {
      */
     const noteWhole = useCallback((back: MapBack): void => {
         if (back.whole) {
-            [whole.current, over.current] = [back.view, coveredFoot(latest.current.canvas.current)];
+            [whole.current, over.current] = [back.view, coveredFoot(latest.current.canvas.current, latest.current.few)];
         }
     }, []);
 
@@ -819,7 +897,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         if (!opensNarrow(latest.current) || !sameView(whole.current, viewport)) {
             return false;
         }
-        if (coveredFoot(canvas.current) > over.current) {
+        if (coveredFoot(canvas.current, latest.current.few) > over.current) {
             travel(PLACING.card, () => ({to: null, move: fit})).catch(() => null);
         }
         return true;
@@ -1025,7 +1103,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         }
         shaped.current = shape;
         [whole.current, waited.current] = [null, false];
-        if (stood.current === null) {
+        if (shape === null || stood.current === null) {
             return;
         }
         const {flow, was} = latest.current;
@@ -1057,8 +1135,14 @@ export const useFraming = (options: FramingOptions): Framing => {
             await show(motion);
             early.current = flow.getViewport();
         };
-        travel(PLACING.way, () => ({to: null, move: go})).then(() => take(true)).catch(() => null);
-    }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole]);
+        const stop = latest.current.stop?.();
+        travel(PLACING.way, () => ({to: null, move: go})).then(() => {
+            take(true);
+            // Somebody pressed a card as it went by.
+            return latest.current.stop?.() !== stop && rests()
+                ? sendTo('card', cardAim(() => latest.current.current(), null, 'least')) : null;
+        }).catch(() => null);
+    }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole, rests, sendTo]);
 
     useEffect(() => take(typeof ResizeObserver === 'undefined'), [foot, dock, shows, cardsread, take]);
 
@@ -1104,6 +1188,19 @@ export const useFraming = (options: FramingOptions): Framing => {
          */
         go: (aim, way = 'card') => sendTo(way, aim),
         /**
+         * For a card that came.
+         *
+         * @param {Array} before Where those were that were there before it.
+         * @param {Function} aim The aim to it.
+         * @returns {void}
+         */
+        join: (before, aim) => {
+            const seen = seenFrom(latest.current.flow.getViewport());
+            const all = seen !== null && before.every(({x, y, width, height}) => x >= seen.x && y >= seen.y
+                && x + width <= seen.x + seen.width && y + height <= seen.y + seen.height);
+            (all ? travel(PLACING.way, () => ({to: null, move: fit})) : sendTo('card', aim)).catch(() => null);
+        },
+        /**
          * To another zoom, over the map's middle: of the zoom it will have, since the next press comes before the step is over.
          *
          * @param {Function} by The zoom, given that one.
@@ -1124,5 +1221,5 @@ export const useFraming = (options: FramingOptions): Framing => {
          */
         isWhole: (view) => sameView(whole.current, view),
         rests,
-    }), [travel, sendTo, fit, show, rests]);
+    }), [travel, sendTo, fit, show, rests, seenFrom]);
 };

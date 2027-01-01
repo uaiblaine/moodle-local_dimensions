@@ -1,0 +1,1 @@
+s/SCANT_SIGHT \* text/SCANT_SIGHT * 16/;

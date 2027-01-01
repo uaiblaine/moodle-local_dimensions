@@ -24,21 +24,23 @@ import {escapeUse} from '../../src/hubv2/escape';
 import type {EscapeFacts} from '../../src/hubv2/escape';
 
 const NOTHING: EscapeFacts = {layer: false, field: false, line: false, first: false, mode: false, area: false,
-    picks: false, expanded: false};
+    picks: false, branch: false, expanded: false};
 
 describe('the Escape', () => {
     // Each case has its own use and every one that comes after it.
     it.each([
         ['what is open over the workspace', 'layer',
-            {layer: true, field: true, line: true, first: true, mode: true, area: true, picks: true, expanded: true}],
+            {layer: true, field: true, line: true, first: true, mode: true, area: true, picks: true, branch: true, expanded: true}],
         ['the text field that has the focus', 'field',
-            {field: true, line: true, first: true, mode: true, area: true, picks: true, expanded: true}],
+            {field: true, line: true, first: true, mode: true, area: true, picks: true, branch: true, expanded: true}],
         ['the relation\'s line whose toolbar is open', 'line',
-            {line: true, first: true, mode: true, area: true, picks: true, expanded: true}],
-        ['the first of two to link', 'first', {first: true, mode: true, area: true, picks: true, expanded: true}],
-        ['the mode that links them', 'mode', {mode: true, area: true, picks: true, expanded: true}],
-        ['picking by area', 'area', {area: true, picks: true, expanded: true}],
-        ['the picks', 'picks', {picks: true, expanded: true}],
+            {line: true, first: true, mode: true, area: true, picks: true, branch: true, expanded: true}],
+        ['the first of two to link', 'first', {first: true, mode: true, area: true, picks: true, branch: true, expanded: true}],
+        ['the mode that links them', 'mode', {mode: true, area: true, picks: true, branch: true, expanded: true}],
+        ['picking by area', 'area', {area: true, picks: true, branch: true, expanded: true}],
+        ['the picks', 'picks', {picks: true, branch: true, expanded: true}],
+        // One branch alone ends before the page is given back, and after all that was begun in it.
+        ['the branch that stands alone', 'branch', {branch: true, expanded: true}],
         ['the page, once nothing else is there', 'expanded', {expanded: true}],
         ['nobody', null, {}],
     ])('is for %s', (name, use, facts) => {

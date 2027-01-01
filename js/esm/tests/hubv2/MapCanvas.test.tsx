@@ -148,7 +148,7 @@ const Map = ({count, selected}: {count: number, selected: number | null}): React
                     stop.focusKey(action.key);
                 }
             }}>
-                <CanvasContext.Provider value={{labels, rtl: false, step, coarse: true, multiselect: true, toolsFor: () => null,
+                <CanvasContext.Provider value={{labels, rtl: false, step, coarse: true, multiselect: true,
                     hover: () => undefined, toggle: () => undefined, pick: () => undefined} as unknown as CanvasActions}>
                     <MapCanvas name="F" aria={{}} rtl={false} step={step} canvas={canvas} graph={graph} glide={glide}
                         stop={stop.active}
@@ -489,9 +489,10 @@ describe('while the cards glide', () => {
             getByType: () => [{id: 'c1', dimensions: {width: 232, height}}],
         } as never));
         measure(72);
-        const before = mockLast.nodes;
-        expect(before.find(({id}) => id === 'c1')?.measured).toEqual({width: 232, height: 72});
+        const before = mockLast;
+        expect(before.nodes.find(({id}) => id === 'c1')?.measured).toEqual({width: 232, height: 72});
+        // Not so much as drawn again for it: every card would be gone through for nothing each time it measures.
         measure(48);
-        expect(mockLast.nodes).toBe(before);
+        expect(mockLast).toBe(before);
     });
 });

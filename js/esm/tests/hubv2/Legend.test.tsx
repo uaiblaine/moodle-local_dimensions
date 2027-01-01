@@ -190,3 +190,23 @@ describe('a legend without its answer', () => {
         expect(screen.getByRole('button', {name: 'Lens'})).toHaveFocus();
     });
 });
+
+describe('the way to the network', () => {
+    const onNetwork = jest.fn();
+
+    it('is a button before the list\'s, by its name where a narrow map has room for its sign alone', () => {
+        const {rerender} = render(legend({}, MAP, {onNetwork}));
+        const button = (): HTMLElement => screen.getByRole('button', {name: 'hubv2_network_see'});
+        fireEvent.click(button());
+        expect([onNetwork.mock.calls.length, button().textContent]).toEqual([1, 'hubv2_network_see']);
+        expect(screen.getAllByRole('button').slice(1).map((one) => one.getAttribute('aria-label')))
+            .toEqual(['hubv2_network_see', 'List the rules']);
+        rerender(legend({}, {place: 'map', fold: {folded: true, toggle: jest.fn()}}, {onNetwork}));
+        expect(button().textContent).toBe('');
+    });
+
+    it('is not there where nobody offers it', () => {
+        render(legend({}, MAP, {onNetwork: null}));
+        expect(screen.queryByRole('button', {name: 'hubv2_network_see'})).toBeNull();
+    });
+});

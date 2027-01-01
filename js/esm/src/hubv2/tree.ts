@@ -211,6 +211,35 @@ export const knownCount = (tree: Tree): number => [ROOT, ...Object.keys(tree.nod
     .reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0);
 
 /**
+ * How many competencies a branch has, the one it is of among them.
+ *
+ * @param {object} tree The tree.
+ * @param {number} id That one.
+ * @returns {number|null} The number, null while something of it is not read.
+ */
+export const branchCount = (tree: Tree, id: number): number | null => {
+    const branch = tree.branches[id];
+    if (!tree.nodes[id] || (branch ? branch.ids.length < branch.total : tree.nodes[id].haschildren)) {
+        return null;
+    }
+    return (branch?.ids ?? []).reduce<number | null>((sum, child) => {
+        const below = sum === null ? null : branchCount(tree, child);
+        return sum === null || below === null ? null : sum + below;
+    }, 1);
+};
+
+/**
+ * How many competencies a map has that shows all of the structure, or one branch of it.
+ *
+ * @param {object} tree The tree.
+ * @param {number|null} only The competency whose branch it is, null for the structure.
+ * @param {number} count How many the structure has.
+ * @returns {number|null} The number, null while something of the branch is not read.
+ */
+export const countOn = (tree: Tree, only: number | null, count: number): number | null =>
+    (only === null ? count : branchCount(tree, only));
+
+/**
  * Open or close a competency. Closing keeps its loaded children, so opening again asks nothing, and forgets a page that was lost,
  * so opening again asks for that.
  *

@@ -42,7 +42,15 @@ const useWords = /* @__PURE__ */ __name((foot, low, words) => {
   }, "measure");
   const latest = useRef(measure);
   latest.current = measure;
-  useLayoutEffect(() => latest.current());
+  const held = useRef("");
+  useLayoutEffect(() => {
+    const tools = foot.current?.querySelector(TOOLS);
+    const holds = [words, low, fits, tools?.children.length, tools?.textContent].join("\n");
+    if (held.current !== holds) {
+      held.current = holds;
+      latest.current();
+    }
+  });
   useEffect(() => {
     const [box, tools] = [foot.current?.parentElement, foot.current?.querySelector(TOOLS)];
     if (!box || !tools) {

@@ -1,1 +1,1 @@
-s/\[whole\.current, over\.current\] = \[back\.view, coveredFoot\(latest\.current\.canvas\.current\)\];//;
+s/\[whole\.current, over\.current\] = \[back\.view, coveredFoot\([^;]*\)\];//;

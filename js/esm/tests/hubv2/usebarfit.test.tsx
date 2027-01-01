@@ -105,9 +105,13 @@ describe('the bar that is fitted', () => {
     it('is not measured again for a drawing that changes nothing', () => {
         const {rerender} = render(<Fitted />);
         const before = measured;
+        const width = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+        width.mockClear();
         rerender(<Fitted />);
+        // Not even how wide it is, which the browser works out the whole page for.
+        expect(width).not.toHaveBeenCalled();
         act(() => resize());
-        expect(measured).toBe(before);
+        expect([measured, width.mock.calls.length > 0]).toEqual([before, true]);
         // The view pressed is heavier, with the same words.
         rerender(<Fitted weight="map" />);
         expect(measured).toBeGreaterThan(before);

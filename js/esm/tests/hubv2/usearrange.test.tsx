@@ -86,3 +86,21 @@ it('is Columns while there is no competency, and no board while no map is drawn,
     expect(all.result.current.drawn).toBe('board');
     expect(how(all)).toEqual(['board', true, true]);
 });
+
+it('is the network for the visit alone: nothing writes it, and what was chosen before it is what it goes back to', async() => {
+    const all = mount('board');
+    await act(async() => all.result.current.show({arrangement: 'network', only: 4, centre: 7}));
+    const {current} = all.result;
+    expect([current.view.arrangement, current.kept, current.drawn, current.drawnNow(), current.onboard(), current.footed])
+        .toEqual(['network', 'board', 'network', 'network', false, true]);
+    expect(saved).toEqual([]);
+    all.unmount();
+    // A page that opens again is as it was kept; a tab that is drawn again brings it along, with whom it is drawn round.
+    expect(how(mount('board'))[0]).toBe('board');
+    const again = mount('board', {view: {arrangement: 'network', only: 4, centre: 7}});
+    expect([again.result.current.view, again.result.current.kept]).toEqual([{arrangement: 'network', only: 4, centre: 7}, 'board']);
+    await act(async() => again.result.current.arrange('columns'));
+    // Whom a network was drawn round says nothing of Columns.
+    expect([again.result.current.view, saved])
+        .toEqual([{arrangement: 'columns', only: 4}, [{structure: {arrangement: 'columns'}}]]);
+});

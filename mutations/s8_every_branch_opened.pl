@@ -1,1 +1,1 @@
-s/visibleCount\(tree\) >= EXPAND_ALL_BOUND/visibleCount(tree) < 0/;
+s/drawn >= EXPAND_ALL_BOUND/drawn < 0/;

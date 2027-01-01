@@ -90,8 +90,17 @@ export const useWords = (foot: RefObject<HTMLElement | null>, low: boolean, word
     const latest = useRef(measure);
     latest.current = measure;
 
-    // After each drawing, since what is in the toolbar may be another by it.
-    useLayoutEffect(() => latest.current());
+    // After each drawing by which what is in the toolbar is another, and no other: to measure it makes the browser work out the
+    // styles of the whole page there and then. Its size and its buttons' are watched below.
+    const held = useRef('');
+    useLayoutEffect(() => {
+        const tools = foot.current?.querySelector(TOOLS);
+        const holds = [words, low, fits, tools?.children.length, tools?.textContent].join('\n');
+        if (held.current !== holds) {
+            held.current = holds;
+            latest.current();
+        }
+    });
     useEffect(() => {
         const [box, tools] = [foot.current?.parentElement, foot.current?.querySelector(TOOLS)];
         if (!box || !tools) {

@@ -17,7 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * same. Both say a competency's level as the screen has it over its column (columns.ts), 1 for the first level; the outline's
  * aria-level is one more, since the framework is the root of that tree. On the map alone Page Down and Page Up go from one
  * first-level competency to the next, which is as many Downs away as it has rows on a board. There nothing closes: Right reads what
- * is not read yet, and Left goes to the parent.
+ * is not read yet, and Left goes to the parent. The network has no parents: its order and its sides are networkview.ts's.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -61,7 +61,7 @@ const mapOrder = /* @__PURE__ */ __name((tree, { root, items }, heads) => {
     };
   })];
 }, "mapOrder");
-const modified = /* @__PURE__ */ __name((key) => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey), "modified");
+const isModified = /* @__PURE__ */ __name((key) => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey), "isModified");
 const intoChildren = /* @__PURE__ */ __name((order, index) => {
   const item = order[index];
   if (!item.expandable) {
@@ -95,7 +95,7 @@ const alongBlocks = /* @__PURE__ */ __name((order, index, key) => {
   return target ? { type: "focus", key: target.key } : { type: "none" };
 }, "alongBlocks");
 const keyAction = /* @__PURE__ */ __name((order, current, key, rtl = false) => {
-  if (modified(key) || order.length === 0) {
+  if (isModified(key) || order.length === 0) {
     return null;
   }
   const index = order.findIndex((item2) => item2.key === current);
@@ -149,6 +149,10 @@ const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
   if (brought) {
     return brought.key;
   }
+  const related = before.find((item) => item.key === lost)?.beside?.find((other) => keys.has(other));
+  if (related !== void 0) {
+    return related;
+  }
   let key = lost;
   const seen = /* @__PURE__ */ new Set();
   while (key && !seen.has(key)) {
@@ -160,26 +164,27 @@ const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
   }
   return after[0]?.key ?? FRAMEWORK_ID;
 }, "survivorKey");
-const nodeName = /* @__PURE__ */ __name((labels, info) => {
-  const parts = [
-    info.name,
+const placeParts = /* @__PURE__ */ __name((labels, info) => {
+  const idnumber = info.idnumber ? [`${labels["core:idnumber"]} ${info.idnumber}`] : [];
+  if (info.network) {
+    const { domain, where, related, group } = info.network;
+    return [...idnumber, domain, where, related, group];
+  }
+  const children = info.children === null ? [] : [fillCount(labels, "hubv2_children", info.children)];
+  return [
     fill(labels.hubv2_a11y_level, String(info.level)),
-    fillObject(labels.hubv2_a11y_position, { position: String(info.position), total: String(info.total) })
+    fillObject(labels.hubv2_a11y_position, { position: String(info.position), total: String(info.total) }),
+    ...idnumber,
+    ...info.expandable ? [labels[info.expanded ? "hubv2_a11y_expanded" : "hubv2_a11y_collapsed"], ...children] : []
   ];
-  if (info.idnumber) {
-    parts.push(`${labels["core:idnumber"]} ${info.idnumber}`);
-  }
-  if (info.expandable) {
-    parts.push(labels[info.expanded ? "hubv2_a11y_expanded" : "hubv2_a11y_collapsed"]);
-    if (info.children !== null) {
-      parts.push(fillCount(labels, "hubv2_children", info.children));
-    }
-  }
+}, "placeParts");
+const nodeName = /* @__PURE__ */ __name((labels, info) => {
+  const parts = [info.name, ...placeParts(labels, info)];
   if (info.rule) {
     parts.push(fill(labels.hubv2_a11y_rule, info.rule));
   }
-  parts.push(info.related ?? "");
-  if (info.relatedto) {
+  parts.push(info.network ? "" : info.related ?? "");
+  if (info.relatedto && !info.network) {
     parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
   }
   parts.push(info.picked ?? "", info.lens ?? "", info.findings ?? "");
@@ -187,6 +192,13 @@ const nodeName = /* @__PURE__ */ __name((labels, info) => {
 }, "nodeName");
 const overlaps = /* @__PURE__ */ __name((a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, "overlaps");
 const roomTop = /* @__PURE__ */ __name((obstacles, view, margin) => Math.max((view.from ?? 0) + margin, ...obstacles.filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2).map((strip) => strip.y + strip.height + margin / 2)), "roomTop");
+const FOOT_MARGIN = 16;
+const UNDER = { most: 12, least: 4 };
+const underLine = /* @__PURE__ */ __name(({ view, obstacles, foot = 0, line = 0 }, margin, need) => {
+  const roof = roomTop(obstacles, view, margin);
+  const spare = (Math.min((view.to ?? view.height) - margin, view.height - foot - FOOT_MARGIN) - line - need) / 2;
+  return line === 0 || spare < UNDER.least ? roof : Math.max(roof, line + Math.min(UNDER.most, spare));
+}, "underLine");
 const isClear = /* @__PURE__ */ __name((box, { view, obstacles, margin }) => box.x >= margin && box.y >= roomTop(obstacles, view, margin) && box.x + box.width <= view.width - margin && box.y + box.height <= (view.to ?? view.height) - margin && !obstacles.some((obstacle) => overlaps(box, obstacle)), "isClear");
 const middleTarget = /* @__PURE__ */ __name((node, zoom, view, obstacles, margin = 16, bare = null) => {
   const width = node.width * zoom;
@@ -268,10 +280,13 @@ const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, o
     }
     const left = obstacle.x - (moved.x + moved.width);
     const right = obstacle.x + obstacle.width - moved.x;
+    const down = obstacle.y + obstacle.height - moved.y;
     if (moved.x + left >= margin) {
       dx += left;
     } else if (moved.x + moved.width + right <= view.width - margin) {
       dx += right;
+    } else if (moved.y + moved.height + down <= floor) {
+      dy += down;
     }
   });
   if (dx === 0 && dy === 0) {
@@ -322,6 +337,7 @@ export {
   blockTarget,
   branchTarget,
   entryKey,
+  isModified,
   isTypeAheadKey,
   keyAction,
   lostTarget,
@@ -333,6 +349,7 @@ export {
   roomTop,
   survivorKey,
   typeAhead,
+  underLine,
   underTarget
 };
 //# sourceMappingURL=keynav.dev.js.map

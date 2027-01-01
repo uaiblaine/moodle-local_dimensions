@@ -19,6 +19,9 @@
  * It is found by drawing the bar at each step, before anything is painted, and only when the bar's width, its words or its font
  * changed. The step is an attribute and not a state: React draws the bar alike at every step.
  *
+ * Its width is asked only then too. To ask it makes the browser work out the styles of the whole page there and then, and the
+ * workspace is drawn several times for one press; whoever watches the bar's size tells of another.
+ *
  * @module     local_dimensions/hubv2/usebarfit
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -53,19 +56,24 @@ export const useBarFit = (bar: RefObject<HTMLElement | null>, options: BarFitOpt
     /**
      * Find the step again, if anything it depends on changed.
      *
-     * @param {boolean} anyway Whether to find it all the same: a font arrived.
+     * @param {string} why What asks it: the bar was `drawn`, which changes its words alone; its size may be another; or a font
+     *     arrived, for which it is found all the same.
      * @returns {void}
      */
-    const fit = useRef((anyway: boolean): void => {
+    const fit = useRef((why: 'drawn' | 'size' | 'font'): void => {
         const element = bar.current;
         if (!element) {
             return;
         }
         const {stacked, weight, onStep} = latest.current;
         const key = [stacked, weight, element.textContent].join('\n');
-        const width = element.clientWidth;
         const before = drawn.current;
-        if (!anyway && before.key === key && before.width === width) {
+        const isSame = why !== 'font' && before.key === key;
+        if (isSame && why === 'drawn' && typeof ResizeObserver !== 'undefined') {
+            return;
+        }
+        const width = element.clientWidth;
+        if (isSame && before.width === width) {
             return;
         }
         const step = stacked ? STEPS.length - 1 : firstFit((index) => {
@@ -79,16 +87,16 @@ export const useBarFit = (bar: RefObject<HTMLElement | null>, options: BarFitOpt
         }
     });
 
-    useLayoutEffect(() => fit.current(false));
+    useLayoutEffect(() => fit.current('drawn'));
 
     useLayoutEffect(() => {
         const element = bar.current;
-        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fit.current(false));
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fit.current('size'));
         if (element) {
             observer?.observe(element);
         }
         let gone = false;
-        document.fonts?.ready.then(() => (gone ? null : fit.current(true))).catch(() => null);
+        document.fonts?.ready.then(() => (gone ? null : fit.current('font'))).catch(() => null);
         return () => {
             gone = true;
             observer?.disconnect();

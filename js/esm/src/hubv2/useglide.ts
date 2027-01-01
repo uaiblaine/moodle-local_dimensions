@@ -562,7 +562,7 @@ const parentsOf = (nodes: CanvasNode[]): Parents => {
  * @returns {object|null} How the cards are drawn now, null for where the graph has them.
  */
 export const useGlide = (glide: Glide, {graph, canvas}: GlideFacts): Gliding | null => {
-    const board = graph.frames !== undefined;
+    const way = (graph.network && 'network') || (graph.frames ? 'board' : 'columns');
     // A graph is built again for every mark on a card: the places are other ones only when one of them is.
     const kept = useRef(graph.boxes);
     if (kept.current !== graph.boxes && !samePlaces(kept.current, graph.boxes)) {
@@ -570,7 +570,7 @@ export const useGlide = (glide: Glide, {graph, canvas}: GlideFacts): Gliding | n
     }
     const to = kept.current;
     // What was drawn last; null before the first drawing, which nothing glides to.
-    const last = useRef<{to: Boxes, board: boolean, nodes: CanvasNode[]} | null>(null);
+    const last = useRef<{to: Boxes, way: string, nodes: CanvasNode[]} | null>(null);
     const [at, setAt] = useState<{of: object, places: Places | null} | null>(null);
     const change = useMemo(() => {
         const before = last.current && (glide.places() ?? last.current.to);
@@ -585,10 +585,10 @@ export const useGlide = (glide: Glide, {graph, canvas}: GlideFacts): Gliding | n
     }, [glide, to]);
     useLayoutEffect(() => {
         const was = last.current;
-        last.current = {to, board, nodes: graph.nodes};
+        last.current = {to, way, nodes: graph.nodes};
         if (was && was.to !== to) {
             glide.start({
-                ...change, to, arrangement: was.board !== board,
+                ...change, to, arrangement: was.way !== way,
                 /**
                  * What a card hung from.
                  *

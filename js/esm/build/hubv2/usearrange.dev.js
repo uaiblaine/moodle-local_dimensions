@@ -8,6 +8,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * drawn again in that moment comes with the one before it. It is written as the lens is, by the write that follows the choice and
  * by no other (amd/src/central/preferences.js).
  *
+ * The network of relations is a question somebody asks of the structure, and lasts for the visit: it is shown (`show`) and never
+ * arranged (`arrange`), so nothing writes it, and what was chosen before it is what there is to go back to. A tab that is drawn
+ * again brings it along with the view.
+ *
  * @module     local_dimensions/hubv2/usearrange
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -20,21 +24,36 @@ const forgetArrangement = /* @__PURE__ */ __name(() => {
   chosen = null;
 }, "forgetArrangement");
 const useArrange = /* @__PURE__ */ __name((saved, carried, { some, drawn }) => {
-  const [wanted, setView] = useState(() => carried?.view ?? { arrangement: chosen ?? (isArrangement(saved) ? saved : "columns"), only: null });
-  const view = useMemo(() => some ? wanted : { ...wanted, arrangement: "columns" }, [some, wanted]);
-  const board = drawn && view.arrangement === "board";
-  const boardRef = useRef(board);
-  boardRef.current = board;
-  const onboard = useCallback(() => boardRef.current, []);
+  const kept = chosen ?? (isArrangement(saved) ? saved : "columns");
+  const [wanted, setView] = useState(() => carried?.view ?? { arrangement: kept, only: null });
+  const view = useMemo(() => some ? wanted : { arrangement: "columns", only: null }, [some, wanted]);
+  const now = drawn ? view.arrangement : null;
+  const nowRef = useRef(now);
+  nowRef.current = now;
+  const onboard = useCallback(() => nowRef.current === "board", []);
+  const drawnNow = useCallback(() => nowRef.current, []);
   const arrange = useCallback((next) => {
     chosen = next;
-    setView((current) => ({ ...current, arrangement: next }));
+    setView(({ only }) => ({ arrangement: next, only }));
     load("local_dimensions/central/preferences").then((preferences) => {
       preferences.saveDisplay({ structure: { arrangement: next } });
       return null;
     }).catch(notifyError);
   }, []);
-  return { chosen: wanted, view, board, drawn: drawn ? view.arrangement : null, onboard, show: setView, arrange };
+  const way = now ?? "columns";
+  return {
+    chosen: wanted,
+    view,
+    board: way === "board",
+    kept,
+    drawn: now,
+    way,
+    footed: way !== "columns",
+    onboard,
+    drawnNow,
+    show: setView,
+    arrange
+  };
 }, "useArrange");
 export {
   forgetArrangement,

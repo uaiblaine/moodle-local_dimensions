@@ -28,8 +28,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {branchTarget, roomTop} from './keynav';
-import type {MapView, Rect, Viewport} from './keynav';
+import {branchTarget, underLine} from './keynav';
+import type {LinedMap, Rect, Viewport} from './keynav';
 import {TOOLS_ZOOM} from './toolgroups';
 
 /** The column a map opens on: the box of the highest of its cards, and of the current one when it is one of them. */
@@ -80,11 +80,11 @@ export const openingColumn = (boxes: Record<string, Rect>, root: string, key: st
  * The view over a column.
  *
  * @param {object} opening The column.
- * @param {object} map The map's size, what of it is seen, and what stands on it.
+ * @param {object} map The map's size, what of it is seen, what stands on it, and where what has a line at its head ends.
  * @param {boolean} rtl Whether the tree grows from right to left.
  * @returns {object} The view.
  */
-export const openingView = ({top, current}: Opening, map: {view: MapView, obstacles: Rect[]}, rtl: boolean): Viewport => {
+export const openingView = ({top, current}: Opening, map: LinedMap, rtl: boolean): Viewport => {
     const {view, obstacles} = map;
     // Three decimals, and down, or a card as wide as the room would be found wider than it.
     const zoom = Math.max(TOOLS_ZOOM, Math.min(1, Math.floor((view.width - START - MARGIN) / top.width * 1000) / 1000));
@@ -92,7 +92,7 @@ export const openingView = ({top, current}: Opening, map: {view: MapView, obstac
     const start = START + width + MARGIN <= view.width ? START : MARGIN;
     const opened = {
         x: Math.round((rtl ? view.width - start - width : start) - top.x * zoom),
-        y: Math.round(roomTop(obstacles, view, MARGIN) + (view.height < ROOMY ? 0 : TOOLBAR_RISES) - top.y * zoom),
+        y: Math.round(underLine(map, MARGIN, top.height * zoom) + (view.height < ROOMY ? 0 : TOOLBAR_RISES) - top.y * zoom),
         zoom,
     };
     if (!current) {

@@ -59,11 +59,12 @@ const columnsUnder = /* @__PURE__ */ __name((items, parent) => {
   });
   return columns;
 }, "columnsUnder");
-const boardLayout = /* @__PURE__ */ __name((root, items, rtl = false) => {
-  const domains = columnsUnder(items, root);
+const boardLayout = /* @__PURE__ */ __name((root, items, rtl = false, top = null) => {
+  const flat = top !== null && items.length > 0 && items.every((item) => item.parent === root && !item.haschildren);
+  const domains = flat ? [{ head: { ...top, parent: "", kind: "competency", haschildren: true }, framed: true, rows: items }] : columnsUnder(items, root);
   const [first] = domains;
   const alone = domains.length === 1 && first.rows.length > 0;
-  const parted = alone && first.rows.some((row) => row.parent === first.head.key && row.haschildren);
+  const parted = top === null && alone && first.rows.some((row) => row.parent === first.head.key && row.haschildren);
   const columns = parted ? columnsUnder(first.rows, first.head.key) : domains;
   const boxes = { [root]: { x: 0, y: -BOARD.above, ...CARD } };
   const frames = [];

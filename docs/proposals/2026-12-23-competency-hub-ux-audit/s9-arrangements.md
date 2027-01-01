@@ -1,7 +1,7 @@
 # S9 of the Competency hub: Arrange
 
-The design of the stage, with every decision taken on it as it stands. Parts 1 (`2026100584`) and 2 (`2026100585`) are built and told as built; part 3 is to be
-built, and where a picture and the text differ the numbers here are the ones measured on the pictures, in Outfit, with HUBUX's 43 names in Portuguese.
+The design of the stage, with every decision taken on it as it stands. Parts 1 (`2026100584`) and 2 (`2026100585`) are built and told as built; of part 3
+(`2026100586`) the service, the layout of the network, sections 10 and 11 are built, and the network on the map is not. Where a picture and the text differ the numbers here are the ones measured on the pictures, in Outfit, with HUBUX's 43 names in Portuguese.
 
 Files without a folder are in `js/esm/src/hubv2/`; class names lose their prefix `local-dimensions-hubv2-`. "Card" is an item of the map, "row" one of
 the tree or of the board, "domain" a competency of the first level, "the current one" what the panel describes, "led to" what a search, F8, a name of
@@ -277,29 +277,69 @@ page. **Gates**: `mutations/hub_board.conf`.
 
 # Part 3. One branch alone, and the network
 
-## 10. One rule for what has no card
+## 10. One rule for what has no card (built)
 
-`viewFor(view, target, facts)`: has it a card in this view? If not, the branch alone is dropped; if still not, the network is left. It is a loop with an
-end, tested over every combination of arrangement, branch, related or not, and the structure itself; it answers both reasons, and one sentence says them.
-Whatever ends one branch alone or the network leaves a message with the way back, "Show only … again" or "Back to the network".
+`viewFor(view, target, {kept, shows})` (`mapview.ts`, pure): the first of a closed list of views in which the target has a card, the nearest to what is shown
+first, and what gave way for it, in order. The list: what is shown; the network round another centre; the whole structure; the network's kept
+arrangement with the branch still alone; both. `shows` is asked of each, so the rule knows nothing of how a view draws. Null where the target has a card in
+none, and then nobody waits for one. It is tested over every arrangement, branch, centre and target, the structure among them.
 
-A press on a row of the tree beside is not being led: it selects, the panel describes it, and the map stays, with that said on it.
+It was to be a loop that drops the branch and then leaves the network. A competency with no relation that is inside the branch would have lost the branch for
+nothing; the closed list ends by itself and keeps it.
 
-## 11. One branch alone
+`lead()` of `usemapview.ts` asks it, before the card is waited for: for the search, the check, a name, a line, an address, a move that landed, what is brought into
+sight, and the structure itself. A press on a row of the tree beside is not being led: it selects, the panel describes it, and the map stays, with that said on it.
+
+**What is told, with the way back**, stands over the map where the branch's capsule stood, and not in the message of the moves: that one has a single Undo, and
+telling anything else there ends it, so a competency moved out of the branch would have lost it. It stays until another branch or arrangement is chosen or it
+is closed; with no way back, as for a competency that is gone, it goes by itself after twenty seconds.
+
+## 11. One branch alone (built)
 
 **"Show only this branch"** (`onlybranch`), an action that looks: a reader has it in the commands. Its card stands in the structure's place, opened;
-the headings keep the real levels; on the board its children are the columns. The tree beside stays whole.
+the headings keep the real levels; on the board its children are the columns, or the rows of one frame where none has any. The tree beside stays whole.
 
-- **It holds its root open by itself**, whatever the tree has open, reads it again when it was left unread, and is left only when the server says that the
-  root is gone.
+- **It holds its root open by itself** (`usebranchalone.ts`), whatever the tree has open, and reads it again when it was left unread. While the tree lacks the
+  root, or what is under it, the map holds what it showed. Then the server is asked where the root is, and the branch ends only when it is not there.
 - **The capsule** (`BranchCapsule.tsx`): "Only {name}" and a cross, over the map at its start, 12 px in and 40 down, 12 and 12 on the board; `brand-tint`,
-  `radius-lg`, 40 px tall, 44 on a narrow page. Beside a mode's from a map of 1,100 px, else 8 under it.
+  `radius-lg`, 40 px tall, 44 on a narrow page. Under the name one line says, where there is something to say, that the current competency is not in
+  the branch, how many of the findings are, or that the branch could not be read.
+- **Beside a mode's capsule** where the two are 8 px apart, else 8 under it. That is measured: the mode's is 780 px wide in Portuguese since it has the choice of what is
+  linked, not the 540 of the picture, so they stand side by side from about 1,350 px of map and not from 1,100.
 - **Left** by the cross, "Show the whole structure", Escape (`USES`, between the picks and the workspace over the page), being led out, its competency
-  deleted, another structure. The focus goes to that branch's card, now in the whole, or to who was led to.
-- F8 walks the branch's own findings first and says how many of all they are. A relation that leads out has no line, and the card says how many are off the
-  map. A move out of it is being led to where it landed.
+  deleted, another structure. The focus goes to that branch's card, now in the whole, or to who was led to; an Escape leaves it where it is.
+- **Whatever way the whole comes back, the current competency keeps a card there**: the way to it is opened in the tree as the branch ends, as it is as one is selected in
+  it (V16). The same as the network is left for another arrangement.
+- **What stands on the map has a line of its own** (`underLine()` in `keynav.ts`): a first view begins under the capsule, or under what is told after it, with the branch's card at its
+  head, for as long as the least that has to be seen fits over the foot; on a lower map it goes round it. Where the whole was seen before, its view is exact, and what is told keeps off
+  the current card and off the branch's, and may lie over others. Who is led to a view kept so comes down from under it where no side has room (`branchTarget()`). On a map too low for it under a mode's capsule it is its icon and its cross beside the tools.
+- **On a phone** its words have their line, and what can be done is under them beside the cross: 99 px with the reason at 320, of a map of 355.
+- **What is said of an arrangement counts the branch** once it is read. The legend and the lists of a lens count the structure, whatever the map shows of it.
+- **Its view is its own** (`shapeOf()`), so that both ways go back to exactly where the map was. A redraw of the tab carries the branch with its path and its name.
+- F8 walks the branch's own findings first and says how many of all they are as it comes into them; after the last of them in that direction it leads out. Where a finding
+  is that the tree has not read is asked of the server, once, in one request.
+- A relation that leads out has no line, and the card says how many are off the map; *Relations on the map* of one whose relations all lead out leads out first.
+- *Expand all* opens the branch, its root in the tree too; the board reads the branch alone, by the same limit of 500.
 
-## 12. The network
+## 12. The network (built)
+
+What was built departs from what follows in these points, each the smallest that keeps its promise:
+
+- **A long group is folded** (`foldedBy()`): with more than seven columns, and more of them than its tallest has cards, steps that follow one another share a column. A chain of forty
+  was whole at 8 % and is at 48.
+- **`viewFor()`** tries another centre of the network before anything gives way; what gave way is told over the map, with *Back to the network* (section 10). Where a branch stands alone and the network alone
+  gave way, its capsule says so under the branch's name and has the way back.
+- **A third line for a lens's words**: a card of 88 px has room for the name, the domain and the lens. Its strip takes the name's second line under 50 %.
+- **A card outside the branch** has a dotted edge as well as `surface-alt`, which is the same colour as `surface` in the light of the family's theme, and says so by ear.
+- **The cards are drawn together the first time**, and from then on each as it is known: a relation made brings its card a moment later, with no wait over the others.
+- **The map is framed as a network once it has a card**: until then it stands where it was, so the cards appear and do not glide from Columns. Where it is dragged meanwhile is
+  nobody's view.
+- **It comes back exactly where it was left only as the same network**: round the same centre, with the same ones on it and the current one in its place. Else it moves by the least
+  that shows the current one.
+- **Who is deleted leaves it at once**, with what was under them, before the relations are read again. Whoever is led while the relations could not be read stays, and is told.
+- **Entering the network ends *Change parent***, and beginning that leaves it: whichever came last is what the person wants.
+- **Who selects a competency with *Relations on the map* that is not among the nearest** has the network drawn round it: that is how one asks for another centre.
+
 
 **Who, and where** (`network.ts`, pure): every competency that has a relation, 120 at the most. Past that, those nearest by steps to a centre that is
 fixed as one enters, and changes only when somebody is led to a card that is not there or asks for it. Each group from its most related one outwards, in
@@ -311,7 +351,8 @@ name in two lines and the domain in one; at `blocks` the current one and those r
 then a number, and its group, in place of a level that is not drawn. *Relations on the map* is named as the way through all of one card's lines. The lines
 that are not the current one's at 0.35.
 
-**First view**: the whole from 50 %, else 75 % over the current one. Nobody related: words and, for who manages, *Relate competencies*. While the relations are read or lost it
+**First view**: the whole from 50 %, else 75 % over the current one; with none, over the centre, or over who is related to most. A relation made there has its new card in sight, or the
+current one where it made one group of two, and so has its undoing: the whole is framed again where all of it was seen. Where less than 22 rem of the map is in sight the note is an icon that unfolds, so that two cards are not under it. Nobody related: words and, for who manages, *Relate competencies*. While the relations are read or lost it
 says that, and never "none".
 
 **Reading it**: `local_dimensions_get_structure_nodes(frameworkid, competencyids[])`, at most 120, one row for each id asked, in the order asked, each what
@@ -339,7 +380,7 @@ structure beside one of this; 121 beside 120; the same reads for 5 and for 50; e
 | `hubv2_network_reading` | Reading the relations… | Lendo as relações… |
 | `hubv2_a11y_network` | Up and Down go through the related competencies, group by group. Right and Left follow a relation to that side. Page Down and Page Up go to the next and the previous group. Press Enter or Space to select. | As setas para cima e para baixo percorrem as competências relacionadas, grupo a grupo. As setas para os lados seguem uma relação para aquele lado. Page Down e Page Up vão para o grupo seguinte e o anterior. Pressione Enter ou Espaço para selecionar. |
 
-The words of the ways back, and of the notes that are written on the map, are given with the code. **Gates**: `s9_led_out_in_silence`, `s9_request_left_behind`,
+The words of the ways back, and of the notes that are written on the map, are given with the code. *(Built: two sentences say "group 1 of 3" and "related to A, B, C and 4 more" by ear; "is not among them" is for who is related and too far; one sentence says both reasons where both gave way.)* **Gates**: `s9_led_out_in_silence`, `s9_request_left_behind`,
 `s9_row_pressed_leads_out`, `s9_branch_after_the_page`, `s9_branch_root_closes`, `s9_branch_lost_in_a_redraw`, `s9_level_from_one`, `s9_network_by_arrival`,
 `s9_network_line_over_two`, `s9_network_cut_follows_the_press`, `s9_network_unread_is_none`, `s9_network_more_than_120`, `s9_nodes_of_another_structure`,
 `s9_nodes_without_the_right`, `s9_nodes_one_by_one`, `s9_nodes_unbounded`, `s9_parent_picked_in_the_network`.
@@ -355,6 +396,9 @@ The words of the ways back, and of the notes that are written on the map, are gi
 | the capsule's cross, Escape in it | the same card, in the whole |
 | being led out | who was led to, by `mayLand()` |
 | the card that had it leaves the network | the nearest related one that stays, else the first; with none, *Relate competencies* |
+| the same while somebody is being led out, as by F8 | who was led to: the map gave it on, and not the person (`Handed`) |
+| a card that is waited for | that card, unless the person has gone elsewhere; where its parent is closed, the nearest above it |
+| a menu whose card the map has no more | the nearest above it that is drawn, else the first |
 
 ## 14. What S10 finds ready
 

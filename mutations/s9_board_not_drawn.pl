@@ -1,1 +1,1 @@
-s/drawn \&\& view\.arrangement/view.arrangement/;
+s/const now = drawn \? view\.arrangement : null/const now = view.arrangement/;

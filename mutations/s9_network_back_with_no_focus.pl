@@ -1,0 +1,1 @@
+s/owed\.current = STOP;//;

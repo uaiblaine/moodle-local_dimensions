@@ -293,6 +293,29 @@ describe('a map that is drawn again', () => {
         expect(result.current()?.view).toEqual(stood.view);
     });
 
+    it('brings what is current where it stands elsewhere since, as on a network round another, and not where it does not', () => {
+        const feed = viewportFeed();
+        let of = '7:7,8 0 0';
+        const {result} = renderHook(() => useMapLeft({...facts(feed), shape: 'network', of: () => of}));
+        act(() => goTo(feed, {x: -900, y: 3, zoom: 0.75}));
+        expect([shapeLeft(7, 'network', 'c5', of)?.follow, result.current()?.follow]).toEqual([false, false]);
+        rests = false;
+        of = '9:7,9 0 300';
+        expect([shapeLeft(7, 'network', 'c5', of)?.follow, result.current()?.follow]).toEqual([true, true]);
+        // The structure's own card is nobody's choice.
+        expect(shapeLeft(7, 'network', 'f', of)?.follow).toBe(false);
+    });
+
+    it('keeps no view of a map that has no card, and has none for it', () => {
+        const feed = viewportFeed();
+        const {rerender, result} = renderHook(({shape}: {shape: string | null}) => useMapLeft({...facts(feed), shape}),
+            {initialProps: {shape: 'columns'} as {shape: string | null}});
+        act(() => goTo(feed, {x: 1, y: 1, zoom: 0.9}));
+        rerender({shape: null});
+        act(() => goTo(feed, {x: 900, y: -250, zoom: 0.9}));
+        expect([result.current(), shapeLeft(7, 'columns', 'c5')?.view]).toEqual([null, {x: 1, y: 1, zoom: 0.9}]);
+    });
+
     it('is not where the map only passes by, or is still to be taken from', () => {
         const {result, rerender, at} = maps({});
         const feed = viewportFeed();
