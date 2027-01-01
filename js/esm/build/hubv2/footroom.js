@@ -1,0 +1,12 @@
+import{opensOnCard as O,stepOf as y}from"./cardstep";import{ZOOM as f,farRoom as d,fitOptions as F,isTight as H,toolsZoom as T}from"./toolgroups";import{coveredFoot as W}from"./useframing";import{HAIR as g}from"./viewportfeed";/**
+ * How much more of the map's foot will be covered once the whole tree is framed: the current card's toolbar comes there with a
+ * small zoom (toolgroups.toolsAway()), and the tree framed without it would have its last cards under it.
+ *
+ * It is asked what zoom the whole comes to, or a map that never loses its cards' toolbars would be drawn smaller for one, and how
+ * the foot of a wide map fills its lines with one more thing: where that finds room beside the others it takes nothing of the map.
+ * To reserve a line that stays empty draws the map smaller than it can be, until it is framed once more.
+ *
+ * @module     local_dimensions/hubv2/footroom
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const k={fine:{bare:216,opens:280},coarse:{bare:276,opens:352}},z={fine:112,coarse:164},c=8,w=(e,t)=>{const o=[];return e.forEach(({width:r,height:a})=>{const s=o[o.length-1];s&&s.width+c+r<=t?(s.width+=c+r,s.height=Math.max(s.height,a)):o.push({width:r,height:a})}),Math.max(0,o.reduce((r,{height:a})=>r+a+c,-c))},R=(e,t)=>{if(e.length===0)return 1;const[o,r]=[Math.min(...e.map(({x:n})=>n)),Math.min(...e.map(({y:n})=>n))],a=Math.max(...e.map(({x:n,width:i})=>n+i)),s=Math.max(...e.map(({y:n,height:i})=>n+i)),{padding:h}=F(t.foot,null,t.margin,t.head,t.heads),m=Object.fromEntries(Object.entries(h).map(([n,i])=>[n,parseInt(i,10)]));return Math.min(1,(t.width-m.left-m.right)/(a-o),(t.height-m.top-m.bottom)/(s-r))},Z=(e,t,o)=>t&&o?0:e,C=(e,t,o)=>e<=f.min+g&&R(t,{...o,heads:!1})+g<f.min,A=(e,t,o)=>{const r=o?"coarse":"fine";return e?z[r]:k[r][t?"opens":"bare"]},G=(e,t,o)=>{const{comes:r,away:a,opens:s,stacked:h,low:m,coarse:n}=o;if(!r||a||h)return d(r&&!a,m);const i=e?.querySelector(".local-dimensions-hubv2-mapfoot");if(!e||!i)return 0;const l={width:e.clientWidth,height:e.clientHeight,foot:W(e)},b=R(Object.values(t),l);if(b>=T(!1,n))return 0;const M={width:A(H(m,l.width),s&&!O(y(b),n),n),height:d(!0,!1,n)-c},[p,...u]=[...i.children].map(x=>x.getBoundingClientRect());return w([p,M,...u],i.clientWidth)-w([p,...u],i.clientWidth)};export{z as FAR_TIGHT,k as FAR_WIDTH,G as comingRoom,w as footHeight,C as isPastMap,Z as peekRoom,R as wholeZoom};

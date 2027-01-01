@@ -41,8 +41,8 @@ export type StructureButtonProps = {
     structure: ShownStructure,
     // Whether the person manages it: a reader has no menu.
     canmanage: boolean,
-    // Whether a new parent is being picked: nothing can be done to the structure meanwhile.
-    moving: boolean,
+    // Whether a press links two: nothing can be done to the structure meanwhile.
+    linking: boolean,
     // What of the bar is open, and the id of the list.
     layer: BarLayer | null,
     pickerid: string,
@@ -71,7 +71,7 @@ const calledOf = (labels: Labels, {shortname, visible, count}: ShownStructure): 
  * @returns {ReactNode} The buttons.
  */
 const StructureButton = (props: StructureButtonProps): ReactNode => {
-    const {labels, structure, canmanage, moving, layer, pickerid, buttons, onPicker, onMenu, onEdit} = props;
+    const {labels, structure, canmanage, linking, layer, pickerid, buttons, onPicker, onMenu, onEdit} = props;
     const {shortname, idnumber, visible, count} = structure;
 
     /**
@@ -82,7 +82,7 @@ const StructureButton = (props: StructureButtonProps): ReactNode => {
      */
     const onKeyDown = (event: KeyboardEvent): void => {
         const command = shortcutAction(event, 'map');
-        if (!canmanage || moving || (command !== 'edit' && command !== 'menu')) {
+        if (!canmanage || linking || (command !== 'edit' && command !== 'menu')) {
             return;
         }
         // Enter would press the button too.
@@ -125,8 +125,8 @@ const StructureButton = (props: StructureButtonProps): ReactNode => {
                     aria-label={fill(labels.hubv2_actionsof, shortname)}
                     aria-haspopup="menu"
                     aria-expanded={layer === 'menu'}
-                    aria-disabled={moving ? true : undefined}
-                    onClick={() => (moving ? undefined : onMenu())}
+                    aria-disabled={linking ? true : undefined}
+                    onClick={() => (linking ? undefined : onMenu())}
                 >
                     <i className="fa fa-ellipsis-vertical" aria-hidden="true" />
                 </button>

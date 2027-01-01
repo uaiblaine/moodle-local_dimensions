@@ -1,4 +1,4 @@
-import{useEffect as s,useMemo as c,useRef as m}from"react";import{REDRAW_EVENT as u}from"./selection";import{whenFree as i}from"./whenfree";/**
+import{useEffect as d,useMemo as m,useRef as w,useState as v}from"react";import{REDRAW_EVENT as f}from"./selection";import{whenFree as E}from"./whenfree";/**
  * Whoever is on the page answers when the tab is about to draw itself again: at once, or when what is open is closed.
  *
  * The tab asks by an event (selection.REDRAW_EVENT), since the one that asked for the drawing may be gone. The workspace over
@@ -8,4 +8,4 @@ import{useEffect as s,useMemo as c,useRef as m}from"react";import{REDRAW_EVENT a
  * @module     local_dimensions/hubv2/useredraw
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const p=(r,d)=>{const t=m(r);t.current=r;const e=c(()=>i(()=>t.current.busy()),[]);s(()=>e.settle(),[e,...d]),s(()=>{const o=n=>{n.preventDefault();const{task:a}=n.detail;e.run(()=>{t.current.before?.(),a()})};return document.addEventListener(u,o),()=>document.removeEventListener(u,o)},[e])};export{p as useRedraw};
+ */const k=(r,i)=>{const t=w(r);t.current=r;const[c,o]=v(!1),e=m(()=>E(()=>t.current.busy()),[]);return d(()=>e.settle(),[e,...i]),d(()=>{const s=n=>{n.preventDefault();const{task:l}=n.detail;let[a,u]=[!1,!1];e.run(()=>{a=!0,u&&o(!1),t.current.before?.(),l()}),a||(u=!0,o(!0))};return document.addEventListener(f,s),()=>document.removeEventListener(f,s)},[e]),c};export{k as useRedraw};

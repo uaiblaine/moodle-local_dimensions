@@ -31,7 +31,6 @@
 
 import {entryKey, survivorKey} from './keynav';
 import type {NavItem} from './keynav';
-import {ROOT} from './tree';
 import type {Tree} from './tree';
 
 /** The workspace's layouts: the Competencies tab's views (structure::WORKSPACE_VIEWS). */
@@ -70,23 +69,6 @@ export const isLayout = (value: unknown): value is Layout => (LAYOUTS as readonl
  */
 export const panesOf = (layout: Layout): {outline: boolean, map: boolean} =>
     ({outline: layout !== 'map', map: layout !== 'outline'});
-
-/** What picking an item does: select it, or in the move mode make it the new parent. */
-export type Activation = {type: 'select', id: number | null} | {type: 'pick', parent: number};
-
-/**
- * What picking an item does, by click, Enter or Space, in either pane.
- *
- * @param {number|null} moving The competency being moved, or null outside the move mode.
- * @param {number} id The item picked: a competency, or ROOT for the framework.
- * @returns {object} The activation.
- */
-export const activation = (moving: number | null, id: number): Activation => {
-    if (moving !== null) {
-        return {type: 'pick', parent: id};
-    }
-    return {type: 'select', id: id === ROOT ? null : id};
-};
 
 /** Where a pane's Tab stop goes after the tree, the order or the selection changed. */
 export type Stop = {key: string, refocus: boolean};

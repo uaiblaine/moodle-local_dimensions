@@ -4,8 +4,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The shape of a relation's line between two cards of the map.
  *
  * It knows boxes and nothing of the tree, so whatever places the cards can hand it theirs. The line passes under the cards, as the
- * tree's lines do; between two cards of one column it is an arc beside them. Where another column follows, the arc stays short of
- * the middle of the gap, on which the tree's own lines run down: a cubic goes out three quarters of its handles.
+ * tree's lines do; between two cards of one column, which are those that end at one edge, it is an arc beside them. Where another
+ * column follows, the arc stays short of the middle of the gap, on which the tree's own lines run down: a cubic goes out three
+ * quarters of its handles.
  *
  * Its points are worked out only for who asks, which is a press or the pointer over a line that may be near: a map may draw
  * thousands of lines.
@@ -45,16 +46,17 @@ const endOn = /* @__PURE__ */ __name(({ y, height }, away) => {
   const middle = y + height / 2 + (away ? -OFF_MIDDLE : OFF_MIDDLE);
   return Math.min(Math.max(middle, y + OFF_CORNER), y + height - OFF_CORNER);
 }, "endOn");
+const endEdge = /* @__PURE__ */ __name(({ x, width }, rtl) => rtl ? x : x + width, "endEdge");
 const curveOf = /* @__PURE__ */ __name((a, b, { rtl, followed, lane, away }) => {
   const out = rtl ? -1 : 1;
-  const side = rtl ? a.x : a.x + a.width;
+  const side = endEdge(a, rtl);
   if (a.x === b.x && a.y === b.y) {
     const [from2, to2] = [a.y + a.height * LOOP.from, a.y + a.height * LOOP.to];
     const bend = side + out * LOOP.handle;
     return curveBy([{ x: side, y: from2 }, { x: bend, y: from2 }, { x: bend, y: to2 }, { x: side, y: to2 }]);
   }
   const [ya, yb] = [endOn(a, away), endOn(b, away)];
-  if (a.x === b.x) {
+  if (side === endEdge(b, rtl)) {
     const wide = WIDE.least + Math.min(WIDE.most, Math.abs(yb - ya) * WIDE.share) + WIDE.lane * lane;
     const bend = side + out * (followed ? GAP_HANDLES[lane] : wide);
     return curveBy([{ x: side, y: ya }, { x: bend, y: ya }, { x: bend, y: yb }, { x: side, y: yb }]);
@@ -91,6 +93,7 @@ const distanceTo = /* @__PURE__ */ __name((point, curve) => {
 export {
   curveOf,
   distanceTo,
+  endEdge,
   lanesOf,
   pointsOf
 };

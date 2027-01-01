@@ -242,7 +242,9 @@ body {
 
    The hub's usage lens paints three steps of one tone: its edge, this mix, its ink. Each stands apart from a plain card and
    from its neighbour with no word read, on a light page and on a dark one
-   (colour_tokens_test::test_the_lenses_steps_are_told_apart_without_words).
+   (colour_tokens_test::test_the_lenses_steps_are_told_apart_without_words). What is written on the mix is black or white, by the
+   mix's own lightness, since it is on either side of the middle by whose dark palette it is made of; the least lightness that black
+   is read better on than white is 0.57. A browser that cannot tell has the page's strong ink.
    ============================================ */
 body {
     --local-dimensions-elevation-sm:
@@ -255,7 +257,14 @@ body {
     --local-dimensions-elevation-lg: var(--dimensions-elevation-lg, 0 12px 32px var(--local-dimensions-shadow));
     --local-dimensions-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
     --local-dimensions-lens-mid: color-mix(in srgb, var(--local-dimensions-info-edge) 60%, var(--local-dimensions-info-ink));
+    --local-dimensions-lens-mid-ink: var(--local-dimensions-ink-strong);
     --local-dimensions-picked-line: color-mix(in srgb, var(--local-dimensions-brand-edge) 40%, var(--local-dimensions-brand-ink));
+}
+
+@supports (color: oklch(from red l c h)) {
+    body {
+        --local-dimensions-lens-mid-ink: oklch(from var(--local-dimensions-lens-mid) clamp(0, calc((0.57 - l) * 999), 1) 0 0);
+    }
 }
 
 /* ============================================
@@ -7530,7 +7539,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     font-weight: 500;
 }
 
-.local-dimensions-central-viewswitch .local-dimensions-central-viewswitch-cell[aria-pressed="true"] {
+.local-dimensions-central-viewswitch .local-dimensions-central-viewswitch-cell:is([aria-pressed="true"], [aria-checked="true"]) {
     background-color: var(--local-dimensions-surface);
     color: var(--local-dimensions-ink);
     font-weight: 600;
@@ -8009,17 +8018,6 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 /*
- * Related competencies modal: cap the shared framework browser's scroll box so the
- * current-relation rows below the tree stay reachable without scrolling the whole
- * dialog. The infinite-scroll sentinel lives inside this box, so paging keeps being
- * gated by scrolling it (the Browse frameworks modal leaves the box uncapped).
- */
-.local-dimensions-central-related .local-dimensions-cb-scroll {
-    max-height: 40vh;
-    overflow-y: auto;
-}
-
-/*
  * Enrolment methods tab (participants modal): cap the competency accordion's scroll box so
  * the config bar above and the action footer below stay visible while long course lists
  * scroll on their own.
@@ -8399,11 +8397,17 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     --local-dimensions-hubv2-mapfoot: 2.5rem;
     /* The map's zoom, 1 at the most, which Hub.tsx writes on the canvas: what must keep its width far away is divided by it. */
     --local-dimensions-hubv2-zoom: 1;
+    /* The colour of a frame of the board, where its domain has none; BoardFrames.tsx writes the domain's on the frame. */
+    --local-dimensions-hubv2-frame: var(--local-dimensions-line);
     /* The panel's first width beside the panes; its own divider writes the chosen one there too. */
     --local-dimensions-hubv2-panel-width: 360px;
     /* How tall the dock or the peek is at the window's foot, and the site's bar at its head; the script measures both. */
     --local-dimensions-hubv2-coverroom: 7rem;
+    /* How much of its end the page's own buttons take, which float over the window's foot; the script measures it. */
+    --local-dimensions-hubv2-floats: 0.5rem;
     --local-dimensions-hubv2-sitebar: 3.75rem;
+    /* How tall what says that a press links two is over both panes, which are as much lower for it; the script measures it. */
+    --local-dimensions-hubv2-linkroom: 3.0625rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);
     background-color: var(--local-dimensions-surface);
@@ -9047,8 +9051,9 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
     white-space: nowrap;
 }
 
-/* The chosen view's edge: on the dark page its elevation cannot be seen. */
-.local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"] {
+/* The chosen cell's edge: on the dark page its elevation cannot be seen. */
+.local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"],
+.local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell[aria-checked="true"] {
     box-shadow: inset 0 0 0 1px var(--local-dimensions-line), var(--local-dimensions-elevation-sm);
 }
 
@@ -9188,6 +9193,14 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
        which scrolls nothing to uncover what has the focus there. */
     .local-dimensions-hubv2-bar-stacked:has(.local-dimensions-hubv2-bar-structure > :is(:focus-visible, [aria-expanded="true"])) {
         top: var(--local-dimensions-hubv2-sitebar);
+    }
+}
+
+/* There it has one line, where both parts of it fit. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-structure,
+    .local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-views {
+        flex-basis: 10rem;
     }
 }
 
@@ -9590,6 +9603,7 @@ p.local-dimensions-hubv2-popline {
 /* Forced colours keep no ground: what is chosen by its tint alone has an edge. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-bar-views .local-dimensions-central-viewswitch-cell[aria-pressed="true"],
+    .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell[aria-checked="true"],
     .local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool[aria-pressed="true"],
     .local-dimensions-hubv2-bartools .local-dimensions-hubv2-bartool.local-dimensions-hubv2-lensbtn-on,
     .local-dimensions-hubv2-poprow-current {
@@ -9756,6 +9770,19 @@ p.local-dimensions-hubv2-popline {
     user-select: none;
 }
 
+/* Of a long tree (Outline.tsx) what is in a row is laid out only once the row is about to be seen: a branch that opens has the
+   browser work out every row otherwise. The row itself is there, as tall as it always is, so nothing measures it wrong. */
+.local-dimensions-hubv2-tree--many > .local-dimensions-hubv2-orow {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 2.25rem;
+}
+
+/* That cuts what hangs out of a row, though the row is in sight: the tooltips of its toolbar, whose buttons are icons alone. No
+   other row lets anything out. */
+.local-dimensions-hubv2-tree--many > .local-dimensions-hubv2-orow-tooled {
+    content-visibility: visible;
+}
+
 /* The whole row can be pressed, and a manager's dragged. Where nothing hovers this would stay on the row pressed last, as a state
    of its own, and over the ground of the one that is moved. */
 @media (hover: hover) {
@@ -9790,15 +9817,6 @@ p.local-dimensions-hubv2-popline {
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-ink);
 }
 
-.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
-}
-
-.local-dimensions-hubv2-picking .local-dimensions-hubv2-orow {
-    cursor: crosshair;
-}
-
 /* A row whose move is being written: it waits where it was, dimmed, and what is said of the wait is not. */
 .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-out {
     cursor: progress;
@@ -9823,7 +9841,6 @@ p.local-dimensions-hubv2-popline {
 
 .local-dimensions-hubv2-owait .spinner-border {
     flex: none;
-    color: var(--local-dimensions-brand-fill);
 }
 
 /* While a row is dragged: the list holds the pointer, no row answers it, and the message over the tree's foot makes way. */
@@ -10214,6 +10231,29 @@ p.local-dimensions-hubv2-popline {
     padding: 0.5rem 0;
 }
 
+/* The network of relations without a card (NetworkState.tsx): in the map's middle, over what stands at its foot. */
+.local-dimensions-hubv2-networkstate {
+    position: absolute;
+    inset: 0;
+    inset-block-end: 4rem;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-networkstate > .local-dimensions-hubv2-oempty {
+    max-width: 24rem;
+    pointer-events: auto;
+}
+
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-networkstate .local-dimensions-hubv2-oempty-icon {
+        display: none;
+    }
+}
+
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapempty .local-dimensions-hubv2-oempty-icon {
     display: none;
 }
@@ -10468,41 +10508,27 @@ p.local-dimensions-hubv2-popline {
     text-align: start;
 }
 
-/* While a new parent is picked it is as tall as its sentence and its buttons, and no button covers it. */
-.local-dimensions-hubv2-main .local-dimensions-hubv2-peek--mode {
-    flex-direction: column;
-    align-items: stretch;
-    padding-block: 0.75rem;
-}
-
-.local-dimensions-hubv2-peek-ask {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
-.local-dimensions-hubv2-peek-ways {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
 /* As tall as its pane, which knows of the window. */
 .local-dimensions-hubv2-layout.local-dimensions-hubv2-stacked {
     min-height: 0;
 }
 
+/* What is in it is ranked against itself alone: the button that opens the blocks, which Moodle floats over the page's foot with a
+   lower rank than the peek has here, lies over the peek and not half behind it. */
 .local-dimensions-hubv2-stacked {
-    --local-dimensions-hubv2-footend: 0.5rem;
+    --local-dimensions-hubv2-footend: max(0.5rem, var(--local-dimensions-hubv2-floats));
     --local-dimensions-hubv2-heads: calc(var(--local-dimensions-hubv2-sitebar) + 7.0625rem);
     --local-dimensions-hubv2-stands: calc(var(--local-dimensions-hubv2-heads) + var(--local-dimensions-hubv2-coverroom));
     --local-dimensions-hubv2-mapheight: max(16rem, calc(100svh - var(--local-dimensions-hubv2-stands)));
+
+    isolation: isolate;
 }
 
-/* Moodle floats its footer's button over the page's end corner from this width on: what stands at the foot ends short of it, the
-   peek, the dock, the tree's legend and what stands on the map. */
+/* What stands at the foot ends short of what the page floats over its end corner, which usefloats.ts measures: the peek, the dock,
+   the tree's legend, the message and what stands on the map. Moodle's own button is there from this width on, measured or not. */
 @media (min-width: 576px) {
     .local-dimensions-hubv2-stacked {
-        --local-dimensions-hubv2-footend: 5rem;
+        --local-dimensions-hubv2-footend: max(5rem, var(--local-dimensions-hubv2-floats));
     }
 }
 
@@ -10513,8 +10539,8 @@ p.local-dimensions-hubv2-popline {
     }
 }
 
-/* In a low window it is one line, the name, and what else it says is a press away; a move keeps the way out of it, and the other
-   way is in the view options. */
+/* In a low window it is one line, the name, and what else it says is a press away. Over the map it is no wider than what the map's
+   tools leave of theirs, down to its button alone, and shares that line: two would leave no row of the map in sight. */
 @media (max-height: 30rem) {
     .local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
         min-height: 3rem;
@@ -10524,13 +10550,11 @@ p.local-dimensions-hubv2-popline {
     .local-dimensions-hubv2-peek > .local-dimensions-hubv2-grip,
     .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-kind,
     .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-line,
-    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back,
-    .local-dimensions-hubv2-peek [data-way="moveroot"] {
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-back {
         display: none;
     }
 
-    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-name,
-    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-ask {
+    .local-dimensions-hubv2-peek .local-dimensions-hubv2-peek-name {
         display: block;
         min-width: 0;
         overflow: hidden;
@@ -10540,14 +10564,31 @@ p.local-dimensions-hubv2-popline {
         white-space: nowrap;
     }
 
-    .local-dimensions-hubv2-main .local-dimensions-hubv2-peek--mode {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
+    .local-dimensions-hubv2-stacked {
+        --local-dimensions-hubv2-peekline: 3.25rem;
+        --local-dimensions-hubv2-peekwide: max(3.5rem, min(20rem, 100% - var(--local-dimensions-hubv2-footend) - 26.5rem));
     }
 
-    .local-dimensions-hubv2-peek-ways {
-        flex: none;
+    /* The map goes on under it, and not it over the map: it would rise over the bar until the page is scrolled to the map. */
+    .local-dimensions-hubv2-layout-map .local-dimensions-hubv2-panes:has(~ .local-dimensions-hubv2-peek) {
+        margin-bottom: calc(-0.5rem - var(--local-dimensions-hubv2-peekline));
+    }
+
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-map .local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
+        bottom: 0.5rem;
+        align-self: flex-end;
+        width: var(--local-dimensions-hubv2-peekwide);
+        min-height: var(--local-dimensions-hubv2-peekline);
+        margin-block: 0 0.5rem;
+        margin-inline-end: var(--local-dimensions-hubv2-footend);
+        padding-inline: 0.5rem 0.1875rem;
+        border: 1px solid var(--local-dimensions-line);
+        border-radius: var(--local-dimensions-radius-lg);
+        box-shadow: var(--local-dimensions-elevation-sm);
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-canvas .local-dimensions-hubv2-mapfoot {
+        inset-inline-end: calc(var(--local-dimensions-hubv2-footend) + var(--local-dimensions-hubv2-peekwide) + 0.5rem);
     }
 }
 
@@ -10633,11 +10674,6 @@ p.local-dimensions-hubv2-popline {
 /* What points to a side of the page points to the other one in a page written right to left. */
 .dir-rtl .local-dimensions-hubv2-chevron {
     transform: scaleX(-1);
-}
-
-.local-dimensions-hubv2-movesec {
-    background-color: var(--local-dimensions-info-tint);
-    color: var(--local-dimensions-info-ink);
 }
 
 .local-dimensions-hubv2-kv {
@@ -11015,7 +11051,7 @@ button.local-dimensions-hubv2-fold-row:hover {
     display: flex;
     align-items: center;
     height: 2.5rem;
-    color: var(--local-dimensions-brand-fill);
+    color: var(--local-dimensions-ink-muted);
     pointer-events: none;
 }
 
@@ -11080,6 +11116,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     padding-block: 1.25rem;
 }
 
+/* In a popover, which has what room its button leaves it: the last line is the button that goes on. */
+.local-dimensions-hubv2-popover .local-dimensions-hubv2-search-results .local-dimensions-hubv2-oempty {
+    gap: 0.25rem;
+    padding-block: 0.5rem;
+}
+
 /* In a low window the list has room for the words and the button, which the picture would push out of sight. */
 @media (max-height: 30rem) {
     .local-dimensions-hubv2-search-results .local-dimensions-hubv2-oempty {
@@ -11140,6 +11182,27 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-search-path {
     font-size: 0.75rem;
     color: var(--local-dimensions-ink-muted);
+}
+
+/* The search for one to relate (LinkSearch.tsx): whose, in two lines at most, and what is said at the end of a hit's words. */
+.local-dimensions-hubv2-popover-head .local-dimensions-hubv2-linksearch-title {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-bottom: 0.25rem;
+    padding-bottom: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+    unicode-bidi: plaintext;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.local-dimensions-hubv2-search-note {
+    margin-top: 0.125rem;
+    background-color: transparent;
+    color: var(--local-dimensions-info-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
 }
 
 /* The cards. React Flow sizes the wrapper from graph.ts's CARD; the card fills it. The edge is drawn over the card and takes
@@ -11241,13 +11304,25 @@ button.local-dimensions-hubv2-fold-row:hover {
     background-color: var(--local-dimensions-brand-fill);
 }
 
-/* A band is its colour and nothing else, and so are a swatch and what fills the frame of a colour. */
+/* A band is its colour and nothing else, and so are a swatch and what fills the frame of a colour. The strip of a lens is its
+   length, in the text's colour, and the button's ground an edge. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-cardband,
     .local-dimensions-hubv2-band,
     .local-dimensions-hubv2-swatch,
     .local-dimensions-colour-fill {
         forced-color-adjust: none;
+    }
+
+    .local-dimensions-hubv2 .local-dimensions-hubv2-card .local-dimensions-hubv2-card-reach,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-swatchbox .local-dimensions-hubv2-card-reach {
+        background-color: buttontext;
+        background-image: none;
+        forced-color-adjust: none;
+    }
+
+    .local-dimensions-hubv2-card .local-dimensions-hubv2-open::before {
+        border: 1px solid;
     }
 }
 
@@ -11310,24 +11385,43 @@ button.local-dimensions-hubv2-fold-row:hover {
     line-height: 0.9375rem;
 }
 
-/* The button that opens a card's children: how many, once they were read, and the way they open. */
+/* The button that opens a card's children: how many, once they were read, and the way they open. What is pressed is as tall as the
+   card, up to its end and never under 24 px wide on the screen (44 for a finger); what is drawn of it is the ground behind the
+   number, in the middle of that. */
 .local-dimensions-hubv2-open {
+    --local-dimensions-hubv2-open-least: max(41px, calc(24px / var(--local-dimensions-hubv2-zoom)));
+
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     flex: none;
     align-items: center;
+    align-self: stretch;
     justify-content: center;
     gap: 0.25rem;
-    min-width: 1.75rem;
-    height: 1.75rem;
-    padding: 0 0.5rem;
+    min-width: var(--local-dimensions-hubv2-open-least);
+    margin: calc(-0.5rem - 1px);
+    margin-inline-start: -0.25rem;
+    padding: 0 0.75rem;
+    padding-inline-end: calc(1rem + 1px);
     border: 0;
-    border-radius: var(--local-dimensions-radius-md);
-    background-color: var(--local-dimensions-surface-inset);
+    background-color: transparent;
     color: var(--local-dimensions-ink);
     font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
+}
+
+.local-dimensions-hubv2-open::before {
+    position: absolute;
+    top: calc(50% - 0.875rem);
+    inset-inline: 0.25rem calc(0.5rem + 1px);
+    z-index: -1;
+    height: 1.75rem;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface-inset);
+    content: "";
 }
 
 .local-dimensions-hubv2-open:focus-visible {
@@ -11337,9 +11431,480 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 @media (pointer: coarse) {
     .local-dimensions-hubv2-open {
-        min-width: 2.75rem;
+        --local-dimensions-hubv2-open-least: max(57px, calc(44px / var(--local-dimensions-hubv2-zoom)));
+    }
+
+    .local-dimensions-hubv2-open::before {
+        top: calc(50% - 1.375rem);
         height: 2.75rem;
     }
+}
+
+/*
+ * The board (boardlayout.ts), whose cards are read at two thirds of their size and so have a larger name. A row is its name in
+ * two lines, over the ground of the frame it is in: no shadow, a thinner band, and at its end what a lens or the checker says of
+ * it. Its button is as tall as the row, for the screen's 24 px of it.
+ */
+.local-dimensions-hubv2-card-lead .local-dimensions-hubv2-card-title {
+    font-size: 1rem;
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-row {
+    gap: 0.25rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.25rem 0.5rem;
+    padding-inline-start: calc(0.75rem + 2px);
+    border-radius: var(--local-dimensions-radius-md);
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-cardband {
+    inset-block: 6px;
+    inset-inline-start: 5px;
+}
+
+.local-dimensions-hubv2-card-row .local-dimensions-hubv2-card-title {
+    font-size: 1rem;
+    font-weight: 500;
+    hyphens: auto;
+}
+
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-open {
+    margin: -0.25rem -0.5rem;
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-findmark {
+    align-self: center;
+}
+
+/* What a lens says of a row, as in the tree's. */
+.local-dimensions-hubv2-card-sign {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Of what was lost of a frame's rows, one line each. */
+.local-dimensions-hubv2-card-row .local-dimensions-hubv2-card-lines {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* One of the network of relations (networkview.ts): as large as its box, with its domain under its name at every size. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-net {
+    width: 100%;
+    height: 100%;
+}
+
+.local-dimensions-hubv2-card-domain {
+    overflow: hidden;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+/* One that is not of the branch that stands alone, and is related to one that is: on the page's own ground, told by its edge. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-outside {
+    --local-dimensions-hubv2-card-edge-style: dotted;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-control-line);
+
+    background-color: var(--local-dimensions-surface-alt);
+    box-shadow: none;
+}
+
+/* The frame round a domain (BoardFrames.tsx), in its own colour, with the line round it that keeps such a colour apart from a dark
+   page, as a band has. The ground is under its cards and lets the map's dots through. */
+.local-dimensions-hubv2-boardframe {
+    position: absolute;
+    box-sizing: border-box;
+    border: calc(1px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-hubv2-frame);
+    outline: calc(1px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-xl);
+}
+
+.local-dimensions-hubv2-boardframe::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--local-dimensions-surface);
+    opacity: 0.55;
+    content: "";
+}
+
+/*
+ * A card from far away (cardstep.ts). What it shows is another at each step of the zoom, and what it does not is not in the page.
+ * What is read, and what tells one card from another, is divided by the zoom: a name is 9 or 10 px of the screen at the least. The
+ * lenses, what is picked and what is current come after these rules, and win.
+ */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-names,
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-block {
+    --local-dimensions-hubv2-card-edge: round(up, calc(1px / var(--local-dimensions-hubv2-zoom)), 1px);
+}
+
+/* Its name alone, in two lines, beside a band twice as wide. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-names {
+    gap: 0.25rem;
+    padding: 2px 6px;
+    padding-inline-start: calc(0.875rem + 8px);
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-cardband {
+    width: 8px;
+}
+
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(10px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.1;
+    hyphens: auto;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.34"] .local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+/* The button's ground is as tall as the card but for 4 px, and its number stands over the chevron once both have no room side by
+   side. */
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open {
+    gap: calc(3px / var(--local-dimensions-hubv2-zoom));
+    margin: -2px -6px -2px 0;
+    padding: 0 calc(2px / var(--local-dimensions-hubv2-zoom));
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1;
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open::before {
+    inset: 4px;
+    height: auto;
+}
+
+.local-dimensions-hubv2-canvas:is([data-zoomstep="0.4"], [data-zoomstep="0.34"])
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open {
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    font-size: calc(10px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open > .fa {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open > .spinner-border {
+    width: calc(9px / var(--local-dimensions-hubv2-zoom));
+    height: calc(9px / var(--local-dimensions-hubv2-zoom));
+}
+
+/* A row's, on a board: two lines from 40 %, and one under that, or under a half with the strip of a lens in the row. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names {
+    padding: 0 6px;
+    padding-inline-start: 20px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.34"]
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title,
+.local-dimensions-hubv2-canvas[data-zoomstep="0.4"]
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-lensed .local-dimensions-hubv2-card-title {
+    display: block;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-open {
+    margin: 0 -6px 0 0;
+}
+
+/* On the network the name leaves a line to the domain, and is one line itself under a half with the strip of a lens at the foot. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-names {
+    padding-block: 0;
+}
+
+.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-domain {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.15;
+}
+
+.local-dimensions-hubv2-canvas:is([data-zoomstep="0.4"], [data-zoomstep="0.34"])
+.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-lensed .local-dimensions-hubv2-card-title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* A block is its colour, whole; one without a colour is known by its edge alone. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-block {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-ink-muted);
+
+    padding: 0;
+    background-color: var(--local-dimensions-surface-inset);
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-block::before {
+    z-index: 1;
+}
+
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-cardband {
+    inset: 0;
+    width: auto;
+    border-radius: inherit;
+}
+
+/* The line that keeps a colour apart from a dark page is round the band, and inside a block, whose own edge would be another. */
+.local-dimensions-hubv2-card-names > .local-dimensions-hubv2-band,
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-band {
+    outline-width: calc(1px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-coloured {
+    --local-dimensions-hubv2-card-edge-colour: transparent;
+}
+
+.local-dimensions-hubv2-card-coloured > .local-dimensions-hubv2-band {
+    outline-offset: calc(-1px / var(--local-dimensions-hubv2-zoom));
+}
+
+/* One of the first level keeps its name, over its card and what of the map is free round it: 12 px over and under it, and 30 past
+   its end, where the next column begins 68 off. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-far {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-line);
+
+    gap: 0.25rem;
+    align-items: flex-start;
+    width: calc(232px + 32px);
+    height: calc(72px + 24px);
+    margin: -12px 0;
+    margin-inline-start: -2px;
+    padding: 4px 4px 0;
+    padding-inline-start: calc(1.25rem + 4px);
+    background-color: var(--local-dimensions-surface);
+}
+
+.local-dimensions-hubv2-card-far > .local-dimensions-hubv2-cardband {
+    inset-block: 8px;
+    inset-inline: 6px auto;
+    width: 14px;
+    border-radius: var(--local-dimensions-radius-xs);
+}
+
+.local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-title {
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+    hyphens: auto;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"] .local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-title {
+    line-height: 1;
+}
+
+/* One that heads a frame has the frame's own head for it, down to its rows: over its card and what is free under that. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-far-head {
+    width: calc(232px + 24px);
+    height: calc(72px + 40px);
+    margin: -12px;
+}
+
+/* On the network the current one and those it is related to have theirs, in one line with the domain in another, over what is free
+   round the card: 4 px over and under it, and 6 at its sides. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-far {
+    width: calc(100% + 12px);
+    height: calc(100% + 8px);
+    margin: -4px -6px;
+    padding-block: 2px 0;
+}
+
+.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-far .local-dimensions-hubv2-card-title {
+    hyphens: none;
+    word-break: break-all;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* With a strip under it there is one line, which is cut at a letter and not at a hyphen. */
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"]
+.local-dimensions-hubv2-card-far.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
+    hyphens: none;
+    word-break: break-all;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+/* The head of a frame has room for both. */
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"]
+.local-dimensions-hubv2-card-far-head.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
+    hyphens: auto;
+    word-break: normal;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* The strip has the card's foot to itself: the name is in the middle of what is over it, and the band and the button's ground end
+   over it. As long as what it says, from the card's start. */
+.local-dimensions-hubv2-card-reach {
+    position: absolute;
+    bottom: 3px;
+    inset-inline-start: 8px;
+    z-index: 1;
+    width: calc(100% - 16px);
+    height: 8px;
+    outline: calc(1px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-surface);
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: var(--local-dimensions-info-ink);
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-1 {
+    width: calc((100% - 16px) / 3);
+}
+
+.local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-2 {
+    width: calc((100% - 16px) * 2 / 3);
+}
+
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-card-reach {
+    bottom: 6px;
+    height: 16px;
+}
+
+.local-dimensions-hubv2-card-far > .local-dimensions-hubv2-card-reach {
+    bottom: 3px;
+    height: 10px;
+}
+
+/* On a board: in a row, and in the head of a frame. */
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-card-reach {
+    bottom: 2px;
+    height: 6px;
+}
+
+.local-dimensions-hubv2-canvas:is([data-zoomstep="0.4"], [data-zoomstep="0.34"])
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-card-reach {
+    bottom: 3px;
+    height: 8px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-card-reach {
+    bottom: 5px;
+    height: 14px;
+}
+
+.local-dimensions-hubv2-card-far-head > .local-dimensions-hubv2-card-reach {
+    bottom: 7px;
+    height: 14px;
+}
+
+.local-dimensions-hubv2-canvas[data-zoomstep="0.2"] .local-dimensions-hubv2-card-far-head > .local-dimensions-hubv2-card-reach {
+    bottom: 5px;
+    height: 10px;
+}
+
+.local-dimensions-hubv2-lens-mid > .local-dimensions-hubv2-card-reach,
+.local-dimensions-hubv2-lens-high > .local-dimensions-hubv2-card-reach {
+    outline-color: transparent;
+    background-color: var(--local-dimensions-surface);
+}
+
+/* Of a rule that cannot be met, as the card's own edge is. */
+.local-dimensions-hubv2-lens-cannotfire > .local-dimensions-hubv2-card-reach {
+    outline-color: transparent;
+    background-color: transparent;
+    background-image:
+        repeating-linear-gradient(
+            to right,
+            var(--local-dimensions-warning-ink) 0,
+            var(--local-dimensions-warning-ink) calc(4px / var(--local-dimensions-hubv2-zoom)),
+            transparent calc(4px / var(--local-dimensions-hubv2-zoom)),
+            transparent calc(7px / var(--local-dimensions-hubv2-zoom))
+        );
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached {
+    padding-block: 0 calc(8px + 3px);
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block-end: 14px;
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-open {
+    margin-block: 0 calc(-8px - 3px);
+    padding-block-end: calc(8px + 3px);
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-open::before {
+    inset-block-end: 14px;
+}
+
+.local-dimensions-hubv2-card-far.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block-end: 16px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-reached {
+    padding-block: 0 calc(6px + 3px);
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-reached .local-dimensions-hubv2-card-title {
+    line-height: 1;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block: 4px 12px;
+}
+
+.local-dimensions-hubv2-card-row.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-open {
+    margin-block: 0 calc(-6px - 3px);
+    padding-block-end: calc(6px + 3px);
+}
+
+.local-dimensions-hubv2-card-far-head.local-dimensions-hubv2-card-reached > .local-dimensions-hubv2-cardband {
+    inset-block-end: 24px;
+}
+
+/* What stands in the place of children that are not read is read as a name is. */
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-lines,
+.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-ask .btn {
+    padding: 0;
+    border: 0;
+    font-size: calc(9px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1.05;
+}
+
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-card-more > .fa,
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-card-more > .fa {
+    font-size: calc(12px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-card-more {
+    justify-content: center;
+    background-color: var(--local-dimensions-surface);
+}
+
+/* The rings of the focus and of what a change touches are round what is drawn. The ring of the element round a card that is larger
+   than its box lies under that card, whose own is seen. */
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-impact,
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-impact {
+    outline-width: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
 }
 
 /* React Flow's base rules, scoped to the canvas. The library places everything from the left, whatever the page's language, and
@@ -11455,6 +12020,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     stroke-opacity: 0.55;
 }
 
+/* On the network all of them are there, and the current card's stand out of them. */
+.local-dimensions-hubv2-canvas--quiet
+.local-dimensions-hubv2-edge-relation:not(.local-dimensions-hubv2-edge-relation--own) .react-flow__edge-path,
+.local-dimensions-hubv2-canvas--quiet .local-dimensions-hubv2-linecrowd path {
+    stroke-opacity: 0.35;
+}
+
 /* Dashes are what a crowd of lines costs. The current card's keep theirs. */
 .local-dimensions-hubv2-canvas--crowded .local-dimensions-hubv2-edge-relation .react-flow__edge-path {
     stroke-width: var(--local-dimensions-hubv2-px);
@@ -11466,7 +12038,19 @@ button.local-dimensions-hubv2-fold-row:hover {
     stroke-dasharray: calc(7 * var(--local-dimensions-hubv2-px)) calc(5 * var(--local-dimensions-hubv2-px));
 }
 
+/* The rest of a crowd, drawn as one (LineCrowd.tsx). What lies over what is said once, in maplayers.ts. */
+.local-dimensions-hubv2-linecrowd path {
+    fill: none;
+    stroke: var(--local-dimensions-info-ink);
+    stroke-width: calc(1px / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2-linecrowd .local-dimensions-hubv2-linecrowd-away {
+    stroke-opacity: 0.55;
+}
+
 /* The line under the pointer and the one that is open (LineMarks.tsx), each with an edge round its two cards. */
+.local-dimensions-hubv2-linecrowd,
 .local-dimensions-hubv2-linemarks {
     position: absolute;
     top: 0;
@@ -11495,8 +12079,18 @@ button.local-dimensions-hubv2-fold-row:hover {
     stroke: var(--local-dimensions-focus-ring);
 }
 
+.local-dimensions-hubv2-canvas[data-line] .local-dimensions-hubv2-linecrowd,
 .local-dimensions-hubv2-canvas[data-line] .react-flow__edges {
     opacity: 0.35;
+}
+
+/* What is drawn where the cards will be waits until they are there. The lines of the hierarchy are on their cards all the way. */
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-boardframe,
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-linecrowd,
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-linemarks,
+.local-dimensions-hubv2-canvas .local-dimensions-hubv2-map--glides .local-dimensions-hubv2-edge-relation {
+    opacity: 0;
+    transition: none;
 }
 
 .local-dimensions-hubv2-canvas[data-line-over] .react-flow__pane::before {
@@ -11509,6 +12103,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-hubv2-canvas .local-dimensions-hubv2-linecrowd,
     .local-dimensions-hubv2-canvas .react-flow__edges {
         transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
     }
@@ -11517,6 +12112,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 /* The browser forces the text's colour and none on a drawn line; its width and its dashes still tell one kind from another. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2 .react-flow__edges .react-flow__edge-path,
+    .local-dimensions-hubv2 .local-dimensions-hubv2-linecrowd path,
     .local-dimensions-hubv2 .local-dimensions-hubv2-linemark path,
     .local-dimensions-hubv2 .local-dimensions-hubv2-linemark rect {
         stroke: currentcolor;
@@ -11566,8 +12162,15 @@ button.local-dimensions-hubv2-fold-row:hover {
     outline-offset: calc(2px / var(--local-dimensions-hubv2-zoom));
 }
 
-.local-dimensions-hubv2-picking .react-flow__node.selectable {
-    cursor: crosshair;
+.local-dimensions-hubv2 .react-flow__node.local-dimensions-hubv2-nodefar:focus-visible {
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width) / var(--local-dimensions-hubv2-zoom));
+}
+
+.local-dimensions-hubv2 .react-flow__node:focus-visible > .local-dimensions-hubv2-card-far {
+    outline-width: round(up, calc(var(--local-dimensions-focus-width) / var(--local-dimensions-hubv2-zoom)), 1px);
+    outline-style: solid;
+    outline-color: var(--local-dimensions-focus-ring);
+    outline-offset: calc(2px / var(--local-dimensions-hubv2-zoom));
 }
 
 /* Every edge ends on a handle; none is a control here, so none is shown. */
@@ -11820,6 +12423,14 @@ button.local-dimensions-hubv2-fold-row:hover {
     box-shadow: none;
 }
 
+/* A phone has no keys. */
+@media (hover: none) and (pointer: coarse) {
+    .local-dimensions-hubv2-menu .local-dimensions-hubv2-keys,
+    .local-dimensions-hubv2-palette-list .local-dimensions-hubv2-keys {
+        display: none;
+    }
+}
+
 .local-dimensions-hubv2-iconbtn-chevron {
     font-size: 0.75rem;
 }
@@ -11944,6 +12555,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     color: var(--local-dimensions-brand-ink);
 }
 
+/* But for the one that opens a card's children, which has no layer open. */
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-opens[aria-expanded="true"] {
+    background-color: transparent;
+    color: inherit;
+}
+
 /* A button's tooltip hides while its menu is open (Design System, tooltip.md). */
 .local-dimensions-hubv2-iconbtn.local-dimensions-tip[aria-expanded="true"]::after,
 .local-dimensions-hubv2-iconbtn.local-dimensions-tip[aria-expanded="true"]::before {
@@ -12019,6 +12636,19 @@ button.local-dimensions-hubv2-fold-row:hover {
     bottom: var(--local-dimensions-hubv2-coverroom);
 }
 
+/* A phone's keyboard comes for the name typed in a row, and Safari then moves what is in sight down the page with all that sticks
+   to its foot: that would stand in the middle of what the keyboard leaves, over the row, and no scroll would part the two. So it
+   goes to its place in the page, after the last row, while a name is typed by touch. */
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-peek,
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-dock--line,
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-capsule--foot,
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-editing .local-dimensions-hubv2-treestand {
+        position: relative;
+        bottom: auto;
+    }
+}
+
 /* The toolbar of a relation's line that is open (LineTools.tsx), over the cards. It is held clear of what stands at the map's foot,
    and lies over that in a map too low for both: it has the focus. It is as wide as its words, and never wider than the map. */
 .local-dimensions-hubv2-linetools {
@@ -12079,6 +12709,15 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-linetools--foot .local-dimensions-hubv2-linetools-acts {
     margin-inline-start: auto;
+}
+
+/* With no map drawn it stands at the tree's foot, over what says that a press links two, and as far from the pane's edges. */
+.local-dimensions-hubv2-treestand > .local-dimensions-hubv2-linetools {
+    margin: 0.5rem 0.75rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-treestand > .local-dimensions-hubv2-linetools {
+    margin: 0.5rem;
 }
 
 .local-dimensions-hubv2-linetools-name,
@@ -12264,6 +12903,71 @@ button.local-dimensions-hubv2-fold-row:hover {
     margin-inline-start: auto;
 }
 
+/* What a board does not show, and why: said where the legend is, before it. */
+.local-dimensions-hubv2-mapnote {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    margin-inline-start: auto;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    line-height: 1.25;
+    pointer-events: auto;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-mapnote + .local-dimensions-hubv2-mapend {
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapnote,
+.local-dimensions-hubv2-mapnote.local-dimensions-hubv2-mapnote--folds {
+    padding-block: 0.25rem;
+    font-size: 0.75rem;
+}
+
+/* Beside the current item's toolbar on a narrow or a low map it is a button, that takes a finger's height round its few words and
+   none of the map for it. */
+.local-dimensions-hubv2-mapnote.local-dimensions-hubv2-mapnote--folds {
+    margin-block: -0.5rem;
+    padding: 0.5rem 0;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-mapnote-words {
+    display: block;
+    unicode-bidi: plaintext;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+}
+
+.local-dimensions-hubv2-mapnote--folds:hover > .local-dimensions-hubv2-mapnote-words {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+/* Folded to its icon it shares the line of the tools. */
+.local-dimensions-hubv2-mapnote--folds[title] {
+    margin-inline-start: 0;
+}
+
+/* Nearer to the words than the box that takes the press. */
+:root .local-dimensions-hubv2-mapnote--folds:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: -0.25rem;
+}
+
 /* The Design System's canvas toolbar (canvas-toolbar.md): the filter bar's capsule. On the narrowest maps its buttons give way,
    none under the 28 px of a card's own, before its end leaves the map. */
 .local-dimensions-hubv2-maptools {
@@ -12288,10 +12992,32 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 @media (pointer: coarse) {
+    .local-dimensions-hubv2-mapnote--folds {
+        min-height: 2.75rem;
+    }
+
     .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
         width: 2.75rem;
         height: 2.75rem;
     }
+}
+
+/* One that opens a menu has its chevron beside the icon. */
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-arrange {
+    flex: none;
+    gap: 0.25rem;
+    width: auto;
+    padding-inline: 0.375rem;
+}
+
+/* One with its word is as wide as that. */
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-worded {
+    flex: none;
+    gap: 0.375rem;
+    width: auto;
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
 }
 
 .local-dimensions-hubv2-maptools .local-dimensions-hubv2-percent {
@@ -12335,6 +13061,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     opacity: 0;
 }
 
+/* Nor over what the map says of an arrangement that was chosen in its menu, which gives the focus back to its button. */
+.local-dimensions-hubv2-mapfoot .local-dimensions-tip[data-back]:not(:hover)::after,
+.local-dimensions-hubv2-mapfoot .local-dimensions-tip[data-back]:not(:hover)::before {
+    opacity: 0;
+}
+
 .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast {
     position: absolute;
     inset-inline: 1rem;
@@ -12355,11 +13087,39 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2-fartools {
     display: flex;
     flex: 0 0 auto;
+    /* Beside the map's own, wherever the legend is. */
+    margin-inline-end: auto;
     max-width: 100%;
 }
 
 .local-dimensions-hubv2-fartools .local-dimensions-hubv2-tools {
     pointer-events: auto;
+}
+
+/* Where it shares a low window's one line with the map's own, its first button is an icon too, which keeps its word for who
+   listens. */
+.local-dimensions-hubv2-fartools--tight .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-primary {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.local-dimensions-hubv2-fartools--tight .local-dimensions-hubv2-tool-primary > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* What opens the current card's children, whose card is too small to have it: how many there are, and the way they open. */
+.local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-opens {
+    gap: 0.25rem;
+    width: auto;
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
@@ -12374,20 +13134,30 @@ button.local-dimensions-hubv2-fold-row:hover {
         order: 1;
     }
 
-    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapfoot {
+    .local-dimensions-hubv2-canvas .local-dimensions-hubv2-mapfoot {
         bottom: 0.5rem;
     }
 }
 
 @media (min-height: 30.01rem) {
-    .local-dimensions-hubv2-fartools,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-fartools,
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
         flex-basis: 100%;
+        order: 1;
+    }
+
+    /* The note's few words fit beside the map's own tools, under what they gave way to. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linetools--foot {
+        order: 1;
     }
 }
 
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-messageslot > .local-dimensions-hubv2-movetoast {
+    inset-inline-end: var(--local-dimensions-hubv2-footend);
+}
+
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast {
-    inset-inline: 0.5rem;
+    inset-inline: 0.5rem var(--local-dimensions-hubv2-footend);
     width: auto;
     max-width: none;
 }
@@ -12456,8 +13226,42 @@ button.local-dimensions-hubv2-fold-row:hover {
     flex-basis: 100%;
 }
 
+/* The only thing told shares its line with its buttons where all of it fits; where it does not they go under it. */
+.local-dimensions-hubv2-movetoast--whole .local-dimensions-hubv2-movetoast-text:only-of-type {
+    flex-basis: auto;
+}
+
 .local-dimensions-hubv2-movetoast--told .local-dimensions-hubv2-movetoast-text {
     display: block;
+}
+
+/* While pairs are made one after another a low window has no room for two lines and the buttons under them, over the cards of the
+   next one: what became of the two is one line with its buttons, whose names are cut, and whole in its tooltip. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-linking .local-dimensions-hubv2-movetoast--named {
+        flex-wrap: nowrap;
+        padding-block: 0.25rem;
+    }
+
+    .local-dimensions-hubv2-linking .local-dimensions-hubv2-movetoast--named .local-dimensions-hubv2-movetoast-text {
+        display: flex;
+        flex: 1 1 0;
+        white-space: pre;
+    }
+
+    .local-dimensions-hubv2-linking .local-dimensions-hubv2-movetoast--named .local-dimensions-hubv2-movetoast-text > * {
+        flex: none;
+    }
+
+    .local-dimensions-hubv2-linking .local-dimensions-hubv2-movetoast--named
+    .local-dimensions-hubv2-movetoast-text > .local-dimensions-hubv2-movetoast-name {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-align: left;
+        text-overflow: ellipsis;
+        unicode-bidi: plaintext;
+    }
 }
 
 .local-dimensions-hubv2-movetoast-button,
@@ -12500,6 +13304,11 @@ button.local-dimensions-hubv2-fold-row:hover {
         min-width: 2.75rem;
         height: 2.75rem;
     }
+
+    /* Its buttons are larger, and the last of them went under the others alone on a page of 320 px. */
+    .local-dimensions-hubv2-movetoast .local-dimensions-hubv2-movetoast-split {
+        flex-basis: 6rem;
+    }
 }
 
 /* The inline editor: a row of the tree holding two fields and two buttons. */
@@ -12532,6 +13341,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     display: flex;
     flex: 0 0 auto;
     gap: 0.375rem;
+}
+
+/* On a narrow workspace they end where what stands at the window's foot does: a keyboard brings the row down to the buttons that
+   the page floats there, and a press on the end of Cancel was theirs. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-oeditor-ways {
+    padding-inline-end: calc(var(--local-dimensions-hubv2-footend) - 1rem);
 }
 
 .local-dimensions-hubv2-outline .local-dimensions-hubv2-oeditor-error {
@@ -14139,8 +14954,8 @@ button.local-dimensions-hubv2-linkname:hover {
 /*
  * What a lens paints on a card, and the legend's swatch of it, which draws its edge from the same properties. The three lenses
  * share the information tone, which is never the selection's; amber warns, and nothing else is amber. A step is told by its
- * ground alone, since far away nothing else of a card is left. The card's line takes the card's ink: the muted one is too weak
- * on these grounds.
+ * ground, and from where no word is read by a strip as long as what it says. The card's line takes the card's ink: the muted one is
+ * too weak on these grounds.
  */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-low,
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-used,
@@ -14161,7 +14976,7 @@ button.local-dimensions-hubv2-linkname:hover {
     --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-lens-mid);
 
     background-color: var(--local-dimensions-lens-mid);
-    color: var(--local-dimensions-ink-strong);
+    color: var(--local-dimensions-lens-mid-ink);
 }
 
 .local-dimensions-hubv2-card.local-dimensions-hubv2-lens-high,
@@ -14206,6 +15021,20 @@ button.local-dimensions-hubv2-linkname:hover {
     box-shadow: none;
 }
 
+/* From far away a dashed edge keeps its width on the screen as the others do. */
+.local-dimensions-hubv2-card-names:is(.local-dimensions-hubv2-lens-unused, .local-dimensions-hubv2-lens-cannotfire),
+.local-dimensions-hubv2-card-block:is(.local-dimensions-hubv2-lens-unused, .local-dimensions-hubv2-lens-cannotfire) {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+}
+
+/* One that a rule counts has no strip and no dash: its edge is twice that of one the lens does not speak of. */
+.local-dimensions-hubv2-card-names.local-dimensions-hubv2-lens-counted,
+.local-dimensions-hubv2-card-block.local-dimensions-hubv2-lens-counted {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+
+    background-color: var(--local-dimensions-surface);
+}
+
 .local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-sub,
@@ -14214,7 +15043,16 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-lens-related .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-counted .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-sub,
-.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub {
+.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-high .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-ruled .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-related .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-counted .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-domain {
     color: inherit;
 }
 
@@ -14245,6 +15083,38 @@ button.local-dimensions-hubv2-linkname:hover {
     font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+}
+
+/* From far away the triangle alone, as large on the screen at any zoom: over a name's card, in the gap between two, so that the
+   name keeps its room, and short of the button's number; at the end of a block, which has the room, and after a name there. */
+.local-dimensions-hubv2-findmark.local-dimensions-hubv2-findmark-far {
+    position: absolute;
+    inset-inline-end: calc(25px / var(--local-dimensions-hubv2-zoom));
+    bottom: calc(100% - 3px / var(--local-dimensions-hubv2-zoom));
+    z-index: 2;
+    padding: calc(1px / var(--local-dimensions-hubv2-zoom)) calc(2px / var(--local-dimensions-hubv2-zoom));
+    border-width: calc(1px / var(--local-dimensions-hubv2-zoom));
+    font-size: calc(12px / var(--local-dimensions-hubv2-zoom));
+    line-height: 1;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-block > .local-dimensions-hubv2-findmark-far {
+    inset-block: 2px;
+    inset-inline-end: 2px;
+    padding-block: 0;
+    border: 0;
+}
+
+.local-dimensions-hubv2-card-far > .local-dimensions-hubv2-findmark-far {
+    position: static;
+    align-self: center;
+}
+
+/* A row has no gap over it for one. */
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-findmark-far {
+    position: static;
+    align-self: center;
 }
 
 /* The impact preview: what a change being confirmed touches, a dashed outline and a mark of its own. */
@@ -14428,6 +15298,15 @@ button.local-dimensions-hubv2-linkname:hover {
     font-weight: 600;
 }
 
+/* The list's button comes after it, and keeps the capsule's end. */
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-network + .local-dimensions-hubv2-legend-list {
+    margin-inline-start: 0;
+}
+
+.local-dimensions-hubv2-legend .local-dimensions-hubv2-legend-network:not(:last-child) {
+    margin-inline-end: 0;
+}
+
 /* A look of the map: the line that has it, the card's ground and edge, or both. */
 .local-dimensions-hubv2-sign {
     display: inline-flex;
@@ -14470,6 +15349,40 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-unused,
 .local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-lens-cannotfire {
     border-width: 1px;
+}
+
+/* While the cards have their strip the swatch is as long as three of its thirds need, and has it at its foot. */
+.local-dimensions-hubv2-swatchbox.local-dimensions-hubv2-swatchbox-far {
+    position: relative;
+    width: 1.25rem;
+    height: 0.875rem;
+}
+
+/* What has no strip is told by its edge, as on its cards: twice as wide on what a rule counts, and on what the lens does not speak
+   of the darker one that a block has. */
+.local-dimensions-hubv2-swatchbox-far.local-dimensions-hubv2-lens-counted {
+    --local-dimensions-hubv2-card-edge: 2px;
+}
+
+.local-dimensions-hubv2-swatchbox-block.local-dimensions-hubv2-lens-quiet {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-swatchbox-far > .local-dimensions-hubv2-card-reach {
+    --local-dimensions-hubv2-zoom: 1;
+
+    bottom: 1px;
+    inset-inline-start: 1px;
+    width: calc(100% - 2px);
+    height: 4px;
+}
+
+.local-dimensions-hubv2-swatchbox-far > .local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-1 {
+    width: calc((100% - 2px) / 3);
+}
+
+.local-dimensions-hubv2-swatchbox-far > .local-dimensions-hubv2-card-reach.local-dimensions-hubv2-card-reach-2 {
+    width: calc((100% - 2px) * 2 / 3);
 }
 
 /*
@@ -14751,6 +15664,8 @@ button.local-dimensions-hubv2-linkname:hover {
     margin: 0;
     padding: 0.25rem;
     opacity: 0;
+    /* As large on the screen at any zoom, from its middle, which is the card's corner: 24 px of it are pressed. */
+    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
     transition: opacity var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
 }
 
@@ -14763,6 +15678,12 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-severalon .local-dimensions-hubv2-cardpick,
 .local-dimensions-hubv2-haspicks .local-dimensions-hubv2-cardpick {
     opacity: 1;
+}
+
+/* A row's is in the middle of its start edge: at the corner it would cover the name of the row over it. */
+.local-dimensions-hubv2-card-row > .local-dimensions-hubv2-cardpick {
+    top: calc(50% - 0.75rem);
+    inset-inline-start: -0.75rem;
 }
 
 @media (hover: none), (any-pointer: coarse) {
@@ -14794,7 +15715,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 /* A picked card has a line of its own, as wide on the screen at any zoom and seen against the map, and the ground it had: a
-   ground is a lens's. Its filled box keeps its size on the screen too, since from far it is what tells it. */
+   ground is a lens's. Its filled box is there at any zoom, since from far it is what tells it. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-picked {
     --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
     --local-dimensions-hubv2-card-edge-style: solid;
@@ -14803,7 +15724,6 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-card-picked .local-dimensions-hubv2-cardpick {
     opacity: 1;
-    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
 }
 
 /* After every other state, since a lens keeps its ground on the current card and this one the edge, a picked one's too, which is
@@ -14816,13 +15736,14 @@ button.local-dimensions-hubv2-linkname:hover {
     box-shadow: var(--local-dimensions-elevation-md);
 }
 
-/* The darkest step is as dark as that edge: a light line parts the two. */
-.local-dimensions-hubv2-card.local-dimensions-hubv2-selected.local-dimensions-hubv2-lens-high::before {
+/* A block may be of any colour, that edge's own too, and so the same line is in each. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-selected.local-dimensions-hubv2-card-block::before {
     box-shadow: inset 0 0 0 calc(1px / var(--local-dimensions-hubv2-zoom)) var(--local-dimensions-surface);
 }
 
-.local-dimensions-hubv2-card.local-dimensions-hubv2-moving {
-    --local-dimensions-hubv2-card-edge-style: dashed;
+/* The darkest step is as dark as that edge: a light line parts the two. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-selected.local-dimensions-hubv2-lens-high::before {
+    box-shadow: inset 0 0 0 calc(1px / var(--local-dimensions-hubv2-zoom)) var(--local-dimensions-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -14855,11 +15776,1061 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 /*
+ * While a press links two (uselinkmode.ts): what says so (LinkCapsule.tsx), the cards and the rows. The capsule stands over the
+ * map, under its headings; in a strip over both panes; or at the workspace's foot, as the dock does, and on a narrow page as the
+ * peek.
+ */
+.local-dimensions-hubv2-capsule {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.375rem 0.75rem;
+    padding: 0.375rem;
+    padding-inline-start: 0.75rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-md);
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-capsule--map {
+    --local-dimensions-hubv2-linkwide: min(58rem, 100% - 1.5rem);
+
+    position: absolute;
+    top: 2.5rem;
+    inset-inline: 0;
+    z-index: 6;
+    width: fit-content;
+    max-width: var(--local-dimensions-hubv2-linkwide);
+    margin-inline: auto;
+}
+
+/* It takes its height from the panes and not from the page, so that what stands at their foot stays under the pointer that pressed
+   it. Where the page scrolls it stays in sight, since it is the way out. */
+.local-dimensions-hubv2-capsule--strip {
+    position: sticky;
+    top: var(--local-dimensions-hubv2-sitebar);
+    z-index: 6;
+    flex: none;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* The script measures it. Of less weight than what an expanded workspace has, whose panes take the height that is left. */
+.local-dimensions-hubv2-capsule--strip ~ * > .local-dimensions-hubv2-canvas,
+.local-dimensions-hubv2-capsule--strip ~ * > .local-dimensions-hubv2-outline {
+    height: calc(var(--local-dimensions-hubv2-height) - var(--local-dimensions-hubv2-linkroom));
+    min-height: calc(var(--local-dimensions-hubv2-least) - var(--local-dimensions-hubv2-linkroom));
+}
+
+.local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--foot {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 5;
+    flex: none;
+    margin: 0.75rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--foot {
+    bottom: 0;
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem var(--local-dimensions-hubv2-footend);
+    border-width: 1px 0 0;
+    border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
+    box-shadow: var(--local-dimensions-elevation-lg);
+}
+
+/* What linking two does. It stands as near the capsule's start as its buttons do to its end. On a narrow page the sentence comes
+   first, with the search at its end, and this under them beside the way out, in two lines where it has to be. Its icons are for the
+   map's capsule, which has the room. */
+.local-dimensions-hubv2-linkkinds {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-inline-end: auto;
+}
+
+.local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-capsule--kinds {
+    padding-inline-start: 0.375rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .fa,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-linkkinds .fa {
+    display: none;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds {
+    flex: 1 1 10.5rem;
+    max-width: max-content;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding-inline: 0.5rem;
+    line-height: 1.125rem;
+    white-space: normal;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--kinds {
+    column-gap: 0.5rem;
+    padding-inline-start: 0.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-acts {
+    display: contents;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds .local-dimensions-hubv2-capsule-find,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-made,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-again {
+    order: -1;
+}
+
+/* The sentence asks for the room it is read in, and has a line of its own over the buttons where there is less. */
+.local-dimensions-hubv2-capsule-words {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+/* On a phone in two lines beside the button, which is as tall: what stands at the foot does not grow as somebody is chosen. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-words {
+    flex-basis: 10rem;
+}
+
+/* All of the line but for the search, and the pairs once there are any, up to where everything is on one. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule {
+    --local-dimensions-hubv2-linkbeside: 3.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--hasmade {
+    --local-dimensions-hubv2-linkbeside: 9rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-words {
+    --local-dimensions-hubv2-linkwords: min(100% - var(--local-dimensions-hubv2-linkbeside), max(18rem, (41rem - 100%) * 999));
+
+    order: -1;
+    flex-basis: var(--local-dimensions-hubv2-linkwords);
+}
+
+/* A short sentence asks for no more than it is long, or the button would go under it: the capsule is as wide as what it holds. */
+.local-dimensions-hubv2-capsule--map .local-dimensions-hubv2-capsule-words {
+    max-width: max-content;
+}
+
+/* It has the room between what linking does and the buttons, which stay where they are whatever it says. Where that is no more than
+   a word or two, the buttons are under it. */
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-words {
+    flex-basis: 12rem;
+}
+
+.local-dimensions-hubv2-capsule-says,
+.local-dimensions-hubv2-capsule-note {
+    margin: 0;
+    overflow: hidden;
+    text-align: left;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-capsule-says {
+    display: -webkit-box;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.local-dimensions-hubv2-capsule-says > .fa {
+    margin-inline: 0.125rem;
+}
+
+.local-dimensions-hubv2-capsule-says--refused {
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-danger-ink);
+}
+
+.local-dimensions-hubv2-capsule-note {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+.local-dimensions-hubv2-capsule-acts {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+}
+
+/* Over both panes the bar has the height it is to have once a child is chosen: they stay under the pointer. */
+.local-dimensions-hubv2-capsule-room {
+    visibility: hidden;
+}
+
+.local-dimensions-hubv2-capsule .btn {
+    --bs-btn-color: var(--local-dimensions-ink);
+
+    min-height: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+/* Another for the one chosen last: its name is cut before the button takes the sentence's room, and whole in its tooltip. */
+.local-dimensions-hubv2-capsule .local-dimensions-hubv2-capsule-again {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 24rem;
+}
+
+.local-dimensions-hubv2-capsule-again > span {
+    display: block;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-capsule-find > .fa {
+    margin-inline-end: 0.375rem;
+}
+
+/* What can be done with the last one takes the sentence's place where the two have not the room for it, over the map, over both
+   panes, under the tree and on a narrow page: who made a pair knows how, and the capsule does not grow. On a narrow page the
+   search is its icon. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-find > span,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words,
+.local-dimensions-hubv2-capsule--foot.local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words,
+.local-dimensions-hubv2-capsule--strip.local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words,
+.local-dimensions-hubv2-capsule--map.local-dimensions-hubv2-capsule--known > .local-dimensions-hubv2-capsule-words {
+    display: none;
+}
+
+/* The name is cut before a button goes to a line of its own. */
+.local-dimensions-hubv2-capsule--map.local-dimensions-hubv2-capsule--known {
+    flex-wrap: nowrap;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-find > .fa {
+    margin-inline-end: 0;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .local-dimensions-hubv2-capsule-again {
+    --local-dimensions-hubv2-linkwords: min(100% - var(--local-dimensions-hubv2-linkbeside), max(18rem, (41rem - 100%) * 999));
+
+    flex: 1 1 var(--local-dimensions-hubv2-linkwords);
+    max-width: none;
+    white-space: normal;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-again > span {
+    display: -webkit-box;
+    line-height: 1.125rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* With less of the line for it the sentence may have a third: the buttons beside it leave that room. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--hasmade .local-dimensions-hubv2-capsule-says {
+    -webkit-line-clamp: 3;
+}
+
+/* On a low map each is one line, whole in its tooltip: two lines and the buttons under them would leave two cards in sight. */
+.local-dimensions-hubv2-capsule--low,
+.local-dimensions-hubv2-capsule--strip.local-dimensions-hubv2-capsule--known {
+    flex-wrap: nowrap;
+}
+
+.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-says,
+.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-note,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-says,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-note {
+    display: block;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+/* On that one line what there is to know comes first: a button that has an icon gives its word up, and then the sentence is cut.
+   The word goes to a second line of the button, which nobody sees. */
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) {
+    flex-wrap: wrap;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) > .local-dimensions-hubv2-capsule-words {
+    flex: 9999 1 9rem;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .local-dimensions-hubv2-linkkinds .fa {
+    display: none;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) > .local-dimensions-hubv2-capsule-acts {
+    display: contents;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .local-dimensions-hubv2-capsule-acts > .btn {
+    flex: none;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .btn.local-dimensions-hubv2-capsule-find {
+    display: inline-flex;
+    flex: 1 0 2.75rem;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 1rem 0.375rem;
+    min-width: 2.75rem;
+    max-width: max-content;
+    height: 2.25rem;
+    overflow: hidden;
+    line-height: 1.625rem;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .local-dimensions-hubv2-capsule-find > .fa {
+    margin: 0;
+    line-height: inherit;
+}
+
+/* Over both panes the sentence shares its line with the room of the buttons to come: with nothing under it, it has two lines, which
+   are no taller than the choice beside them. */
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-says:only-child {
+    display: -webkit-box;
+    white-space: normal;
+}
+
+/* While a press marks in a simulation (SimCapsule.tsx). Whom it holds for is read whole at any width, in as many lines as it takes;
+   what follows gives way first, and of that the names, each by itself. */
+.local-dimensions-hubv2-capsule-about {
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-capsule-about > span:first-child {
+    color: var(--local-dimensions-ink);
+    font-weight: 600;
+}
+
+/* A name has up to half of the line, so that two of them and the words between are in the two lines there are. */
+.local-dimensions-hubv2-capsule-name {
+    --local-dimensions-hubv2-namewide: min(14rem, 50%);
+
+    display: inline-block;
+    max-width: var(--local-dimensions-hubv2-namewide);
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    vertical-align: bottom;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-capsule--sim .local-dimensions-hubv2-capsule-follows {
+    -webkit-line-clamp: 3;
+}
+
+.local-dimensions-hubv2-capsule--sim > .local-dimensions-hubv2-capsule-words {
+    flex-basis: 20rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--sim > .local-dimensions-hubv2-capsule-words {
+    flex-basis: 100%;
+}
+
+.local-dimensions-hubv2-capsule--sim .btn[aria-disabled="true"],
+.local-dimensions-hubv2-capsule--sim .btn[aria-disabled="true"]:hover {
+    border-color: var(--local-dimensions-line);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    cursor: default;
+}
+
+.local-dimensions-hubv2-capsule-leaveshort {
+    display: none;
+}
+
+/* In one line the words around the names stay whole for as long as there is room for them, and the names share what is left. It is
+   as wide as what it holds, so that one in another direction than the page's begins where the page does. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows {
+    display: flex;
+    white-space: pre;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows > span,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows > span {
+    flex: none;
+}
+
+/* Once the names gave way as far as they do. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows > span:last-child,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows > span:last-child {
+    flex-shrink: 0.001;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-name,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-name {
+    flex: 0 1 auto;
+    min-width: 3rem;
+    max-width: none;
+}
+
+/* Whom it holds for has the line first; that nothing is saved is cut before it takes another. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about {
+    display: flex;
+    white-space: pre;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about > span:first-child {
+    flex: none;
+    max-width: 100%;
+    white-space: normal;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about > span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-leave,
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-leave {
+    display: none;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-leaveshort,
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-leaveshort {
+    display: inline;
+}
+
+/* The top level is in the view options there. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--foot {
+        flex-wrap: nowrap;
+        padding-block: 0.25rem;
+    }
+
+    /* On that one line the sentence gives way, cut and whole in its tooltip; what linking does and the buttons are read whole. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .btn:not(.local-dimensions-hubv2-capsule-again) {
+        flex: none;
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds,
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
+        flex: none;
+        white-space: nowrap;
+        min-height: 0;
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .local-dimensions-hubv2-capsule-root {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-capsule--foot .local-dimensions-hubv2-capsule-says,
+    .local-dimensions-hubv2-capsule--foot .local-dimensions-hubv2-capsule-note {
+        display: block;
+        text-align: left;
+        text-overflow: ellipsis;
+        unicode-bidi: plaintext;
+        white-space: nowrap;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-capsule .btn {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+}
+
+/*
+ * One branch alone on the map (BranchCapsule.tsx): what says so, at the map's start under its headings, and after it what became of
+ * it, in the same place. The script says how far under that it stands where what links two has no room beside it.
+ */
+.local-dimensions-hubv2-branchcapsule {
+    --local-dimensions-hubv2-branchtop: 0.75rem;
+
+    position: absolute;
+    top: var(--local-dimensions-hubv2-branchtop);
+    inset-inline-start: 0.75rem;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: calc(100% - 1.5rem);
+    min-height: 2.5rem;
+    padding: 0.1875rem;
+    padding-inline-start: 0.75rem;
+    border: 1px solid var(--local-dimensions-brand-edge);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-brand-tint);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    font-size: 0.875rem;
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-branchcapsule--heads {
+    --local-dimensions-hubv2-branchtop: 2.5rem;
+}
+
+/* What became of it is a message, and looks as the others do. */
+.local-dimensions-hubv2-branchcapsule--left {
+    border-color: var(--local-dimensions-line);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+}
+
+/* Beside the tools on a map with no height for it under what a press links two by. */
+.local-dimensions-hubv2-branchcapsule[data-place="corner"] {
+    inset-inline: auto 1rem;
+}
+
+.local-dimensions-hubv2-branchcapsule[data-place="corner"] > .local-dimensions-hubv2-branchcapsule-words {
+    display: none;
+}
+
+/* At the map's other side where it would lie over the current card. */
+.local-dimensions-hubv2-branchcapsule[data-side="end"] {
+    inset-inline: auto 0.75rem;
+}
+
+.local-dimensions-hubv2-branchcapsule > .fa {
+    flex: none;
+}
+
+.local-dimensions-hubv2-branchcapsule-words {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 20rem;
+}
+
+.local-dimensions-hubv2-branchcapsule--left > .local-dimensions-hubv2-branchcapsule-words {
+    max-width: 30rem;
+}
+
+.local-dimensions-hubv2-branchcapsule-words > p {
+    margin: 0;
+    line-height: 1.25;
+}
+
+.local-dimensions-hubv2-branchcapsule-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+/* A sentence is read whole. */
+.local-dimensions-hubv2-branchcapsule--left .local-dimensions-hubv2-branchcapsule-name {
+    font-weight: 400;
+    white-space: normal;
+}
+
+.local-dimensions-hubv2-branchcapsule-note {
+    font-size: 0.8125rem;
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 9rem;
+    max-width: 24rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    font-weight: 600;
+    white-space: pre;
+    color: inherit;
+}
+
+.local-dimensions-hubv2-branchcapsule-of {
+    overflow: hidden;
+    min-width: 0;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-branchcapsule--left .local-dimensions-hubv2-branchcapsule-back {
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close {
+    flex: none;
+    color: inherit;
+}
+
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back:hover,
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close:hover {
+    background-color: var(--local-dimensions-hover);
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule {
+    min-height: 2.75rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--acts {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
+}
+
+/* All of a line, but for the icon that one branch alone has. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--acts > .local-dimensions-hubv2-branchcapsule-words {
+    flex: 1 1 calc(100% - 2rem);
+    max-width: none;
+    padding-block-start: 0.25rem;
+    padding-inline-end: 0.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--left > .local-dimensions-hubv2-branchcapsule-words {
+    flex-basis: 100%;
+}
+
+/* The way back shares its line with the cross, and its name is cut for that. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back {
+    flex: 1 1 8rem;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back,
+    .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    /* On a narrow page a finger's height reaches into the edge and the line over it, and takes none of the map for that. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--acts > button {
+        margin-block: -0.25rem -0.1875rem;
+    }
+}
+
+/* While pairs are made one after another the message about the last one stands at the map's end: in the middle it lay over the
+   column the next one is pressed in, and pushed the map up at each. */
+.local-dimensions-hubv2-linking:not(.local-dimensions-hubv2-stacked)
+.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast {
+    margin-inline-end: 0;
+}
+
+/* Round a card as far as counts as the card (connector.ROUND), under what it holds, and a dot on each side that a line is drawn
+   from. They are the map's, and shrink with the card. */
+.local-dimensions-hubv2-linking .local-dimensions-hubv2-card {
+    isolation: isolate;
+}
+
+.local-dimensions-hubv2-card-round {
+    position: absolute;
+    inset: -8px;
+    z-index: -1;
+}
+
+.local-dimensions-hubv2-card-dot {
+    display: none;
+}
+
+@media (any-pointer: fine) {
+    .local-dimensions-hubv2-card-dot {
+        position: absolute;
+        top: calc(50% - 7px);
+        z-index: 1;
+        display: block;
+        box-sizing: border-box;
+        width: 14px;
+        height: 14px;
+        border: 2px solid var(--local-dimensions-surface);
+        border-radius: 50%;
+        background-color: var(--local-dimensions-info-ink);
+        cursor: crosshair;
+        transition: scale var(--local-dimensions-motion-fast) var(--local-dimensions-motion-ease);
+    }
+
+    .local-dimensions-hubv2-card-dot--start {
+        inset-inline-start: -7px;
+    }
+
+    .local-dimensions-hubv2-card-dot--end {
+        inset-inline-end: -7px;
+    }
+
+    /* Where a card's own parent joins it: no aim of its own, since the whole card is the child. A muted ink lets through what is
+       under it, a line and the card's edge. */
+    .local-dimensions-hubv2-card-dot--up {
+        background-color: var(--local-dimensions-surface);
+        background-image: linear-gradient(var(--local-dimensions-ink-muted), var(--local-dimensions-ink-muted));
+    }
+
+    .local-dimensions-hubv2-card:hover > .local-dimensions-hubv2-card-dot {
+        scale: 1.3;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-dimensions-hubv2-card-dot {
+        transition: none;
+    }
+}
+
+/* The line drawn from one card to another (ConnectorLayer.tsx), over the cards and under what stands on the map, but for its words,
+   which are read over that too. Dash, end and words tell what it is on beside its colour. The script places all three, from the
+   map's left in every language. */
+.local-dimensions-hubv2-connector {
+    --local-dimensions-hubv2-aimcolour: var(--local-dimensions-focus-ring);
+
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-connector--ok {
+    --local-dimensions-hubv2-aimcolour: var(--local-dimensions-success-ink);
+}
+
+.local-dimensions-hubv2-connector--related {
+    --local-dimensions-hubv2-aimcolour: var(--local-dimensions-info-ink);
+}
+
+.local-dimensions-hubv2-connector--refused {
+    --local-dimensions-hubv2-aimcolour: var(--local-dimensions-danger-ink);
+}
+
+.local-dimensions-hubv2-connector > svg {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+}
+
+/* The one with corners is drawn for a child over its new parent, whose side it ends at, and the straight one otherwise. */
+.local-dimensions-hubv2-connector path {
+    display: none;
+    fill: none;
+}
+
+.local-dimensions-hubv2-connector[data-joined] path {
+    display: inline;
+}
+
+.local-dimensions-hubv2-connector[data-joined] line {
+    display: none;
+}
+
+.local-dimensions-hubv2-connector line,
+.local-dimensions-hubv2-connector path {
+    stroke: var(--local-dimensions-hubv2-aimcolour);
+    stroke-width: 2.5px;
+    stroke-dasharray: 7 5;
+}
+
+.local-dimensions-hubv2-connector--ok line,
+.local-dimensions-hubv2-connector--ok path,
+.local-dimensions-hubv2-connector--related line {
+    stroke-dasharray: none;
+}
+
+.local-dimensions-hubv2-connector[data-inside] > svg {
+    display: none;
+}
+
+.local-dimensions-hubv2-connector > .local-dimensions-hubv2-dragwords {
+    position: absolute;
+    z-index: 7;
+    width: max-content;
+    max-width: 18rem;
+    transform: translate(16px, 20px);
+}
+
+.local-dimensions-hubv2-connector[data-before] > .local-dimensions-hubv2-dragwords {
+    transform: translate(calc(-100% - 8px), 20px);
+}
+
+.local-dimensions-hubv2-connector[data-over] > .local-dimensions-hubv2-dragwords {
+    transform: translate(16px, calc(-100% - 12px));
+}
+
+.local-dimensions-hubv2-connector[data-before][data-over] > .local-dimensions-hubv2-dragwords {
+    transform: translate(calc(-100% - 8px), calc(-100% - 12px));
+}
+
+.local-dimensions-hubv2-connector-end {
+    position: absolute;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    margin: -6px;
+    border: 2.5px solid var(--local-dimensions-hubv2-aimcolour);
+    border-radius: 50%;
+    background-color: var(--local-dimensions-surface);
+}
+
+.local-dimensions-hubv2-connector--ok > .local-dimensions-hubv2-connector-end,
+.local-dimensions-hubv2-connector--related > .local-dimensions-hubv2-connector-end {
+    background-color: var(--local-dimensions-hubv2-aimcolour);
+}
+
+.local-dimensions-hubv2-connector--refused > .local-dimensions-hubv2-connector-end {
+    border-color: transparent;
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-danger-ink);
+    font-size: 1rem;
+}
+
+/* While it is drawn its own words say what letting go does, and not the card's; and once the line of two is open the card's have
+   come true. */
+.local-dimensions-hubv2-connecting .local-dimensions-hubv2-linkwords,
+.local-dimensions-hubv2-lineopen .local-dimensions-hubv2-linkwords {
+    display: none;
+}
+
+.local-dimensions-hubv2-connecting .local-dimensions-hubv2-canvas,
+.local-dimensions-hubv2-connecting .local-dimensions-hubv2-canvas .react-flow__node {
+    cursor: crosshair;
+}
+
+/* The card chosen: the edge of the focus with a halo, which the ring of the focus itself stands off. After the current card's,
+   which it is too as a rule. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-first {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+    --local-dimensions-hubv2-card-edge-style: solid;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-focus-ring);
+}
+
+.local-dimensions-hubv2-card-link-first::after {
+    position: absolute;
+    inset: calc(-4px / var(--local-dimensions-hubv2-zoom));
+    border: calc(4px / var(--local-dimensions-hubv2-zoom)) solid var(--local-dimensions-focus-ring);
+    border-radius: var(--local-dimensions-radius-xl);
+    opacity: 0.22;
+    content: "";
+    pointer-events: none;
+}
+
+/* What it is to the other, in words over its edge: the two kinds of link press alike and do what is far apart. It is read at any
+   zoom, though it lies over the card above on a map drawn small. */
+.local-dimensions-hubv2-card-part {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 0;
+    z-index: 1;
+    transform: scale(calc(1 / var(--local-dimensions-hubv2-zoom)));
+    transform-origin: bottom left;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-part,
+.local-dimensions-hubv2-opart {
+    flex: none;
+    padding: 0 0.375rem;
+    border: 1px solid var(--local-dimensions-focus-ring);
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1rem;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-opart {
+    margin-inline-start: 0.375rem;
+}
+
+/* One that a press would link, and one related already, whose line it would open: under the pointer, or with the keyboard on it. */
+@media (hover: hover) {
+    .local-dimensions-hubv2-linking .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-open:hover {
+        --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+        --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-success-ink);
+
+        background-color: var(--local-dimensions-success-tint);
+    }
+
+    .local-dimensions-hubv2-linking .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-related:hover {
+        --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+        --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-info-ink);
+
+        background-color: var(--local-dimensions-info-tint);
+    }
+}
+
+.local-dimensions-hubv2-linking
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-open {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-success-ink);
+
+    background-color: var(--local-dimensions-success-tint);
+}
+
+.local-dimensions-hubv2-linking
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-related {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-info-ink);
+
+    background-color: var(--local-dimensions-info-tint);
+}
+
+/* One that cannot be chosen is quiet, its name read all the same; pointed at, or with the keyboard on it, it is whole again with
+   the edge of a refusal. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-title {
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-cardband,
+.local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-reach,
+.local-dimensions-hubv2-card-link-refused :is(.local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain) {
+    opacity: 0.45;
+}
+
+.local-dimensions-hubv2-linking .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused:hover,
+.local-dimensions-hubv2-linking
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+    --local-dimensions-hubv2-card-edge-style: dashed;
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-danger-ink);
+
+    background-color: var(--local-dimensions-danger-tint);
+}
+
+.local-dimensions-hubv2-card-link-refused:hover
+:is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain),
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused
+:is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain) {
+    color: var(--local-dimensions-ink);
+    opacity: 1;
+}
+
+.local-dimensions-hubv2-linkwords {
+    pointer-events: none;
+}
+
+/* As wide as the script asks room for (connector.WORDS): a long name is on more lines and not out of the map. */
+.local-dimensions-hubv2-linkwords > .local-dimensions-hubv2-dragwords {
+    width: max-content;
+    max-width: 18rem;
+}
+
+/* A finger points at nothing before it presses. */
+@media (hover: none) {
+    .local-dimensions-hubv2-linkwords--pointer {
+        display: none;
+    }
+}
+
+/* The row chosen, and one that cannot be. The first has a ground beside its edge, or it would be taken for the one with the focus,
+   whose ring takes that edge's place. */
+:root .local-dimensions-hubv2-tree .local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-link-first {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+    background-color: color-mix(in srgb, var(--local-dimensions-focus-ring) 14%, var(--local-dimensions-surface));
+    box-shadow: none;
+}
+
+.local-dimensions-hubv2-orow-link-refused {
+    color: var(--local-dimensions-ink-muted);
+}
+
+/* What says that its move is out is read all the same. */
+.local-dimensions-hubv2-orow-link-refused > :not(.local-dimensions-hubv2-oname):not(.local-dimensions-hubv2-owait) {
+    opacity: 0.45;
+}
+
+.local-dimensions-hubv2-orow-link-refused:hover,
+.local-dimensions-hubv2-orow-link-refused:focus-visible {
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-orow-link-refused:hover > :not(.local-dimensions-hubv2-oname),
+.local-dimensions-hubv2-orow-link-refused:focus-visible > :not(.local-dimensions-hubv2-oname) {
+    opacity: 1;
+}
+
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-first {
+        --local-dimensions-hubv2-card-edge-colour: highlight;
+    }
+
+    .local-dimensions-hubv2-card-link-first::after {
+        border-color: highlight;
+        opacity: 1;
+    }
+
+    /* A drawn line keeps the colour it is given, and an end that is filled is told from a ring by that alone. */
+    .local-dimensions-hubv2-connector line,
+    .local-dimensions-hubv2-connector path {
+        stroke: currentcolor;
+    }
+
+    .local-dimensions-hubv2-connector--ok > .local-dimensions-hubv2-connector-end,
+    .local-dimensions-hubv2-connector--related > .local-dimensions-hubv2-connector-end {
+        border-color: highlight;
+        background-color: highlight;
+        forced-color-adjust: none;
+    }
+
+    .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-link-first {
+        outline: 2px solid highlight;
+        outline-offset: -2px;
+    }
+
+    .local-dimensions-hubv2-card-link-refused .local-dimensions-hubv2-card-title,
+    .local-dimensions-hubv2-orow-link-refused > * {
+        color: graytext;
+        opacity: 1;
+    }
+
+    .local-dimensions-hubv2-dragwords {
+        border: 1px solid;
+    }
+}
+
+/*
  * Picking by area (usearea.ts): the crosshair while the tool is on or Shift draws, and the rectangle, over the cards and under what
  * stands at the map's foot. How many it touches stands by its corner, inside it or not.
  */
-.local-dimensions-hubv2-areaon:not(.local-dimensions-hubv2-picking) .local-dimensions-hubv2-canvas .react-flow__pane::before,
-.local-dimensions-hubv2-areaon:not(.local-dimensions-hubv2-picking) .local-dimensions-hubv2-canvas .react-flow__pane,
+.local-dimensions-hubv2-areaon .local-dimensions-hubv2-canvas .react-flow__pane::before,
+.local-dimensions-hubv2-areaon .local-dimensions-hubv2-canvas .react-flow__pane,
 .local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas,
 .local-dimensions-hubv2-areadraws .local-dimensions-hubv2-canvas .react-flow__node {
     cursor: crosshair;
@@ -15653,9 +17624,9 @@ button.local-dimensions-hubv2-linkname:hover {
 
 /* Forced colours paint no ground and no shadow, and one colour for every edge. What a ground alone says in the workspace and its
    layers has an edge there: what is drawn while it is read, the message, the lines between groups, the dividers' grips, the row
-   that would receive the one dragged, the parent chosen for a move, the row being moved, the button whose menu is open, a
-   tooltip. The ring of the focus takes the place of an outline: it weighs more, and core's rules, which take the outline off an
-   open item of a tree and off one pressed, weigh less. */
+   that would receive the one dragged, the parent chosen for a move, the button whose menu is open, a tooltip. The ring of the
+   focus takes the place of an outline: it weighs more, and core's rules, which take the outline off an open item of a tree and
+   off one pressed, weigh less. */
 @media (forced-colors: active) {
     .local-dimensions-hubv2-layout .local-dimensions-sk-block,
     .local-dimensions-hubv2-dialog .local-dimensions-sk-block,
@@ -15688,11 +17659,6 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-into,
     .local-dimensions-hubv2-picklist li.local-dimensions-hubv2-pick.local-dimensions-hubv2-pick--chosen {
         outline: 2px solid highlight;
-        outline-offset: -2px;
-    }
-
-    .local-dimensions-hubv2-tree li.local-dimensions-hubv2-orow.local-dimensions-hubv2-orow-moving {
-        outline: 2px dashed highlight;
         outline-offset: -2px;
     }
 
@@ -15958,7 +17924,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 #page-wrapper #page .local-dimensions-central-plan-drag,
 #page-wrapper #page .local-dimensions-enrol .btn-link,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link,
-.modal .local-dimensions-central-related .btn-link,
 .modal .local-dimensions-cb-scroll .btn-link,
 .modal .local-dimensions-modal-footer-links .btn-link {
     text-decoration: none;
@@ -15972,8 +17937,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 #page-wrapper #page .local-dimensions-enrol .btn-link:focus,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:hover,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:focus,
-.modal .local-dimensions-central-related .btn-link:hover,
-.modal .local-dimensions-central-related .btn-link:focus,
 .modal .local-dimensions-cb-scroll .btn-link:hover,
 .modal .local-dimensions-cb-scroll .btn-link:focus,
 .modal .local-dimensions-modal-footer-links .btn-link:hover,

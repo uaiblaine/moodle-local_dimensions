@@ -37,11 +37,11 @@ const MAP: LegendPlace = {place: 'map', fold: null};
 const VIEW: LegendView = {
     title: 'Rules', about: '', notice: '', status: 'ready', list: {label: 'List the rules', title: 'Rules (2)', count: 2},
     entries: [
-        {key: 'fire', swatch: 'ruled', line: null, label: 'With a rule', count: 1,
+        {key: 'fire', swatch: 'ruled', reach: 3, line: null, label: 'With a rule', count: 1,
             row: {icon: 'fa-diagram-project', dashed: false}},
-        {key: 'counted', swatch: 'counted', line: 'solid', label: 'Counts for a rule', count: null, row: null},
-        {key: 'unused', swatch: 'unused', line: null, label: 'Not used', count: 8, row: {icon: '', dashed: true}},
-        {key: 'low', swatch: 'low', line: null, label: '1 to 2', count: 0, row: {icon: '', dashed: false}},
+        {key: 'counted', swatch: 'counted', reach: 0, line: 'solid', label: 'Counts for a rule', count: null, row: null},
+        {key: 'unused', swatch: 'unused', reach: 0, line: null, label: 'Not used', count: 8, row: {icon: '', dashed: true}},
+        {key: 'low', swatch: 'low', reach: 1, line: null, label: '1 to 2', count: 0, row: {icon: '', dashed: false}},
     ],
 };
 
@@ -90,6 +90,27 @@ describe('the legend', () => {
             ['Not used8', [sign, `${box} unused`]],
             ['1 to 20', [sign, `${box} low`]],
         ]);
+    });
+
+    it('gives each swatch the strip its cards have, while the map is so far that they have one', () => {
+        const strips = (): (string | null)[] => screen.getAllByRole('listitem').map((item) =>
+            (/card-reach-(\d)/).exec(item.querySelector('.local-dimensions-hubv2-swatchbox')?.innerHTML ?? '')?.[1] ?? null);
+        const {rerender} = render(legend());
+        expect(strips()).toEqual([null, null, null, null]);
+        (['names', 'blocks'] as const).forEach((step) => {
+            rerender(legend({}, MAP, {step}));
+            expect([step, ...strips()]).toEqual([step, '3', null, null, '1']);
+        });
+    });
+
+    it('tells a swatch that its cards are blocks, whose edge is another, and no sooner', () => {
+        const block = (): number => document.querySelectorAll('.local-dimensions-hubv2-swatchbox-block').length;
+        const {rerender} = render(legend());
+        const at = (['whole', 'names', 'blocks'] as const).map((step) => {
+            rerender(legend({}, MAP, {step}));
+            return [step, block()];
+        });
+        expect(at).toEqual([['whole', 0], ['names', 0], ['blocks', VIEW.entries.length]]);
     });
 
     it('shows the rows\' signs in the tree, and leaves out what the tree does not draw', () => {
@@ -167,5 +188,39 @@ describe('a legend without its answer', () => {
         act(() => within(screen.getByRole('alert')).getByRole('button', {name: 'hubv2_insights_retry'}).focus());
         rerender(legend({status: 'reading', entries: [], list: null}));
         expect(screen.getByRole('button', {name: 'Lens'})).toHaveFocus();
+    });
+});
+
+describe('the way to simulate a rule', () => {
+    it('is a button beside the list\'s, its name alone where the legend is folded, and nothing where it is not offered', () => {
+        const onSimulate = jest.fn();
+        const button = (): HTMLElement => screen.getByRole('button', {name: 'hubv2_sim'});
+        const {rerender} = render(legend({}, MAP, {onSimulate}));
+        fireEvent.click(button());
+        expect([onSimulate.mock.calls.length, button().textContent]).toEqual([1, 'hubv2_sim_go']);
+        rerender(legend({}, {place: 'map', fold: {folded: true, toggle: jest.fn()}}, {onSimulate}));
+        expect(button()).toHaveTextContent('');
+        rerender(legend({}, MAP, {onSimulate: null}));
+        expect(screen.queryByRole('button', {name: 'hubv2_sim'})).toBeNull();
+    });
+});
+
+describe('the way to the network', () => {
+    const onNetwork = jest.fn();
+
+    it('is a button before the list\'s, by its name where a narrow map has room for its sign alone', () => {
+        const {rerender} = render(legend({}, MAP, {onNetwork}));
+        const button = (): HTMLElement => screen.getByRole('button', {name: 'hubv2_network_see'});
+        fireEvent.click(button());
+        expect([onNetwork.mock.calls.length, button().textContent]).toEqual([1, 'hubv2_network_see']);
+        expect(screen.getAllByRole('button').slice(1).map((one) => one.getAttribute('aria-label')))
+            .toEqual(['hubv2_network_see', 'List the rules']);
+        rerender(legend({}, {place: 'map', fold: {folded: true, toggle: jest.fn()}}, {onNetwork}));
+        expect(button().textContent).toBe('');
+    });
+
+    it('is not there where nobody offers it', () => {
+        render(legend({}, MAP, {onNetwork: null}));
+        expect(screen.queryByRole('button', {name: 'hubv2_network_see'})).toBeNull();
     });
 });

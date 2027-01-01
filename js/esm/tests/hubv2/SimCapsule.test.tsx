@@ -1,0 +1,128 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for what says that a press marks in a simulation: whom it holds for, what it says and in the place of what, and its
+ * buttons.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {fireEvent, render, renderHook, screen} from '@testing-library/react';
+import SimCapsule from '../../src/hubv2/SimCapsule';
+import type {SimCapsuleProps} from '../../src/hubv2/SimCapsule';
+import type {Simulating} from '../../src/hubv2/simmode';
+import {useLastInput} from '../../src/hubv2/uselastinput';
+import {shipped} from './shipped';
+
+const labels = shipped('en');
+const [onClear, onDone] = [jest.fn(), jest.fn()];
+const NONE: Simulating = {kind: 'simulate', marks: [], last: null};
+const SOME: Simulating = {kind: 'simulate', marks: [1], last: {id: 1, on: true}};
+const SAYS: SimCapsuleProps['says'] = [{text: 'Stops at “', name: false}, {text: '<i>P</i>', name: true},
+    {text: '”.', name: false}];
+
+/**
+ * Draw it.
+ *
+ * @param {object} props What differs from one that was just begun, over the map.
+ * @returns {Function} Draws it again with others.
+ */
+const draw = (props: Partial<SimCapsuleProps> = {}): ((next: Partial<SimCapsuleProps>) => void) => {
+    const {result} = renderHook(() => useLastInput());
+    const all: SimCapsuleProps = {labels, place: 'map', mode: NONE, says: null, whole: '', refused: null, of: null, waits: false,
+        low: false, input: result.current, onClear, onDone, onRoom: () => undefined, ...props};
+    const {rerender} = render(<SimCapsule {...all} />);
+    return (next) => rerender(<SimCapsule {...all} {...next} />);
+};
+const region = (name: string): HTMLElement => document.querySelector(`[data-region="${name}"]`) as HTMLElement;
+const says = (): string | undefined => region('sim-says').textContent?.trim();
+
+beforeEach(() => [onClear, onDone].forEach((mock) => mock.mockClear()));
+
+describe('its first line', () => {
+    it('is there whatever else is said, and says first for whom it is', () => {
+        const again = draw();
+        ([{}, {mode: SOME, says: SAYS}, {refused: 'NO'}, {waits: true}, {low: true}, {place: 'foot'}, {place: 'strip'}] as const)
+            .forEach((props) => {
+                again(props);
+                expect(region('sim-about').textContent).toBe('Simulation for a person not rated yet · nothing is saved');
+            });
+    });
+});
+
+describe('its sentence', () => {
+    it('is what to do until something is marked, by the keys for who uses them', () => {
+        draw({of: 'P'});
+        expect(says()).toBe('Press the children of “P” to mark them as proficient');
+        fireEvent.keyDown(document.body, {key: 'ArrowDown'});
+        expect(says()).toBe('Choose a child of “P” with the arrows; Enter marks it. Esc leaves.');
+    });
+
+    it('is what follows, each name apart and as text, with all of it in the tooltip', () => {
+        draw({mode: SOME, says: SAYS, whole: 'THE CHAIN'});
+        expect([says(), region('sim-says').title]).toEqual(['Stops at “<i>P</i>”.', 'THE CHAIN']);
+        // The parts stand in the order of the words, whichever way the page is read.
+        expect(['sim-says', 'sim-about'].map((name) => region(name).dir)).toEqual(['auto', 'auto']);
+        expect([...region('sim-says').querySelectorAll('bdi')].map((name) => name.textContent)).toEqual(['<i>P</i>']);
+    });
+
+    it('gives its place to why a press marked nobody', () => {
+        const again = draw({mode: SOME, says: SAYS, refused: 'NO'});
+        expect(says()).toBe('NO');
+        again({refused: null});
+        expect(says()).toBe('Stops at “<i>P</i>”.');
+    });
+
+    it('tells that the page waits from when it does until something is marked again, and not after that', () => {
+        const again = draw({mode: SOME, says: SAYS});
+        again({mode: SOME, says: SAYS, waits: true});
+        expect(says()).toBe('There is something new to show once you leave the simulation.');
+        const next = {...SOME, last: {id: 1, on: true}};
+        again({mode: next, says: SAYS, waits: true});
+        expect(says()).toBe('Stops at “<i>P</i>”.');
+        again({mode: {...SOME, last: {id: 2, on: true}}, says: SAYS, waits: true});
+        expect(says()).toBe('Stops at “<i>P</i>”.');
+    });
+});
+
+describe('its buttons', () => {
+    it('leave it by a name that completes nothing, and take the marks off', () => {
+        draw({mode: SOME, says: SAYS});
+        expect(screen.getByRole('group', {name: 'Simulate a rule'})).toBe(region('sim-capsule'));
+        fireEvent.click(screen.getByRole('button', {name: 'Start again'}));
+        fireEvent.click(screen.getByRole('button', {name: 'Leave the simulation'}));
+        expect([onClear.mock.calls.length, onDone.mock.calls.length]).toEqual([1, 1]);
+        expect(shipped('pt_br').hubv2_sim_leave).toBe('Sair da simulação');
+    });
+
+    it('stay with nothing to take off, and the focus on them', () => {
+        const again = draw({mode: SOME, says: SAYS});
+        const button = screen.getByRole('button', {name: 'Start again'});
+        button.focus();
+        again({mode: NONE});
+        expect(screen.getByRole('button', {name: 'Start again'})).toBe(button);
+        expect([button.getAttribute('aria-disabled'), button.hasAttribute('disabled'), document.activeElement]).toEqual(
+            ['true', false, button]);
+    });
+
+    it('are pressed once by a key that is held', () => {
+        draw({mode: SOME, says: SAYS});
+        const button = screen.getByRole('button', {name: 'Start again'});
+        expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(false);
+        expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+    });
+});

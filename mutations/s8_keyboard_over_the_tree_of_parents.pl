@@ -1,0 +1,1 @@
+s/isquestion \|\| isTouch\(\)/isquestion/;

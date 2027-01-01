@@ -31,6 +31,7 @@ import {pairName} from '../../src/hubv2/relationlines';
 import type {Pair} from '../../src/hubv2/relationlines';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
+import {watchLayers} from './layers';
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
@@ -52,7 +53,7 @@ let size = [0, 0];
 let claimed = 0;
 
 // The same at every drawing, as the workspace has them.
-const POSITIONS = {};
+const BOXES = {};
 const read = () => view;
 const subscribe = () => () => undefined;
 
@@ -73,7 +74,7 @@ const tools = (given: Case = {}): ReactNode => {
     const line = given.line ?? {key: among[0], from: 'c1', to: 'c2', pairs, away, curve: {...curve, middle: {x: 500, y: middle}}};
     const props: LineToolsProps = {
         labels, rtl, canmanage, out: new Set(out.map((pair) => pairName(...pair))),
-        foot: given.foot ?? false, stands: given.stands ?? '', low: false, canvas, positions: POSITIONS,
+        foot: given.foot ?? false, stands: given.stands ?? '', low: false, canvas, boxes: BOXES,
         open: {key: among[0], among, from: null, serial, index: 0, line, round: among.length > 1 ? [line] : []},
         names: {of: (id) => (unread.includes(id) ? null : {name: given.names?.[id] ?? `C${id}`, idnumber: `ID${id}`}), failed,
             retry: did.retry},
@@ -135,6 +136,18 @@ describe('what it holds', () => {
         expect(toolbar()).toHaveAccessibleName('2 relations');
         rerender(tools({failed: true, unread: [1]}));
         expect(toolbar()).toHaveAccessibleName('UNREAD');
+    });
+
+    it('is laid out first where it goes on the map, and moved from there', () => {
+        // The map is there before its line is pressed.
+        const {rerender} = render(<div ref={canvas} className="local-dimensions-hubv2-canvas" />);
+        const anew = watchLayers();
+        rerender(tools());
+        expect(anew(toolbar())).toBe(true);
+        (document.activeElement as HTMLElement).blur();
+        const moved = watchLayers();
+        rerender(tools({stands: 'another'}));
+        expect(moved(toolbar())).toBe(false);
     });
 
     it('draws a name as text, whatever it is', () => {

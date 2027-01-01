@@ -247,7 +247,7 @@ describe('a press that is no drag', () => {
         ['Shift held', () => pull('c11', 2, {shiftKey: true})],
         ['Alt held', () => pull('c11', 2, {altKey: true})],
         ['a control of the row\'s', () => pull('c11', 2, {}, document.querySelector('[data-key="c11"] button'))],
-        ['no right, an open layer or the move mode', () => {
+        ['no right, an open layer or a press that links two', () => {
             bar = 'silent';
             pull('c11', 2);
         }],

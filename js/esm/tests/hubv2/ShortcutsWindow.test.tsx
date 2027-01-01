@@ -73,7 +73,8 @@ describe('the window of the keys', () => {
         open();
         expect(screen.getAllByRole('table').map((table) => table.getAttribute('aria-labelledby'))
             .map((id) => document.getElementById(id as string)?.textContent))
-            .toEqual(['Move around', 'On the item in focus', 'Pick several', 'Find and check', 'Map and panes']);
+            .toEqual(['Move around', 'On the item in focus', 'Pick several', 'Find and check', 'Map and panes',
+                'Relate and change parent']);
         const words = screen.getAllByRole('rowheader').map((cell) => cell.textContent);
         expect(words).toContain('Rename (outline)');
         expect(words).toContain('Move it in the outline, as “Move to…” in its menu does');

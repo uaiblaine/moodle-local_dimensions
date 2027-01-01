@@ -1,0 +1,1 @@
+s/last\.current = null;//;

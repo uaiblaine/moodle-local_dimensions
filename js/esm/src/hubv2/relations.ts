@@ -31,6 +31,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {partsOf} from './move';
 import type {MoveWords} from './move';
 import {isGone, isRefusal, reasonOf} from './moves';
 import type {NodeAnswer} from './repository';
@@ -200,6 +201,18 @@ export const withNames = <T extends RelationAsk>(ask: T, nameOf: (id: number) =>
 });
 
 /**
+ * What is said while it is on its way, for one that takes long.
+ *
+ * @param {object} labels The labels.
+ * @param {object} ask What was asked, with what the two are called.
+ * @param {boolean} writes Whether it is written, or only read again.
+ * @returns {string} The words.
+ */
+export const relationWait = (labels: Labels, {a, b, on, names}: RelationAsk & {names: RelationNames}, writes: boolean): string =>
+    (writes ? fillObject(labels[on ? 'hubv2_rel_making' : 'hubv2_rel_undoing'], {a: names[a], b: names[b]})
+        : labels['core:loading']);
+
+/**
  * What is told of it.
  *
  * @param {object} labels The labels.
@@ -229,5 +242,6 @@ export const relationWords = (labels: Labels, ask: RelationAsk, end: RelationEnd
     }
     const [key, failed] = WORDS[end.kind];
     const words = both(key);
-    return {text: words, said: words, failed, whole: true};
+    return {text: words, said: words, failed, whole: true,
+        ...(failed ? {} : {parts: partsOf(labels[key], {a: names[a], b: names[b]})})};
 };

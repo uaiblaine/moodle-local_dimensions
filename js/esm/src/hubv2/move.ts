@@ -77,9 +77,31 @@ export const standOf = (placed: Placed): Pick<Stand, 'parent' | 'index' | 'total
 
 /**
  * How a move is told: the line in the message, the sentence said, and whether it stays until it is closed. The tail is the end
- * of the line that is drawn whole when a long name before it is cut: the position.
+ * of the line that is drawn whole when a long name before it is cut: the position. The parts are the line once more, when it names
+ * two: where it has one line alone the names are cut, and what became of them is not.
  */
-export type MoveWords = {text: string, said: string, failed: boolean, tail?: string, whole?: boolean};
+export type MoveWords = {text: string, said: string, failed: boolean, tail?: string, whole?: boolean, parts?: WordsPart[]};
+
+/** A part of a line: some words, or a name. */
+export type WordsPart = {text: string, name: boolean};
+
+/**
+ * A sentence in its parts: the names it has, and the words between them.
+ *
+ * @param {string} template The sentence, as the language has it.
+ * @param {object} names The names, by what stands for each in it.
+ * @param {object} values What else it is filled with.
+ * @returns {Array} The parts, in their order.
+ */
+export const partsOf = (template: string, names: Record<string, string>, values: Record<string, string> = {}): WordsPart[] => {
+    // What stands for each name until the sentence is taken apart: no name has it.
+    const marks = Object.keys(names).map((key, index) => ({key, mark: String.fromCharCode(index + 1)}));
+    const held = fillObject(template, {...values, ...Object.fromEntries(marks.map(({key, mark}) => [key, mark]))});
+    return held.split(new RegExp(`([${marks.map(({mark}) => mark).join('')}])`)).filter((part) => part !== '').map((part) => {
+        const found = marks.find(({mark}) => mark === part);
+        return {text: found ? names[found.key] : part, name: found !== undefined};
+    });
+};
 
 /**
  * What follows the parent's name in a line, without the comma between them.
@@ -132,6 +154,7 @@ export const partlyWords = (
  * @param {string} name The competency's name.
  * @param {object} at Where it stands now.
  * @param {string} parentname Its parent's name, empty at the top level.
+ * @param {boolean} named Whether the line names the competency too: whoever reads it is on another one.
  * @returns {object} The words.
  */
 const movedWords = (
@@ -140,6 +163,7 @@ const movedWords = (
     name: string,
     at: Pick<Stand, 'parent' | 'index' | 'total'>,
     parentname: string,
+    named: boolean,
 ): MoveWords => {
     const values = {name, parent: parentname, position: String(at.index + 1), total: String(at.total)};
     const attop = at.parent === ROOT;
@@ -155,7 +179,9 @@ const movedWords = (
         text = attop ? labels.hubv2_movedshort_totop : labels.hubv2_movedshort_to;
         said = attop ? labels.hubv2_moved_totop : labels.hubv2_moved_to;
     }
-    return {text: fillObject(text, values), said: fillObject(said, values), failed: false, tail: tailOf(text, values)};
+    const whole = fillObject(said, values);
+    return named ? {text: whole, said: whole, failed: false, whole: true, parts: partsOf(said, {name, parent: parentname}, values)}
+        : {text: fillObject(text, values), said: whole, failed: false, tail: tailOf(text, values)};
 };
 
 /**
@@ -188,6 +214,7 @@ export const createdWords = (labels: Labels, name: string, outcome: MoveOutcome,
  * @param {object} outcome How it ended.
  * @param {boolean} wrote Whether anything had been sent.
  * @param {Function} nameOf A competency's name as the workspace knows it.
+ * @param {boolean} named Whether the line about one that moved names it.
  * @returns {object|null} The words, null when there is nothing to say: a question, a place it was in already, a page left.
  */
 export const outcomeWords = (
@@ -196,6 +223,7 @@ export const outcomeWords = (
     outcome: MoveOutcome,
     wrote: boolean,
     nameOf: (id: number) => string,
+    named: boolean = false,
 ): MoveWords | null => {
     if (ask.created !== undefined) {
         return createdWords(labels, ask.created, outcome, nameOf);
@@ -210,7 +238,8 @@ export const outcomeWords = (
     const failure = (words: string): MoveWords => ({text: words, said: words, failed: true});
     switch (outcome.kind) {
         case 'moved':
-            return movedWords(labels, ask, name, outcome.at, outcome.at.parent === ROOT ? '' : nameOf(outcome.at.parent));
+            return movedWords(labels, ask, name, outcome.at, outcome.at.parent === ROOT ? '' : nameOf(outcome.at.parent),
+                named);
         case 'partly':
             return failure(partlyWords(
                 labels, name, outcome.at, outcome.at.parent === ROOT ? '' : nameOf(outcome.at.parent), outcome.reason
@@ -232,7 +261,7 @@ export const outcomeWords = (
             return failure(labels.hubv2_moveinvalid);
         case 'same': {
             const at = ask.back && outcome.placed ? standOf(outcome.placed) : null;
-            return at ? movedWords(labels, ask, name, at, at.parent === ROOT ? '' : nameOf(at.parent)) : null;
+            return at ? movedWords(labels, ask, name, at, at.parent === ROOT ? '' : nameOf(at.parent), named) : null;
         }
         default:
             return null;

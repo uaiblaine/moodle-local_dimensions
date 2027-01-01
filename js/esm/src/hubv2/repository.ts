@@ -116,6 +116,32 @@ export const browse = (frameworkid: number, parentid: number, limitfrom: number,
 };
 
 /**
+ * Pages of several parents' children in one request, each with what became of it. Core runs the calls in order and stops at the
+ * first it refuses, so that those after it never ran, and end as it did. With no answer at all, none in time included, each ends
+ * in that.
+ *
+ * @param {number} frameworkid The framework.
+ * @param {Array} pages The parents, and how many of their children are before the page.
+ * @param {number} limitnum The page size.
+ * @returns {Promise} Resolves with them in the same order.
+ */
+export const browseMany = async(frameworkid: number, pages: {parent: number, from: number}[], limitnum: number):
+Promise<PromiseSettledResult<NodePage>[]> => {
+    const readat = ++readings;
+    const calls = pages.map(({parent, from}) => ({
+        methodname: 'local_dimensions_browse_structure', args: {frameworkid, parentid: parent, limitfrom: from, limitnum},
+    }));
+    try {
+        const ajax = await load('core/ajax');
+        const answers = await inTime(Promise.allSettled(ajax.call(calls))) as PromiseSettledResult<NodePage>[];
+        return answers.map((answer) => (answer.status === 'fulfilled'
+            ? {...answer, value: pageAt(answer.value, readat)} : answer));
+    } catch (reason) {
+        return pages.map(() => ({status: 'rejected', reason}));
+    }
+};
+
+/**
  * One competency, fresh, with its ancestor chain.
  *
  * @param {number} competencyid The competency.
@@ -126,19 +152,28 @@ export const getNode = (competencyid: number): Promise<NodeAnswer> => {
     return call<NodeAnswer>('local_dimensions_get_structure_node', {competencyid}).then((answer) => answerAt(answer, readat));
 };
 
+/** How many competencies one call reads at most: the service refuses more (get_structure_nodes::MAX_COMPETENCIES). */
+export const NODES_MAX = 120;
+
 /**
- * Several competencies, fresh, each with its ancestor chain, in one request: the names of findings and
- * of unused competencies the tree has not loaded.
+ * Several competencies of a structure, fresh, each with its ancestor chain, in one request, however many there are. One of another
+ * structure is not found, nor is any of a structure that may not be read any more.
  *
- * @param {Array} ids The competencies.
+ * All of them are answered for, or none: with a call that is lost the reading is, since a competency without an answer would pass
+ * for one that is gone. Nothing is written, so whoever asked asks again.
+ *
+ * @param {number} frameworkid The framework.
+ * @param {Array} ids The competencies; one that is there twice is answered for twice.
  * @returns {Promise} Resolves with the answers in the same order.
  */
-export const getNodes = (ids: number[]): Promise<NodeAnswer[]> => {
+export const getNodes = (frameworkid: number, ids: number[]): Promise<NodeAnswer[]> => {
     const readat = ++readings;
     return ids.length === 0
         ? Promise.resolve([])
-        : callMany(ids.map((competencyid) => ({methodname: 'local_dimensions_get_structure_node', args: {competencyid}})))
-            .then((answers) => (answers as NodeAnswer[]).map((answer) => answerAt(answer, readat)));
+        : callMany(Array.from({length: Math.ceil(ids.length / NODES_MAX)}, (nothing, index) => ({
+            methodname: 'local_dimensions_get_structure_nodes',
+            args: {frameworkid, competencyids: ids.slice(index * NODES_MAX, (index + 1) * NODES_MAX)},
+        }))).then((answers) => (answers as NodeAnswer[][]).flat().map((answer) => answerAt(answer, readat)));
 };
 
 /**

@@ -19,8 +19,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {caught, heldTo, rectOf, startsArea, travelled} from '../../src/hubv2/areapick';
+import {caught, heldTo, rectOf, startsArea} from '../../src/hubv2/areapick';
 import type {AreaPress} from '../../src/hubv2/areapick';
+import {boxesAt} from './boxes';
 
 const PRESS: AreaPress = {pointer: 'mouse', button: 0, shift: false, other: false, tool: true, may: true, onmap: true};
 
@@ -40,10 +41,6 @@ describe('a press on the map', () => {
     ])('%s', (_, press, draws) => {
         expect(startsArea({...PRESS, ...press})).toBe(draws);
     });
-
-    it('is a rectangle once it went further than a click does', () => {
-        expect([travelled({x: 10, y: 10}, {x: 15, y: 5}), travelled({x: 10, y: 10}, {x: 16, y: 10})]).toEqual([false, true]);
-    });
 });
 
 describe('the rectangle', () => {
@@ -58,7 +55,7 @@ describe('the rectangle', () => {
     });
 
     // Cards of 232 by 72: 1 at the origin, 2 a row lower; the framework and a "load more" card among them.
-    const cards = {f: {x: -300, y: 0}, c1: {x: 0, y: 0}, c2: {x: 0, y: 100}, m1: {x: 0, y: 200}};
+    const cards = boxesAt({f: {x: -300, y: 0}, c1: {x: 0, y: 0}, c2: {x: 0, y: 100}, m1: {x: 0, y: 200}});
 
     it('catches the competencies it touches, not only those it holds, and no other card', () => {
         const view = {x: 0, y: 0, zoom: 1};
@@ -72,5 +69,13 @@ describe('the rectangle', () => {
         const view = {x: 100, y: 50, zoom: 0.5};
         expect(caught({x: 210, y: 40, width: 5, height: 20}, cards, view)).toEqual([1]);
         expect(caught({x: 218, y: 40, width: 5, height: 20}, cards, view)).toEqual([]);
+    });
+
+    it('catches a card as far as it goes, and not as far as another would', () => {
+        const view = {x: 0, y: 0, zoom: 1};
+        const small = boxesAt({c1: {x: 0, y: 0}, c2: {x: 36, y: 100, width: 100, height: 48}});
+        expect(caught({x: 134, y: 90, width: 5, height: 80}, small, view)).toEqual([2]);
+        expect(caught({x: 138, y: 90, width: 5, height: 80}, small, view)).toEqual([]);
+        expect(caught({x: 60, y: 150, width: 5, height: 20}, small, view)).toEqual([]);
     });
 });

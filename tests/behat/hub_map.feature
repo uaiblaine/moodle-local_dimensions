@@ -79,3 +79,52 @@ Feature: Read the cards of the Competency hub's map and use the tools at its foo
     When I click on ".local-dimensions-hubv2-checkbtn" "css_element"
     Then I should see "findings" in the "[data-region='checker']" "css_element"
     And the card "Leaf A2" should be whole in the map
+
+  Scenario: From far away a card keeps its name, and then its colour
+    Given I click on "Expand Domain A, 2 children" "button"
+    And I should see "Leaf A1" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I click on "[data-tool='percent']" "css_element"
+    And I should see "100%" in the "[data-tool='percent']" "css_element"
+    And I should see "DA" in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    # A step of the zoom is a sixth less.
+    When I click on "Zoom out" "button"
+    And I click on "Zoom out" "button"
+    And I click on "Zoom out" "button"
+    And I click on "Zoom out" "button"
+    Then I should see "48%" in the "[data-tool='percent']" "css_element"
+    And I should see "Domain A" in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And I should not see "DA" in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And I should see "Leaf A1" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And "Collapse Domain A, 2 children" "button" should exist in the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    When I click on "Zoom out" "button"
+    And I click on "Zoom out" "button"
+    And I click on "Zoom out" "button"
+    Then I should see "28%" in the "[data-tool='percent']" "css_element"
+    And I should see "Domain A" in the ".local-dimensions-hubv2-card-far" "css_element"
+    And I should not see "Leaf A1" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And "Collapse Domain A, 2 children" "button" should not exist
+    # Its name is still said, and what was on the card is at the foot of the map once it is the current one.
+    And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element" should contain "ID number DA"
+    When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And I click on "Collapse Domain A, 2 children" "button" in the ".local-dimensions-hubv2-fartools" "css_element"
+    Then "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf A1,')]" "xpath_element" should not exist
+    And "Expand Domain A, 2 children" "button" should exist in the ".local-dimensions-hubv2-fartools" "css_element"
+
+  Scenario: Of a map of more than two hundred cards only those in sight are in the page, and the keys reach every one
+    Given the framework "BF1" has "9" domains of "25" competencies
+    And I reload the page
+    And I click on "Map" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain 9" in the ".local-dimensions-hubv2-canvas" "css_element"
+    # With the map alone it is in the menu of how that is arranged.
+    When I click on "Map arrangement: Columns" "button"
+    And I click on "Expand all" "button" in the "//*[@role='menu'][@aria-label='Map arrangement']" "xpath_element"
+    And I set the focus on the ".local-dimensions-hubv2-canvas .react-flow__node[tabindex='0']" "css_element"
+    And I press the home key
+    Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Behat framework,')]" "xpath_element"
+    And "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Item 9.25,')]" "xpath_element" should not exist
+    When I press the end key
+    Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Item 9.25,')]" "xpath_element"
+    And the card "Item 9.25" should be whole in the map
+    And "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Item 1.1,')]" "xpath_element" should not exist
+    When I press the up key
+    Then the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Item 9.24,')]" "xpath_element"

@@ -6,6 +6,267 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: simulating a rule
+
+Version `2026100587`.
+
+- **Simulate a rule** is in the menu of the lens, in the legend of the Rules lens, in the panel under how a competency is completed, and in the commands.
+  While it is on, a press marks a competency as if a person had been rated proficient in it, and takes the mark off again. Nothing is written, and it is in
+  no address and no preference. Whoever sees the structure has it, whether or not they may change it.
+- What says so stands over the map, over both panes or at the foot of a narrow page. Its first line says for whom it holds, *a person not rated yet*, and
+  that nothing is saved. Under it stands what the last mark leads to, the result first: what the rules complete, or where the chain ends and why, with the
+  value named when that is not proficient. A screen reader hears the whole chain.
+- It begins on the current competency, whose branch is opened when it has a rule, and turns the Rules lens on. Another lens, *Relate competencies* or one
+  Escape ends it, and the marks are back when it begins again in the same visit.
+- Ctrl+Z takes no move back meanwhile.
+
+### Changed
+
+Version `2026100587`.
+
+- The panel says what a rule does as the platform does it: it completes the competency only for whoever has no rating yet; and one that adds an evidence or asks
+  for a review says that it does not complete it.
+- A competency that is read again with another number of children than its branch has them read again, wherever that happens.
+
+### Added: the network of relations
+
+Version `2026100586`.
+
+- **Network of relations** is a third way to arrange the map, in the same button, in the commands and, on a narrow page, in *View options*. It has every
+  competency that is related to another, whatever the outline has open, and no parent: who is related to whom, across the domains. Each card says its
+  ID number and its domain in words. The selected competency's lines stand out of the others.
+- **The keys follow the relations**: Right and Left go along one to that side, and the opposite key goes back; Up and Down go through the competencies group
+  by group, and Page Down and Page Up from one group to the next. A screen reader hears whom each is related to, and its group, in place of a level.
+- ***See as a network*** is in the legend of the Relations lens, and beside the words that say that the map does not draw every line.
+- Selecting a competency there opens the way to it in the outline. Relating two brings the one that was not there, and undoing its last relation takes it
+  away. *Change parent* goes back to the arrangement there was, since no parent is drawn, and says so. Nothing is picked there.
+- **The map says who is not on it, and why**: the selected competency has no relation; or there are more than 120 related, and those nearest to the
+  competency it was opened from are shown ("120 of 1840"). Being led to a competency with no relation goes back to the arrangement there was, with
+  *Back to the network*. With nobody related it offers *Relate competencies*.
+- With *Show only this branch* it has the branch's related competencies, and those they are related to outside it, which look another way.
+- It is for the visit, kept by *Refresh*, and never the way the page opens.
+- Opened with nobody selected it is over the competency that is related to most, and a relation made there brings the new card into sight.
+
+### Fixed
+
+Version `2026100586`.
+
+- The network comes back with the selected competency in sight where it was drawn round another one, or with others on it, since it was left.
+- Dragging the map while the network has nothing to draw no longer moves the arrangement one goes back to.
+- A competency that was deleted leaves the network at once with what was below it, and the focus goes to one that stays.
+- Going to a competency while the relations could not be read says so, and nothing waits for it.
+- The focus is no longer taken from whoever went on to another place while a map was being read, and a question or a menu asked of a competency that was still
+  being read does not open over who walked on.
+- The map always has a place for the Tab key, also once a menu closes over a competency that the map no longer draws.
+- A press on a large network draws the few cards that change, and a press anywhere no longer has the browser work out the whole page several times.
+- What is told as one branch alone ends no longer lies over the selected competency or its tools: it is made narrower, or stands at the map's other side.
+- With larger text, what to press while two competencies are related on the map is read before the words of the buttons beside it, which keep their icons.
+- *Open the branches*, in the toolbar of a relation's line, counts what the map draws: with one branch alone in a large structure it said that the map had no
+  room, and on a board that is full it opened what nobody saw.
+
+### Added: one branch alone on the map
+
+Version `2026100586`.
+
+- **Show only this branch**, in a competency's menu and in the commands, leaves that competency and what is below it on the map, in *Columns* and on the
+  board. Who may only look has it too, in the commands. What is over the map says *Only* and its name, with a cross; the outline beside stays whole.
+  The levels keep their real numbers, and on the board the competency's children are the columns, or the rows of one frame where none of them has any.
+- **Every way out leads back**: the cross, *Show the whole structure* in the commands, Escape, or being led to a competency that is elsewhere, by the
+  search, the check, a name of the panel or a move. What is over the map then says so, with *Show only … again*, which brings the same view back.
+  The competency that is selected keeps its card: the way to it is open in the outline too.
+- A competency selected in the outline that is in another branch leaves the map as it is, and the map says that it is not there.
+- The branch stays alone while its competency is moved or read again, when the outline closes it, when the map is closed and drawn again and after
+  *Refresh*. It ends with a competency that was deleted, and the map says so. It is for the visit, and never the way the page opens.
+- *Next finding* goes through the findings of the branch first, and says how many of all they are. *Expand all* opens the branch alone, and the board
+  reads it alone: one that had no room in a large structure is there whole.
+
+### Added: the map as a board, a column for each domain
+
+Version `2026100585`.
+
+- **A button in the map's toolbar says how the map is arranged, and changes it**: *Columns*, as it was, or *Board by domain*. Each first-level
+  competency has a column of its own in a frame of its colour, with all that is below it as rows, so that a structure is seen whole and a domain with
+  little under it shows. The commands have both, and on a narrow page *View options* has *Arrangement*. It is remembered for the next visit.
+- **Nothing has to be opened on the board, and nothing closes there.** It shows what is in branches the outline has closed, and leaves the outline as
+  it is; selecting a competency opens the way to it there. Up to 500 competencies are read by themselves, a whole level at a time; of a larger
+  structure the map says how many are there ("103 of 2000"), and each row not read yet has a button that brings what is below it.
+- A structure of 43 competencies opens whole on a page of 1366 by 768, at 59 %. Where that would be too small to read it opens over the domain
+  of the selected competency, with *Fit everything* one press away. Each arrangement goes back to where it was left.
+- **The keys are the outline's**: Up and Down go through everything, Right brings what is not read or goes to it, Left goes to the parent. **Page Down and
+  Page Up** go to the next and the previous first-level competency, in Columns too.
+- On the board only the selected competency's relations have lines, as its legend says, and its tools stand at the map's foot, since the rows are
+  close together. Relating two, changing a parent, picking by area, the lenses and the check work as in Columns.
+- A structure with a single domain has its competencies as columns, and the map says so.
+
+### Changed: the cards glide to their new places
+
+Version `2026100585`.
+
+- **When a branch opens or closes, when more is loaded and when the arrangement changes, the cards go to where they will be in a fifth to a third of a
+  second**, and the card that was pressed stays under the pointer. Before, everything jumped, and a second press at the same place met another card.
+- *Expand all* and *Collapse all* keep the selected competency, or what was in the middle, where it was. *Collapse all* could leave the map empty.
+- Nothing glides for who asked their system for less motion, nor with more than 200 cards.
+
+### Changed
+
+Version `2026100585`.
+
+- ***Expand all* and *Collapse all* are in the menu of the arrangement** when the map stands alone, and no longer buttons of its toolbar. The
+  outline's own two buttons stay.
+- After *Load more* on the map the first competency it brought has the focus, also for a mouse.
+- **Who is led to a competency that is in sight finds the map as it was.** One out of sight comes in by the least, at the zoom there was. The map used to go to
+  80 % with the competency in the middle each time; now it is made larger only where its cards have no name.
+- **The map opens over the current competency where the whole would be too small to read** when it is shown after the outline: at 75 %, where it opened at 28 %
+  with three branches open.
+- On the map, and as a description in the outline, a screen reader says the level a competency's column names: "level 1" for a first-level one, where it said
+  "level 2".
+
+### Fixed
+
+Version `2026100585`.
+
+- **On a phone lying down the map has room.** The bar has one line, the map's tools, the selected competency's and the folded details share another, and
+  pressing *Map* brings the page to it. Of a window of 643 by 290 the map has 80 to 88 % free; it had 62 to 72.
+- By keyboard, going to a card of a map that was below the window's end left the page where it was, with the focus out of sight. Opening
+  a relation's line from the panel did as well on a page that had not been scrolled.
+- The words of the map's tools go when they have no room, at any text size, and no more past the map's edge.
+- On a narrow page, after an action that draws the tab again over the whole tree, *Fit everything* did nothing at the first press. It leads back to the current one.
+- On a phone, the bar shown while competencies are related took three lines once a pair was made; it takes two.
+- The number of competencies in the bar counts those that others added since the page was opened, once they are seen.
+
+### Changed: a framework of thousands no longer stops the map
+
+Version `2026100584`.
+
+- **With more than 200 cards on the map only those in sight are in the page.** With 2,001 competencies open and 5,000 relations drawn, closing a
+  branch held the page for 383 ms and pressing a card for 233; now each takes a frame or two (17 to 33 ms). The Relations lens came on in half a
+  second and now comes on in one frame. Up to 200 cards the map is drawn as before.
+- **Every card is reached as before**, in sight or not: by the arrows, End, F8, the search, a press in the outline, a rectangle or a line drawn
+  past the map's edge. The view goes there first and the card is made for it. The card with the focus, or that had it last, the selected one, the one
+  whose menu is open, the first of two that are linked and one under a finger stay in the page wherever the map stands.
+- On such a map the view goes straight to where it is led, one way at a time; it no longer draws back on the way to a card that is far off.
+- **More than 400 lines of relations are drawn as one**, under the lines of the selected competency and over those of the hierarchy. A press on
+  any of them opens it, as before.
+- While *Relate* is on every relation has its line up to 5,000 of them; it was 1,500.
+- In an outline of more than 200 rows a branch opens in less than half the time.
+
+### Changed: from far away the map can still be read
+
+Version `2026100584`.
+
+- **A card shows what can be read at the zoom it is seen at.** From 62 % up it is as it was. Under that it is its name, 10 to 14 px on the screen and
+  no less, with a wider band and the number of its children. Under 34 % it is its colour, and the first level keeps its names. On a page
+  of 1366 by 768 a map with a branch open is seen at about 55 %, where a name had 7.5 px.
+- **A lens is told from far away by a shape too**: a strip at the card's foot, a third, two thirds or all of it, in the legend as well. What only
+  counts towards a rule has no strip and an edge twice as wide.
+- **What opens a card is as tall as the card and at least 24 px wide on the screen**, 44 for a finger. Where a card cannot hold it, it is in the
+  selected card's toolbar at the map's foot, for who only reads as well.
+- **On a wide page too the selected card's toolbar leaves the card for the map's foot**, under 50 %, or 75 % for a finger: it covered the card above. It
+  stands beside the map's own tools.
+- The box that picks a card has 24 px on the screen at any zoom.
+
+### Fixed
+
+Version `2026100584`.
+
+- **Steps of the zoom add up, however fast they are pressed.** A press while the step before was still going cut it short: four presses on *Zoom out*
+  ended at up to 70 % and not at 48 %. *Fit everything* goes to its end as well when a key or a step is pressed on its way, and what was
+  pressed goes on from there.
+- In the dark mode of the family's theme the words on the usage lens's middle step had a contrast of 2.65 to 1; they have 7.9. With core's dark mode they
+  were readable and are.
+- On a phone, a form or another window of the hub that was closed with the keyboard up left the page scrolled, with the item it was opened from out of
+  sight. The page goes back to where it was, unless the person moved it.
+- On a phone lying down the map opened on the whole tree at 20 %. It opens on one column, at a size that can be read.
+- The menus and the commands no longer show keys on a phone, which has none.
+
+### Added: competencies get another parent as they are related, one press after another
+
+Version `2026100583`.
+
+- ***Change parent* is the second choice of the bar that *Relate* opens**, and a command. A press chooses the competency and the next one its new
+  parent, on the map and in the outline, with a mouse, a finger or the arrows and Enter; or a line is drawn from the one to the other. It goes
+  to the end of its new parent's children, and the next one can be chosen while it is on its way.
+- **It says what it is about to do**: the competency chosen carries the word "Child", the line has the corners of the hierarchy and ends at the
+  parent's side, and the card with the focus says what Enter makes of it. What cannot be the parent is faint and says why; a press on the parent it
+  has said "Move cancelled".
+- ***Top-level* and *Move to…* are in the bar** once one is chosen. A line let go of on the empty map opens *Move to…*, whose *Pick on the map* leads back
+  with the same competency chosen.
+- A move that would erase a rule asks first, as everywhere, and *Undo* and Ctrl+Z give the last one its place back. The moves asked for after such a
+  question wait for its answer. A press beside the question, meant for the next competency, leaves it open, and one that goes unanswered says
+  who was not moved.
+- **Two presses on one spot never join what came there by itself.** A double click chooses and no more, also where its first press ended the mode,
+  and the bar over both panes keeps its height as a competency is chosen, so that no row moves from under the pointer.
+- The message names who moved, since the next one is chosen by then. A competency chosen below one that moves, or whose move is undone,
+  stays chosen and in sight.
+- *Pick the new parent on the map*, in the commands, is the same mode, for one competency alone: it ends with its move, or with one Escape.
+
+### Changed
+
+- **The panel has no button that acts.** The buttons of a move, which opened a hidden panel, and those of the details on a narrow page are gone:
+  the bar has their place. An Escape in a field never ends the mode.
+- *Move to…* opens on its title on a touch screen, not in its search, whose keyboard covered the tree.
+- In Portuguese the parent of a competency is "pai" everywhere; two places said "mãe".
+- *Relate* and *Change parent* have one group in the list of the keys.
+
+### Fixed
+
+- The bar went on telling a mouse's words after an Escape had given up a line: the button going up counted as a press.
+- What says that a competency is being moved was as faint as the row it stands in, while parents are changed.
+- On a page of 320 px the message about a move had its cross alone on a second line.
+- **The map goes one way after a move, and always to the same place.** It set off for the middle, the message about the move turned it back
+  half-way, and where it stopped depended on how fast the page was. While parents are changed it now moves no further than it takes to see
+  who moved, so that the next one to press stays in sight.
+- The hub drawn again shows the competency that was selected, on the map too: the view of the whole tree came over it. A competency gone to
+  right after a branch was opened on the map keeps the map as the branch is read.
+
+### Added: two competencies are related on the hub's map, in the outline or by their names
+
+Version `2026100582`.
+
+- ***Relate*, the last button of the map's toolbar, turns a mode on that relates two at a time**, until *Done*, the button again or
+  Escape. A bar says so all the while, and what to do now; to who uses the keys it tells the keys. A competency's menu has *Relate to
+  another competency*, which begins with that one chosen, and the commands *Relate competencies* and *Stop relating*.
+- **A line is drawn from one card to another** with a mouse or a pen, from anywhere on the card, and says what letting go does. Let go
+  of on the empty map it opens the search; Escape gives it up. A finger goes on moving the map.
+  Where a branch that opens, or a page of another shape, puts another card under a pointer that is still, letting go relates nobody.
+- **One is pressed and then the other**, on the map and in the outline alike, with a mouse, a finger or the arrows and Enter, and with the
+  outline alone. A press that trembles counts, however far it went on its card, and so does a quick one that slips off it.
+- ***Search…* finds either of the two by its name**, in a closed branch too, and its list stays open, and where it is, for the next one. *Relate another to*
+  chooses the first of the last pair again, and the pairs made in this visit are listed behind one button, each with what undoes it.
+- **Two that are related already open their line**, with *Undo relation* in focus, so an old relation is undone with arrows and Enter
+  alone. With no map drawn its toolbar stands at the outline's foot. A pair somebody else undid meanwhile is related anew by a press.
+- While it is on every relation of the framework has its line, up to 1,500; with more, those of the selected competency and of the one
+  chosen. It says when not every relation could be read, with a way to try again.
+- Escape ends one thing at a time: the line that is open, the one chosen, the mode. *Undo* and Ctrl+Z go on undoing the last thing done.
+- Picking a new parent and relating end each other. An Escape meant for something else, as for the search, no longer cancels the move.
+- The search says that it searches, that nothing was found and that it could not be made, as the other searches do, and stays open for the
+  same competency. A branch that could not be read is no end of a relation: a press on it tries again.
+- A relation that takes more than half a second is said to be on its way, where its end is told. In a low window its end is one line, whose
+  names are cut and whole in the tooltip.
+- Another framework or context, or *Refresh*, ends it at once, and so does a framework that has no competency left. A drawing of the page nobody asked for waits, and the mode says so.
+
+### Removed: the related competencies' dialogue
+
+- The dialogue *Relate to other competencies…* opened, with its script `local_dimensions/central/related_competencies`, its template and
+  the ten `central_related_*` strings. What it did is done by *Relate*, above, and every relation can be undone from its line.
+
+### Fixed: the hub on a phone, as Safari showed it
+
+Version `2026100581`.
+
+- **Nothing of the page's lies over the way to the details.** Under 576 px a theme's button back to the top stood exactly on the button that
+  opens them, and looked the same; the one that opens the blocks was half behind them. What stands at the workspace's foot (the details, the
+  picked competencies, the message, the legend and the map's tools) ends short of whatever small button the page floats there, which is
+  measured, and both of the page's buttons are whole and can be pressed.
+- **A name typed in a row is in sight over the keyboard.** *Rename*, *Add* and *New sibling below*, chosen from a row's menu, left a low row's
+  field under a phone's keyboard. The row comes to the middle of what is left, and what sticks to the window's foot goes back to its place in the
+  page while a name is typed by touch. *Save* and *Cancel* end short of the page's own buttons there.
+- **Two things Safari was seen to do once, and that did not come back, are guarded against**, their cause not proven. The *Actions* of the
+  picked competencies were seen at the window's top corner until the next press: a menu, a list and a line's toolbar are now laid out only
+  where they go. A field pressed in a form was seen to stay under the form's buttons until a letter was typed: it is brought back into sight
+  once the form has been drawn shorter, and once more when the keyboard rests.
+- **A short message with "Undo" has one line** where it fits. It took two.
+
 ### Changed: what waits, is empty or fails in the hub's workspace says so where it is
 
 Version `2026100580`.

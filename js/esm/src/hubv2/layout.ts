@@ -20,12 +20,17 @@
  * of its first and last child, so subtrees never overlap and siblings keep the server's order. A
  * gap after each top-level subtree that has children keeps the framework's areas apart. In a language
  * written right to left the same tree is mirrored, root at the right ({@see mirrorLayout()}). Pure: no
- * library and no DOM, so Jest pins it; positions are the top-left corners React Flow places nodes by.
+ * library and no DOM, so Jest pins it.
+ *
+ * What it answers is a box for each item, its top left corner (which React Flow places nodes by) with its size: whoever asks where
+ * a card is reads how large it is from the same box, and adds no size of its own.
  *
  * @module     local_dimensions/hubv2/layout
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import type {Rect} from './keynav';
 
 /** One node to place: its key, and its parent's key (null for the root). */
 export type LayoutInput = {key: string, parent: string | null};
@@ -36,7 +41,10 @@ export type LayoutOptions = {columnWidth: number, rowHeight: number, groupGap: n
 /** A node's top-left corner. */
 export type Point = {x: number, y: number};
 
-/** The canvas's grid: round a card (graph.ts CARD) it leaves 68 px across for the edges and 28 down for a card's toolbar. */
+/** A card's size, in pixels; the stylesheet draws it at exactly this size. */
+export const CARD = {width: 232, height: 72};
+
+/** The canvas's grid: round a card it leaves 68 px across for the edges and 28 down for a card's toolbar. */
 export const GRID: LayoutOptions = {columnWidth: 300, rowHeight: 100, groupGap: 40};
 
 /**
@@ -47,9 +55,9 @@ export const GRID: LayoutOptions = {columnWidth: 300, rowHeight: 100, groupGap: 
  *
  * @param {Array} items The nodes, parents before their children, siblings in display order.
  * @param {object} options The grid.
- * @returns {object} Map of key to position.
+ * @returns {object} Map of key to box.
  */
-export const layoutTree = (items: LayoutInput[], options: LayoutOptions = GRID): Record<string, Point> => {
+export const layoutTree = (items: LayoutInput[], options: LayoutOptions = GRID): Record<string, Rect> => {
     const keys = new Set(items.map((item) => item.key));
     const children: Record<string, string[]> = {};
     const roots: string[] = [];
@@ -61,7 +69,7 @@ export const layoutTree = (items: LayoutInput[], options: LayoutOptions = GRID):
         (children[item.parent] ??= []).push(item.key);
     });
 
-    const positions: Record<string, Point> = {};
+    const boxes: Record<string, Rect> = {};
     let cursor = 0;
     /**
      * Place a node's subtree, then the node level with the middle of its children.
@@ -73,7 +81,7 @@ export const layoutTree = (items: LayoutInput[], options: LayoutOptions = GRID):
     const place = (key: string, depth: number): void => {
         const kids = children[key] ?? [];
         if (kids.length === 0) {
-            positions[key] = {x: depth * options.columnWidth, y: cursor};
+            boxes[key] = {x: depth * options.columnWidth, y: cursor, ...CARD};
             cursor += options.rowHeight;
             return;
         }
@@ -83,29 +91,28 @@ export const layoutTree = (items: LayoutInput[], options: LayoutOptions = GRID):
                 cursor += options.groupGap;
             }
         });
-        const first = positions[kids[0]].y;
-        const last = positions[kids[kids.length - 1]].y;
-        positions[key] = {x: depth * options.columnWidth, y: (first + last) / 2};
+        const first = boxes[kids[0]].y;
+        const last = boxes[kids[kids.length - 1]].y;
+        boxes[key] = {x: depth * options.columnWidth, y: (first + last) / 2, ...CARD};
     };
     roots.forEach((root) => place(root, 0));
-    return positions;
+    return boxes;
 };
 
 /**
  * Mirror a placed tree for a language written right to left: the root at the right, each depth one
  * column further left, every row where it was.
  *
- * Positions are top-left corners and every card has the same width, so negating x mirrors the whole
- * tree about the root's column and keeps every gap between columns; the root stays at the origin.
+ * About the middle of the root's card, which stays at the origin (at +0, never -0): a box is told by its left side in both, so
+ * each goes by its own width, and what ends at one edge there begins at one here.
  *
- * @param {object} positions Map of key to position, from layoutTree().
+ * @param {object} boxes Map of key to box, from layoutTree().
  * @returns {object} The mirrored map.
  */
-export const mirrorLayout = (positions: Record<string, Point>): Record<string, Point> => {
-    const mirrored: Record<string, Point> = {};
-    Object.entries(positions).forEach(([key, point]) => {
-        // 0 - x, not -x: the root column stays at +0, never -0.
-        mirrored[key] = {x: 0 - point.x, y: point.y};
+export const mirrorLayout = (boxes: Record<string, Rect>): Record<string, Rect> => {
+    const mirrored: Record<string, Rect> = {};
+    Object.entries(boxes).forEach(([key, box]) => {
+        mirrored[key] = {...box, x: CARD.width - box.x - box.width};
     });
     return mirrored;
 };

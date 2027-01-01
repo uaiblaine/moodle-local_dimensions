@@ -36,6 +36,7 @@ export type Known = {name: string, idnumber: string};
 
 /** What the names need. */
 export type NamesFacts = {
+    frameworkid: number,
     // What the workspace knows of a competency already, null for nothing.
     known: (id: number) => Known | null,
     // A competency of the structure that is on the page, null for none.
@@ -71,14 +72,14 @@ export const useLineNames = (ids: number[], facts: NamesFacts): LineNames => {
     useEffect(() => {
         const ticket = ++ask.current;
         setFailed(false);
-        const {facts: {known, witness}, read: had} = latest.current;
+        const {facts: {frameworkid, known, witness}, read: had} = latest.current;
         // Each once: a competency may be an end of several of the relations.
         const missing = [...new Set(asked.split(',').filter((id) => id !== '').map(Number))]
             .filter((id) => known(id) === null && !had.has(id));
         if (missing.length === 0) {
             return;
         }
-        track('names', readEnds(missing, witness(), getNodes)).then(({found, gone, unread}) => {
+        track('names', readEnds(missing, witness(), (batch) => getNodes(frameworkid, batch))).then(({found, gone, unread}) => {
             setRead((now) => new Map([...now, ...[...found].map(([id, {node}]): [number, Known] =>
                 [id, {name: node?.shortname ?? '', idnumber: node?.idnumber ?? ''}])]));
             if (ticket !== ask.current) {

@@ -1,1 +1,1 @@
-s/(if \(!press\.current\) \{\n +return;\n +\}\n) +event\.stopPropagation\(\);/$1/;
+s/(if \(!press\) \{\n +return;\n +\}\n) +event\.stopPropagation\(\);/$1/;

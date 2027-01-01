@@ -16,9 +16,9 @@
  * The legend of the lens in force: what is counted, each look with its words and its total, and the button that lists it
  * (legendview.ts says what it holds).
  *
- * On the map it is a capsule at the foot, with the swatches of the cards. A narrow map folds it to its title, a button that
- * opens it, and the list's button, without its word. With the tree alone it is the last part of the tree's column, with the
- * signs the rows use, and covers no row.
+ * On the map it is a capsule at the foot, with the swatches of the cards, which have their strip while the cards do: the key is
+ * read where it is needed. A narrow map folds it to its title, a button that opens it, and the list's button, without its word.
+ * With the tree alone it is the last part of the tree's column, with the signs the rows use, and covers no row.
  *
  * It is no live region: the workspace says a lens once it is on (uselenssaid.ts).
  *
@@ -29,8 +29,10 @@
 
 import {useId} from 'react';
 import type {ReactNode, RefObject} from 'react';
+import type {CardStep} from './cardstep';
 import {useHeldFocus} from './heldfocus';
 import type {LegendEntry, LegendView} from './legendview';
+import type {Reach} from './lenses';
 import type {Labels} from './strings';
 
 /** A line's sign, by how it is drawn; each class written whole. */
@@ -40,18 +42,85 @@ const SIGNLINES = {
     dotted: 'local-dimensions-hubv2-signline local-dimensions-hubv2-signline-dotted',
 };
 
+/** The strip of a swatch, by how long it is on a card, each class written whole. */
+const REACHES = {
+    '0': null,
+    '1': 'local-dimensions-hubv2-card-reach local-dimensions-hubv2-card-reach-1',
+    '2': 'local-dimensions-hubv2-card-reach local-dimensions-hubv2-card-reach-2',
+    '3': 'local-dimensions-hubv2-card-reach local-dimensions-hubv2-card-reach-3',
+};
+
+/**
+ * The strip that tells a look from far away, on a card and on its swatch.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The strip, or nothing for a look that has none.
+ */
+export const ReachStrip = ({reach}: {reach: Reach}): ReactNode => {
+    const name = REACHES[reach];
+    return name === null ? null : <span className={name} aria-hidden="true" />;
+};
+
 /** What the workspace hands over, wherever the legend stands. */
 export type LegendProps = {
     labels: Labels,
     view: LegendView,
+    // What the zoom leaves of the map's cards, which the swatches are drawn as; all of each when not said.
+    step?: CardStep,
     // Whether the list is open; absent while nothing tells.
     listed?: boolean,
     listRef?: RefObject<HTMLButtonElement | null>,
     onList: () => void,
+    // Shows who is related to whom as a network; null, or absent, where that is not offered.
+    onNetwork?: (() => void) | null,
+    // Begins to simulate a rule; null, or absent, where that is not offered.
+    onSimulate?: (() => void) | null,
     onRetry: () => void,
     // Takes the focus of a control that goes with its own press: the lens's button, which opened this.
     lensRef: RefObject<HTMLElement | null>,
 };
+
+/** The box of a swatch at each step, as its cards are there, each class written whole. */
+const SWATCHES: Record<CardStep, string> = {
+    whole: 'local-dimensions-hubv2-swatchbox',
+    names: 'local-dimensions-hubv2-swatchbox local-dimensions-hubv2-swatchbox-far',
+    blocks: 'local-dimensions-hubv2-swatchbox local-dimensions-hubv2-swatchbox-far local-dimensions-hubv2-swatchbox-block',
+};
+
+/** A button beside the list's: what shows the relations as a network, or simulates a rule. */
+const BESIDE_BUTTON = 'local-dimensions-hubv2-iconbtn local-dimensions-hubv2-legend-list local-dimensions-hubv2-legend-network';
+
+/**
+ * The button that shows the relations as a network.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} It, or nothing where it is not offered.
+ */
+const NetworkButton = ({labels, folded, onNetwork = null}: Pick<LegendProps, 'labels' | 'onNetwork'> & {folded: boolean}
+): ReactNode => (onNetwork ? (
+    <button type="button" className={folded ? `${BESIDE_BUTTON} local-dimensions-tip` : BESIDE_BUTTON}
+        data-action="legend-network" aria-label={labels.hubv2_network_see}
+        data-dim-tip={folded ? labels.hubv2_network_see : undefined} onClick={onNetwork}>
+        <i className="fa fa-circle-nodes" aria-hidden="true" />
+        {folded ? null : <span>{labels.hubv2_network_see}</span>}
+    </button>
+) : null);
+
+/**
+ * The button that begins to simulate a rule.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} It, or nothing where it is not offered.
+ */
+const SimulateButton = ({labels, folded, onSimulate = null}: Pick<LegendProps, 'labels' | 'onSimulate'> & {folded: boolean}
+): ReactNode => (onSimulate ? (
+    <button type="button" className={folded ? `${BESIDE_BUTTON} local-dimensions-tip` : BESIDE_BUTTON}
+        data-action="legend-simulate" aria-label={labels.hubv2_sim} data-dim-tip={folded ? labels.hubv2_sim : undefined}
+        onClick={onSimulate}>
+        <i className="fa fa-flask" aria-hidden="true" />
+        {folded ? null : <span>{labels.hubv2_sim_go}</span>}
+    </button>
+) : null);
 
 /** Where it stands: on the map, whose fold a narrow one has, or in the tree. */
 export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolean, toggle: () => void} | null};
@@ -62,7 +131,7 @@ export type LegendPlace = {place: 'tree'} | {place: 'map', fold: {folded: boolea
  * @param {object} props The props.
  * @returns {ReactNode} The sign, nothing for an entry whose rows show a number.
  */
-const Sign = ({entry, tree}: {entry: LegendEntry, tree: boolean}): ReactNode => {
+const Sign = ({entry, tree, step}: {entry: LegendEntry, tree: boolean, step: CardStep}): ReactNode => {
     if (tree) {
         if (entry.row?.dashed) {
             return <span className="local-dimensions-hubv2-ometa-unused" aria-hidden="true" />;
@@ -74,7 +143,11 @@ const Sign = ({entry, tree}: {entry: LegendEntry, tree: boolean}): ReactNode => 
             {entry.line ? (
                 <span className={SIGNLINES[entry.line]} />
             ) : null}
-            {entry.swatch ? <span className={`local-dimensions-hubv2-swatchbox ${entry.swatch}`} /> : null}
+            {entry.swatch ? (
+                <span className={`${SWATCHES[step]} ${entry.swatch}`}>
+                    {step === 'whole' ? null : <ReachStrip reach={entry.reach} />}
+                </span>
+            ) : null}
         </span>
     );
 };
@@ -85,13 +158,13 @@ const Sign = ({entry, tree}: {entry: LegendEntry, tree: boolean}): ReactNode => 
  * @param {object} props The props.
  * @returns {ReactNode} The list, or nothing.
  */
-const Entries = ({entries, tree}: {entries: LegendEntry[], tree: boolean}): ReactNode => {
+const Entries = ({entries, tree, step}: {entries: LegendEntry[], tree: boolean, step: CardStep}): ReactNode => {
     const shown = entries.filter((entry) => !tree || entry.row !== null);
     return shown.length === 0 ? null : (
         <ul className="local-dimensions-hubv2-legend-entries list-unstyled mb-0">
             {shown.map((entry) => (
                 <li key={entry.key} data-entry={entry.key}>
-                    <Sign entry={entry} tree={tree} />
+                    <Sign entry={entry} tree={tree} step={step} />
                     <span>{entry.label}</span>
                     {entry.count === null ? null : <span className="local-dimensions-hubv2-legend-count">{entry.count}</span>}
                 </li>
@@ -121,7 +194,7 @@ const classOf = (tree: boolean, folds: boolean): string => {
  * @returns {ReactNode} The legend.
  */
 const Legend = (props: LegendProps & LegendPlace): ReactNode => {
-    const {labels, view, listed, listRef, onList, onRetry, lensRef} = props;
+    const {labels, view, step = 'whole', listed, listRef, onList, onNetwork, onSimulate, onRetry, lensRef} = props;
     const about = useId();
     const held = useHeldFocus(() => lensRef.current);
     const tree = props.place === 'tree';
@@ -160,10 +233,12 @@ const Legend = (props: LegendProps & LegendPlace): ReactNode => {
                             </button>
                         </span>
                     ) : null}
-                    <Entries entries={view.entries} tree={tree} />
+                    <Entries entries={view.entries} tree={tree} step={step} />
                     {view.notice ? <span className="local-dimensions-hubv2-legend-notice">{view.notice}</span> : null}
                 </div>
             ) : null}
+            <NetworkButton labels={labels} folded={folded} onNetwork={onNetwork} />
+            <SimulateButton labels={labels} folded={folded} onSimulate={onSimulate} />
             {view.list ? (
                 <button
                     ref={listRef}

@@ -44,3 +44,21 @@ export const useWhenGone = (layer: unknown): (() => Promise<void>) => {
         waiting.current.push(resolve);
     });
 };
+
+/**
+ * Close what is open for something that is not there any more: it is not drawn, and would keep every key from the page all the
+ * same.
+ *
+ * @param {boolean} missing Whether it is open for what is not there.
+ * @param {Function} close Closes it.
+ * @returns {void}
+ */
+export const useClosedOver = (missing: boolean, close: () => void): void => {
+    const latest = useRef(close);
+    latest.current = close;
+    useEffect(() => {
+        if (missing) {
+            latest.current();
+        }
+    }, [missing]);
+};

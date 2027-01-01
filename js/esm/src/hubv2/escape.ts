@@ -17,7 +17,7 @@
  * Who has the Escape pressed in the workspace: the first of its uses that is there to be had.
  *
  * Expanded, the workspace gives the page back on one. So everything else that ends on an Escape is asked first, and asked before
- * anybody acts on the key: the one that ends a pick would otherwise find nothing more to end, and take the page as well.
+ * anybody acts on the key: the one that ends a mode would otherwise find nothing more to end, and take the page as well.
  *
  * Pure: Jest pins the order without a DOM.
  *
@@ -27,7 +27,7 @@
  */
 
 /** The uses of an Escape, the first one first. */
-const USES = ['layer', 'field', 'line', 'move', 'area', 'picks', 'expanded'] as const;
+const USES = ['layer', 'field', 'line', 'first', 'mode', 'area', 'picks', 'branch', 'expanded'] as const;
 
 /** One of them. */
 export type EscapeUse = typeof USES[number];
@@ -40,12 +40,15 @@ export type EscapeFacts = {
     field: boolean,
     // The toolbar of a relation's line is open.
     line: boolean,
-    // A new parent is being picked.
-    move: boolean,
+    // While two are being linked, the first of them is chosen; and that mode itself is on.
+    first: boolean,
+    mode: boolean,
     // Picking by area is on.
     area: boolean,
     // Competencies are picked for the dock, or a press picks.
     picks: boolean,
+    // One branch stands alone on the map that is drawn.
+    branch: boolean,
     // The workspace covers the page.
     expanded: boolean,
 };

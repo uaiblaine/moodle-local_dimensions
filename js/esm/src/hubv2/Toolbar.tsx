@@ -35,6 +35,17 @@ import type {ItemTools} from './itemtools';
 /** A button pressed: an action, or the item's menu. */
 export type ToolPress = (action: ActionId | 'menu', event: MouseEvent<HTMLElement>) => void;
 
+/** What opens or closes an item's children, at the map's foot, for a card with no button of its own (cardstep.opensOnCard()). */
+export type ToolOpens = {
+    // Its name, whole, and how many there are; null when that is not known.
+    label: string,
+    count: number | null,
+    expanded: boolean,
+    // A Font Awesome class.
+    icon: string,
+    run: () => void,
+};
+
 /** The toolbar's props. */
 export type ToolbarProps = {
     labels: Labels,
@@ -48,6 +59,9 @@ export type ToolbarProps = {
     menuopen: boolean,
     rtl: boolean,
     onPress: ToolPress,
+    opens?: ToolOpens | null,
+    // Whether the item has a menu; a reader's has none.
+    menu?: boolean,
 };
 
 /**
@@ -87,7 +101,8 @@ const keepKeys = (event: KeyboardEvent): void => {
  * @param {object} props The props.
  * @returns {ReactNode} The toolbar.
  */
-export const Toolbar = ({labels, name, tools, row, tipbelow, menuopen, rtl, onPress}: ToolbarProps): ReactNode => {
+export const Toolbar = (props: ToolbarProps): ReactNode => {
+    const {labels, name, tools, row, tipbelow, menuopen, rtl, onPress, opens = null, menu = true} = props;
     const tip = `local-dimensions-hubv2-iconbtn local-dimensions-tip${tipbelow ? ' local-dimensions-tip-bottom' : ''}`;
     /**
      * One action's button: the primary one with its word, any other its icon and a tooltip.
@@ -130,11 +145,20 @@ export const Toolbar = ({labels, name, tools, row, tipbelow, menuopen, rtl, onPr
         >
             {tools.actions.map(button)}
             {tools.actions.length > 2 ? <span className="local-dimensions-hubv2-tool-sep" aria-hidden="true" /> : null}
-            <button type="button" className={tip} tabIndex={-1} aria-label={fill(labels.hubv2_actionsof, name)}
-                data-dim-tip={labels.hubv2_moreactions} aria-haspopup="menu" aria-expanded={menuopen}
-                onClick={(event) => onPress('menu', event)}>
-                <i className="fa fa-ellipsis-vertical" aria-hidden="true" />
-            </button>
+            {opens ? (
+                <button type="button" className={`${tip} local-dimensions-hubv2-tool-opens`} tabIndex={-1} aria-label={opens.label}
+                    aria-expanded={opens.expanded} data-dim-tip={opens.label} onClick={opens.run}>
+                    {opens.count === null ? null : <span aria-hidden="true">{opens.count}</span>}
+                    <i className={`fa ${opens.icon}`} aria-hidden="true" />
+                </button>
+            ) : null}
+            {menu ? (
+                <button type="button" className={tip} tabIndex={-1} aria-label={fill(labels.hubv2_actionsof, name)}
+                    data-dim-tip={labels.hubv2_moreactions} aria-haspopup="menu" aria-expanded={menuopen}
+                    onClick={(event) => onPress('menu', event)}>
+                    <i className="fa fa-ellipsis-vertical" aria-hidden="true" />
+                </button>
+            ) : null}
         </div>
     );
 };

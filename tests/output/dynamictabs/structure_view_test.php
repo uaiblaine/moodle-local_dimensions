@@ -186,8 +186,8 @@ final class structure_view_test extends advanced_testcase {
         $props = $data['decoded'];
         $this->assertSame(
             ['framework', 'context', 'wayout', 'frame', 'structures', 'rtl', 'linkgone', 'roots', 'pagesize', 'rulesmodules',
-                'courseoutcomes', 'moduleoutcomes', 'reveal', 'layout', 'lens', 'appearance', 'sections', 'usageaccess', 'panes',
-                'classicgone'],
+                'courseoutcomes', 'moduleoutcomes', 'reveal', 'layout', 'lens', 'arrangement', 'appearance', 'sections',
+                'usageaccess', 'panes', 'classicgone'],
             array_keys($props)
         );
         $this->assertSame('none', $props['lens']);

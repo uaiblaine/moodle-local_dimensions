@@ -23,6 +23,7 @@
  */
 
 import {pageShift, scrollToShow} from './outlinerows';
+import {inSight} from './visibleheight';
 
 /**
  * What scrolls when the page does.
@@ -50,15 +51,16 @@ export const scrollerOf = (list: HTMLElement): Element => {
 
 /** What stands over the page at its head and at its foot, and over the tree at its own. */
 const SITE_BAR = '.navbar.fixed-top';
-const COVERS = '.local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek';
+const COVERS = '.local-dimensions-hubv2-dock, .local-dimensions-hubv2-peek, .local-dimensions-hubv2-capsule--foot';
 const BAR = '.local-dimensions-hubv2-bar-stacked';
+const STRIP = '.local-dimensions-hubv2-capsule--strip';
 const STAND = '.local-dimensions-hubv2-treestand';
 
 /**
  * The part of the window where the page can be seen.
  *
  * @param {HTMLElement} inside An element of the workspace, whose dock or peek it is, and whose bar, which stays at the page's head
- *     on a narrow one.
+ *     on a narrow one, or what says over both panes that a press links two.
  * @returns {object} Where it begins and ends, in pixels from the window's top.
  */
 export const pageSight = (inside: HTMLElement): {top: number, bottom: number} => {
@@ -66,7 +68,7 @@ export const pageSight = (inside: HTMLElement): {top: number, bottom: number} =>
     // Expanded, the workspace lies over the site's bar.
     const bar = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? null : document.querySelector(SITE_BAR);
     const cover = workspace?.querySelector(COVERS);
-    const own = workspace?.querySelector(BAR);
+    const own = workspace?.querySelector(`${BAR}, ${STRIP}`);
     return {
         top: Math.max(0, bar?.getBoundingClientRect().bottom ?? 0, own?.getBoundingClientRect().bottom ?? 0),
         bottom: Math.min(window.innerHeight, cover?.getBoundingClientRect().top ?? window.innerHeight),
@@ -80,12 +82,33 @@ export const pageSight = (inside: HTMLElement): {top: number, bottom: number} =>
  */
 export const siteBarHeight = (): number => document.querySelector<HTMLElement>(SITE_BAR)?.offsetHeight ?? 0;
 
+/**
+ * How much of the window is taken at its head once the page has been scrolled to a pane: by the workspace's bar or by what says
+ * over both panes that a press links two, where those stay there, else by the site's. pageSight() says what is taken as the page
+ * is now, with the bar still in its place over the panes: who scrolls by that stops before the page has moved.
+ *
+ * @param {HTMLElement} pane The pane.
+ * @returns {number} The height, in pixels.
+ */
+export const pageHead = (pane: HTMLElement): number => {
+    const workspace = pane.closest('.local-dimensions-hubv2-layout');
+    const own = workspace?.querySelector<HTMLElement>(`${BAR}, ${STRIP}`);
+    const {position, top} = own ? window.getComputedStyle(own) : {position: 'static', top: ''};
+    if (own && position === 'sticky') {
+        // As tall as it is, less how far over the window's top it sticks.
+        return own.offsetHeight + (parseFloat(top) || 0);
+    }
+    // In a low window the workspace's bar goes with the page, and an expanded workspace lies over the site's.
+    return workspace?.classList.contains('local-dimensions-hubv2-expanded') ? 0 : siteBarHeight();
+};
+
 /** How much of a pane is enough to be led somewhere on it: a card, its toolbar, the map's tools and their margins, in pixels. */
 const ENOUGH = 240;
 
 /**
  * Bring a pane into the window by the page, for a person who is led to something on it, where little of it is in sight: its top
- * right under the workspace's bar, or under the site's in a low window, whose height is all for the pane. A press never does this.
+ * right under the workspace's bar, or under the site's in a low window, whose height is all for the pane. A press on the pane never
+ * does this.
  *
  * @param {HTMLElement} pane The pane.
  * @returns {void}
@@ -95,14 +118,8 @@ export const showPane = (pane: HTMLElement): void => {
     if (Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) >= Math.min(ENOUGH, box.height)) {
         return;
     }
-    const workspace = pane.closest('.local-dimensions-hubv2-layout');
-    const bar = workspace?.querySelector<HTMLElement>(BAR);
-    const over = workspace?.classList.contains('local-dimensions-hubv2-expanded') ? 0 : siteBarHeight();
-    const {position, top} = bar ? window.getComputedStyle(bar) : {position: 'static', top: ''};
-    // What of the bar stays there is as tall as the bar less how far over the window's top it sticks; in a low window none does.
-    const stuck = bar && position === 'sticky' ? bar.offsetHeight + (parseFloat(top) || 0) : over;
     // At once: core's pages scroll smoothly, and the map is placed by where the page is.
-    (scrollerOf(pane) as HTMLElement).scrollBy({top: box.top - stuck, behavior: 'instant'});
+    (scrollerOf(pane) as HTMLElement).scrollBy({top: box.top - pageHead(pane), behavior: 'instant'});
 };
 
 /** How far from the edges of the window, or of what stands there, a row stays, in pixels. */
@@ -172,6 +189,40 @@ export const bringIntoSight = (list: HTMLElement, row: HTMLElement, covered: num
         return;
     }
     intoWindow(list, row, covered, page);
+};
+
+/**
+ * Bring something of the list out from under a phone's keyboard, by the list as far as it goes and then by the page. What the
+ * browser takes to be in the window reaches down behind the keyboard, and it moves the page only for a field that was pressed: one
+ * that is given the focus stays where it is. What has to move goes to the middle, as the browser's own do: Safari at times counts
+ * as in sight what lies under the bar of buttons over its keyboard.
+ *
+ * @param {HTMLElement} list The list.
+ * @param {HTMLElement} element What is brought.
+ * @returns {void}
+ */
+export const overKeyboard = (list: HTMLElement, element: HTMLElement): void => {
+    const [view, {height}] = [window.visualViewport, inSight()];
+    if (!view || height >= window.innerHeight) {
+        return;
+    }
+    /**
+     * How far it is from what is in sight.
+     *
+     * @returns {number} The distance, in pixels, 0 when it is in it.
+     */
+    const away = (): number => {
+        const [{top, bottom}, sight] = [element.getBoundingClientRect(), pageSight(list)];
+        // Where what is in sight begins, in the measure of a box: a browser may have moved it down the page.
+        const from = view.pageTop - window.scrollY;
+        const [head, foot] = [Math.max(from, sight.top) + SIGHT_MARGIN, Math.min(from + height, sight.bottom) - SIGHT_MARGIN];
+        return pageShift(top, bottom, head, foot) === 0 ? 0 : top - Math.max(head, (head + foot - (bottom - top)) / 2);
+    };
+    list.scrollTop += away();
+    const left = away();
+    if (left !== 0) {
+        window.scrollBy({top: left, behavior: 'instant'});
+    }
 };
 
 /**

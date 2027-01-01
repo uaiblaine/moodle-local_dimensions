@@ -30,8 +30,9 @@
 
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {RefObject} from 'react';
+import {FRAMEWORK_ID} from './graph';
 import {keepMapLeft, keepView, keptView, mapLeft, mapStood} from './panelstate';
-import type {KeptView, Narrow} from './panelstate';
+import type {KeptView, MapLeft, Narrow} from './panelstate';
 import {siteBarHeight} from './scroller';
 import {LAYOUT_EVENT, isLayout, panesOf} from './selection';
 import type {Layout} from './selection';
@@ -93,9 +94,10 @@ export const useStackedRoom = (root: RefObject<HTMLElement | null>, room: number
 };
 
 /**
- * How tall the site's bar is, under which a narrow workspace's own stays as the page scrolls.
+ * How tall the site's bar is, under which a narrow workspace's own stays as the page scrolls, and on a wide one what says over both
+ * panes that a press links two.
  *
- * @param {boolean} stacked Whether the workspace is narrow: a wide one keeps nothing there.
+ * @param {boolean} stacked Whether anything of the workspace stays there.
  * @param {boolean} expanded Whether it covers the page, and the site's bar with it.
  * @param {number} width The workspace's width: the site's bar may have another height at another one.
  * @returns {number} The height, in pixels.
@@ -200,31 +202,81 @@ export const useView = (options: ViewOptions): View => {
 
 /**
  * Where the map is drawn when it is drawn again: where it stood, how large it was and what stood on it then, null when that is not
- * known, and whether what is current now has to come into sight.
+ * known, whether what is current now has to come into sight, and whether that is the view of the whole tree, from which a narrow
+ * map has its way back.
  */
-export type MapBack = {view: Viewport, stood: MapMeasure | null, follow: boolean};
+export type MapBack = {view: Viewport, stood: MapMeasure | null, follow: boolean, whole?: boolean};
+
+/** What the map tells of itself, for the one drawn after it. */
+export type MapLeftFacts = {
+    // The structure, and how the map is arranged, each way with a view of its own; null while it has no card, and no view to keep.
+    frameworkid: number,
+    shape: string | null,
+    // Where the map stands, and what hears each view of it (viewportfeed.ts).
+    read: () => Viewport,
+    subscribe: (listener: (view: Viewport) => void) => () => void,
+    // Whether that is where somebody has it: at rest, and owed no view (useframing.ts).
+    rests: () => boolean,
+    // Whether a view is that of the whole tree, as it was framed.
+    isWhole?: (view: Viewport) => boolean,
+    // The key of the item that is current on it; and what it is drawn of and where that one stands, '' when not said.
+    current: () => string,
+    of?: () => string,
+    // Whether a map drawn now stands where the last one was left.
+    returns: () => boolean,
+};
 
 /**
- * Keep where the map stands, each time it moves, for the one drawn after it.
+ * Whether what is current has to come into sight where a map goes back to a view: it is another one than was current there, or it
+ * stands elsewhere since, as on a network drawn round somebody else. One that was left out of sight by a hand stays so.
  *
- * @param {number} frameworkid The structure.
- * @param {Function} subscribe Hears each view of the map (viewportfeed.ts).
- * @param {Function} current The key of the item that is current on it.
- * @param {Function} returns Whether a map drawn now stands where the last one was left.
+ * @param {object} was Where the map was left.
+ * @param {string} current The key of the item that is current now.
+ * @param {string} of What the map is drawn of now, and where that one stands.
+ * @returns {boolean} Whether it has to.
+ */
+const isElsewhere = (was: MapLeft, current: string, of: string): boolean => was.current !== current || (was.of ?? '') !== of;
+
+/**
+ * Keep where the map stands, for the one drawn after it: whenever it is at rest somewhere else, and whenever another item is
+ * current there. A view it only passes by, or that it is to leave once more is read, was never where somebody left it.
+ *
+ * @param {object} facts What the map tells of itself.
  * @returns {Function} Where one drawn now stands; null for a first view of its own.
  */
-export const useMapLeft = (
-    frameworkid: number,
-    subscribe: (listener: (view: Viewport) => void) => () => void,
-    current: () => string,
-    returns: () => boolean,
-): (() => MapBack | null) => {
-    const latest = useRef({current, returns});
-    latest.current = {current, returns};
-    useEffect(() => subscribe((view) => keepMapLeft({frameworkid, view, current: latest.current.current()})),
-        [frameworkid, subscribe]);
-    return useCallback(() => {
-        const was = latest.current.returns() ? mapLeft(frameworkid) : null;
-        return was && {view: was.view, stood: mapStood(), follow: was.current !== latest.current.current()};
+export const useMapLeft = (facts: MapLeftFacts): (() => MapBack | null) => {
+    const {frameworkid, subscribe} = facts;
+    const latest = useRef(facts);
+    latest.current = facts;
+    const keep = useCallback((view: Viewport): void => {
+        const {rests, isWhole, current, shape, of} = latest.current;
+        if (shape !== null && rests()) {
+            keepMapLeft({frameworkid, view, current: current(), shape, whole: isWhole?.(view), of: of?.()});
+        }
     }, [frameworkid]);
+    useEffect(() => subscribe(keep), [subscribe, keep]);
+    // What is current changes with a drawing and not with a view.
+    useEffect(() => keep(latest.current.read()));
+    return useCallback(() => {
+        const {returns, shape, current, of} = latest.current;
+        const was = returns() ? mapLeft(frameworkid, shape) : null;
+        return was && {view: was.view, stood: mapStood(), follow: isElsewhere(was, current(), of?.() ?? ''), whole: was.whole};
+    }, [frameworkid]);
+};
+
+/**
+ * Where a map that is arranged in another way stands: exactly where it was left so in this visit. Only a competency that was made
+ * current meanwhile has to come into sight, or one that stands elsewhere on it since.
+ *
+ * @param {number} frameworkid The structure.
+ * @param {string|null} shape How it is arranged now, null while it has no card.
+ * @param {string} current The key of the item that is current now; the structure's own when none was chosen.
+ * @param {string} of What the map is drawn of now, and where that item stands.
+ * @returns {object|null} The view; null for a first view, as of a shape it did not have yet.
+ */
+export const shapeLeft = (frameworkid: number, shape: string | null, current: string, of: string = ''): MapBack | null => {
+    const was = mapLeft(frameworkid, shape);
+    return was && {
+        view: was.view, stood: null, follow: current !== FRAMEWORK_ID && isElsewhere(was, current, of), whole: was.whole,
+    };
 };

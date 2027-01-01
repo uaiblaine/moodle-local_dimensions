@@ -33,6 +33,7 @@ const BUCKET_CLASSES = {
   high: "local-dimensions-hubv2-lens-high",
   used: "local-dimensions-hubv2-lens-used"
 };
+const BUCKET_REACH = { unused: 0, low: 1, mid: 2, high: 3, used: 3 };
 const BUCKET_LABELS = {
   unused: "hubv2_lens_bucket_unused",
   low: "hubv2_lens_bucket_low",
@@ -65,6 +66,7 @@ const MARK_CLASSES = {
   related: "local-dimensions-hubv2-lens-related",
   quiet: "local-dimensions-hubv2-lens-quiet"
 };
+const MARK_REACH = { ruled: 3, cannotfire: 3, counted: 0, related: 3, quiet: 0 };
 const usageBucket = /* @__PURE__ */ __name((count, level) => {
   if (count <= 0) {
     return "unused";
@@ -150,12 +152,12 @@ const relatedElsewhere = /* @__PURE__ */ __name((pairs, drawn) => {
   });
   return elsewhere;
 }, "relatedElsewhere");
-const leadsAway = /* @__PURE__ */ __name((index, drawn) => index !== null && index.pairs.some((pair) => pair.some((id) => !drawn.has(id))), "leadsAway");
+const leadsAway = /* @__PURE__ */ __name((index, drawn, way = "columns", current = null, within = () => true) => index !== null && way !== "network" && index.pairs.some((pair) => pair.every(within) && (way !== "board" || pair.some((id) => id === current)) && pair.some((id) => !drawn.has(id))), "leadsAway");
 const relationsLegend = /* @__PURE__ */ __name((index) => {
   const related = [...index.relations.values()].filter((count) => count > 0).length;
   return { related, unrelated: Math.max(0, index.answer.summary.competencies - related) };
 }, "relationsLegend");
-const drawnSet = /* @__PURE__ */ __name((tree) => new Set(visibleItems(tree).flatMap((item) => item.kind === "competency" ? [item.id] : [])), "drawnSet");
+const drawnSet = /* @__PURE__ */ __name((tree, items = visibleItems(tree)) => new Set(items.flatMap((item) => item.kind === "competency" ? [item.id] : [])), "drawnSet");
 const marksRule = /* @__PURE__ */ __name((mark) => mark !== null && (mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire), "marksRule");
 const rowMark = /* @__PURE__ */ __name((meta) => {
   const text = meta?.text ?? "";
@@ -165,7 +167,15 @@ const rowMark = /* @__PURE__ */ __name((meta) => {
   const [first, ...rest] = text.split(" \xB7 ");
   return meta?.icon ? { kept: "", words: text } : { kept: first, words: rest.join(" \xB7 ") };
 }, "rowMark");
-const QUIET = { className: MARK_CLASSES.quiet, line: "", full: "", said: "", meta: null, icon: "" };
+const QUIET = {
+  className: MARK_CLASSES.quiet,
+  line: "",
+  full: "",
+  said: "",
+  meta: null,
+  icon: "",
+  reach: MARK_REACH.quiet
+};
 const usageMark = /* @__PURE__ */ __name((id, context) => {
   const { labels, index, measure } = context;
   const level = index.answer.usagelevel;
@@ -181,7 +191,8 @@ const usageMark = /* @__PURE__ */ __name((id, context) => {
       full: labels.hubv2_lens_bucket_unused,
       said: labels.hubv2_lens_unused_said,
       meta: { text: "", icon: "", dashed: true },
-      icon: ""
+      icon: "",
+      reach: BUCKET_REACH.unused
     };
   }
   if (bucket === "used") {
@@ -191,7 +202,8 @@ const usageMark = /* @__PURE__ */ __name((id, context) => {
       full: labels.hubv2_lens_bucket_used,
       said: labels.hubv2_lens_used_said,
       meta: null,
-      icon: ""
+      icon: "",
+      reach: BUCKET_REACH.used
     };
   }
   const words = fillCount(labels, COUNT_KEYS[measure], count);
@@ -201,7 +213,8 @@ const usageMark = /* @__PURE__ */ __name((id, context) => {
     full: words,
     said: words,
     meta: { text: String(count), icon: "", dashed: false },
-    icon: ""
+    icon: "",
+    reach: BUCKET_REACH[bucket]
   };
 }, "usageMark");
 const ownWords = /* @__PURE__ */ __name((labels, rule) => {
@@ -226,6 +239,7 @@ const ownMark = /* @__PURE__ */ __name((labels, rule) => {
   const icon = rule.canfire ? "fa-diagram-project" : "fa-triangle-exclamation";
   return {
     className: rule.canfire ? MARK_CLASSES.ruled : MARK_CLASSES.cannotfire,
+    reach: rule.canfire ? MARK_REACH.ruled : MARK_REACH.cannotfire,
     icon,
     meta: { text: rule.type === "points" ? ruleLine(labels, rule) : "", icon, dashed: false }
   };
@@ -255,6 +269,7 @@ const rulesMark = /* @__PURE__ */ __name((id, context) => {
   }
   const look = rule ? ownMark(labels, rule) : {
     className: counts ? MARK_CLASSES.counted : MARK_CLASSES.quiet,
+    reach: counts ? MARK_REACH.counted : MARK_REACH.quiet,
     icon: "",
     meta: entry ? { text: childLine(labels, entry), icon: "", dashed: false } : null
   };
@@ -284,7 +299,8 @@ const relationsMark = /* @__PURE__ */ __name((id, context) => {
     full: said.join(", "),
     said: said.join(", "),
     meta: { text: String(count), icon: "fa-share-nodes", dashed: false },
-    icon: "fa-share-nodes"
+    icon: "fa-share-nodes",
+    reach: MARK_REACH.related
   };
 }, "relationsMark");
 const itemMark = /* @__PURE__ */ __name((lens, id, context) => {
@@ -323,10 +339,12 @@ const markWords = /* @__PURE__ */ __name((mark, findings, findingwords) => [mark
 export {
   BUCKET_CLASSES,
   BUCKET_LABELS,
+  BUCKET_REACH,
   COUNT_KEYS,
   EXACT_BUCKETS,
   LENS_LABELS,
   MARK_CLASSES,
+  MARK_REACH,
   MEASURE_LABELS,
   PRESENCE_BUCKETS,
   childLine,

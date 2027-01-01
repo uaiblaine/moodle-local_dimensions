@@ -87,7 +87,7 @@ describe('the picks in the panel', () => {
         expect(screen.getByRole('button', {name: 'Unselect C1'})).toHaveFocus();
     });
 
-    it('keep their crosses, which do nothing while a new parent is being picked', () => {
+    it('keep their crosses, which do nothing while a press links two', () => {
         render(<Holder rows={[pick(1)]} usable={false} onLetGo={calls.onLetGo} />);
         const cross = screen.getByRole('button', {name: 'Unselect C1'});
         expect(cross).toHaveAttribute('aria-disabled', 'true');

@@ -28,31 +28,33 @@ import {useRef} from 'react';
 import AreaLayer from '../../src/hubv2/AreaLayer';
 import {useArea} from '../../src/hubv2/usearea';
 import type {Area, AreaHost} from '../../src/hubv2/usearea';
+import {boxesAt} from './boxes';
 
 let area: Area;
 let may: boolean;
 let fine: boolean;
 const pick = jest.fn();
+const lands = jest.fn();
 /** What the map hears: the press it pans by, and the click it selects by. */
 const [pans, clicks] = [jest.fn(), jest.fn()];
-const host: AreaHost = {may: () => may, positions: () => ({c1: {x: 0, y: 0}, c2: {x: 0, y: 100}}),
-    viewport: () => ({x: 0, y: 0, zoom: 1}), pick};
+const host: AreaHost = {may: () => may, boxes: () => boxesAt({c1: {x: 0, y: 0}, c2: {x: 0, y: 100}}),
+    viewport: () => ({x: 0, y: 0, zoom: 1}), pick, lands};
 
 /**
  * The map with a card, its button, and the pane.
  *
- * @param {object} props Whether the map is drawn.
+ * @param {object} props Whether the map is drawn, and how it is arranged.
  * @returns {object} The map.
  */
-const Map = ({drawn = true}: {drawn?: boolean}) => {
+const Map = ({drawn = true, laid = 'columns'}: {drawn?: boolean, laid?: string}) => {
     const box = useRef<HTMLDivElement>(null);
-    area = useArea(box, drawn, host);
+    area = useArea(box, drawn, {...host, laid});
     return drawn ? (
         <div ref={box}>
             <div className="react-flow">
                 <div className="react-flow__renderer" onMouseDown={pans} onClick={clicks}>
                     <div data-testid="pane">pane</div>
-                    <div className="react-flow__node" tabIndex={-1}>card<button type="button">open</button></div>
+                    <div className="react-flow__node" data-id="c1" tabIndex={-1}>card<button type="button">open</button></div>
                 </div>
             </div>
             {area.touched === null ? null : <AreaLayer layerRef={area.layer} place={area.place} count={area.touched.length} />}
@@ -98,7 +100,7 @@ const send = async(
 
 beforeEach(() => {
     [may, fine] = [true, true];
-    [pick, pans, clicks].forEach((mock) => mock.mockClear());
+    [pick, pans, clicks, lands].forEach((mock) => mock.mockClear());
     // The map's box: 600 by 400 at the window's top left corner.
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
         .mockReturnValue({left: 0, top: 0, right: 600, bottom: 400, width: 600, height: 400} as DOMRect);
@@ -139,6 +141,20 @@ describe('with the tool on', () => {
         await send('up', 101, 30, {}, '.react-flow__node');
         expect(clicks).toHaveBeenCalledTimes(1);
         expect(pick).not.toHaveBeenCalled();
+    });
+
+    it('a rectangle has the cards at their places as it begins, by the one it begins on, and a mere press does not', async() => {
+        await send('down', 300, 60);
+        await send('up', 302, 61);
+        expect(lands).not.toHaveBeenCalled();
+        await send('down', 300, 60);
+        await send('move', 200, 110);
+        await send('move', 190, 110);
+        await send('up', 190, 110);
+        await send('down', 100, 30, {}, '.react-flow__node');
+        await send('move', 130, 30);
+        await send('up', 130, 30);
+        expect(lands.mock.calls).toEqual([[null], ['c1']]);
     });
 
     it('a press on the empty map takes the focus from nobody, and one on a card gives it to the card', async() => {
@@ -234,4 +250,22 @@ describe('the tool', () => {
         render(<Map />);
         expect(area.offered).toBe(false);
     });
+});
+
+it('gives a rectangle up as the map is arranged in another way, keeps the tool, and draws the next one', async() => {
+    const {rerender} = render(<Map />);
+    act(() => area.turn(true));
+    await send('down', 300, 60);
+    await send('move', 200, 110);
+    // Drawn again as it is, it goes on.
+    rerender(<Map />);
+    expect(area.touched).toEqual([1, 2]);
+    rerender(<Map laid="board" />);
+    expect([area.touched, area.on]).toEqual([null, true]);
+    await send('up', 200, 110);
+    expect(pick).not.toHaveBeenCalled();
+    await send('down', 300, 60);
+    await send('move', 200, 110);
+    await send('up', 200, 110);
+    expect(pick.mock.calls).toEqual([[[1, 2]]]);
 });

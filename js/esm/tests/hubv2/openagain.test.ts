@@ -149,3 +149,25 @@ describe('what a reload left behind', () => {
         expect([rows(), missed]).toEqual([[1, 2, 21, 22, 3, 'more 0'], []]);
     });
 });
+
+describe('the branch that stood alone', () => {
+    const view = {arrangement: 'columns', only: 21} as const;
+
+    it('is there again with what was read under it, and opened in no tree that had it closed', async() => {
+        const before = kept([2, 21], null, [2, 21]);
+        const closed = [2, 21].reduce((current, id) => insertChildren(current, id, page(id, 9)), start());
+        await again({...before, ...carryOf(7, closed, null, null, [], false, view)});
+        expect(tree.nodes[21]).toBeDefined();
+        expect(readOf(tree, 21)).toBe(1);
+        expect(rows()).toEqual([1, 2, 3, 'more 0']);
+        // The control: one that is not carried is not read.
+        await again(carryOf(7, closed, null));
+        expect(tree.nodes[21]).toBeUndefined();
+    });
+
+    it('is read once where the tree had it open', async() => {
+        const open = kept([2, 21]);
+        await again({...open, only: {id: 21, pathids: [2], name: 'C21'}});
+        expect(asked.filter((parent) => parent === 21)).toHaveLength(1);
+    });
+});

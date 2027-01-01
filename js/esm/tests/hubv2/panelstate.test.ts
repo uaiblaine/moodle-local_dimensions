@@ -21,7 +21,8 @@
  */
 
 import {
-    PLAIN, afterPick, afterSelection, keepView, keptView, leftLast, lowered, opened, panelDrawn, peekDrawn, putAside,
+    PLAIN, afterPick, afterSelection, keepMapLeft, keepView, keptView, leftLast, lowered, mapLeft, opened, panelDrawn, peekDrawn,
+        putAside,
     showsSelection, toggleFold, wentBack, withPicks, without,
 } from '../../src/hubv2/panelstate';
 import type {Content, PanelFacts} from '../../src/hubv2/panelstate';
@@ -35,37 +36,38 @@ const FROM_CHECKER: Content = {filling: null, ways: ['checker'], trail: null};
 const FROM_BOTH: Content = {filling: null, ways: ['checker', 'list'], trail: TRAIL};
 /** The list open over a checker that can be gone back to. */
 const LIST_LATER: Content = {filling: 'list', ways: ['checker'], trail: TRAIL};
-const HIDDEN: PanelFacts = {...PLAIN, stacked: false, sheet: false, hidden: true, moving: false};
+const HIDDEN: PanelFacts = {...PLAIN, stacked: false, sheet: false, hidden: true};
 
 describe('a hidden panel', () => {
     it('is not drawn, but for what lives only there', () => {
         expect(panelDrawn(HIDDEN)).toBe(false);
-        [{hidden: false}, {moving: true}, CHECKER, LIST, FROM_LIST, FROM_CHECKER].forEach((fact) =>
+        [{hidden: false}, CHECKER, LIST, FROM_LIST, FROM_CHECKER].forEach((fact) =>
             expect(panelDrawn({...HIDDEN, ...fact})).toBe(true));
     });
 
     it('says nothing on a narrow workspace, where the panel is drawn as its sheet is up and at no other time', () => {
-        [{hidden: false}, {hidden: true}, {moving: true}, CHECKER, FROM_LIST].forEach((fact) =>
+        [{hidden: false}, {hidden: true}, CHECKER, FROM_LIST].forEach((fact) =>
             expect([false, true].map((sheet) => panelDrawn({...HIDDEN, ...fact, stacked: true, sheet}))).toEqual([false, true]));
     });
 });
 
 describe('the peek', () => {
     it.each([
-        ['nothing is picked', true, false, 0, false, true],
-        ['the dock has the place', true, false, 2, false, false],
-        ['the dock has it with nothing picked, while a press picks', true, false, 0, true, false],
-        ['a new parent is picked, which has no other way out, though others are picked', true, true, 2, false, true],
-        ['the panel is at the side', false, true, 0, false, false],
-    ])('is there or not: %s', (what, stacked, moving, picks, several, drawn) => {
-        expect(peekDrawn(stacked, moving, picks, several)).toBe(drawn);
+        ['nothing is picked', true, 0, false, true],
+        ['the dock has the place', true, 2, false, false],
+        ['the dock has it with nothing picked, while a press picks', true, 0, true, false],
+        ['the panel is at the side', false, 0, false, false],
+    ])('is there or not: %s', (what, stacked, picks, several, drawn) => {
+        expect(peekDrawn(stacked, picks, several)).toBe(drawn);
+        // What says that a press links two has the place while one does.
+        expect(peekDrawn(stacked, picks, several, true)).toBe(false);
     });
 });
 
 describe('what is selected', () => {
     it('is shown by a panel that is drawn, whatever drew it, unless the checker or a list fills it', () => {
         expect(showsSelection(HIDDEN)).toBe(false);
-        [{hidden: false}, {stacked: true, sheet: true}, {moving: true}].forEach((fact) => {
+        [{hidden: false}, {stacked: true, sheet: true}].forEach((fact) => {
             expect(showsSelection({...HIDDEN, ...fact})).toBe(true);
             expect(showsSelection({...HIDDEN, ...fact, ...CHECKER})).toBe(false);
             expect(showsSelection({...HIDDEN, ...fact, ...LIST})).toBe(false);
@@ -198,4 +200,17 @@ describe('a fold', () => {
         expect(toggleFold(['scale'], 'appearance')).toEqual(['scale', 'appearance']);
         expect(toggleFold(['scale', 'appearance'], 'scale')).toEqual(['appearance']);
     });
+});
+
+it('keeps where each shape of the map was left, all of one structure', () => {
+    const at = (x: number, shape?: string, frameworkid = 7) => ({frameworkid, view: {x, y: 0, zoom: 1}, current: 'f',
+        ...shape ? {shape} : {}});
+    keepMapLeft(at(1));
+    keepMapLeft(at(2, 'board'));
+    keepMapLeft(at(3, 'board'));
+    expect([mapLeft(7), mapLeft(7, 'board'), mapLeft(7, 'columns')].map((left) => left?.view.x)).toEqual([1, 3, 1]);
+    keepMapLeft(at(4, 'board', 8));
+    expect([mapLeft(7), mapLeft(7, 'board'), mapLeft(8, 'board')?.view.x]).toEqual([null, null, 4]);
+    keepMapLeft(null);
+    expect(mapLeft(8, 'board')).toBeNull();
 });

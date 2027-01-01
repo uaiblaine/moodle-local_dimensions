@@ -59,25 +59,14 @@ export type ChangeCheckerModule = {
     resetFormDirtyState: (form: HTMLElement) => void,
 };
 
-/** Local_dimensions/central/related_competencies. */
-export type RelatedModule = {
-    open: (opts: {competencyid: number, competencyname: string, frameworkid: number}) => Promise<void>,
-};
-
 /** Local_dimensions/central/errors. */
 export type ErrorsModule = {notifyError: (error: unknown) => Promise<void>};
 
-/** The part of jQuery the canvas uses: core/modal reports a hidden dialogue as a jQuery event. */
-export type JQueryModule = (target: Document) => {
-    on: (events: string, handler: () => void) => unknown,
-    off: (events: string) => unknown,
-};
-
 /**
  * Local_dimensions/central/preferences: the hub's saved display choices, among them the outline's display options
- * (structure.id, .tax, .rule) and the workspace's lens and panes (structure.lens, .outlinewidth, .panelwidth,
- * .panelhidden). Only a store the page seeded knows the viewer's. `classicgone` is written false once the line that says that
- * the classic view is gone was closed, and never anything else.
+ * (structure.id, .tax, .rule), the workspace's lens, how its map is arranged and its panes (structure.lens, .arrangement,
+ * .outlinewidth, .panelwidth, .panelhidden). Only a store the page seeded knows the viewer's. `classicgone` is written false once
+ * the line that says that the classic view is gone was closed, and never anything else.
  */
 export type PreferencesModule = {
     getDisplay: () => {structure: Record<string, unknown>},
@@ -126,10 +115,8 @@ export type ToastModule = {add: (message: string, configuration?: Record<string,
 /** Every AMD module the canvas may load, by its RequireJS name. */
 export interface Modules {
     'core/ajax': AjaxModule,
-    'jquery': JQueryModule,
     'core_form/changechecker': ChangeCheckerModule,
     'core_form/dynamicform': DynamicFormModule,
-    'local_dimensions/central/related_competencies': RelatedModule,
     'local_dimensions/central/errors': ErrorsModule,
     'local_dimensions/central/preferences': PreferencesModule,
     'local_dimensions/central/frameworks': FrameworksModule,

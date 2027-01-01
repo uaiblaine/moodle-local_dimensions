@@ -28,13 +28,31 @@ const browse = /* @__PURE__ */ __name((frameworkid, parentid, limitfrom, limitnu
   const readat = ++readings;
   return call("local_dimensions_browse_structure", { frameworkid, parentid, limitfrom, limitnum }).then((page) => pageAt(page, readat));
 }, "browse");
+const browseMany = /* @__PURE__ */ __name(async (frameworkid, pages, limitnum) => {
+  const readat = ++readings;
+  const calls = pages.map(({ parent, from }) => ({
+    methodname: "local_dimensions_browse_structure",
+    args: { frameworkid, parentid: parent, limitfrom: from, limitnum }
+  }));
+  try {
+    const ajax = await load("core/ajax");
+    const answers = await inTime(Promise.allSettled(ajax.call(calls)));
+    return answers.map((answer) => answer.status === "fulfilled" ? { ...answer, value: pageAt(answer.value, readat) } : answer);
+  } catch (reason) {
+    return pages.map(() => ({ status: "rejected", reason }));
+  }
+}, "browseMany");
 const getNode = /* @__PURE__ */ __name((competencyid) => {
   const readat = ++readings;
   return call("local_dimensions_get_structure_node", { competencyid }).then((answer) => answerAt(answer, readat));
 }, "getNode");
-const getNodes = /* @__PURE__ */ __name((ids) => {
+const NODES_MAX = 120;
+const getNodes = /* @__PURE__ */ __name((frameworkid, ids) => {
   const readat = ++readings;
-  return ids.length === 0 ? Promise.resolve([]) : callMany(ids.map((competencyid) => ({ methodname: "local_dimensions_get_structure_node", args: { competencyid } }))).then((answers) => answers.map((answer) => answerAt(answer, readat)));
+  return ids.length === 0 ? Promise.resolve([]) : callMany(Array.from({ length: Math.ceil(ids.length / NODES_MAX) }, (nothing, index) => ({
+    methodname: "local_dimensions_get_structure_nodes",
+    args: { frameworkid, competencyids: ids.slice(index * NODES_MAX, (index + 1) * NODES_MAX) }
+  }))).then((answers) => answers.flat().map((answer) => answerAt(answer, readat)));
 }, "getNodes");
 const insights = /* @__PURE__ */ __name((frameworkid) => {
   const readat = ++readings;
@@ -149,8 +167,10 @@ const countCompetencies = /* @__PURE__ */ __name((frameworkid) => call("core_com
 const scaleValues = /* @__PURE__ */ __name((scaleid) => call("core_competency_get_scale_values", { scaleid }).then((values) => values.map(({ id, name }) => ({ id: Number(id), name: plainText(name) }))), "scaleValues");
 export {
   CATEGORY_PAGE,
+  NODES_MAX,
   PATIENCE,
   browse,
+  browseMany,
   childrenOf,
   countCompetencies,
   courseLinks,

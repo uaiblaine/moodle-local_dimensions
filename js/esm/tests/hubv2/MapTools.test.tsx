@@ -41,7 +41,7 @@ const read = (): Viewport => now;
  * @returns {object} The toolbar.
  */
 const tools = (extra: Partial<MapToolsProps> = {}) => (
-    <MapTools labels={labels} rtl={false} facts={{alone: true, minimap: false, expand: 'enabled', collapse: 'enabled'}} read={read}
+    <MapTools labels={labels} rtl={false} facts={{minimap: false, relate: {on: false, usable: true}}} read={read}
         subscribe={feed.subscribe} onRun={onRun} {...extra} />
 );
 
@@ -67,8 +67,8 @@ describe('the map\'s toolbar', () => {
         const first = screen.getByRole('button', {name: 'hubv2_zoomout'});
         act(() => first.focus());
         fireEvent.keyDown(first, {key: 'ArrowLeft'});
-        expect(screen.getByRole('button', {name: 'managecompetencies_collapseall'})).toHaveFocus();
-        expect(stops()).toEqual(['collapseall']);
+        expect(screen.getByRole('button', {name: 'hubv2_relate'})).toHaveFocus();
+        expect(stops()).toEqual(['relate']);
         expect(outside).not.toHaveBeenCalled();
         // The palette's and the checker's keys are heard over it.
         fireEvent.keyDown(document.activeElement as Element, {key: 'k', ctrlKey: true});
@@ -76,10 +76,19 @@ describe('the map\'s toolbar', () => {
         expect(outside).toHaveBeenCalledTimes(2);
     });
 
+    it('has a word beside the icon of a tool that has one, which is part of its name', () => {
+        render(tools({facts: {minimap: false, relate: {on: true, usable: true}, worded: true}}));
+        const relate = screen.getByRole('button', {name: 'hubv2_relate'});
+        expect(relate).toHaveTextContent('hubv2_relate_short');
+        expect(relate).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(relate);
+        expect(onRun).toHaveBeenCalledWith('relate');
+    });
+
     it('keeps a stop when the tool that had it leaves', () => {
         const {rerender} = render(tools());
-        act(() => screen.getByRole('button', {name: 'managecompetencies_collapseall'}).focus());
-        rerender(tools({facts: {alone: false, minimap: false, expand: 'enabled', collapse: 'enabled'}}));
+        act(() => screen.getByRole('button', {name: 'hubv2_relate'}).focus());
+        rerender(tools({facts: {minimap: false}}));
         expect(stops()).toEqual(['zoomout']);
     });
 
@@ -117,7 +126,7 @@ describe('the map\'s toolbar', () => {
 
     it('names the way back once the map stands over the whole tree, and the way there again once it is moved', () => {
         const whole: Viewport = {x: 5, y: 6, zoom: 0.4};
-        render(tools({facts: {alone: true, stacked: true, minimap: false, expand: 'enabled', collapse: 'enabled'},
+        render(tools({facts: {stacked: true, minimap: false},
             isWhole: (view) => view.x === whole.x && view.zoom === whole.zoom}));
         const fit = screen.getByRole('button', {name: 'hubv2_fitview'});
         act(() => fit.focus());

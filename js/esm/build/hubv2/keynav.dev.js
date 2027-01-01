@@ -13,8 +13,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * and Right swap, as core/tree swaps them: the outline is mirrored by the page's direction and the
  * map by its layout (layout.ts mirrorLayout), so the key towards the children is the key that opens.
  *
- * Both panes walk the same order (navOrder), the framework first: a competency's level is its
- * depth plus one in both, so the outline's aria-level and the map's spoken level agree.
+ * Each pane walks what it draws, the framework first (navOrder() for the outline, mapOrder() for the map): in Columns that is the
+ * same. Both say a competency's level as the screen has it over its column (columns.ts), 1 for the first level; the outline's
+ * aria-level is one more, since the framework is the root of that tree. On the map alone Page Down and Page Up go from one
+ * first-level competency to the next, which is as many Downs away as it has rows on a board. There nothing closes: Right reads what
+ * is not read yet, and Left goes to the parent. The network has no parents: its order and its sides are networkview.ts's.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -22,29 +25,43 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { FRAMEWORK_ID, competencyKey, moreKey, parentKey } from "./graph";
+import { FRAMEWORK_ID, competencyKey, competencyOf, moreKey, parentKey } from "./graph";
 import { fill, fillCount, fillObject } from "./strings";
-import { ROOT, ancestors, isExpanded, visibleItems } from "./tree";
+import { ROOT, ancestors, isExpanded, openParents, visibleItems } from "./tree";
 const WALK_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "];
-const navOrder = /* @__PURE__ */ __name((tree) => [
-  { key: FRAMEWORK_ID, parent: null, kind: "framework", id: ROOT, expandable: true, expanded: true },
-  ...visibleItems(tree).map((item) => item.kind === "more" ? {
-    key: moreKey(item.parent),
-    parent: parentKey(item.parent),
-    kind: "more",
-    id: item.parent,
-    expandable: false,
-    expanded: false
-  } : {
-    key: competencyKey(item.id),
-    parent: parentKey(item.parent),
+const FRAMEWORK_STOP = { key: FRAMEWORK_ID, parent: null, kind: "framework", id: ROOT, expandable: true, expanded: true };
+const stopOf = /* @__PURE__ */ __name((tree, item) => item.kind === "more" ? { key: moreKey(item.parent), parent: parentKey(item.parent), kind: "more", id: item.parent, expandable: false, expanded: false } : {
+  key: competencyKey(item.id),
+  parent: parentKey(item.parent),
+  kind: "competency",
+  id: item.id,
+  expandable: !!tree.nodes[item.id]?.haschildren,
+  expanded: isExpanded(tree, item.id)
+}, "stopOf");
+const navOrder = /* @__PURE__ */ __name((tree) => [FRAMEWORK_STOP, ...visibleItems(tree).map((item) => stopOf(tree, item))], "navOrder");
+const mapOrder = /* @__PURE__ */ __name((tree, { root, items }, heads) => {
+  const only = tree.nodes[competencyOf(root) ?? ROOT];
+  const open = heads ? openParents(items) : null;
+  const first = only ? {
+    key: root,
+    parent: null,
     kind: "competency",
-    id: item.id,
-    expandable: !!tree.nodes[item.id]?.haschildren,
-    expanded: isExpanded(tree, item.id)
-  })
-], "navOrder");
-const modified = /* @__PURE__ */ __name((key) => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey), "modified");
+    id: only.id,
+    expandable: only.haschildren,
+    expanded: true,
+    stays: true
+  } : FRAMEWORK_STOP;
+  return [first, ...items.map((item) => {
+    const stop = stopOf(tree, item);
+    const block = heads && stop.kind === "competency" ? heads.has(stop.key) : stop.parent === root;
+    return {
+      ...stop,
+      ...open && stop.kind === "competency" ? { expanded: open.has(stop.id), stays: true } : {},
+      ...block ? { block } : {}
+    };
+  })];
+}, "mapOrder");
+const isModified = /* @__PURE__ */ __name((key) => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey), "isModified");
 const intoChildren = /* @__PURE__ */ __name((order, index) => {
   const item = order[index];
   if (!item.expandable) {
@@ -57,7 +74,7 @@ const intoChildren = /* @__PURE__ */ __name((order, index) => {
   return next && next.parent === item.key ? { type: "focus", key: next.key } : { type: "none" };
 }, "intoChildren");
 const towardsRoot = /* @__PURE__ */ __name((item) => {
-  if (item.kind === "competency" && item.expandable && item.expanded) {
+  if (item.kind === "competency" && item.expandable && item.expanded && !item.stays) {
     return { type: "collapse", id: item.id };
   }
   return item.parent !== null ? { type: "focus", key: item.parent } : { type: "none" };
@@ -70,8 +87,15 @@ const alongOrder = /* @__PURE__ */ __name((order, index, key) => {
   const target = order[targets[key]];
   return target ? { type: "focus", key: target.key } : { type: "none" };
 }, "alongOrder");
+const alongBlocks = /* @__PURE__ */ __name((order, index, key) => {
+  if (key !== "PageDown" && key !== "PageUp" || !order.some(({ block }) => block)) {
+    return null;
+  }
+  const target = key === "PageDown" ? order.slice(index + 1).find(({ block }) => block) : order.slice(0, index).reverse().find(({ block }) => block);
+  return target ? { type: "focus", key: target.key } : { type: "none" };
+}, "alongBlocks");
 const keyAction = /* @__PURE__ */ __name((order, current, key, rtl = false) => {
-  if (modified(key) || order.length === 0) {
+  if (isModified(key) || order.length === 0) {
     return null;
   }
   const index = order.findIndex((item2) => item2.key === current);
@@ -88,7 +112,7 @@ const keyAction = /* @__PURE__ */ __name((order, current, key, rtl = false) => {
   if (key.key === "Enter" || key.key === " ") {
     return item.kind === "more" ? { type: "loadmore", parent: item.id } : { type: "select", id: item.id };
   }
-  return alongOrder(order, index, key.key);
+  return alongBlocks(order, index, key.key) ?? alongOrder(order, index, key.key);
 }, "keyAction");
 const isTypeAheadKey = /* @__PURE__ */ __name((key) => key.key.length === 1 && key.key !== " " && !key.altKey && !key.ctrlKey && !key.metaKey, "isTypeAheadKey");
 const typeAhead = /* @__PURE__ */ __name((names, current, query) => {
@@ -109,16 +133,26 @@ const typeAhead = /* @__PURE__ */ __name((names, current, query) => {
   return null;
 }, "typeAhead");
 const entryKey = /* @__PURE__ */ __name((tree, order, selected) => {
+  const first = order[0]?.key ?? FRAMEWORK_ID;
   if (selected === null) {
-    return FRAMEWORK_ID;
+    return first;
   }
   const keys = new Set(order.map((item) => item.key));
   const chain = [...ancestors(tree, selected), selected].reverse();
-  return chain.map(competencyKey).find((key) => keys.has(key)) ?? FRAMEWORK_ID;
+  return chain.map(competencyKey).find((key) => keys.has(key)) ?? first;
 }, "entryKey");
 const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
   const keys = new Set(after.map((item) => item.key));
   const parents = new Map(before.map((item) => [item.key, item.parent]));
+  const gone = before.find((item) => item.key === lost && item.kind === "more" && !keys.has(lost));
+  const brought = gone && after.find((item) => item.parent === gone.parent && !parents.has(item.key));
+  if (brought) {
+    return brought.key;
+  }
+  const related = before.find((item) => item.key === lost)?.beside?.find((other) => keys.has(other));
+  if (related !== void 0) {
+    return related;
+  }
   let key = lost;
   const seen = /* @__PURE__ */ new Set();
   while (key && !seen.has(key)) {
@@ -128,28 +162,29 @@ const survivorKey = /* @__PURE__ */ __name((before, after, lost) => {
     seen.add(key);
     key = parents.get(key);
   }
-  return FRAMEWORK_ID;
+  return after[0]?.key ?? FRAMEWORK_ID;
 }, "survivorKey");
-const nodeName = /* @__PURE__ */ __name((labels, info) => {
-  const parts = [
-    info.name,
+const placeParts = /* @__PURE__ */ __name((labels, info) => {
+  const idnumber = info.idnumber ? [`${labels["core:idnumber"]} ${info.idnumber}`] : [];
+  if (info.network) {
+    const { domain, where, related, group } = info.network;
+    return [...idnumber, domain, where, related, group];
+  }
+  const children = info.children === null ? [] : [fillCount(labels, "hubv2_children", info.children)];
+  return [
     fill(labels.hubv2_a11y_level, String(info.level)),
-    fillObject(labels.hubv2_a11y_position, { position: String(info.position), total: String(info.total) })
+    fillObject(labels.hubv2_a11y_position, { position: String(info.position), total: String(info.total) }),
+    ...idnumber,
+    ...info.expandable ? [labels[info.expanded ? "hubv2_a11y_expanded" : "hubv2_a11y_collapsed"], ...children] : []
   ];
-  if (info.idnumber) {
-    parts.push(`${labels["core:idnumber"]} ${info.idnumber}`);
-  }
-  if (info.expandable) {
-    parts.push(labels[info.expanded ? "hubv2_a11y_expanded" : "hubv2_a11y_collapsed"]);
-    if (info.children !== null) {
-      parts.push(fillCount(labels, "hubv2_children", info.children));
-    }
-  }
+}, "placeParts");
+const nodeName = /* @__PURE__ */ __name((labels, info) => {
+  const parts = [info.name, ...placeParts(labels, info)];
   if (info.rule) {
     parts.push(fill(labels.hubv2_a11y_rule, info.rule));
   }
-  parts.push(info.related ?? "");
-  if (info.relatedto) {
+  parts.push(info.network ? "" : info.related ?? "");
+  if (info.relatedto && !info.network) {
     parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
   }
   parts.push(info.picked ?? "", info.lens ?? "", info.findings ?? "");
@@ -157,6 +192,13 @@ const nodeName = /* @__PURE__ */ __name((labels, info) => {
 }, "nodeName");
 const overlaps = /* @__PURE__ */ __name((a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, "overlaps");
 const roomTop = /* @__PURE__ */ __name((obstacles, view, margin) => Math.max((view.from ?? 0) + margin, ...obstacles.filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2).map((strip) => strip.y + strip.height + margin / 2)), "roomTop");
+const FOOT_MARGIN = 16;
+const UNDER = { most: 12, least: 4 };
+const underLine = /* @__PURE__ */ __name(({ view, obstacles, foot = 0, line = 0 }, margin, need) => {
+  const roof = roomTop(obstacles, view, margin);
+  const spare = (Math.min((view.to ?? view.height) - margin, view.height - foot - FOOT_MARGIN) - line - need) / 2;
+  return line === 0 || spare < UNDER.least ? roof : Math.max(roof, line + Math.min(UNDER.most, spare));
+}, "underLine");
 const isClear = /* @__PURE__ */ __name((box, { view, obstacles, margin }) => box.x >= margin && box.y >= roomTop(obstacles, view, margin) && box.x + box.width <= view.width - margin && box.y + box.height <= (view.to ?? view.height) - margin && !obstacles.some((obstacle) => overlaps(box, obstacle)), "isClear");
 const middleTarget = /* @__PURE__ */ __name((node, zoom, view, obstacles, margin = 16, bare = null) => {
   const width = node.width * zoom;
@@ -183,6 +225,7 @@ const panTarget = /* @__PURE__ */ __name((node, viewport, view, obstacles, margi
   return isClear(box, { view, obstacles, margin }) ? null : middleTarget(node, zoom, view, obstacles, margin, bare);
 }, "panTarget");
 const shifted = /* @__PURE__ */ __name((rect, dx, dy) => ({ ...rect, x: rect.x + dx, y: rect.y + dy }), "shifted");
+const onCanvas = /* @__PURE__ */ __name((rect, { x, y, zoom }) => ({ x: rect.x * zoom + x, y: rect.y * zoom + y, width: rect.width * zoom, height: rect.height * zoom }), "onCanvas");
 const union = /* @__PURE__ */ __name((a, b) => {
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
@@ -248,19 +291,62 @@ const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, o
   }
   return { x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
 }, "branchTarget");
+const FIRST = 3;
+const underTarget = /* @__PURE__ */ __name((parent, children, viewport, view, obstacles) => {
+  const { zoom } = viewport;
+  const margin = 16;
+  const box = onCanvas(parent, viewport);
+  const [from, to] = [view.from ?? 0, view.to ?? view.height];
+  const [roof, floor] = obstacles.filter(({ x, width }) => x < box.x + box.width && box.x < x + width).reduce(
+    ([high, low], { y, height }) => y + height / 2 < (from + to) / 2 ? [Math.max(high, y + height + margin / 2), low] : [high, Math.min(low, y - margin / 2)],
+    [roomTop(obstacles, view, margin), to - margin]
+  );
+  const under = children.filter(({ x, width }) => x < parent.x + parent.width && parent.x < x + width).slice(0, FIRST).map((child) => onCanvas(child, viewport));
+  let all = box;
+  let inside = true;
+  for (const child of under) {
+    const grown = union(all, child);
+    if (grown.height > floor - roof) {
+      break;
+    }
+    all = grown;
+    inside = inside && child.y >= roof && child.y + child.height <= floor;
+  }
+  if (inside) {
+    return null;
+  }
+  const dy = fitAxis(all.y, all.height, roof, floor, false);
+  return { x: (view.width / 2 - viewport.x) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
+}, "underTarget");
+const BLOCK_HEAD = 12;
+const blockTarget = /* @__PURE__ */ __name((block, viewport, view, obstacles, rtl = false) => {
+  const { zoom } = viewport;
+  const box = onCanvas(block, viewport);
+  if (isClear(box, { view, obstacles, margin: BLOCK_HEAD })) {
+    return null;
+  }
+  const dx = fitAxis(box.x, box.width, BLOCK_HEAD, view.width - BLOCK_HEAD, rtl);
+  const dy = roomTop(obstacles, view, BLOCK_HEAD) - box.y;
+  return dx === 0 && Math.abs(dy) < 1 ? null : { x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
+}, "blockTarget");
 const lostTarget = /* @__PURE__ */ __name((parent, cards, viewport, view, obstacles, rtl = false) => cards.length === 0 ? null : branchTarget(cards[0], [parent], viewport, view, obstacles, !rtl), "lostTarget");
 export {
+  blockTarget,
   branchTarget,
   entryKey,
+  isModified,
   isTypeAheadKey,
   keyAction,
   lostTarget,
+  mapOrder,
   middleTarget,
   navOrder,
   nodeName,
   panTarget,
   roomTop,
   survivorKey,
-  typeAhead
+  typeAhead,
+  underLine,
+  underTarget
 };
 //# sourceMappingURL=keynav.dev.js.map

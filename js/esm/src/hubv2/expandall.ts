@@ -33,10 +33,8 @@ import {ROOT, hasBranch, isExpanded, setExpanded, visibleItems} from './tree';
 import type {Tree} from './tree';
 
 /**
- * The most competencies "Expand all" shows. Both panes keep every drawn item in the DOM: the map about
- * 14 elements a node, and the map stopped being smooth from about 1,500 nodes (S0.md, measure (c)).
- * At 500 the Both layout draws each one twice and stays well under that, and the walk makes at most
- * one request per parent it opens.
+ * The most competencies "Expand all" shows. The walk makes at most one request per parent it opens, and the outline keeps every
+ * row in the page; of the map, which makes only the cards in sight, it asks nothing.
  */
 export const EXPAND_ALL_BOUND = 500;
 
@@ -54,9 +52,22 @@ export type ExpandStep = {
  * How many competencies the panes draw.
  *
  * @param {object} tree The tree.
+ * @param {number} from The competency whose branch stands alone, ROOT for the whole structure.
  * @returns {number} The count.
  */
-export const visibleCount = (tree: Tree): number => visibleItems(tree).filter((item) => item.kind === 'competency').length;
+export const visibleCount = (tree: Tree, from: number = ROOT): number =>
+    visibleItems(tree, {from}).filter((item) => item.kind === 'competency').length;
+
+/**
+ * The tree with the branch that stands alone open, where it was read: a walk from there opens what is under it, and nothing of that
+ * would show in the tree beside the map while it is closed itself.
+ *
+ * @param {object} tree The tree.
+ * @param {number} from The competency whose branch stands alone, ROOT for the whole structure.
+ * @returns {object} The tree, the same one where there is nothing to open.
+ */
+export const rootOpened = (tree: Tree, from: number): Tree =>
+    (from !== ROOT && hasBranch(tree, from) ? setExpanded(tree, from, true) : tree);
 
 /**
  * The next round of "Expand all".
@@ -71,10 +82,12 @@ export const visibleCount = (tree: Tree): number => visibleItems(tree).filter((i
  * @param {number} bound The most competencies to show.
  * @param {number} pagesize The size of a first page.
  * @param {Set} lost The parents whose page this walk asked for in vain.
+ * @param {number} from The competency whose branch stands alone, below which alone it opens; ROOT for the whole structure.
  * @returns {object} The step: nothing to open and not capped when every visible branch is open.
  */
-export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: ReadonlySet<number> = new Set()): ExpandStep => {
-    const closed = visibleItems(tree).flatMap((item) => (
+export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: ReadonlySet<number> = new Set(),
+    from: number = ROOT): ExpandStep => {
+    const closed = visibleItems(tree, {from}).flatMap((item) => (
         item.kind === 'competency' && tree.nodes[item.id]?.haschildren && !lost.has(item.id)
             && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{id: item.id, depth: item.depth}] : []
     ));
@@ -83,11 +96,11 @@ export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: Re
     }
     const depth = Math.min(...closed.map((item) => item.depth));
     const step: ExpandStep = {open: [], load: [], capped: false};
-    let shown = visibleCount(tree);
+    let shown = visibleCount(tree, from);
     let opened = tree;
     for (const item of closed.filter((candidate) => candidate.depth === depth)) {
         const loaded = tree.branches[item.id] !== undefined;
-        const cost = loaded ? visibleCount(setExpanded(opened, item.id, true)) - visibleCount(opened) : pagesize;
+        const cost = loaded ? visibleCount(setExpanded(opened, item.id, true), from) - visibleCount(opened, from) : pagesize;
         if (shown + cost > bound) {
             step.capped = true;
             break;

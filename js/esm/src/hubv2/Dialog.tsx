@@ -33,11 +33,15 @@
  * press on it closes nothing, as in core's dialogues with a form. A layer that takes the focus with it as it goes, as
  * "Configure scale" does, gives it back through layerfocus.ts.
  *
+ * A press on the veil of a question that comes by itself (sudden) closes nothing either: it comes while the person presses one item
+ * after another, and the press was meant for the one under it.
+ *
  * One that is a sheet (PanelSheet.tsx) stands at the window's foot, and keeps the page behind it from scrolling, though not from
  * the focus: nothing takes it there.
  *
  * It is as tall as what is in sight of the window, and stands there: a phone's keyboard would lie over its foot (visibleheight.ts).
- * As that gets less, what has the focus in it is brought back into sight.
+ * As that gets less, what has the focus in it is brought back into sight. And the page behind it is put back where that keyboard
+ * took it from, before the focus returns (pagekept.ts).
  *
  * @module     local_dimensions/hubv2/Dialog
  * @copyright  2026 Anderson Blaine
@@ -50,7 +54,8 @@ import {createPortal} from 'react-dom';
 import {enter} from './dialogstack';
 import type {HeldDialogue} from './heldfocus';
 import {watchFocus} from './layerfocus';
-import {WINDOW, markLow, useInSight} from './visibleheight';
+import {keepPage} from './pagekept';
+import {WINDOW, markLow, useBroughtBack, useInSight} from './visibleheight';
 
 /** What can take the focus inside the dialogue, in the page's order. */
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), '
@@ -70,6 +75,8 @@ export type DialogProps = {
     returnTo: 'opener' | 'item',
     // A form of core's, or controls of the workspace's own when left out.
     holds?: 'controls' | 'form',
+    // Whether it comes by itself, over what the person is doing: a press beside it was not meant for it, and closes nothing.
+    sudden?: boolean,
     // Whether it begins near the top of a low window, for what it needs the room of.
     rises?: boolean,
     // Whether it stands at the window's foot.
@@ -105,14 +112,20 @@ const pageOf = (element: HTMLElement | null): HTMLElement | null => {
  * @returns {ReactNode} The dialogue, in a portal.
  */
 const Dialog = (props: DialogProps): ReactNode => {
-    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', rises = false, sheet = false,
-        onClose, onEscape, onLostFocus, held, children} = props;
+    const {labelledby, describedby, className, initialFocus, returnTo, holds = 'controls', sudden = false, rises = false,
+        sheet = false, onClose, onEscape, onLostFocus, held, children} = props;
     const veil = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const place = useRef<HTMLSpanElement>(null);
     const latest = useRef({onLostFocus, returnTo});
     latest.current = {onLostFocus, returnTo};
 
+    const {ask, moved} = useBroughtBack(() => {
+        const active = document.activeElement;
+        if (box.current?.contains(active)) {
+            active?.scrollIntoView?.({block: 'nearest'});
+        }
+    });
     const tall = useRef(Infinity);
     useInSight(({height, top}) => {
         const layer = veil.current;
@@ -122,11 +135,12 @@ const Dialog = (props: DialogProps): ReactNode => {
         layer.style.setProperty(WINDOW, `${height}px`);
         layer.style.setProperty('top', `${top}px`);
         const another = markLow(layer, height);
-        const active = document.activeElement;
         // The keyboard comes for the field just pressed. In more room what the person scrolled to stands, unless something else
         // scrolls now.
-        if ((another || height < tall.current) && box.current?.contains(active)) {
-            active?.scrollIntoView?.({block: 'nearest'});
+        if ((another || height < tall.current) && box.current?.contains(document.activeElement)) {
+            ask();
+        } else {
+            moved();
         }
         tall.current = height;
     });
@@ -134,6 +148,7 @@ const Dialog = (props: DialogProps): ReactNode => {
     // The focus enters at the caller's element and returns, on close, to where it was.
     useEffect(() => {
         const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const back = keepPage();
         initialFocus.current?.focus();
         const inform = holds === 'form';
         const page = sheet ? null : undefined;
@@ -142,6 +157,7 @@ const Dialog = (props: DialogProps): ReactNode => {
         return () => {
             leave();
             unwatch?.();
+            back();
             if (latest.current.returnTo === 'opener' && opener && opener !== document.body && opener.isConnected) {
                 opener.focus({preventScroll: true});
             } else {
@@ -191,8 +207,8 @@ const Dialog = (props: DialogProps): ReactNode => {
     };
 
     /**
-     * A press on the veil itself, not on the dialogue, closes it, unless it holds a form. The browser would then take the focus to
-     * the page's body, from the dialogue that stays or from what has it back.
+     * A press on the veil itself, not on the dialogue, closes it, unless it holds a form or came by itself. The browser would then
+     * take the focus to the page's body, from the dialogue that stays or from what has it back.
      *
      * @param {object} event The press.
      * @returns {void}
@@ -202,7 +218,7 @@ const Dialog = (props: DialogProps): ReactNode => {
             return;
         }
         event.preventDefault();
-        if (holds !== 'form') {
+        if (holds !== 'form' && !sudden) {
             onClose();
         }
     };

@@ -241,6 +241,102 @@
     "viewport": "1440x900"
   },
   {
+    "name": "hub-relate",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "Relate: one competency is chosen, the card under the pointer says what a press on it does, and every relation has its line",
+    "actions": [
+      {
+        "click": "[data-tool=\"relate\"]"
+      },
+      {
+        "wait-for": "[data-region=\"link-capsule\"]"
+      },
+      {
+        "click": ".react-flow__node[aria-current=\"true\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-link-first"
+      },
+      {
+        "hover": ".local-dimensions-hubv2-card-link-open"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
+    "name": "hub-far",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&lens=usage&competencyid=86",
+    "caption": "The whole framework from far away: the first level keeps its names, and a strip as long as its use tells each competency's",
+    "actions": [
+      {
+        "click": "button[aria-label=\"Expand the workspace\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-expanded"
+      },
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-angles-down)"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": "[data-tool=\"fit\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-reach"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
+    "name": "hub-change-parent",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
+    "caption": "Change parent: one competency is chosen as the child, and the card under the pointer says where a press on it puts it",
+    "actions": [
+      {
+        "click": "[data-tool=\"relate\"]"
+      },
+      {
+        "wait-for": "[data-region=\"link-capsule\"]"
+      },
+      {
+        "click": "[data-region=\"link-kinds\"] [data-kind=\"parent\"]"
+      },
+      {
+        "click": ".react-flow__node[aria-current=\"true\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-link-first"
+      },
+      {
+        "hover": ".local-dimensions-hubv2-card-link-open"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-narrow-tree",
     "user": "admin",
     "theme": "boost",
@@ -282,12 +378,71 @@
     "viewport": "390x844"
   },
   {
+    "name": "hub-board",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "Board by domain: each first-level competency has a column with all that is below it, so that a whole structure is seen at once",
+    "actions": [
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-table)"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-boardframe"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
+    "name": "hub-network",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "Network of relations: every competency that is related to another, each with its domain, and the lines of the selected one",
+    "actions": [
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-circle-nodes)"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-net"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-search-none",
     "user": "admin",
     "theme": "boost",
     "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&competencyid=86",
     "caption": "A search that found no competency says for which words, and what to do about it",
     "actions": [
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-bars-staggered)"
+      },
       {
         "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c86\"]"
       },
@@ -302,6 +457,34 @@
         "wait": 800
       }
     ]
+  },
+  {
+    "name": "hub-branch",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "One branch alone on the map: what says so, and the way back to the whole structure",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-cardtools"
+      },
+      {
+        "click": ".local-dimensions-hubv2-cardtools button:last-of-type"
+      },
+      {
+        "wait-for": "body > .local-dimensions-hubv2-menu"
+      },
+      {
+        "click": "body > .local-dimensions-hubv2-menu [role=\"menuitem\"]:has(.fa-code-branch)"
+      },
+      {
+        "wait-for": "[data-region=\"branch-capsule\"]"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x900"
   },
   {
     "name": "tracker",

@@ -103,13 +103,13 @@ const placePopover = /* @__PURE__ */ __name((anchor, size, view, rtl, gap = 6, m
   const below = view.height - margin - (anchor.bottom + gap);
   const above = anchor.top - gap - margin;
   if (below >= size.least) {
-    return { left, top: anchor.bottom + gap, width, maxheight: below };
+    return { left, top: anchor.bottom + gap, width, maxheight: below, foot: null };
   }
   if (above >= size.least) {
-    return { left, top: anchor.top - gap - size.least, width, maxheight: size.least };
+    return { left, top: anchor.top - gap - size.least, width, maxheight: size.least, foot: anchor.top - gap };
   }
   const top = Math.max(margin, view.height - margin - size.least);
-  return { left, top, width, maxheight: view.height - margin - top };
+  return { left, top, width, maxheight: view.height - margin - top, foot: null };
 }, "placePopover");
 export {
   firstActive,

@@ -209,6 +209,13 @@ describe('how far a rule is', () => {
         expect(simulate([11], at).standingOf(11)).toBeNull();
     });
 
+    it('counts a child that is listed twice by its last entry, also when that gives nothing', () => {
+        const twice = (...list: [number, number, number][]) =>
+            simulate([11], lookupIn(treeOf(family(pointsRule(3, list))), null, scale())).standingOf(10);
+        expect(twice([11, 3, 0], [12, 3, 0], [11, 0, 0])).toMatchObject({state: 'waits', have: 0});
+        expect(twice([11, 0, 0], [12, 3, 0], [11, 3, 0])).toMatchObject({state: 'completes', have: 3});
+    });
+
     it('names the value it gives when that is not proficient, and completes nobody on a scale nobody told of', () => {
         const states = [scale('weak'), scale(), []].map((values) =>
             simulate([11, 12, 13], lookupIn(treeOf(family(EVERY)), null, values)).standingOf(10));

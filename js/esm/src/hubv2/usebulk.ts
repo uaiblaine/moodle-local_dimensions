@@ -66,9 +66,9 @@ export type BulkHost = {
 
 /** What decides whether a press may pick by itself. */
 export type BulkPage = {
-    // The workspace is too narrow for its panes side by side, and a new parent is being picked.
+    // The workspace is too narrow for its panes side by side, and a press links two.
     stacked: boolean,
-    moving: boolean,
+    linking: boolean,
 };
 
 /** The picks of a workspace. */
@@ -111,7 +111,7 @@ export type Bulk = {
  * @returns {object} The picks, and what changes them.
  */
 export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHost | null>,
-    page: BulkPage = {stacked: false, moving: false}): Bulk => {
+    page: BulkPage = {stacked: false, linking: false}): Bulk => {
     const [picked, setPicked] = useState<Picked>(NONE);
     const pickedRef = useRef<Picked>(NONE);
     // Whether a set is being brought back, and whether the workspace is still there.
@@ -122,7 +122,7 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
     const [asked, setAsked] = useState(false);
     const askedRef = useRef(asked);
     askedRef.current = asked;
-    const mode = asked && page.stacked && !page.moving;
+    const mode = asked && page.stacked && !page.linking;
 
     /**
      * Change the picks; the ref is what keys read between renders.
@@ -159,13 +159,13 @@ export const useBulk = (frameworkid: number, tree: Tree, host: RefObject<BulkHos
     // One that left the tree (deleted, or forgotten with a branch after a move) is no longer picked.
     useEffect(() => update((current) => prune(current, tree)), [tree, update]);
 
-    const {stacked, moving} = page;
+    const {stacked, linking} = page;
     const none = picked.ids.length === 0;
     useEffect(() => {
-        if (moving || (!stacked && none)) {
+        if (linking || (!stacked && none)) {
             setAsked(false);
         }
-    }, [stacked, moving, none]);
+    }, [stacked, linking, none]);
 
     useEffect(() => {
         const had = drawn.current;

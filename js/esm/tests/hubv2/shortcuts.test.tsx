@@ -45,11 +45,13 @@ const VIEWERS: [string, Viewer][] = [
     ['a reader on a Mac, right to left', {canmanage: false, mac: true, rtl: true, pointer: true}],
 ];
 
-/** A walk in which every key has somewhere to go: the framework, an open competency with a child, and what it still has to load. */
+/** A walk in which every key has somewhere to go: the framework, a competency, an open one with a child, and one after it. */
 const ORDER: NavItem[] = [
     {key: 'f', parent: null, kind: 'framework', id: 0, expandable: true, expanded: true},
+    {key: 'c0', parent: 'f', kind: 'competency', id: 9, expandable: false, expanded: false, block: true},
     {key: 'c1', parent: 'f', kind: 'competency', id: 1, expandable: true, expanded: true},
     {key: 'c2', parent: 'c1', kind: 'competency', id: 2, expandable: false, expanded: false},
+    {key: 'c3', parent: 'f', kind: 'competency', id: 3, expandable: false, expanded: false, block: true},
 ];
 const BOUNDS = {initial: 360, minimum: 280, maximum: 640, step: 24, room: 600};
 
@@ -70,7 +72,7 @@ const GESTURES: Record<Gesture, (held: {mod?: boolean, shift?: boolean}) => bool
     letters: () => ['a', 'É', '7'].every((key) => isTypeAheadKey({key})),
     click: ({mod = false, shift = false}) =>
         clickGesture({ctrlKey: mod, metaKey: false, shiftKey: shift, altKey: false}) === (shift ? 'extend' : 'toggle'),
-    doubleclick: () => isSecondPress({id: 1, x: 5, y: 5, at: 0, moving: false}, {id: 1, x: 6, y: 5, at: 200, moving: false}),
+    doubleclick: () => isSecondPress({id: 1, x: 5, y: 5, at: 0, linking: false}, {id: 1, x: 6, y: 5, at: 200, linking: false}),
     rightclick: () => !isTextField(document.createElement('li')),
     drag: ({shift = false}) => (shift
         ? startsArea({pointer: 'mouse', button: 0, shift, other: false, tool: false, may: true, onmap: true})
@@ -226,8 +228,8 @@ describe('who is told of what', () => {
             'pick', 'pickon', 'pickto', 'picklevel', 'pickarea'];
         expect(ids({canmanage: false}).filter((id) => WRITES.includes(id))).toEqual([]);
         expect(ids({}).filter((id) => WRITES.includes(id)).sort()).toEqual([...WRITES].sort());
-        expect(ids({canmanage: false})).toEqual(['step', 'open', 'close', 'ends', 'letters', 'showspace', 'palette', 'nextfinding',
-            'prevfinding', 'shortcuts', 'zoom', 'resize', 'widest', 'firstwidth', 'hide', 'escape']);
+        expect(ids({canmanage: false})).toEqual(['step', 'open', 'close', 'ends', 'blocks', 'letters', 'showspace', 'mark',
+            'palette', 'nextfinding', 'prevfinding', 'shortcuts', 'zoom', 'resize', 'widest', 'firstwidth', 'hide', 'escape']);
     });
 
     it('has a row for every action with a key, under its own name', () => {
@@ -239,7 +241,7 @@ describe('who is told of what', () => {
             expect(row?.chords[0]).toEqual(spec.shortcut);
             expect([row?.words, row?.of]).toEqual(spec.outlineonly ? ['hubv2_keys_intree', spec.label] : [spec.label, undefined]);
         });
-        expect(actionState('delete' as ActionId, {node: null, frameworkcanmanage: true, moving: null, first: false, last: false,
+        expect(actionState('delete' as ActionId, {node: null, frameworkcanmanage: true, linking: null, first: false, last: false,
             layout: 'both', empty: false, expanding: false})).toBe('hidden');
     });
 

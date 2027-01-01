@@ -55,6 +55,16 @@ final class hub_map {
     public const string DEFAULT_LENS = 'none';
 
     /**
+     * @var string[] The arrangements of the workspace's map that are kept from one visit to the next. Kept in step with
+     * ARRANGEMENTS in js/esm/src/hubv2/mapview.ts and STRUCTURE_ARRANGEMENTS in amd/src/central/preferences.js
+     * (hub_workspace_contract_test).
+     */
+    public const array ARRANGEMENTS = ['columns', 'board'];
+
+    /** @var string The arrangement of a map nobody arranged in another way. */
+    public const string DEFAULT_ARRANGEMENT = 'columns';
+
+    /**
      * @var array The narrowest and the widest each pane may be saved at, in pixels, by its member of the display
      * preference. Kept in step with OUTLINE_WIDTH in js/esm/src/hubv2/outlinewidth.ts and PANEL_WIDTH in panelwidth.ts
      * (hub_workspace_contract_test).
@@ -143,17 +153,23 @@ final class hub_map {
         'custombgcolor',
         'customtextcolor',
         'framework_gone',
+        'hubv2_a11y_blocks',
+        'hubv2_a11y_board',
         'hubv2_a11y_collapsed',
         'hubv2_a11y_controls',
         'hubv2_a11y_expanded',
         'hubv2_a11y_handle',
         'hubv2_a11y_level',
+        'hubv2_a11y_network',
         'hubv2_a11y_node',
         'hubv2_a11y_position',
         'hubv2_a11y_related',
         'hubv2_a11y_rule',
         'hubv2_actionsof',
         'hubv2_add_unread',
+        'hubv2_aim_places',
+        'hubv2_aim_relate',
+        'hubv2_aim_search',
         'hubv2_appearance',
         'hubv2_appearance_contrast',
         'hubv2_appearance_fullform',
@@ -164,7 +180,29 @@ final class hub_map {
         'hubv2_area',
         'hubv2_area_off',
         'hubv2_area_on',
+        'hubv2_arrange',
+        'hubv2_arrange_board',
+        'hubv2_arrange_columns',
+        'hubv2_arrange_network',
+        'hubv2_arrange_now',
+        'hubv2_arrange_short',
+        'hubv2_board_cut',
+        'hubv2_board_held',
+        'hubv2_board_held_small',
+        'hubv2_board_lines',
+        'hubv2_board_onedomain',
+        'hubv2_board_onedomain_short',
+        'hubv2_board_reading',
+        'hubv2_board_some',
+        'hubv2_board_some_short',
+        'hubv2_branch_again',
         'hubv2_branch_failed',
+        'hubv2_branch_findings',
+        'hubv2_branch_gone',
+        'hubv2_branch_led',
+        'hubv2_branch_left',
+        'hubv2_branch_nothere',
+        'hubv2_branch_only',
         'hubv2_branch_opening',
         'hubv2_branches_failed',
         'hubv2_broken',
@@ -306,6 +344,9 @@ final class hub_map {
         'hubv2_classicgone',
         'hubv2_classicgone_reader',
         'hubv2_classicgone_touch',
+        'hubv2_cmd_arrangeboard',
+        'hubv2_cmd_arrangecolumns',
+        'hubv2_cmd_arrangenetwork',
         'hubv2_cmd_backfindings',
         'hubv2_cmd_check',
         'hubv2_cmd_lensnone',
@@ -317,12 +358,14 @@ final class hub_map {
         'hubv2_cmd_movepick',
         'hubv2_cmd_moveto',
         'hubv2_cmd_nextfinding',
+        'hubv2_cmd_onlybranch',
         'hubv2_cmd_pickagain',
         'hubv2_cmd_pickagain_one',
         'hubv2_cmd_prevfinding',
         'hubv2_cmd_quickchild',
         'hubv2_cmd_quicksibling',
         'hubv2_cmd_relate',
+        'hubv2_cmd_relatedone',
         'hubv2_cmd_rename',
         'hubv2_cmd_rule',
         'hubv2_cmd_summary',
@@ -330,6 +373,7 @@ final class hub_map {
         'hubv2_cmd_viewboth',
         'hubv2_cmd_viewmap',
         'hubv2_cmd_viewoutline',
+        'hubv2_cmd_wholetree',
         'hubv2_collapse',
         'hubv2_column_edit',
         'hubv2_columns',
@@ -489,8 +533,11 @@ final class hub_map {
         'hubv2_insights_loading',
         'hubv2_insights_retry',
         'hubv2_keys',
+        'hubv2_keys_blocks',
+        'hubv2_keys_choose',
         'hubv2_keys_click',
         'hubv2_keys_close',
+        'hubv2_keys_connect',
         'hubv2_keys_doubleclick',
         'hubv2_keys_drag',
         'hubv2_keys_ends',
@@ -499,12 +546,14 @@ final class hub_map {
         'hubv2_keys_fn',
         'hubv2_keys_group_find',
         'hubv2_keys_group_item',
+        'hubv2_keys_group_link',
         'hubv2_keys_group_panes',
         'hubv2_keys_group_pick',
         'hubv2_keys_group_walk',
         'hubv2_keys_hide',
         'hubv2_keys_intree',
         'hubv2_keys_letters',
+        'hubv2_keys_mark',
         'hubv2_keys_menu',
         'hubv2_keys_move',
         'hubv2_keys_open',
@@ -600,6 +649,23 @@ final class hub_map {
         'hubv2_line_undo_of',
         'hubv2_line_unopened',
         'hubv2_line_unread',
+        'hubv2_link_again',
+        'hubv2_link_child',
+        'hubv2_link_chosen',
+        'hubv2_link_first',
+        'hubv2_link_kinds',
+        'hubv2_link_letgo',
+        'hubv2_link_made',
+        'hubv2_link_made_one',
+        'hubv2_link_madetitle',
+        'hubv2_link_many',
+        'hubv2_link_note',
+        'hubv2_link_reading',
+        'hubv2_link_search',
+        'hubv2_link_searchfirst',
+        'hubv2_link_searchname',
+        'hubv2_link_unread',
+        'hubv2_link_waits',
         'hubv2_links_activities',
         'hubv2_links_add',
         'hubv2_links_addactivity',
@@ -674,7 +740,6 @@ final class hub_map {
         'hubv2_move_readagain',
         'hubv2_move_reason',
         'hubv2_move_unknown',
-        'hubv2_movecancel',
         'hubv2_movecancelled',
         'hubv2_moved_back',
         'hubv2_moved_backtop',
@@ -687,9 +752,8 @@ final class hub_map {
         'hubv2_movedshort_to',
         'hubv2_movedshort_totop',
         'hubv2_movedshort_within',
-        'hubv2_moveinvalid',
-        'hubv2_movepick',
         'hubv2_moveroot',
+        'hubv2_moveroot_short',
         'hubv2_moverule_final',
         'hubv2_moverule_newparent',
         'hubv2_moverule_oldparent',
@@ -713,6 +777,25 @@ final class hub_map {
         'hubv2_moveto_top',
         'hubv2_moveup',
         'hubv2_moving',
+        'hubv2_network_back',
+        'hubv2_network_failed',
+        'hubv2_network_group',
+        'hubv2_network_led',
+        'hubv2_network_ledboth',
+        'hubv2_network_ledroot',
+        'hubv2_network_none',
+        'hubv2_network_nonehere',
+        'hubv2_network_noparent',
+        'hubv2_network_nothere',
+        'hubv2_network_nothere_short',
+        'hubv2_network_notnear',
+        'hubv2_network_outside',
+        'hubv2_network_reading',
+        'hubv2_network_relate',
+        'hubv2_network_relatedmore',
+        'hubv2_network_see',
+        'hubv2_network_some',
+        'hubv2_network_somelost',
         'hubv2_nocolour',
         'hubv2_noderole',
         'hubv2_outline',
@@ -732,20 +815,32 @@ final class hub_map {
         'hubv2_panel_locate',
         'hubv2_panel_show',
         'hubv2_path',
-        'hubv2_peek_move',
-        'hubv2_peek_root',
         'hubv2_peek_templates',
         'hubv2_peek_templates_one',
         'hubv2_peek_unread',
         'hubv2_rel_already',
         'hubv2_rel_lost',
         'hubv2_rel_made',
+        'hubv2_rel_making',
         'hubv2_rel_notmade',
         'hubv2_rel_notthere',
         'hubv2_rel_notundone',
         'hubv2_rel_still',
+        'hubv2_rel_undoing',
         'hubv2_rel_undone',
         'hubv2_rel_unknown',
+        'hubv2_relate',
+        'hubv2_relate_already',
+        'hubv2_relate_off',
+        'hubv2_relate_on',
+        'hubv2_relate_press',
+        'hubv2_relate_second',
+        'hubv2_relate_secondkeys',
+        'hubv2_relate_short',
+        'hubv2_relate_start',
+        'hubv2_relate_startkeys',
+        'hubv2_relate_startpress',
+        'hubv2_relate_structure',
         'hubv2_related_failed',
         'hubv2_related_in',
         'hubv2_reorder_elsewhere',
@@ -753,6 +848,20 @@ final class hub_map {
         'hubv2_reorder_last',
         'hubv2_reordered_down',
         'hubv2_reordered_up',
+        'hubv2_reparent',
+        'hubv2_reparent_attop',
+        'hubv2_reparent_child',
+        'hubv2_reparent_done',
+        'hubv2_reparent_enter',
+        'hubv2_reparent_entertop',
+        'hubv2_reparent_off',
+        'hubv2_reparent_on',
+        'hubv2_reparent_root',
+        'hubv2_reparent_second',
+        'hubv2_reparent_secondkeys',
+        'hubv2_reparent_start',
+        'hubv2_reparent_startkeys',
+        'hubv2_reparent_startpress',
         'hubv2_resizeoutline',
         'hubv2_resizepanel',
         'hubv2_restoreview',
@@ -821,6 +930,62 @@ final class hub_map {
         'hubv2_sheet_see',
         'hubv2_showbefore',
         'hubv2_showmore',
+        'hubv2_sim',
+        'hubv2_sim_already',
+        'hubv2_sim_children',
+        'hubv2_sim_children_one',
+        'hubv2_sim_clear',
+        'hubv2_sim_cleared',
+        'hubv2_sim_completes',
+        'hubv2_sim_completesmore',
+        'hubv2_sim_does_complete',
+        'hubv2_sim_does_evidence',
+        'hubv2_sim_does_never',
+        'hubv2_sim_does_nothing',
+        'hubv2_sim_does_review',
+        'hubv2_sim_does_wait',
+        'hubv2_sim_does_weak',
+        'hubv2_sim_go',
+        'hubv2_sim_isdone',
+        'hubv2_sim_ismarked',
+        'hubv2_sim_kept',
+        'hubv2_sim_kept_one',
+        'hubv2_sim_keptaway',
+        'hubv2_sim_keptaway_one',
+        'hubv2_sim_lacks',
+        'hubv2_sim_leave',
+        'hubv2_sim_leaveshort',
+        'hubv2_sim_marked',
+        'hubv2_sim_markedalone',
+        'hubv2_sim_markedrule',
+        'hubv2_sim_missing',
+        'hubv2_sim_missing_one',
+        'hubv2_sim_missingone',
+        'hubv2_sim_never',
+        'hubv2_sim_norule',
+        'hubv2_sim_notsaved',
+        'hubv2_sim_off',
+        'hubv2_sim_on',
+        'hubv2_sim_own',
+        'hubv2_sim_points',
+        'hubv2_sim_points_one',
+        'hubv2_sim_press',
+        'hubv2_sim_start',
+        'hubv2_sim_startkeys',
+        'hubv2_sim_startof',
+        'hubv2_sim_startofkeys',
+        'hubv2_sim_stops',
+        'hubv2_sim_structure',
+        'hubv2_sim_top',
+        'hubv2_sim_uncounted',
+        'hubv2_sim_unknown_children',
+        'hubv2_sim_unknown_rule',
+        'hubv2_sim_unknown_scale',
+        'hubv2_sim_unmarked',
+        'hubv2_sim_unpress',
+        'hubv2_sim_waiting',
+        'hubv2_sim_waits',
+        'hubv2_sim_whom',
         'hubv2_structures_import',
         'hubv2_structures_scales',
         'hubv2_summary_levels',
@@ -1015,6 +1180,17 @@ final class hub_map {
     }
 
     /**
+     * How a structure section of the display preference has the map arranged. It is only a word, matched exactly.
+     *
+     * @param array $structure The section, stored or sent.
+     * @return string One of ARRANGEMENTS, '' when it names none of them.
+     */
+    public static function clean_arrangement(array $structure): string {
+        $named = $structure['arrangement'] ?? null;
+        return in_array($named, self::ARRANGEMENTS, true) ? $named : '';
+    }
+
+    /**
      * A stored or sent display preference without the members only the classic hub read.
      *
      * @param array $display The preference, decoded.
@@ -1032,9 +1208,9 @@ final class hub_map {
     }
 
     /**
-     * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the lens and what
-     * the workspace's panes are drawn at are the stored ones, each unless the write carries a valid one, and what only the
-     * classic hub read is dropped, which a page left open over the upgrade still sends.
+     * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the lens, how the map
+     * is arranged and what the workspace's panes are drawn at are the stored ones, each unless the write carries a valid one,
+     * and what only the classic hub read is dropped, which a page left open over the upgrade still sends.
      *
      * The mark that the classic view is gone (`classicgone`) is the upgrade's to make: a write takes it away by naming it
      * false, and no write makes it or, by leaving it out, loses it.
@@ -1069,7 +1245,9 @@ final class hub_map {
         if (in_array($structure['lens'] ?? null, self::LENSES, true)) {
             $kept['lens'] = $structure['lens'];
         }
-        $members = ['lens' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false];
+        // An unknown one is '', which is filtered out: the stored one stays.
+        $kept += array_filter(['arrangement' => self::clean_arrangement($structure)]);
+        $members = ['lens' => '', 'arrangement' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false];
         // What was never chosen is not written down as if it had been.
         $kept += array_filter(array_intersect_key($stored['structure'], $members));
         $structure = array_diff_key($structure, $members) + $kept;
@@ -1194,8 +1372,9 @@ final class hub_map {
      * @param bool $classicgone Whether the viewer is still to be told that the classic view is gone.
      * @param bool $linkgone Whether the address names a competency that is not here ({@see link_gone()}).
      * @return array Keys: framework, context, wayout, frame ({@see frame()}), structures, rtl, linkgone, roots, pagesize,
-     *     rulesmodules, courseoutcomes, moduleoutcomes, reveal, layout, lens, appearance (null for a reader), sections (whether a
-     *     plugin adds panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel, panelhidden), classicgone.
+     *     rulesmodules, courseoutcomes, moduleoutcomes, reveal, layout, lens, arrangement, appearance (null for a reader),
+     *     sections (whether a plugin adds panel sections), usageaccess ({@see usage_access::all()}), panes (outline, panel,
+     *     panelhidden), classicgone.
      */
     public static function props(
         ?competency_framework $framework,
@@ -1252,6 +1431,8 @@ final class hub_map {
             'layout' => $layout,
             // The workspace's first lens; it then keeps the address, the pane and the preference in step itself.
             'lens' => in_array($lens, self::LENSES, true) ? $lens : self::DEFAULT_LENS,
+            // How its map is arranged at first; what is chosen on the page then has the word (usearrange.ts).
+            'arrangement' => self::clean_arrangement($display) ?: self::DEFAULT_ARRANGEMENT,
             // The bulk dock's "Set appearance" choices; a reader has no dock, so none.
             'appearance' => $canmanage ? self::appearance_options() : null,
             // Whether any plugin listens for the panel's companion sections: without one the panel never asks.

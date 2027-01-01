@@ -7,7 +7,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * One thing at a time. A move being written and an open layer never exist together: a move starts only while nothing is
  * open, and what opens something or writes waits here for the lane to be empty (afterwards()) and reads what it needs only
  * then. The question about a rule is no wait: the move ends, "Move to" opens filled in, and its answer is another move, read
- * again from the start.
+ * again from the start. The moves asked for after it stand aside until it is answered or let go of, and come after its answer: one
+ * of them could have a question of its own, and may have none left once that rule is gone.
  *
  * The tree is drawn once, when the server has answered, from what was read after the writes. Until then the row stays where
  * it was and says that it is moving, in words after a second.
@@ -42,6 +43,7 @@ import { readForMove, sendMoves } from "./repository";
 import { fill, fillObject } from "./strings";
 import { isRelation, offerAfter, takesUndoKey } from "./undo";
 const SILENCE = 1e3;
+const dialogueKey = /* @__PURE__ */ __name((question) => question ? `ask-${question.ask.id}-${question.rules.map((rule) => rule.id).join("-")}` : "menu", "dialogueKey");
 const unsent = /* @__PURE__ */ __name((ask) => ({
   ask,
   rules: [],
@@ -62,6 +64,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     let offer = null;
     let written = 0;
     let asked = null;
+    const aside = /* @__PURE__ */ new Map();
     let flight = null;
     let waiting = [];
     let current = null;
@@ -97,6 +100,11 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       asked = next;
       setQuestion(next);
     }, "ask");
+    const goOn = /* @__PURE__ */ __name(() => {
+      const turns = [...aside.values()];
+      aside.clear();
+      turns.forEach((turn) => turn());
+    }, "goOn");
     const mark = /* @__PURE__ */ __name((id, place) => {
       window.clearTimeout(timer);
       show({ id, place, words: "" });
@@ -226,12 +234,11 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       const keys = spokenShortcut(specOf("undomove").shortcut, mac);
       at().say(undo ? `${words.said} ${fill(labels.hubv2_undo_key, keys)}` : words.said);
     }, "say");
-    const settle = /* @__PURE__ */ __name(async (next, outcome) => {
+    const settle = /* @__PURE__ */ __name(async (next, outcome, name) => {
       const wrote2 = flight !== null;
-      const words = outcomeWords(labels, next, outcome, wrote2, (id) => at().nameOf(id));
       offer = offerAfter(offer, offerEvent(next, outcome));
       if (outcome.kind === "ask") {
-        ask({ ask: next, rules: outcome.rules });
+        ask({ ask: next, rules: outcome.rules, name });
         return;
       }
       if ("placed" in outcome && outcome.placed) {
@@ -240,7 +247,16 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         if (joined) {
           at().changed();
         }
-      } else if (outcome.kind === "gone" && outcome.remove.length > 0) {
+      }
+      const words = outcomeWords(
+        labels,
+        next,
+        outcome,
+        wrote2,
+        (id) => at().nameOf(id) || (id === next.id ? name : ""),
+        at().names(next.id)
+      );
+      if (outcome.kind === "gone" && outcome.remove.length > 0) {
         at().drop(outcome.remove);
       }
       if (words) {
@@ -254,7 +270,13 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
     const carry = /* @__PURE__ */ __name((next, work, left = []) => {
       leave(left);
       at().say("");
-      return inLane2(async (tools) => {
+      const name = at().nameOf(next.id);
+      const go = /* @__PURE__ */ __name(() => inLane2(async (tools) => {
+        if (asked !== null) {
+          return { turn: new Promise((resolve) => {
+            aside.set(next, () => resolve(go()));
+          }) };
+        }
         mark(next.id, next.place);
         pace = labels.hubv2_moving;
         timer = window.setTimeout(() => {
@@ -266,9 +288,11 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         const outcome = await work(tools);
         window.clearTimeout(timer);
         if (tools.live()) {
-          await settle(next, outcome);
+          await settle(next, outcome, name);
         }
-      }, next.id).then(() => void 0, notifyError);
+        return null;
+      }, next.id).then((left2) => left2?.turn), "go");
+      return go().catch(notifyError);
     }, "carry");
     const again2 = /* @__PURE__ */ __name((lost) => carry(lost.ask, (tools) => {
       const deps = depsOf(tools.live);
@@ -301,7 +325,13 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
       undoable,
       wrote,
       busy: lane.busy,
-      holds: lane.holds,
+      /**
+       * Whether a competency's own move is out, or stands aside.
+       *
+       * @param {number} id The competency.
+       * @returns {boolean} Whether it does.
+       */
+      holds: /* @__PURE__ */ __name((id) => lane.holds(id) || [...aside.keys()].some((other) => other.id === id), "holds"),
       whenQuiet: lane.whenEmpty,
       /**
        * Move a competency.
@@ -448,17 +478,31 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
         }
       }, "closeToast"),
       /**
-       * Let the question go unanswered, or take it away with its answer.
+       * Take the question away. What stood aside for it goes on: behind the answer, which is on its way when this is over,
+       * else at once, or the page could be drawn anew before it does.
        *
+       * @param {string} end How it ended.
        * @returns {void}
        */
-      closeQuestion: /* @__PURE__ */ __name(() => ask(null), "closeQuestion"),
+      closeQuestion: /* @__PURE__ */ __name((end = "answered") => {
+        const left = asked;
+        ask(null);
+        if (left && end === "unanswered") {
+          const words = fill(labels.hubv2_move_not, left.name);
+          say({ text: words, said: words, failed: false, whole: true }, false, null);
+        }
+        if (end === "answered") {
+          Promise.resolve().then(goOn).catch(notifyError);
+        } else {
+          goOn();
+        }
+      }, "closeQuestion"),
       /**
        * Whether Ctrl+Z (Cmd+Z) is the workspace's now.
        *
        * @returns {boolean} Whether to undo.
        */
-      takesKey: /* @__PURE__ */ __name(() => undoable() && takesUndoKey(offer, at().focusPlace(), at().layerOpen()), "takesKey"),
+      takesKey: /* @__PURE__ */ __name(() => undoable() && at().undoHeld?.() !== true && takesUndoKey(offer, at().focusPlace(), at().layerOpen()), "takesKey"),
       /**
        * Let go of everything the page was waiting for when it was left, and read the move that was out again.
        *
@@ -524,6 +568,7 @@ const useMoves = /* @__PURE__ */ __name((labels, frameworkid, mac, host) => {
 }, "useMoves");
 export {
   SILENCE,
+  dialogueKey,
   useMoves
 };
 //# sourceMappingURL=usemoves.dev.js.map

@@ -80,3 +80,120 @@ describe('a dialogue over another', () => {
         expect(screen.getByRole('heading', {name: 'alone'}).closest('[data-region="modal"]')).toBe(screen.getByRole('dialog'));
     });
 });
+
+describe('the page behind a dialogue', () => {
+    const scrollTo = jest.fn();
+
+    /**
+     * Move the page, as a browser does.
+     *
+     * @param {number} top Where to.
+     * @returns {void}
+     */
+    const scroll = (top: number): void => {
+        Object.defineProperty(window, 'scrollY', {value: top, configurable: true});
+        fireEvent.scroll(window);
+    };
+
+    /**
+     * A page 120 px down, with a button and, once asked for, a dialogue with a field over it.
+     *
+     * @param {object} props Whether the dialogue is open, and whether its title has the focus first, and not its field.
+     * @returns {ReactNode} The page.
+     */
+    const Page = ({open, titled = false}: {open: boolean, titled?: boolean}): ReactNode => {
+        const field = useRef<HTMLInputElement>(null);
+        const title = useRef<HTMLHeadingElement>(null);
+        return (
+            <>
+                <button type="button">opener</button>
+                {open ? (
+                    <Dialog labelledby="t" className="box" initialFocus={titled ? title : field} returnTo="opener" holds="form"
+                        onClose={jest.fn()} onLostFocus={jest.fn()}>
+                        <h2 id="t" ref={title} tabIndex={-1}>Form</h2><input ref={field} aria-label="field" />
+                    </Dialog>
+                ) : null}
+            </>
+        );
+    };
+
+    /**
+     * Open it, do something, and close it.
+     *
+     * @param {Function} during What happens meanwhile.
+     * @param {boolean} titled Whether its title has the focus first.
+     * @returns {Array} Where the page was put.
+     */
+    const after = (during: () => void, titled = false): unknown[] => {
+        scroll(120);
+        scrollTo.mockReset();
+        const {rerender, unmount} = render(<Page open={false} />);
+        button('opener').focus();
+        rerender(<Page open titled={titled} />);
+        during();
+        scrollTo.mockImplementation(() => {
+            // Before the focus returns, or the browser would bring what has it into sight from where the keyboard left the page.
+            expect(document.activeElement).not.toBe(button('opener'));
+        });
+        rerender(<Page open={false} />);
+        expect(document.activeElement).toBe(button('opener'));
+        unmount();
+        return scrollTo.mock.calls.map(([to]) => to.top);
+    };
+
+    beforeEach(() => {
+        window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+        Object.defineProperty(window, 'scrollY', {value: 0, configurable: true});
+    });
+
+    it('is put back where a phone\'s keyboard took it from, before the focus returns', () => {
+        expect(after(() => {
+            fireEvent.pointerDown(screen.getByRole('textbox'));
+            scroll(420);
+        })).toEqual([120]);
+    });
+
+    it('is left where it is when nothing moved it, and where a person scrolled it, before the keyboard or after', () => {
+        expect(after(() => undefined)).toEqual([]);
+        expect(after(() => {
+            fireEvent.wheel(document.body);
+            scroll(420);
+        })).toEqual([]);
+        expect(after(() => {
+            scroll(420);
+            fireEvent.pointerDown(document.body);
+            fireEvent.touchMove(document.body);
+            scroll(600);
+            fireEvent.pointerDown(document.body);
+            scroll(640);
+        })).toEqual([]);
+        // A finger that moved the form, and not the page, is not what moves the page after the next press.
+        expect(after(() => {
+            fireEvent.touchMove(screen.getByRole('dialog'));
+            fireEvent.pointerDown(screen.getByRole('textbox'));
+            scroll(420);
+        })).toEqual([120]);
+        // The arrows of a field are the field's.
+        expect(after(() => {
+            fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowDown'});
+            scroll(420);
+        })).toEqual([120]);
+    });
+
+    it('is left where it is by what no keyboard came for: before any field had the focus, or with none at all', () => {
+        expect(after(() => scroll(420), true)).toEqual([]);
+        expect(after(() => {
+            scroll(420);
+            screen.getByRole('textbox').focus();
+        }, true)).toEqual([]);
+        // The browser tells of a scroll a frame later: closed before that, the page has moved and nothing was heard.
+        expect(after(() => {
+            Object.defineProperty(window, 'scrollY', {value: 420, configurable: true});
+        }, true)).toEqual([]);
+        // The same dialogue, with the field pressed first.
+        expect(after(() => {
+            screen.getByRole('textbox').focus();
+            scroll(420);
+        }, true)).toEqual([120]);
+    });
+});

@@ -23,7 +23,17 @@ const useWhenGone = /* @__PURE__ */ __name((layer) => {
     waiting.current.push(resolve);
   });
 }, "useWhenGone");
+const useClosedOver = /* @__PURE__ */ __name((missing, close) => {
+  const latest = useRef(close);
+  latest.current = close;
+  useEffect(() => {
+    if (missing) {
+      latest.current();
+    }
+  }, [missing]);
+}, "useClosedOver");
 export {
+  useClosedOver,
   useWhenGone
 };
 //# sourceMappingURL=whengone.dev.js.map

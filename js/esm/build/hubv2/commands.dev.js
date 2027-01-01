@@ -94,7 +94,7 @@ const ACTIONS = [
   { id: "rule", scope: "node", group: 3, label: "hubv2_cmd_rule", icon: "fa-diagram-project", changes: true },
   { id: "links", scope: "node", group: 3, label: "hubv2_cmd_links", icon: "fa-link", changes: true },
   { id: "appearance", scope: "node", group: 3, label: "hubv2_bulk_appearance", icon: "fa-palette", changes: true },
-  { id: "relate", scope: "node", group: 3, label: "hubv2_cmd_relate", icon: "fa-share-nodes", changes: true },
+  { id: "relate", scope: "node", group: 3, label: "hubv2_cmd_relate", icon: "fa-share-nodes" },
   {
     id: "lines",
     scope: "node",
@@ -106,9 +106,19 @@ const ACTIONS = [
     drawsmap: true
   },
   {
-    id: "delete",
+    id: "onlybranch",
     scope: "node",
     group: 4,
+    label: "hubv2_cmd_onlybranch",
+    icon: "fa-code-branch",
+    maponly: true,
+    looks: true,
+    drawsmap: true
+  },
+  {
+    id: "delete",
+    scope: "node",
+    group: 5,
     label: "hubv2_delete",
     icon: "fa-trash",
     shortcut: { key: "Delete" },
@@ -123,8 +133,9 @@ const ACTIONS = [
   { id: "fwduplicate", scope: "framework", group: 2, label: "central_frameworks_duplicate", icon: "fa-copy" },
   { id: "fwexport", scope: "framework", group: 2, label: "hubv2_fw_export", icon: "fa-download" },
   { id: "fwdelete", scope: "framework", group: 3, label: "hubv2_fw_delete", icon: "fa-trash", danger: true },
-  { id: "moveroot", scope: "move", group: 1, label: "hubv2_moveroot", icon: "fa-turn-up", turns: true, changes: true },
-  { id: "movecancel", scope: "move", group: 1, label: "hubv2_movecancel", icon: "fa-xmark" },
+  { id: "moveroot", scope: "link", group: 1, label: "hubv2_moveroot", icon: "fa-turn-up", turns: true, changes: true },
+  { id: "relatedone", scope: "link", group: 1, label: "hubv2_cmd_relatedone", icon: "fa-xmark" },
+  { id: "reparentdone", scope: "link", group: 1, label: "hubv2_reparent_done", icon: "fa-xmark" },
   {
     id: "undomove",
     scope: "workspace",
@@ -138,16 +149,31 @@ const ACTIONS = [
   { id: "viewboth", scope: "workspace", group: 1, label: "hubv2_cmd_viewboth", icon: "fa-table-columns" },
   { id: "expandview", scope: "workspace", group: 1, label: "hubv2_expandview", icon: "fa-expand" },
   { id: "restoreview", scope: "workspace", group: 1, label: "hubv2_restoreview", icon: "fa-compress" },
+  {
+    id: "arrangecolumns",
+    scope: "workspace",
+    group: 2,
+    label: "hubv2_cmd_arrangecolumns",
+    icon: "fa-bars-staggered",
+    turns: true
+  },
+  { id: "arrangeboard", scope: "workspace", group: 2, label: "hubv2_cmd_arrangeboard", icon: "fa-table" },
+  { id: "arrangenetwork", scope: "workspace", group: 2, label: "hubv2_cmd_arrangenetwork", icon: "fa-circle-nodes" },
+  { id: "wholetree", scope: "workspace", group: 2, label: "hubv2_cmd_wholetree", icon: "fa-sitemap" },
   { id: "expandall", scope: "workspace", group: 2, label: "managecompetencies_expandall", icon: "fa-angles-down" },
   { id: "collapseall", scope: "workspace", group: 2, label: "managecompetencies_collapseall", icon: "fa-angles-up" },
   { id: "addtop", scope: "workspace", group: 3, label: "managecompetencies_addcompetency", icon: "fa-plus", changes: true },
   { id: "pickagain", scope: "workspace", group: 3, label: "hubv2_cmd_pickagain", icon: "fa-square-check" },
+  { id: "relatemode", scope: "workspace", group: 3, label: "hubv2_relate", icon: "fa-share-nodes" },
+  { id: "reparentmode", scope: "workspace", group: 3, label: "hubv2_reparent", icon: "fa-sitemap" },
   { id: "summary", scope: "workspace", group: 3, label: "hubv2_cmd_summary", icon: "fa-chart-simple" },
   { id: "refresh", scope: "workspace", group: 3, label: "core:refresh", icon: "fa-rotate" },
   { id: "lensnone", scope: "workspace", group: 4, label: "hubv2_cmd_lensnone", icon: "fa-eye-slash" },
   { id: "lensusage", scope: "workspace", group: 4, label: "hubv2_cmd_lensusage", icon: "fa-chart-column" },
   { id: "lensrules", scope: "workspace", group: 4, label: "hubv2_cmd_lensrules", icon: "fa-diagram-project" },
   { id: "lensrelations", scope: "workspace", group: 4, label: "hubv2_cmd_lensrelations", icon: "fa-share-nodes" },
+  { id: "simulate", scope: "workspace", group: 4, label: "hubv2_sim", icon: "fa-flask", looks: true },
+  { id: "simulatedone", scope: "workspace", group: 4, label: "hubv2_sim_leave", icon: "fa-xmark", looks: true },
   { id: "check", scope: "workspace", group: 5, label: "hubv2_cmd_check", icon: "fa-list-check" },
   {
     id: "nextfinding",
@@ -196,16 +222,28 @@ const LENS_ACTIONS = {
   lensrelations: "relations"
 };
 const lensAction = /* @__PURE__ */ __name((lens) => Object.keys(LENS_ACTIONS).find((id) => LENS_ACTIONS[id] === lens), "lensAction");
+const ARRANGE_ACTIONS = { arrangecolumns: "columns", arrangeboard: "board", arrangenetwork: "network" };
+const arrangementOf = /* @__PURE__ */ __name((id) => ARRANGE_ACTIONS[id], "arrangementOf");
+const arrangeAction = /* @__PURE__ */ __name((arrangement) => Object.keys(ARRANGE_ACTIONS).find((id) => ARRANGE_ACTIONS[id] === arrangement), "arrangeAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
+const isTaken = /* @__PURE__ */ __name(({ linking, simulating }) => linking !== null || simulating === true, "isTaken");
 const isElsewhere = /* @__PURE__ */ __name(({ outlineonly, maponly, drawsmap }, { layout, stacked }) => outlineonly && layout === "map" || maponly && layout === "outline" && !(drawsmap && stacked) || false, "isElsewhere");
+const aloneState = /* @__PURE__ */ __name(({ id, haschildren }, { only }) => {
+  if (only === id) {
+    return "hidden";
+  }
+  return haschildren ? "enabled" : "disabled";
+}, "aloneState");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
-  if (!node || !(node.canmanage || spec.looks) || context.moving || isElsewhere(spec, context)) {
+  if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
     return "hidden";
   }
   switch (spec.id) {
     case "rule":
       return node.haschildren ? "enabled" : "disabled";
+    case "onlybranch":
+      return aloneState(node, context);
     case "lines":
       return context.relations === 0 ? "disabled" : "enabled";
     case "moveup":
@@ -223,6 +261,13 @@ const lensState = /* @__PURE__ */ __name((lens, context) => {
   const offered = lensOffered(lens, { current, usagelevel: context.usagelevel ?? null, canmanage: context.frameworkcanmanage });
   return lens !== current && offered ? "enabled" : "hidden";
 }, "lensState");
+const arrangeState = /* @__PURE__ */ __name((arrangement, { layout, empty, arrangement: current = "columns" }) => layout === "outline" || empty || arrangement === current ? "hidden" : "enabled", "arrangeState");
+const wholeState = /* @__PURE__ */ __name((id, { empty, expanding, layout, arrangement }) => {
+  if (empty || layout === "map" && arrangement !== void 0 && arrangement !== "columns") {
+    return "hidden";
+  }
+  return id === "expandall" && expanding ? "disabled" : "enabled";
+}, "wholeState");
 const coverState = /* @__PURE__ */ __name((id, context) => {
   const offered = id === "restoreview" ? context.expanded : !context.expanded && !context.stacked;
   return offered ? "enabled" : "hidden";
@@ -230,8 +275,36 @@ const coverState = /* @__PURE__ */ __name((id, context) => {
 const walkState = /* @__PURE__ */ __name((id, context) => (id === "backfindings" ? context.checking : context.findings !== 0) ? "enabled" : "hidden", "walkState");
 const managersState = /* @__PURE__ */ __name((id, context) => {
   const offered = id === "addtop" ? !context.elsewhere : !context.picked && (context.lastpicked ?? 0) > 0;
-  return context.frameworkcanmanage && !context.moving && offered ? "enabled" : "hidden";
+  return context.frameworkcanmanage && !isTaken(context) && offered ? "enabled" : "hidden";
 }, "managersState");
+const LINK_ACTIONS = {
+  relatemode: "relate",
+  reparentmode: "parent",
+  relatedone: "relate",
+  reparentdone: "parent"
+};
+const beginsState = /* @__PURE__ */ __name((kind, { frameworkcanmanage, linking, empty }) => frameworkcanmanage && !empty && linking?.kind !== kind ? "enabled" : "hidden", "beginsState");
+const linkState = /* @__PURE__ */ __name((id, { frameworkcanmanage, linking }) => {
+  const offered = id === "moveroot" ? linking?.kind === "parent" && linking.first !== null && linking.first.parentid !== ROOT : linking?.kind === LINK_ACTIONS[id];
+  return frameworkcanmanage && offered ? "enabled" : "hidden";
+}, "linkState");
+const simulateState = /* @__PURE__ */ __name((id, { simulating, empty, rules }) => {
+  const offered = id === "simulatedone" ? simulating : !simulating && !empty && rules !== 0;
+  return offered ? "enabled" : "hidden";
+}, "simulateState");
+const OF_TWO = {
+  expandview: coverState.bind(null, "expandview"),
+  restoreview: coverState.bind(null, "restoreview"),
+  arrangecolumns: arrangeState.bind(null, "columns"),
+  arrangeboard: arrangeState.bind(null, "board"),
+  arrangenetwork: arrangeState.bind(null, "network"),
+  expandall: wholeState.bind(null, "expandall"),
+  collapseall: wholeState.bind(null, "collapseall"),
+  relatemode: beginsState.bind(null, "relate"),
+  reparentmode: beginsState.bind(null, "parent"),
+  simulate: simulateState.bind(null, "simulate"),
+  simulatedone: simulateState.bind(null, "simulatedone")
+};
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
   if (view) {
@@ -241,19 +314,15 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   if (lens) {
     return lensState(lens, context);
   }
-  if (spec.id === "expandview" || spec.id === "restoreview") {
-    return coverState(spec.id, context);
+  const decides = OF_TWO[spec.id];
+  if (decides) {
+    return decides(context);
   }
   switch (spec.id) {
+    case "wholetree":
+      return (context.only ?? null) !== null && context.layout !== "outline" ? "enabled" : "hidden";
     case "undomove":
       return context.undoable ? "enabled" : "hidden";
-    case "expandall":
-      if (context.empty) {
-        return "hidden";
-      }
-      return context.expanding ? "disabled" : "enabled";
-    case "collapseall":
-      return context.empty ? "hidden" : "enabled";
     case "addtop":
     case "pickagain":
       return managersState(spec.id, context);
@@ -266,7 +335,7 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   }
 }, "workspaceState");
 const frameworkState = /* @__PURE__ */ __name((spec, context) => {
-  if (context.node || !context.frameworkcanmanage || context.moving) {
+  if (context.node || !context.frameworkcanmanage || isTaken(context)) {
     return "hidden";
   }
   const visible = context.frameworkvisible !== false;
@@ -290,25 +359,22 @@ const actionState = /* @__PURE__ */ __name((id, context) => {
     return frameworkState(spec, context);
   }
   if (spec.scope === "structures") {
-    return context.cancreate && !context.moving ? "enabled" : "hidden";
+    return context.cancreate ? "enabled" : "hidden";
   }
   if (spec.scope === "bulk") {
-    if (!context.frameworkcanmanage || (context.picked ?? 0) === 0 || context.moving) {
+    if (!context.frameworkcanmanage || (context.picked ?? 0) === 0 || isTaken(context)) {
       return "hidden";
     }
     return context.running ? "disabled" : "enabled";
   }
-  if (spec.scope === "move") {
-    if (!context.moving) {
-      return "hidden";
-    }
-    return spec.id === "moveroot" && context.moving.parentid === ROOT ? "hidden" : "enabled";
+  if (spec.scope === "link") {
+    return linkState(spec.id, context);
   }
   return workspaceState(spec, context);
 }, "actionState");
 const waitsForMoves = /* @__PURE__ */ __name((id) => {
   const { scope, looks } = specOf(id);
-  return id === "addtop" || !looks && !["workspace", "move"].includes(scope) && id !== "moveup" && id !== "movedown";
+  return id === "addtop" || !looks && !["workspace", "link"].includes(scope) && id !== "moveup" && id !== "movedown";
 }, "waitsForMoves");
 const OPENS_NOTHING = ["fwhide", "fwshow", "fwduplicate", "fwexport"];
 const opensSomething = /* @__PURE__ */ __name((id) => !OPENS_NOTHING.includes(id), "opensSomething");
@@ -400,12 +466,15 @@ const PALETTE_SHORTCUT = { key: "K", mod: true };
 const isMac = /* @__PURE__ */ __name(() => /Mac|iPhone|iPad/.test(window.navigator.platform || window.navigator.userAgent), "isMac");
 export {
   ACTIONS,
+  ARRANGE_ACTIONS,
   LENS_ACTIONS,
   PALETTE_SHORTCUT,
   VIEW_ACTIONS,
   actionState,
   actionsFor,
   ariaShortcut,
+  arrangeAction,
+  arrangementOf,
   contextOf,
   iconClass,
   isMac,

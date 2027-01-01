@@ -63,7 +63,7 @@ export type Heard = 'keyAction' | 'isTypeAheadKey' | 'pickGesture' | 'shortcutAc
     | 'pointer';
 
 /** The groups, in the order they are read. */
-export const GROUPS = ['walk', 'item', 'pick', 'find', 'panes'] as const;
+export const GROUPS = ['walk', 'item', 'pick', 'find', 'panes', 'link'] as const;
 
 /** One of them. */
 type KeyGroup = typeof GROUPS[number];
@@ -90,10 +90,12 @@ const OTHER_KEYS: OtherRow[] = [
     {id: 'open', group: 'walk', words: 'hubv2_keys_open', heard: 'keyAction', turns: true, chords: [{key: 'ArrowRight'}]},
     {id: 'close', group: 'walk', words: 'hubv2_keys_close', heard: 'keyAction', turns: true, chords: [{key: 'ArrowLeft'}]},
     {id: 'ends', group: 'walk', words: 'hubv2_keys_ends', heard: 'keyAction', chords: [{key: 'Home'}, {key: 'End'}]},
+    {id: 'blocks', group: 'walk', words: 'hubv2_keys_blocks', heard: 'keyAction', chords: [{key: 'PageDown'}, {key: 'PageUp'}]},
     {id: 'letters', group: 'walk', words: 'hubv2_keys_typeahead', heard: 'isTypeAheadKey', chords: [{gesture: 'letters'}]},
     {id: 'show', group: 'walk', words: 'hubv2_keys_show', heard: 'keyAction', who: 'manager', chords: [{key: 'Enter'}]},
     {id: 'showspace', group: 'walk', words: 'hubv2_keys_show', heard: 'keyAction', who: 'reader',
         chords: [{key: 'Enter'}, {key: ' '}]},
+    {id: 'mark', group: 'walk', words: 'hubv2_keys_mark', heard: 'keyAction', chords: [{key: 'Enter'}, {key: ' '}]},
     {id: 'menu', group: 'item', words: 'hubv2_keys_menu', heard: 'shortcutAction', who: 'manager',
         chords: [{key: 'F10', shift: true}, {key: 'ContextMenu'}, {gesture: 'rightclick'}]},
     {id: 'move', group: 'item', words: 'hubv2_keys_move', of: 'hubv2_cmd_moveto', heard: 'pointer', who: 'manager',
@@ -116,6 +118,9 @@ const OTHER_KEYS: OtherRow[] = [
     {id: 'firstwidth', group: 'panes', words: 'hubv2_keys_firstwidth', heard: 'Splitter', chords: [{gesture: 'doubleclick'}]},
     {id: 'hide', group: 'panes', words: 'hubv2_keys_hide', heard: 'Splitter', chords: [{key: 'Enter'}]},
     {id: 'escape', group: 'panes', words: 'hubv2_keys_escape', heard: 'escapeUse', chords: [{key: 'Escape'}]},
+    {id: 'choose', group: 'link', words: 'hubv2_keys_choose', heard: 'keyAction', who: 'manager',
+        chords: [{key: 'Enter'}, {key: ' '}]},
+    {id: 'connect', group: 'link', words: 'hubv2_keys_connect', heard: 'pointer', who: 'manager', chords: [{gesture: 'drag'}]},
 ];
 
 /** What else does what an action's key does. */
@@ -144,7 +149,7 @@ const turned = (chord: Chord): Chord => ('key' in chord ? {...chord, key: TURNED
  */
 const sample = (canmanage: boolean): ActionContext => ({
     node: {id: 2, parentid: 1, canmanage, haschildren: true} as StructureNode,
-    frameworkcanmanage: canmanage, moving: null, first: false, last: false, layout: 'both', empty: false, expanding: false,
+    frameworkcanmanage: canmanage, linking: null, first: false, last: false, layout: 'both', empty: false, expanding: false,
     undoable: canmanage, findings: null,
 });
 

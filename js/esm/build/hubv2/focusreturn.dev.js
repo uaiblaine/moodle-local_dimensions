@@ -22,7 +22,8 @@ const PLACES = [
   ["tree", ".local-dimensions-hubv2-tree"],
   ["map", ".local-dimensions-hubv2-canvas"]
 ];
-const LIST = '[data-region="line-list"]';
+const CAPSULE = '[data-region="link-capsule"], [data-region="sim-capsule"]';
+const LIST = `[data-region="line-list"], [data-region="made-list"], ${CAPSULE}, [data-region="link-search"]`;
 const drawnPane = /* @__PURE__ */ __name((wanted, panes) => {
   if (wanted && panes[wanted]) {
     return wanted;
@@ -54,8 +55,9 @@ const stayedPut = /* @__PURE__ */ __name((had, active) => active === had || acti
 const textOf = /* @__PURE__ */ __name((element) => element?.value ?? "", "textOf");
 const askedFrom = /* @__PURE__ */ __name((active) => ({ had: active, text: textOf(active) }), "askedFrom");
 const stillAt = /* @__PURE__ */ __name(({ had, text }, active) => active !== null && active === had && textOf(active) === text, "stillAt");
-const mayLand = /* @__PURE__ */ __name(({ had, sheet }, active) => sheet === null ? stayedPut(had, active) : active === null || active === document.body || sheet.contains(active), "mayLand");
+const mayLand = /* @__PURE__ */ __name(({ had, sheet }, active, handed = null) => sheet === null ? stayedPut(had, active) || handed !== null && handed.from === had && handed.to === active : active === null || active === document.body || sheet.contains(active), "mayLand");
 export {
+  CAPSULE,
   askedFrom,
   drawnPane,
   focusPlace,

@@ -1,0 +1,1 @@
+s/\(!narrow \&\& wholeZoom/(wholeZoom/;

@@ -1,1 +1,1 @@
-s/(                                    <Background variant)/                                    <Controls showInteractive={false} \/>\n$1/;
+s/(            <Background variant)/            <Controls showInteractive={false} \/>\n$1/;

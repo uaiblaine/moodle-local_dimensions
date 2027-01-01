@@ -110,7 +110,7 @@ const summaryRef = createRef<HTMLHeadingElement>();
 const panel = (props: Partial<PanelProps> = {}): React.JSX.Element => (
     <Panel labels={labels} framework={framework} node={node()} path={[]} list={null} folds={[]}
         usage={usage({courses: read(0), activities: read(0), templates: read(0)})} related={{status: 'ready', items: []}}
-        insights={IDLE} lenson={false} moving={null} moveactions={[]} actions={actions as unknown as PanelActions} canhide
+        insights={IDLE} lenson={false} actions={actions as unknown as PanelActions} canhide
         asrows={false} astable={false} nameRef={nameRef} hideRef={createRef()} summaryRef={summaryRef} {...props} />
 );
 
@@ -206,6 +206,21 @@ describe('a competency, for a manager', () => {
             // Somebody set it since.
             rerender(panel({node: node({...all, readat: 3}), insights: {status, index}}));
             expect(screen.getByText('hubv2_done_all')).toBeInTheDocument();
+        });
+    });
+
+    it('leads from how one with a rule is completed to simulating it, whoever reads it', () => {
+        const all = {ruletype: 'core_competency\\competency_rule_all', ruleoutcome: 2, haschildren: true, canmanage: false};
+        const onSimulate = jest.fn();
+        const {rerender} = render(panel({node: node(all), onSimulate}));
+        const button = screen.getByRole('button', {name: 'hubv2_sim'});
+        expect(button.closest('[data-region="completion"]')).not.toBeNull();
+        fireEvent.click(button);
+        expect(onSimulate).toHaveBeenCalledTimes(1);
+        // Not while it is on, nor for one without a rule.
+        [{node: node(all), onSimulate: null}, {node: node({haschildren: true}), onSimulate}].forEach((props) => {
+            rerender(panel(props));
+            expect(screen.queryByRole('button', {name: 'hubv2_sim'})).toBeNull();
         });
     });
 

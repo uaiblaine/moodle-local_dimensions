@@ -25,7 +25,8 @@ import { givenBy, valuesOf } from "./scalefacts";
 import { ROOT, ancestors, childrenOf } from "./tree";
 const EVERY = { points: null, required: false };
 const beginCount = /* @__PURE__ */ __name((item, rule) => {
-  const parts = rule.type === "points" ? new Map(rule.listed.filter(({ points, required }) => points > 0 || required).map(({ id, points, required }) => [id, { points, required }])) : null;
+  const listed = new Map(rule.listed.map(({ id, points, required }) => [id, { points, required }]));
+  const parts = rule.type === "points" ? new Map([...listed].filter(([, { points, required }]) => (points ?? 0) > 0 || required)) : null;
   const lacking = [...parts?.values() ?? []].filter(({ required }) => required).length;
   return { item, rule, parts, children: 0, points: 0, lacking };
 }, "beginCount");

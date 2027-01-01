@@ -40,8 +40,14 @@ const PLACES: [FocusPlace, string][] = [
     ['map', '.local-dimensions-hubv2-canvas'],
 ];
 
-/** The list of a line's relations (LineTools.tsx): a layer over the workspace, whose Undo is told with the key that undoes it. */
-const LIST = '[data-region="line-list"]';
+/** What says that a press means something else than selecting: one of the two (Capsule.tsx). */
+export const CAPSULE = '[data-region="link-capsule"], [data-region="sim-capsule"]';
+
+/**
+ * A list of relations (LineTools.tsx), or what says that a press links two, or marks, and the search it opens (LinkCapsule.tsx):
+ * what is done there is told with the key that undoes it, and an answer leaves the focus there, where the next one is asked for.
+ */
+const LIST = `[data-region="line-list"], [data-region="made-list"], ${CAPSULE}, [data-region="link-search"]`;
 
 /** One of the two panes. */
 export type Pane = 'outline' | 'map';
@@ -89,7 +95,7 @@ export const focusReturn = (origin: LayerOrigin, lastpane: Pane | null, panes: {
  *
  * @param {Element|null} active What has the focus.
  * @param {Element|null} workspace The workspace.
- * @returns {string} One of the panes, a line's list, the message, nothing, a text field, or elsewhere.
+ * @returns {string} One of the panes, a list of relations or what links two, the message, nothing, a text field, or elsewhere.
  */
 export const focusPlace = (active: Element | null, workspace: Element | null): FocusPlace => {
     if (active === null || active === document.body) {
@@ -156,16 +162,22 @@ export const askedFrom = (active: Element | null): AskedFrom => ({had: active, t
 export const stillAt = ({had, text}: AskedFrom, active: Element | null): boolean =>
     active !== null && active === had && textOf(active) === text;
 
+/** Whom a pane gave the focus to as the item that had it left it, and who had it before; null where nobody was. */
+export type Handed = {from: Element, to: Element} | null;
+
 /** Where a walk to a competency began: what had the focus then, and the panel's sheet when it was up, null when it was not. */
 export type WalkFrom = {had: Element | null, sheet: Element | null};
 
 /**
  * Whether a walk that arrives may take the focus to where it leads. One that began in the sheet arrives as that goes, and what had
- * the focus goes with it whatever the person did since: it takes a focus that is on nothing, or in the sheet still.
+ * the focus goes with it whatever the person did since: it takes a focus that is on nothing, or in the sheet still. One that began
+ * on a card takes it from the one the map gave it to as that card left with an arrangement: nobody went there.
  *
  * @param {object} walk Where it began.
  * @param {Element|null} active What has the focus now.
+ * @param {object|null} handed Whom the map gave the focus to by itself, where it did.
  * @returns {boolean} Whether it may.
  */
-export const mayLand = ({had, sheet}: WalkFrom, active: Element | null): boolean =>
-    (sheet === null ? stayedPut(had, active) : active === null || active === document.body || sheet.contains(active));
+export const mayLand = ({had, sheet}: WalkFrom, active: Element | null, handed: Handed = null): boolean =>
+    (sheet === null ? stayedPut(had, active) || (handed !== null && handed.from === had && handed.to === active)
+        : active === null || active === document.body || sheet.contains(active));

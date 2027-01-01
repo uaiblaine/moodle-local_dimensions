@@ -1,1 +1,1 @@
-s/rule\.listed\.filter\(\(\{points, required\}\) => points > 0 \|\| required\)/rule.listed/;
+s/\(points \?\? 0\) > 0 \|\| required/true/;

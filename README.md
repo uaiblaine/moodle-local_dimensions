@@ -123,17 +123,56 @@ competency whose colour somebody chose has it as a band at the card's start, in 
 end opens its children and says how many there are. Every line from a parent to a
 child is alike, and dashed lines lead to the selected competency's related ones, as "Relations on the map" below tells; what a
 lens adds is told under "Lenses". The tree loads lazily (25 children at a time). The item's actions are the hub's
-own: edit, add a child, rule, courses and activities, relate, move (pick the new parent in the outline or
-on the map, by click or Enter; it asks first only when core would erase the current or the new parent's
-rule), move up or down, and delete. The map is one Tab stop
+own: edit, add a child, rule, courses and activities, relate, move (**Move to…**, or press it and then its new parent, as
+"Changing parents" below tells), move up or down, and delete. The map is one Tab stop
 too, walked by the same keys as the outline, each node named with its level, its position among its
 siblings, its ID number, whether it is open, its children, its rule, how many competencies it is related to and its
 relation to the selected one.
 
 One line of tools stands at the map's foot: zoom out, the zoom in force (pressed, it goes back to 100 %), zoom in, **Fit
-everything** and **Overview map**, which is hidden until it is asked for; with the map alone, **Expand all** and **Collapse
-all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
+everything** and **Overview map**, which is hidden until it is asked for; then the button that says how the map is arranged and opens the
+menu of that, which has **Expand all** and **Collapse all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
 End go to the ends. A card the keyboard reaches is never left under them.
+
+**The map is arranged in one of three ways**, by that button, by the commands or, on a narrow page, by **Arrangement** in the view options. The way
+chosen is kept for the next visit, but for the network, and in a visit each goes back to exactly where it was left; only a competency selected since is brought into sight.
+
+- **Columns**: a column per level, with what is open in the outline. It answers where a competency is and what is under it.
+- **Board by domain**: a column for each first-level competency, in a frame of its colour, with all that is below it as rows. It answers what there is
+  in all, and which domain has little under it. It shows what the outline has closed, so nothing opens or closes there, and it leaves the outline as it
+  is; selecting a competency opens the way to it in the outline. Up to 500 competencies are read by themselves, a level at a time and never
+  half of one; of a larger structure the map says how many are there, and the button at a row's end brings what is below it. A structure with one
+  domain has its competencies as columns. Only the selected competency's relations have lines, and its tools stand at the map's foot. A board too
+  large for the smallest zoom is seen from its beginning by **Fit everything**, and the map says that it does not fit.
+- **Network of relations**: every competency that is related to another, whatever the outline has open, and a line for each relation. It answers who is
+  related to whom, whatever the domain, which each card says in words; no parent is drawn, so **Change parent** goes back to the way there was before.
+  Those that relations join stand together, the one with the most of them in the middle. Right and Left follow a relation to that side, the opposite key
+  goes back, Up and Down go through the competencies group by group, and **Page Down** and **Page Up** from group to group. 120 are drawn at the most, those nearest
+  to the competency that was selected as it was opened, and the map says how many there are. Selecting one opens the way to it in the outline. Nothing
+  is picked there, and it lasts for the visit. **See as a network**, in the legend of the Relations lens, leads there too.
+
+**Show only this branch**, in a competency's menu or in the commands, which a viewer who manages nothing has as well, leaves the map with that
+competency and what is below it, in any arrangement; the network has those that the branch's own are related to outside it as well. What is over the map says **Only** and its name. The cross there, **Show the whole
+structure** in the commands or Escape end it, and so does being led to a competency that is elsewhere, by the search, the check, the panel or a move;
+the map says which, with a button that goes back to the branch as it was. The outline beside stays whole, and a competency selected in it that is in
+another branch leaves the map as it is, with a word on it. The levels keep their real numbers, the numbers of a lens stay the whole structure's,
+and **Next finding** goes through the branch's own findings first. It lasts for the visit: closing the map, a move of the competency and **Refresh** keep
+it, and the page never opens with it.
+
+The cards glide to their new places, and the one that was pressed stays under the pointer; with more than 200 of them, or for who asked for less
+motion, they are there at once. No change leaves the map without a card in sight, but for a network of nobody. Who is led to a competency, by the search, the panel or the check, finds
+the map as it was where that is in sight already. **Page Down** and **Page Up** go to the next and the previous first-level competency, in Columns and on the board.
+
+As the map is zoomed out a card shows what can be read of it. From 62 % up that is all of it; under that its name, in letters as large on the
+screen at any zoom, beside its band and the button that opens it; under 34 % its colour, and the first level alone keeps its names. The whole
+name is the card's tooltip, and what a press, the menu and the keys do is the same at any zoom. What one presses to open a card is never
+under 24 px on the screen, nor under 44 for a finger: where a card is too small for that, the button is in the selected card's toolbar. Under
+50 % (75 % for a finger, and on a narrow page) that toolbar stands at the map's foot, beside the map's own, and covers no other card.
+
+With more than 200 cards on the map only those in sight are in the page, so that a framework of thousands moves as a small one does.
+Nothing else changes: the keys, the search, the check, picking by area, a line drawn past the edge and a press in the outline reach every
+card, and the view goes there first. The page's own search (Ctrl or Cmd with F) finds what is in sight on such a map, and
+every row of the outline.
 
 **Delete** opens one small window at once, and checks what the deletion involves while it is there. When core allows
 it, the window says how many competencies below go too, with their relations and their links to evidence of prior
@@ -198,10 +237,12 @@ another shape. Nothing of it is written down: a wide page shows again the view t
   **Done**, **Clear selection**, Escape or the same item ends it.
 - **The map opens on one column**, at a size that can be read: the first level, or the one of what is selected. Its tools are zoom out, zoom in and
   **Fit everything**, which leads to the whole tree and, pressed there again, back (**Go to the current one**). Under 75 % the selected
-  card's toolbar stands at the map's foot, where it covers no other card.
-- **While a new parent is being picked** the foot says so, with **Cancel** and **Top-level**.
+  card's toolbar stands at the map's foot, where it covers no other card. A phone lying down, whose window is low and not narrow, opens its map on
+  one column too. A board opens over one domain, and what it says of itself folds to a few words beside that toolbar, a button that unfolds them.
+- **While competencies are related, or given another parent,** the foot says so and what to do now, with **Done**; once one is chosen for
+  another parent, with **Top-level** and **Move to…** too.
 
-In a window under 480 px high, as with a phone lying down, the foot is one line and the sheet as tall as the window: the list that was
+In a window under 480 px high, as with a phone lying down, the bar and the map's foot have one line each, a press on **Map** brings the page to the map, and the sheet is as tall as the window: the list that was
 left is opened again by the button that opened it, and **Top-level** is in **View options**. Where a finger points, every button is 44 px, but for the switch and the
 wide bar's tools, which are 36 in a strip of 44. Everything a finger or a drag does a key or a button does as well.
 
@@ -284,8 +325,10 @@ The **Lens** button in the workspace's bar opens a menu that puts one question a
 line under each card's name, a quiet mark at each outline row's end, and the same words in what a screen
 reader reads of the card and the row. No answer is given
 by colour alone: an unused competency has a dashed edge, a rule that can never fire a dashed warning
-edge and a triangle, and a rule or a relation an icon. A lens paints in blue-green steps, never in the colour of what is
-selected, and changes neither the view nor the panel.
+edge and a triangle, and a rule or a relation an icon. From 62 % down, where a card has no words for it, a strip along its foot says it by its
+length: a third, two thirds or all of the card, dashed for a rule that can never fire, and the legend's samples have the same strips. What only counts
+towards a rule has none, and an edge twice as wide. A lens
+paints in blue-green steps, never in the colour of what is selected, and changes neither the view nor the panel.
 
 - **Usage**: each competency's own use (a parent's does not add its children's), counted by courses,
   activities, plan templates or learning plans, in four steps (none; 1 to 2; 3 to 5; 6 or more). What is counted is chosen in the
@@ -345,12 +388,54 @@ the toolbar stays under the pointer until the map moves. It covers neither of th
 
 By keyboard, **Relations on the map** in a competency's menu, and in the commands, opens the first of its lines: Left and Right walk
 the toolbar, Enter does what a button says, and Escape gives the focus back to the item. On a narrow page the outline has it too: the
-map is drawn for it, once there is a line to show, and Escape or undoing goes back to the outline. Under 75 % the toolbar stands at the
+map is drawn for it, once there is a line to show, and Escape or undoing goes back to the outline. Under 75 % (50 % for a mouse on a wide page) the toolbar stands at the
 map's foot, in the place of the selected card's. It closes as the details, a list of the bar or **Pick several** come. A reader has the lines, the
-names and the command, and undoes nothing. Relating two is done from **Relate to other competencies…** in the menu.
+names and the command, and undoes nothing. Two are related with **Relate**, below.
+
+#### Relating competencies
+
+**Relate**, the last button of the map's toolbar, turns on a mode that relates two competencies at a time, and a bar says that it is on and
+what to do now. The bar's other choice, **Change parent**, is told below. **Relate to another competency** in a competency's menu turns it on with that one chosen, and **Relate competencies** in the
+commands does so with the outline alone too. Only who may manage the framework's competencies has any of them. There are four ways, with
+the same result:
+
+- **Drag from one card to another**, with a mouse or a pen, from anywhere on the card or from the dot on its side. The line and its words
+  say what letting go does. Let go of on the empty map, it opens the search. Escape gives it up. Held near an edge, it moves
+  the map on. When a branch opens and another card comes under a pointer that is still, letting go there relates nobody.
+- **Press one, then the other**, on the map or in the outline. It is the way of a finger, which goes on moving the map when it drags.
+- **With the keyboard**, the arrows walk and Enter chooses one and then the other.
+- **Search…** finds either of the two by its name, in a branch that is closed too, which stays closed. The list stays open, so that one
+  competency is related to several, one press each, and says which are related to it already.
+
+Two that are related already open their line instead, with **Undo relation** in focus. After each pair **Relate another to "…"** chooses the
+first of it once more, and a button that counts the pairs made in this visit lists them, each with what undoes it, for as long as the
+same framework stays on the page. Every relation of the framework has its line meanwhile, up to 5,000; with more, those of the selected competency
+and of the one chosen. **Done**, the button again, Escape or **Stop relating** in the commands ends it; with one competency chosen the
+first Escape lets go of it. The framework itself is not related to anything, nor is a competency whose move is being saved. The view can
+be changed with the mode on.
 
 What was related is read in the same request as the change, right before it and right after it, so an **Undo** is offered only for
 what that press did, and of a relation somebody else made or undid meanwhile it says that it was so already.
+
+#### Changing parents
+
+**Change parent**, beside **Relate** in the same bar and in the commands, gives competencies another parent, one after another: the first one
+chosen is always the child, and the second its new parent. Changing from one to the other lets go of whoever was chosen. The ways are those
+of relating:
+
+- **Drag from a competency to its new parent**, on the map. The line is drawn as those of the hierarchy are, to the parent's side, and its words
+  say the place: "Child of Teaching and learning, last". Let go of on the empty map it opens **Move to…**, and never makes a competency.
+- **Press the competency, then its parent**, on the map or in the outline, by mouse, by finger, or with the arrows and Enter. The card
+  that has the focus says what Enter makes of it.
+- The framework's own card or row, or **Top-level** in the bar, puts it at the top level.
+- **Move to…** in the bar has the search, for a parent that is not in sight, and every position. **Pick on the map** in it leads back.
+
+The one chosen carries the word "Child", and what cannot be its parent is faint and says why: what is under it, the parent it has, or
+the top level for one that is there. No line of a relation is drawn meanwhile. A competency goes to the end of its new parent's children.
+When the move would erase the rule of a parent, **Move to…** opens filled in and asks first; a press beside it leaves it open, and closed with no
+answer it says that the competency was not moved. The next one can be chosen while a move is being saved: what lands then takes nobody back, and
+the message names who moved. The moves asked for after one that asks wait for its answer. **Undo** and Ctrl+Z give the last one its place back. **Done**, Escape or **Stop changing parents** in
+the commands ends it. **Pick the new parent on the map**, in the commands, is for the selected competency alone, and ends with its move.
 
 #### Commands and keys of the workspace
 
@@ -359,7 +444,7 @@ command palette. The panel only describes. Hovering a card or a row shows its to
 child** and the "more" button, which opens the menu. On the selected item it stays, and on the map, or in
 the Tree view, **Link courses and activities** and **Set the rule** join it (**Set appearance** is in the menu alone); beside each other, the tree
 and the map show it on one side only, where the pointer is on the item or where the viewer last acted. The
-toolbar is hidden while competencies are picked and while a move is being picked. A row whose name the
+toolbar is hidden while competencies are picked and while **Relate** or **Change parent** is on. A row whose name the
 buttons would leave no room for shows only the "more" button (and the root its "+"), so its name can be read and its middle still selects
 it. Every action of the toolbar is in the menu too, for the keyboard. A viewer who may not manage a competency is offered none of them on it
 but **Relations on the map**, in the commands, and its keys and gestures do nothing; core checks the right again on every change.
@@ -455,7 +540,7 @@ What was acted on is released when the action is done; what core refused, and wh
 parent, from a tree of the framework or by searching; it cannot offer the competency itself or one of its descendants.
 *Position* chooses the place there: a list of places, each named by what stands before it, or, over a hundred siblings, a
 number with that name under it. Before the move is confirmed it says which parent's rule core will erase, and that such a
-move cannot be undone. A new parent picked on the map moves the competency at once, to the end of its children, and opens the
+move cannot be undone. **Change parent** moves the competency at once, to the end of its new parent's children, and opens the
 same dialogue only when a rule would go.
 
 **Dragging a row** of the outline with the mouse moves the competency as well, by any part of the row that is not a control. Over
@@ -1090,7 +1175,7 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
 
 - **Five user preferences**: `local_dimensions_central_nav` and `local_dimensions_central_display`
   (the Competency hub's last tab, context, selection, display toggles, the Competencies tab's
-  view, lens, the widths of its panes and whether its panel is hidden and, for whoever used the classic
+  view, lens, how its map is arranged, the widths of its panes and whether its panel is hidden and, for whoever used the classic
   view, that they are still to be told it is gone),
   `local_dimensions_learner_view` (each learner view's scope, sort and layout),
   `local_dimensions_learner_fav` (the favourite competencies, per plan) and

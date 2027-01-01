@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {drawnPane, focusPlace, focusReturn, mayTakeFocus, stayedPut} from '../../src/hubv2/focusreturn';
+import {CAPSULE, drawnPane, focusPlace, focusReturn, mayTakeFocus, stayedPut} from '../../src/hubv2/focusreturn';
 
 const both = {outline: true, map: true};
 const maponly = {outline: false, map: true};
@@ -72,8 +72,11 @@ describe('an answer that comes later', () => {
             + '<div id="work"><input id="search"><button id="panel">x</button>'
             + '<ul class="local-dimensions-hubv2-tree"><li id="row" tabindex="0"></li><li><input id="editor"></li></ul>'
             + '<div class="local-dimensions-hubv2-canvas"><div id="card" tabindex="0"></div>'
+            + '<div data-region="link-capsule"><button id="done">x</button></div>'
             + '<div data-region="move-toast"><button id="undo">x</button></div></div></div>'
             // A layer hangs from the page's body.
+            + '<div role="dialog" data-region="link-search"><input id="find"><button id="hit">x</button></div>'
+            + '<div role="dialog" data-region="made-list"><button id="made">x</button></div>'
             + '<div role="dialog" data-region="line-list"><button id="pair">x</button></div>';
         document.getElementById(id)?.focus();
         const workspace = document.getElementById('work');
@@ -89,6 +92,20 @@ describe('an answer that comes later', () => {
 
     it('knows the list of a line\'s relations, and leaves it with who is in it', () => {
         expect(from('pair')).toEqual(['list', false]);
+    });
+
+    it('knows what links two, over the map too, and leaves it with who asks for the next pair there', () => {
+        ['done', 'hit', 'made'].forEach((id) => expect(from(id)).toEqual(['list', false]));
+        // What is typed is the browser's to undo.
+        expect(from('find')).toEqual(['field', false]);
+    });
+
+    it('knows what says that a press marks in a simulation the same way', () => {
+        from('done');
+        document.querySelector('[data-region="link-capsule"]')?.setAttribute('data-region', 'sim-capsule');
+        const workspace = document.getElementById('work');
+        expect([focusPlace, mayTakeFocus].map((ask) => ask(document.activeElement, workspace))).toEqual(['list', false]);
+        expect(document.activeElement?.closest(CAPSULE)).not.toBeNull();
     });
 
     it('leaves it where the person went on to: a field, the panel, the rest of the page', () => {

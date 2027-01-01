@@ -36,6 +36,8 @@
 import {lensOffered} from './insights';
 import type {Lens} from './insights';
 import type {KeyPress} from './keynav';
+import type {LinkKind} from './linkmode';
+import type {Drawn} from './mapview';
 import type {Layout} from './selection';
 import {ROOT} from './tree';
 import type {StructureItem, StructureNode, UsageLevel} from './types';
@@ -45,24 +47,27 @@ export type ActionId =
     'edit' | 'rename' | 'addchild' | 'quicksibling' | 'quickchild'
     | 'moveto' | 'movepick' | 'moveup' | 'movedown'
     | 'rule' | 'links' | 'appearance' | 'relate' | 'lines'
+    | 'onlybranch'
     | 'delete'
-    | 'moveroot' | 'movecancel'
+    | 'moveroot' | 'relatedone' | 'reparentdone'
     | 'undomove'
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
-    | 'expandall' | 'collapseall' | 'addtop' | 'pickagain' | 'summary' | 'refresh'
-    | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
+    | 'arrangecolumns' | 'arrangeboard' | 'arrangenetwork' | 'wholetree' | 'expandall' | 'collapseall'
+    | 'addtop' | 'pickagain' | 'relatemode' | 'reparentmode' | 'summary' | 'refresh'
+    | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'simulate' | 'simulatedone'
+    | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
     | 'fwnew' | 'fwimport' | 'shortcuts'
     | 'bulkappearance' | 'bulkmove' | 'bulkdelete';
 
 /**
  * Where an action applies: to one competency (its toolbar, its menu and the palette's first group), to
- * the move in progress (the panel's move section and the palette), to the workspace (the palette's
+ * what a press links while it does (the capsule and the palette), to the workspace (the palette's
  * last group), to the framework on the root (its toolbar, its menu and the palette's first group), or to
  * the tab's structures as a whole (the foot of the structures' list and the palette's last group), or to the competencies
  * picked for the bulk dock (the dock alone).
  */
-export type Scope = 'node' | 'move' | 'workspace' | 'framework' | 'structures' | 'bulk';
+export type Scope = 'node' | 'link' | 'workspace' | 'framework' | 'structures' | 'bulk';
 
 /** A key and its modifiers; mod is Ctrl, or Cmd on a Mac. */
 export type Shortcut = {key: string, mod?: boolean, shift?: boolean, alt?: boolean};
@@ -104,8 +109,8 @@ export type ActionContext = {
     node: StructureNode | null,
     // Whether the viewer manages competencies in the framework's context (adding at the top level).
     frameworkcanmanage: boolean,
-    // The competency being moved by picking, or null.
-    moving: StructureNode | null,
+    // What a press links, with the one chosen, null while nobody is (uselinkmode.ts); null while a press selects.
+    linking: {kind: LinkKind, first: StructureNode | null} | null,
     // Whether the competency is the first, or the last, of its siblings (the last only when all are loaded).
     first: boolean,
     last: boolean,
@@ -122,6 +127,14 @@ export type ActionContext = {
     elsewhere?: boolean,
     // Whether the viewer may create or import a framework in the tab's context.
     cancreate?: boolean,
+    // How the map is arranged; in Columns when not said. And the competency whose branch stands alone there, null, or not said,
+    // for the whole structure.
+    arrangement?: Drawn,
+    only?: number | null,
+    // Whether a press marks in a simulation (simmode.ts); it does not when not said. And how many rules the insights tell, null or
+    // not said before they are read.
+    simulating?: boolean,
+    rules?: number | null,
     // The lens shown; none when not said.
     lens?: Lens,
     // How much usage the insights tell the viewer, null before they are read.
@@ -176,10 +189,12 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'rule', scope: 'node', group: 3, label: 'hubv2_cmd_rule', icon: 'fa-diagram-project', changes: true},
     {id: 'links', scope: 'node', group: 3, label: 'hubv2_cmd_links', icon: 'fa-link', changes: true},
     {id: 'appearance', scope: 'node', group: 3, label: 'hubv2_bulk_appearance', icon: 'fa-palette', changes: true},
-    {id: 'relate', scope: 'node', group: 3, label: 'hubv2_cmd_relate', icon: 'fa-share-nodes', changes: true},
+    {id: 'relate', scope: 'node', group: 3, label: 'hubv2_cmd_relate', icon: 'fa-share-nodes'},
     {id: 'lines', scope: 'node', group: 3, label: 'hubv2_cmd_lines', icon: 'fa-bezier-curve', maponly: true, looks: true,
         drawsmap: true},
-    {id: 'delete', scope: 'node', group: 4, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
+    {id: 'onlybranch', scope: 'node', group: 4, label: 'hubv2_cmd_onlybranch', icon: 'fa-code-branch', maponly: true, looks: true,
+        drawsmap: true},
+    {id: 'delete', scope: 'node', group: 5, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
         changes: true},
     {id: 'fwedit', scope: 'framework', group: 1, label: 'central_frameworks_edit', icon: 'fa-pen'},
     {id: 'fwlevels', scope: 'framework', group: 1, label: 'hubv2_column_edit', icon: 'fa-i-cursor'},
@@ -189,8 +204,9 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'fwduplicate', scope: 'framework', group: 2, label: 'central_frameworks_duplicate', icon: 'fa-copy'},
     {id: 'fwexport', scope: 'framework', group: 2, label: 'hubv2_fw_export', icon: 'fa-download'},
     {id: 'fwdelete', scope: 'framework', group: 3, label: 'hubv2_fw_delete', icon: 'fa-trash', danger: true},
-    {id: 'moveroot', scope: 'move', group: 1, label: 'hubv2_moveroot', icon: 'fa-turn-up', turns: true, changes: true},
-    {id: 'movecancel', scope: 'move', group: 1, label: 'hubv2_movecancel', icon: 'fa-xmark'},
+    {id: 'moveroot', scope: 'link', group: 1, label: 'hubv2_moveroot', icon: 'fa-turn-up', turns: true, changes: true},
+    {id: 'relatedone', scope: 'link', group: 1, label: 'hubv2_cmd_relatedone', icon: 'fa-xmark'},
+    {id: 'reparentdone', scope: 'link', group: 1, label: 'hubv2_reparent_done', icon: 'fa-xmark'},
     {id: 'undomove', scope: 'workspace', group: 0, label: 'hubv2_cmd_undomove', icon: 'fa-rotate-left',
         shortcut: {key: 'Z', mod: true}},
     {id: 'viewoutline', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewoutline', icon: 'fa-list'},
@@ -198,16 +214,25 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'viewboth', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewboth', icon: 'fa-table-columns'},
     {id: 'expandview', scope: 'workspace', group: 1, label: 'hubv2_expandview', icon: 'fa-expand'},
     {id: 'restoreview', scope: 'workspace', group: 1, label: 'hubv2_restoreview', icon: 'fa-compress'},
+    {id: 'arrangecolumns', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangecolumns', icon: 'fa-bars-staggered',
+        turns: true},
+    {id: 'arrangeboard', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangeboard', icon: 'fa-table'},
+    {id: 'arrangenetwork', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangenetwork', icon: 'fa-circle-nodes'},
+    {id: 'wholetree', scope: 'workspace', group: 2, label: 'hubv2_cmd_wholetree', icon: 'fa-sitemap'},
     {id: 'expandall', scope: 'workspace', group: 2, label: 'managecompetencies_expandall', icon: 'fa-angles-down'},
     {id: 'collapseall', scope: 'workspace', group: 2, label: 'managecompetencies_collapseall', icon: 'fa-angles-up'},
     {id: 'addtop', scope: 'workspace', group: 3, label: 'managecompetencies_addcompetency', icon: 'fa-plus', changes: true},
     {id: 'pickagain', scope: 'workspace', group: 3, label: 'hubv2_cmd_pickagain', icon: 'fa-square-check'},
+    {id: 'relatemode', scope: 'workspace', group: 3, label: 'hubv2_relate', icon: 'fa-share-nodes'},
+    {id: 'reparentmode', scope: 'workspace', group: 3, label: 'hubv2_reparent', icon: 'fa-sitemap'},
     {id: 'summary', scope: 'workspace', group: 3, label: 'hubv2_cmd_summary', icon: 'fa-chart-simple'},
     {id: 'refresh', scope: 'workspace', group: 3, label: 'core:refresh', icon: 'fa-rotate'},
     {id: 'lensnone', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensnone', icon: 'fa-eye-slash'},
     {id: 'lensusage', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensusage', icon: 'fa-chart-column'},
     {id: 'lensrules', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensrules', icon: 'fa-diagram-project'},
     {id: 'lensrelations', scope: 'workspace', group: 4, label: 'hubv2_cmd_lensrelations', icon: 'fa-share-nodes'},
+    {id: 'simulate', scope: 'workspace', group: 4, label: 'hubv2_sim', icon: 'fa-flask', looks: true},
+    {id: 'simulatedone', scope: 'workspace', group: 4, label: 'hubv2_sim_leave', icon: 'fa-xmark', looks: true},
     {id: 'check', scope: 'workspace', group: 5, label: 'hubv2_cmd_check', icon: 'fa-list-check'},
     {id: 'nextfinding', scope: 'workspace', group: 5, label: 'hubv2_cmd_nextfinding', icon: 'fa-arrow-down',
         shortcut: {key: 'F8'}},
@@ -250,6 +275,31 @@ export const LENS_ACTIONS: Partial<Record<ActionId, Lens>> = {
 export const lensAction = (lens: Lens): ActionId =>
     (Object.keys(LENS_ACTIONS) as ActionId[]).find((id) => LENS_ACTIONS[id] === lens) as ActionId;
 
+/** The ways the map is arranged in, by the action that arranges it so. */
+export const ARRANGE_ACTIONS = {arrangecolumns: 'columns', arrangeboard: 'board', arrangenetwork: 'network'} as const satisfies
+    Partial<Record<ActionId, Drawn>>;
+
+/** One of those actions. */
+export type ArrangeAction = keyof typeof ARRANGE_ACTIONS;
+
+/**
+ * The way an action arranges the map in.
+ *
+ * @param {string} id The action.
+ * @returns {string|undefined} The arrangement, undefined for an action that does something else.
+ */
+export const arrangementOf = (id: ActionId): Drawn | undefined =>
+    (ARRANGE_ACTIONS as Partial<Record<ActionId, Drawn>>)[id];
+
+/**
+ * The action that arranges the map in a way.
+ *
+ * @param {string} arrangement The arrangement.
+ * @returns {string} The action.
+ */
+export const arrangeAction = (arrangement: Drawn): ArrangeAction =>
+    (Object.keys(ARRANGE_ACTIONS) as ArrangeAction[]).find((id) => ARRANGE_ACTIONS[id] === arrangement) as ArrangeAction;
+
 /**
  * An action's specification.
  *
@@ -257,6 +307,15 @@ export const lensAction = (lens: Lens): ActionId =>
  * @returns {object} Its specification.
  */
 export const specOf = (id: ActionId): ActionSpec => ACTIONS.find((spec) => spec.id === id) as ActionSpec;
+
+/**
+ * Whether a press on an item means something else than selecting it: one of two to link. What acts on an item, or adds one, is not
+ * offered meanwhile.
+ *
+ * @param {object} context What the decision reads.
+ * @returns {boolean} Whether it does.
+ */
+const isTaken = ({linking, simulating}: ActionContext): boolean => linking !== null || simulating === true;
 
 /**
  * Whether an action is for a view that is not drawn.
@@ -269,10 +328,24 @@ const isElsewhere = ({outlineonly, maponly, drawsmap}: ActionSpec, {layout, stac
     (outlineonly && layout === 'map') || (maponly && layout === 'outline' && !(drawsmap && stacked)) || false;
 
 /**
+ * Whether showing one branch alone is offered: of a competency that has one, and not of the one that stands alone already.
+ *
+ * @param {object} node The competency.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const aloneState = ({id, haschildren}: StructureNode, {only}: ActionContext): ActionState => {
+    if (only === id) {
+        return 'hidden';
+    }
+    return haschildren ? 'enabled' : 'disabled';
+};
+
+/**
  * Whether an action acting on one competency is offered, and whether now.
  *
- * Hidden without a competency, without the right to manage it unless the action only looks, or while a move is being picked
- * (the panel shows the move's own controls then); the inline editor's actions only while the outline is
+ * Hidden without a competency, without the right to manage it unless the action only looks, or while a press means something else
+ * (the capsule has what can be done then); the inline editor's actions only while the outline is
  * drawn, picking the new parent and the relations' lines only while the map is, or, of the lines, where the one view of a narrow
  * workspace can be the map. Shown but disabled where the action exists and
  * cannot run now: a rule without children, up for the first, down for the last, an appearance while another is being written,
@@ -284,12 +357,14 @@ const isElsewhere = ({outlineonly, maponly, drawsmap}: ActionSpec, {layout, stac
  */
 const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
     const {node} = context;
-    if (!node || !(node.canmanage || spec.looks) || context.moving || isElsewhere(spec, context)) {
+    if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
         return 'hidden';
     }
     switch (spec.id) {
         case 'rule':
             return node.haschildren ? 'enabled' : 'disabled';
+        case 'onlybranch':
+            return aloneState(node, context);
         case 'lines':
             return context.relations === 0 ? 'disabled' : 'enabled';
         case 'moveup':
@@ -314,6 +389,33 @@ const lensState = (lens: Lens, context: ActionContext): ActionState => {
     const current = context.lens ?? 'none';
     const offered = lensOffered(lens, {current, usagelevel: context.usagelevel ?? null, canmanage: context.frameworkcanmanage});
     return lens !== current && offered ? 'enabled' : 'hidden';
+};
+
+/**
+ * Whether arranging the map in another way is offered: while a map is drawn, that has more than the structure's card, and not in
+ * the way it is in.
+ *
+ * @param {string} arrangement The arrangement.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const arrangeState = (arrangement: Drawn, {layout, empty, arrangement: current = 'columns'}: ActionContext): ActionState =>
+    (layout === 'outline' || empty || arrangement === current ? 'hidden' : 'enabled');
+
+/**
+ * Whether opening every branch of the tree is offered, or closing them: while there is one, and what it does shows. A board draws
+ * what the tree has closed, and the network nothing of the tree, so without that beside it a press would change what is nowhere on
+ * the page.
+ *
+ * @param {string} id Which of the two.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const wholeState = (id: 'expandall' | 'collapseall', {empty, expanding, layout, arrangement}: ActionContext): ActionState => {
+    if (empty || (layout === 'map' && arrangement !== undefined && arrangement !== 'columns')) {
+        return 'hidden';
+    }
+    return id === 'expandall' && expanding ? 'disabled' : 'enabled';
 };
 
 /**
@@ -342,7 +444,7 @@ const walkState = (id: 'nextfinding' | 'prevfinding' | 'backfindings', context: 
     ((id === 'backfindings' ? context.checking : context.findings !== 0) ? 'enabled' : 'hidden');
 
 /**
- * Whether a manager outside the move mode is offered what the workspace changes by: adding at the top level of the framework shown,
+ * Whether a manager whose press selects is offered what the workspace changes by: adding at the top level of the framework shown,
  * and picking again the last set let go of, while nothing is picked.
  *
  * @param {string} id Which of the two.
@@ -351,13 +453,67 @@ const walkState = (id: 'nextfinding' | 'prevfinding' | 'backfindings', context: 
  */
 const managersState = (id: 'addtop' | 'pickagain', context: ActionContext): ActionState => {
     const offered = id === 'addtop' ? !context.elsewhere : !context.picked && (context.lastpicked ?? 0) > 0;
-    return context.frameworkcanmanage && !context.moving && offered ? 'enabled' : 'hidden';
+    return context.frameworkcanmanage && !isTaken(context) && offered ? 'enabled' : 'hidden';
+};
+
+/** The kind of link each of these begins, or ends. */
+const LINK_ACTIONS: Partial<Record<ActionId, LinkKind>> = {
+    relatemode: 'relate', reparentmode: 'parent', relatedone: 'relate', reparentdone: 'parent',
+};
+
+/**
+ * Whether a kind of link is offered to begin: to whoever manages the structure, once it holds a competency, while a press selects
+ * or makes another kind.
+ *
+ * @param {string} kind The kind.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const beginsState = (kind: LinkKind, {frameworkcanmanage, linking, empty}: ActionContext): ActionState =>
+    (frameworkcanmanage && !empty && linking?.kind !== kind ? 'enabled' : 'hidden');
+
+/**
+ * Whether what is done while a press links two is offered: the end of its kind; and, once a competency was chosen for another
+ * parent, the top level, unless it is there already, since core's own move would change nothing.
+ *
+ * @param {string} id The action.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const linkState = (id: ActionId, {frameworkcanmanage, linking}: ActionContext): ActionState => {
+    const offered = id === 'moveroot' ? linking?.kind === 'parent' && linking.first !== null && linking.first.parentid !== ROOT
+        : linking?.kind === LINK_ACTIONS[id];
+    return frameworkcanmanage && offered ? 'enabled' : 'hidden';
+};
+
+/**
+ * Whether simulating a rule is offered, to whoever sees the structure: once it holds a competency, unless it is known to have no
+ * rule; or its end, while it is on.
+ *
+ * @param {string} id Which of the two.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const simulateState = (id: 'simulate' | 'simulatedone', {simulating, empty, rules}: ActionContext): ActionState => {
+    const offered = id === 'simulatedone' ? simulating : !simulating && !empty && rules !== 0;
+    return offered ? 'enabled' : 'hidden';
+};
+
+/** What decides on those of the workspace's actions that come by twos. */
+const OF_TWO: Partial<Record<ActionId, (context: ActionContext) => ActionState>> = {
+    expandview: coverState.bind(null, 'expandview'), restoreview: coverState.bind(null, 'restoreview'),
+    arrangecolumns: arrangeState.bind(null, 'columns'), arrangeboard: arrangeState.bind(null, 'board'),
+    arrangenetwork: arrangeState.bind(null, 'network'),
+    expandall: wholeState.bind(null, 'expandall'), collapseall: wholeState.bind(null, 'collapseall'),
+    relatemode: beginsState.bind(null, 'relate'), reparentmode: beginsState.bind(null, 'parent'),
+    simulate: simulateState.bind(null, 'simulate'), simulatedone: simulateState.bind(null, 'simulatedone'),
 };
 
 /**
  * Whether an action of the workspace is offered: a view other than the current one, a lens other than the
- * current one (usage only when the viewer is told usage), the whole page or its return, the tree's own commands when
- * there is a tree, adding at the top level for a manager outside the move mode, the walk of the findings.
+ * current one (usage only when the viewer is told usage), the whole page or its return, the map arranged in another way, the
+ * tree's own commands where what they do shows, adding at the top level for a manager whose press selects, the walk of the
+ * findings.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -373,19 +529,16 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
     if (lens) {
         return lensState(lens, context);
     }
-    if (spec.id === 'expandview' || spec.id === 'restoreview') {
-        return coverState(spec.id, context);
+    const decides = OF_TWO[spec.id];
+    if (decides) {
+        return decides(context);
     }
     switch (spec.id) {
+        case 'wholetree':
+            // With no map drawn it would change what is nowhere on the page.
+            return (context.only ?? null) !== null && context.layout !== 'outline' ? 'enabled' : 'hidden';
         case 'undomove':
             return context.undoable ? 'enabled' : 'hidden';
-        case 'expandall':
-            if (context.empty) {
-                return 'hidden';
-            }
-            return context.expanding ? 'disabled' : 'enabled';
-        case 'collapseall':
-            return context.empty ? 'hidden' : 'enabled';
         case 'addtop':
         case 'pickagain':
             return managersState(spec.id, context);
@@ -400,7 +553,7 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
 
 /**
  * Whether an action on the framework is offered: on the root alone (nothing selected), for whoever manages
- * competencies in the framework's context, outside the move mode; Hide while it is visible, Show while it is not; the export
+ * competencies in the framework's context, while a press selects; Hide while it is visible, Show while it is not; the export
  * for the one shown alone.
  *
  * @param {object} spec The action.
@@ -408,7 +561,7 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
  * @returns {string} The state.
  */
 const frameworkState = (spec: ActionSpec, context: ActionContext): ActionState => {
-    if (context.node || !context.frameworkcanmanage || context.moving) {
+    if (context.node || !context.frameworkcanmanage || isTaken(context)) {
         return 'hidden';
     }
     const visible = context.frameworkvisible !== false;
@@ -441,22 +594,18 @@ export const actionState = (id: ActionId, context: ActionContext): ActionState =
         return frameworkState(spec, context);
     }
     if (spec.scope === 'structures') {
-        return context.cancreate && !context.moving ? 'enabled' : 'hidden';
+        return context.cancreate ? 'enabled' : 'hidden';
     }
     if (spec.scope === 'bulk') {
         // The selection variant exists for a manager only (Design System D129), and the dock while something is picked.
-        if (!context.frameworkcanmanage || (context.picked ?? 0) === 0 || context.moving) {
+        if (!context.frameworkcanmanage || (context.picked ?? 0) === 0 || isTaken(context)) {
             return 'hidden';
         }
         // One run at a time: the next would act on what the one before is still changing.
         return context.running ? 'disabled' : 'enabled';
     }
-    if (spec.scope === 'move') {
-        if (!context.moving) {
-            return 'hidden';
-        }
-        // Core's own move to the top level for one already there would change nothing.
-        return spec.id === 'moveroot' && context.moving.parentid === ROOT ? 'hidden' : 'enabled';
+    if (spec.scope === 'link') {
+        return linkState(spec.id, context);
     }
     return workspaceState(spec, context);
 };
@@ -470,7 +619,7 @@ export const actionState = (id: ActionId, context: ActionContext): ActionState =
  */
 export const waitsForMoves = (id: ActionId): boolean => {
     const {scope, looks} = specOf(id);
-    return id === 'addtop' || (!looks && !['workspace', 'move'].includes(scope) && id !== 'moveup' && id !== 'movedown');
+    return id === 'addtop' || (!looks && !['workspace', 'link'].includes(scope) && id !== 'moveup' && id !== 'movedown');
 };
 
 /** The actions on a structure that open nothing: they write, or hand over a file, and tell it. */

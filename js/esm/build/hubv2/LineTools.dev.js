@@ -20,10 +20,10 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  */
 import { Fragment as Fragment2, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { shortcutAction } from "./commands";
-import { DOUBLE_TIME } from "./gestures";
+import { DOUBLE_TIME, heldKey } from "./gestures";
 import { useHeldFocus } from "./heldfocus";
+import { putLayer, useFresh } from "./layerplace";
 import { GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay } from "./lineform";
-import { CARD } from "./graph";
 import { Name } from "./LensPanel";
 import Popover from "./Popover";
 import { pairName } from "./relationlines";
@@ -48,8 +48,9 @@ const useWidth = /* @__PURE__ */ __name((canvas, toolbar, foot) => {
   return width;
 }, "useWidth");
 const usePlace = /* @__PURE__ */ __name((box, props, { shape, width: wide, stays }) => {
-  const { rtl, open: { line, serial, round }, foot, stands, low, positions, canvas, read, subscribe } = props;
+  const { rtl, open: { line, serial, round }, foot, stands, low, boxes, canvas, read, subscribe } = props;
   const stood = useRef(null);
+  const fresh = useFresh();
   const { width: most, height: tallest } = largestTools(wide, round.map(({ pairs, away }) => ({ several: pairs.length > 1, branches: away, next: true })), low);
   useLayoutEffect(() => {
     const element = box.current;
@@ -62,14 +63,13 @@ const usePlace = /* @__PURE__ */ __name((box, props, { shape, width: wide, stays
       if (measure) {
         const [size, room] = [{ width: element.offsetWidth, height: element.offsetHeight }, roomOf(measure)];
         const was = stood.current;
-        const at = stays.current && was?.serial === serial && sameView(was.view, view) ? toolsStay(was.corner, size, room, rtl) : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => positions[key]).map((key) => ({
-          ...seen(positions[key]),
-          width: CARD.width * view.zoom,
-          height: CARD.height * view.zoom
+        const at = stays.current && was?.serial === serial && sameView(was.view, view) ? toolsStay(was.corner, size, room, rtl) : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => boxes[key]).map((key) => ({
+          ...seen(boxes[key]),
+          width: boxes[key].width * view.zoom,
+          height: boxes[key].height * view.zoom
         })), { largest: { width: most, height: tallest }, rtl });
         stood.current = { serial, view, corner: cornerOf(at, size, rtl) };
-        element.style.left = `${at.x}px`;
-        element.style.top = `${at.y}px`;
+        putLayer(element, { left: at.x, top: at.y }, fresh.current);
       }
     }, "place");
     place(read());
@@ -80,7 +80,7 @@ const usePlace = /* @__PURE__ */ __name((box, props, { shape, width: wide, stays
       stop();
       observer?.disconnect();
     };
-  }, [box, canvas, foot, stands, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest]);
+  }, [box, canvas, foot, stands, line, boxes, read, shape, subscribe, serial, stays, rtl, most, tallest, fresh]);
 }, "usePlace");
 const NameButton = /* @__PURE__ */ __name(({ labels, known, onGo, ...rest }) => {
   const text = useRef(null);
@@ -138,24 +138,17 @@ const NameButton = /* @__PURE__ */ __name(({ labels, known, onGo, ...rest }) => 
     }
   );
 }, "NameButton");
-const heldKey = /* @__PURE__ */ __name((event) => {
-  const held = event.repeat && (event.key === "Enter" || event.key === " ");
-  if (held) {
-    event.preventDefault();
-  }
-  return held;
-}, "heldKey");
 const isUndoKey = /* @__PURE__ */ __name((event) => shortcutAction(event, "map") === "undomove", "isUndoKey");
 const BETWEEN = /* @__PURE__ */ jsxDEV("i", { className: "fa fa-arrows-left-right local-dimensions-hubv2-linetools-sign", "aria-hidden": "true" }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-  lineNumber: 261,
+  lineNumber: 248,
   columnNumber: 17
 });
 const PairList = /* @__PURE__ */ __name((props) => {
   const {
     labels,
     rtl,
-    open: { line: { pairs } },
+    pairs,
     names,
     canmanage,
     out,
@@ -163,10 +156,12 @@ const PairList = /* @__PURE__ */ __name((props) => {
     onUndo,
     onList,
     onPressed,
+    region = "line-list",
     id,
     anchor,
     title,
-    onClose
+    onClose,
+    tied
   } = props;
   const [shown, setShown] = useState(PAGE);
   const list = useRef(null);
@@ -188,7 +183,7 @@ const PairList = /* @__PURE__ */ __name((props) => {
     Popover,
     {
       label: title,
-      region: "line-list",
+      region,
       id,
       anchor,
       width: 400,
@@ -197,19 +192,20 @@ const PairList = /* @__PURE__ */ __name((props) => {
       rtl,
       head: /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-linelist-title", children: /* @__PURE__ */ jsxDEV("bdi", { children: title }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 292,
+        lineNumber: 286,
         columnNumber: 72
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 292,
+        lineNumber: 286,
         columnNumber: 19
       }),
       passes: isUndoKey,
       onClose,
+      tied,
       foot: names.failed || pairs.length > shown ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-useend", children: [
         names.failed ? /* @__PURE__ */ jsxDEV("span", { role: "alert", children: labels.hubv2_line_unread }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-          lineNumber: 295,
+          lineNumber: 290,
           columnNumber: 37
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -224,13 +220,13 @@ const PairList = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 296,
+            lineNumber: 291,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 294,
+        lineNumber: 289,
         columnNumber: 17
       }) : void 0,
       children: /* @__PURE__ */ jsxDEV(
@@ -252,18 +248,18 @@ const PairList = /* @__PURE__ */ __name((props) => {
               /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linelist-pair", children: [
                 /* @__PURE__ */ jsxDEV(NameButton, { labels, known: a, onGo: () => onGo(pair[0]) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                  lineNumber: 316,
+                  lineNumber: 311,
                   columnNumber: 33
                 }),
                 BETWEEN,
                 /* @__PURE__ */ jsxDEV(NameButton, { labels, known: b, onGo: () => onGo(pair[1]) }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                  lineNumber: 318,
+                  lineNumber: 313,
                   columnNumber: 33
                 })
               ] }, void 0, true, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                lineNumber: 315,
+                lineNumber: 310,
                 columnNumber: 29
               }),
               canmanage ? /* @__PURE__ */ jsxDEV(
@@ -277,7 +273,7 @@ const PairList = /* @__PURE__ */ __name((props) => {
                   onClick: (event) => !waits && event.detail < 2 && onUndo(pair),
                   children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-link-slash", "aria-hidden": "true" }, void 0, false, {
                     fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                    lineNumber: 328,
+                    lineNumber: 323,
                     columnNumber: 37
                   })
                 },
@@ -285,13 +281,13 @@ const PairList = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                  lineNumber: 321,
+                  lineNumber: 316,
                   columnNumber: 33
                 }
               ) : null
             ] }, pair.join("-"), true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-              lineNumber: 310,
+              lineNumber: 305,
               columnNumber: 25
             });
           })
@@ -300,7 +296,7 @@ const PairList = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-          lineNumber: 304,
+          lineNumber: 299,
           columnNumber: 13
         }
       )
@@ -309,7 +305,7 @@ const PairList = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-      lineNumber: 291,
+      lineNumber: 285,
       columnNumber: 9
     }
   );
@@ -342,17 +338,17 @@ const Acts = /* @__PURE__ */ __name((props) => {
     retry: /* @__PURE__ */ jsxDEV(Fragment2, { children: [
       /* @__PURE__ */ jsxDEV("span", { role: "alert", className: "local-dimensions-hubv2-linetools-wrong", children: labels.hubv2_line_unread }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 387,
+        lineNumber: 382,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("button", { type: "button", ...part("retry"), className: "btn btn-sm btn-outline-secondary", onClick: names.retry, children: labels.hubv2_insights_retry }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 388,
+        lineNumber: 383,
         columnNumber: 17
       })
     ] }, "retry", true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-      lineNumber: 386,
+      lineNumber: 381,
       columnNumber: 13
     }),
     branches: /* @__PURE__ */ jsxDEV(
@@ -366,12 +362,12 @@ const Acts = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-folder-tree", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 396,
+            lineNumber: 391,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: form.icons ? "visually-hidden" : void 0, children: labels.hubv2_line_open }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 397,
+            lineNumber: 392,
             columnNumber: 17
           })
         ]
@@ -380,7 +376,7 @@ const Acts = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 394,
+        lineNumber: 389,
         columnNumber: 13
       }
     ),
@@ -395,12 +391,12 @@ const Acts = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-link-slash", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 403,
+            lineNumber: 398,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_line_undo }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 404,
+            lineNumber: 399,
             columnNumber: 17
           })
         ]
@@ -409,7 +405,7 @@ const Acts = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 401,
+        lineNumber: 396,
         columnNumber: 13
       }
     ),
@@ -425,12 +421,12 @@ const Acts = /* @__PURE__ */ __name((props) => {
         children: [
           /* @__PURE__ */ jsxDEV("bdi", { "aria-hidden": "true", children: place }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 411,
+            lineNumber: 406,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-right local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 412,
+            lineNumber: 407,
             columnNumber: 17
           })
         ]
@@ -439,7 +435,7 @@ const Acts = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 408,
+        lineNumber: 403,
         columnNumber: 13
       }
     )
@@ -447,7 +443,7 @@ const Acts = /* @__PURE__ */ __name((props) => {
   const shown = tools.filter((tool) => each[tool]);
   return shown.length > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linetools-acts", children: shown.map((tool) => each[tool]) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-    lineNumber: 418,
+    lineNumber: 413,
     columnNumber: 11
   }) : null;
 }, "Acts");
@@ -553,17 +549,17 @@ const LineTools = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-share-nodes", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                  lineNumber: 543,
+                  lineNumber: 538,
                   columnNumber: 29
                 }),
                 /* @__PURE__ */ jsxDEV("bdi", { children: title }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                  lineNumber: 544,
+                  lineNumber: 539,
                   columnNumber: 29
                 }),
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down local-dimensions-hubv2-linetools-open", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-                  lineNumber: 545,
+                  lineNumber: 540,
                   columnNumber: 29
                 })
               ]
@@ -572,28 +568,28 @@ const LineTools = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-              lineNumber: 540,
+              lineNumber: 535,
               columnNumber: 25
             }
           ) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
             /* @__PURE__ */ jsxDEV(NameButton, { labels, known: ends[0], onGo: () => onGo(first[0]), ...part("a") }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-              lineNumber: 549,
+              lineNumber: 544,
               columnNumber: 29
             }),
             BETWEEN,
             /* @__PURE__ */ jsxDEV(NameButton, { labels, known: ends[1], onGo: () => onGo(first[1]), ...part("b") }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-              lineNumber: 551,
+              lineNumber: 546,
               columnNumber: 29
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 548,
+            lineNumber: 543,
             columnNumber: 25
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 538,
+            lineNumber: 533,
             columnNumber: 51
           }),
           /* @__PURE__ */ jsxDEV(Acts, { ...props, tools, form, waits, part, onNext: (event) => {
@@ -601,7 +597,7 @@ const LineTools = /* @__PURE__ */ __name((props) => {
             onNext();
           } }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-            lineNumber: 555,
+            lineNumber: 550,
             columnNumber: 17
           })
         ]
@@ -610,25 +606,40 @@ const LineTools = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-        lineNumber: 526,
+        lineNumber: 521,
         columnNumber: 13
       }
     ),
-    anchor && several ? /* @__PURE__ */ jsxDEV(PairList, { ...props, id: listid, anchor, title, onClose: () => setAnchor(null) }, void 0, false, {
-      fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-      lineNumber: 561,
-      columnNumber: 19
-    }) : null
+    anchor && several ? /* @__PURE__ */ jsxDEV(
+      PairList,
+      {
+        ...props,
+        pairs: line.pairs,
+        id: listid,
+        anchor,
+        title,
+        onClose: () => setAnchor(null)
+      },
+      void 0,
+      false,
+      {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
+        lineNumber: 556,
+        columnNumber: 19
+      }
+    ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LineTools.tsx",
-    lineNumber: 525,
+    lineNumber: 520,
     columnNumber: 9
   });
 }, "LineTools");
 var LineTools_default = LineTools;
 export {
   PAGE,
+  PairList,
   LineTools_default as default,
+  isUndoKey,
   lineName
 };
 //# sourceMappingURL=LineTools.dev.js.map

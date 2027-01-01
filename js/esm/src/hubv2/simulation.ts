@@ -133,15 +133,17 @@ type Count = {
 const EVERY: Part = {points: null, required: false};
 
 /**
- * Begin to count a parent's rule. A child that gives nothing and is not required counts as one that is not listed.
+ * Begin to count a parent's rule. A child that gives nothing and is not required counts as one that is not listed;
+ * and of one that is listed twice the last entry counts, as in core.
  *
  * @param {object} item The parent.
  * @param {object} rule Its rule.
  * @returns {object} The count, of nobody yet.
  */
 const beginCount = (item: SimItem, rule: SimRule): Count => {
-    const parts = rule.type === 'points' ? new Map(rule.listed.filter(({points, required}) => points > 0 || required)
-        .map(({id, points, required}): [number, Part] => [id, {points, required}])) : null;
+    const listed = new Map(rule.listed.map(({id, points, required}): [number, Part] => [id, {points, required}]));
+    const parts = rule.type === 'points' ? new Map([...listed].filter(([, {points, required}]) => (points ?? 0) > 0 || required))
+        : null;
     const lacking = [...parts?.values() ?? []].filter(({required}) => required).length;
     return {item, rule, parts, children: 0, points: 0, lacking};
 };
@@ -194,7 +196,8 @@ const ENDS: State[] = ['weak', 'review', 'evidence', 'nothing', 'unjudged'];
 
 /**
  * Put parents in the order of their chains: the lowest one, those above it, then the next chain, and one that several share after
- * all of them. Chains stand in the order they were first touched.
+ * all of them. Chains stand in the order in which the top of each was touched: one whose first mark stopped halfway comes after
+ * one that went up to its top meanwhile.
  *
  * @param {Array} parents The parents.
  * @param {Function} at Looks a competency up.

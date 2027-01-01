@@ -34,12 +34,12 @@
 import {Fragment, useEffect, useId, useLayoutEffect, useRef, useState} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {shortcutAction} from './commands';
-import {DOUBLE_TIME} from './gestures';
+import {DOUBLE_TIME, heldKey} from './gestures';
 import {useHeldFocus} from './heldfocus';
-import type {Viewport} from './keynav';
+import {putLayer, useFresh} from './layerplace';
+import type {Rect, Viewport} from './keynav';
 import {GAP, cornerOf, largestTools, roomOf, toolsForm, toolsPlace, toolsStay} from './lineform';
 import type {ToolsForm} from './lineform';
-import {CARD} from './graph';
 import type {Point} from './layout';
 import {Name} from './LensPanel';
 import Popover from './Popover';
@@ -72,7 +72,7 @@ export type LineToolsProps = {
     // Whether the window is a low one (toolgroups.LOW_PAGE).
     low: boolean,
     // Where the cards are, in the map's own measure.
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     canvas: RefObject<HTMLElement | null>,
     read: () => Viewport,
     subscribe: (listener: (viewport: Viewport) => void) => () => void,
@@ -141,8 +141,9 @@ type Stood = {serial: number, view: Viewport, corner: Point};
  */
 const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
     {shape, width: wide, stays}: {shape: string, width: number, stays: RefObject<boolean>}): void => {
-    const {rtl, open: {line, serial, round}, foot, stands, low, positions, canvas, read, subscribe} = props;
+    const {rtl, open: {line, serial, round}, foot, stands, low, boxes, canvas, read, subscribe} = props;
     const stood = useRef<Stood | null>(null);
+    const fresh = useFresh();
     const {width: most, height: tallest} = largestTools(wide, round.map(({pairs, away}) =>
         ({several: pairs.length > 1, branches: away, next: true})), low);
     useLayoutEffect(() => {
@@ -170,14 +171,13 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
                 const was = stood.current;
                 const at = stays.current && was?.serial === serial && sameView(was.view, view)
                     ? toolsStay(was.corner, size, room, rtl)
-                    : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => positions[key])
+                    : toolsPlace(seen(line.curve.middle), size, room, [line.from, line.to].filter((key) => boxes[key])
                         .map((key) => ({
-                            ...seen(positions[key]), width: CARD.width * view.zoom, height: CARD.height * view.zoom,
+                            ...seen(boxes[key]), width: boxes[key].width * view.zoom, height: boxes[key].height * view.zoom,
                         })), {largest: {width: most, height: tallest}, rtl});
                 stood.current = {serial, view, corner: cornerOf(at, size, rtl)};
                 // The map is left to right in every language, and so is this.
-                element.style.left = `${at.x}px`;
-                element.style.top = `${at.y}px`;
+                putLayer(element, {left: at.x, top: at.y}, fresh.current);
             }
         };
         place(read());
@@ -188,7 +188,7 @@ const usePlace = (box: RefObject<HTMLElement | null>, props: LineToolsProps,
             stop();
             observer?.disconnect();
         };
-    }, [box, canvas, foot, stands, line, positions, read, shape, subscribe, serial, stays, rtl, most, tallest]);
+    }, [box, canvas, foot, stands, line, boxes, read, shape, subscribe, serial, stays, rtl, most, tallest, fresh]);
 };
 
 /**
@@ -236,39 +236,33 @@ const NameButton = ({labels, known, onGo, ...rest}: {labels: Labels, known: Know
 };
 
 /**
- * Do nothing at the repeats of a key that is held: what it would press by then is another button.
- *
- * @param {object} event The key event.
- * @returns {boolean} Whether it was one.
- */
-const heldKey = (event: KeyboardEvent): boolean => {
-    const held = event.repeat && (event.key === 'Enter' || event.key === ' ');
-    if (held) {
-        event.preventDefault();
-    }
-    return held;
-};
-
-/**
- * Whether a key pressed in the list is the workspace's: the one that undoes, which the page tells as a relation is undone there.
+ * Whether a key pressed in a layer about relations is the workspace's: the one that undoes, which the page tells of as a relation
+ * is made or undone there.
  *
  * @param {object} event The key event.
  * @returns {boolean} Whether it is.
  */
-const isUndoKey = (event: KeyboardEvent): boolean => shortcutAction(event, 'map') === 'undomove';
+export const isUndoKey = (event: KeyboardEvent): boolean => shortcutAction(event, 'map') === 'undomove';
 
 /** The sign between two that are related. */
 const BETWEEN = <i className="fa fa-arrows-left-right local-dimensions-hubv2-linetools-sign" aria-hidden="true" />;
 
+/** What a list of relations has: which, what the toolbar gives it, and the button it hangs from. */
+export type PairListProps = Pick<LineToolsProps, 'labels' | 'rtl' | 'names' | 'canmanage' | 'out' | 'onGo' | 'onUndo' | 'onList'
+    | 'onPressed'> & {pairs: Pair[], region?: string, id: string, anchor: HTMLElement, title: string, onClose: () => void,
+    // Whether it is tied to its button (Popover.tsx).
+    tied?: boolean};
+
 /**
- * The relations a line stands for, each with its two names and what undoes it.
+ * Some relations, those a line stands for or those made in this visit (LinkCapsule.tsx), each with its two names and what undoes
+ * it.
  *
- * @param {object} props The toolbar's props, with the button it hangs from.
+ * @param {object} props The props.
  * @returns {ReactNode} The list, in a layer of its own.
  */
-const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, title: string, onClose: () => void}): ReactNode => {
-    const {labels, rtl, open: {line: {pairs}}, names, canmanage, out, onGo, onUndo, onList, onPressed, id, anchor, title,
-        onClose} = props;
+export const PairList = (props: PairListProps): ReactNode => {
+    const {labels, rtl, pairs, names, canmanage, out, onGo, onUndo, onList, onPressed, region = 'line-list', id, anchor, title,
+        onClose, tied} = props;
     const [shown, setShown] = useState(PAGE);
     const list = useRef<HTMLUListElement>(null);
     // What the list gives the focus to: undoing the first of them, for a reader its first name.
@@ -288,8 +282,9 @@ const PairList = (props: LineToolsProps & {id: string, anchor: HTMLElement, titl
         latest.current(key.split(',').map((pair) => pair.split('-').map(Number) as Pair));
     }, [key]);
     return (
-        <Popover label={title} region="line-list" id={id} anchor={anchor} width={400} listroom={120} initialFocus={first} rtl={rtl}
+        <Popover label={title} region={region} id={id} anchor={anchor} width={400} listroom={120} initialFocus={first} rtl={rtl}
             head={<p className="local-dimensions-hubv2-linelist-title"><bdi>{title}</bdi></p>} passes={isUndoKey} onClose={onClose}
+            tied={tied}
             foot={names.failed || pairs.length > shown ? (
                 <div className="local-dimensions-hubv2-useend">
                     {names.failed ? <span role="alert">{labels.hubv2_line_unread}</span> : null}
@@ -558,7 +553,8 @@ const LineTools = (props: LineToolsProps): ReactNode => {
                 }} />
             </div>
             {anchor && several
-                ? <PairList {...props} id={listid} anchor={anchor} title={title} onClose={() => setAnchor(null)} /> : null}
+                ? <PairList {...props} pairs={line.pairs} id={listid} anchor={anchor} title={title}
+                    onClose={() => setAnchor(null)} /> : null}
         </>
     );
 };

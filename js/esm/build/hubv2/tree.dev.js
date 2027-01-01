@@ -57,6 +57,10 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
   });
   return next;
 }, "insertChildren");
+const joinPage = /* @__PURE__ */ __name((tree, parent, page, from) => {
+  const there = hasBranch(tree, parent);
+  return parent !== ROOT && !tree.nodes[parent] || there === (from === 0) ? tree : insertChildren(tree, parent, page, there);
+}, "joinPage");
 const isExpanded = /* @__PURE__ */ __name((tree, id) => id === ROOT || tree.expanded.includes(id), "isExpanded");
 const hasBranch = /* @__PURE__ */ __name((tree, id) => tree.branches[id] !== void 0, "hasBranch");
 const failBranch = /* @__PURE__ */ __name((tree, id) => {
@@ -69,6 +73,18 @@ const failBranch = /* @__PURE__ */ __name((tree, id) => {
   return next;
 }, "failBranch");
 const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
+const knownCount = /* @__PURE__ */ __name((tree) => [ROOT, ...Object.keys(tree.nodes).map(Number)].reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0), "knownCount");
+const branchCount = /* @__PURE__ */ __name((tree, id) => {
+  const branch = tree.branches[id];
+  if (!tree.nodes[id] || (branch ? branch.ids.length < branch.total : tree.nodes[id].haschildren)) {
+    return null;
+  }
+  return (branch?.ids ?? []).reduce((sum, child) => {
+    const below = sum === null ? null : branchCount(tree, child);
+    return sum === null || below === null ? null : sum + below;
+  }, 1);
+}, "branchCount");
+const countOn = /* @__PURE__ */ __name((tree, only, count) => only === null ? count : branchCount(tree, only), "countOn");
 const setExpanded = /* @__PURE__ */ __name((tree, id, open) => {
   if (id === ROOT || isExpanded(tree, id) === open) {
     return tree;
@@ -162,12 +178,13 @@ const neighbourOf = /* @__PURE__ */ __name((tree, id, going = []) => {
 const missingBranches = /* @__PURE__ */ __name((tree, pathids) => [ROOT, ...pathids].filter((id) => !hasBranch(tree, id)), "missingBranches");
 const expandPath = /* @__PURE__ */ __name((tree, pathids) => pathids.reduce((current, id) => setExpanded(current, id, true), tree), "expandPath");
 const branchHas = /* @__PURE__ */ __name((tree, parentid, id) => tree.branches[parentid]?.ids.includes(id) ?? false, "branchHas");
-const visibleItems = /* @__PURE__ */ __name((tree) => {
+const NO_LOSS = /* @__PURE__ */ new Set();
+const visibleItems = /* @__PURE__ */ __name((tree, { from = ROOT, all = false, lost = NO_LOSS } = {}) => {
   const items = [];
   const walk = /* @__PURE__ */ __name((parent, depth) => {
     const branch = tree.branches[parent];
-    const failed = tree.failed.includes(parent);
-    if (!isExpanded(tree, parent)) {
+    const failed = tree.failed.includes(parent) || lost.has(parent);
+    if (!all && parent !== from && !isExpanded(tree, parent)) {
       return;
     }
     if (!branch) {
@@ -187,14 +204,17 @@ const visibleItems = /* @__PURE__ */ __name((tree) => {
       items.push({ kind: "more", parent, depth, remaining: branch.total - branch.ids.length, failed });
     }
   }, "walk");
-  walk(ROOT, 1);
+  walk(from, from === ROOT ? 1 : ancestors(tree, from).length + 2);
   return items;
 }, "visibleItems");
+const openParents = /* @__PURE__ */ __name((items) => new Set(items.map(({ parent }) => parent)), "openParents");
 export {
   ROOT,
   ancestors,
+  branchCount,
   branchHas,
   childrenOf,
+  countOn,
   createTree,
   expandPath,
   failBranch,
@@ -205,8 +225,11 @@ export {
   isBranchOld,
   isExpanded,
   isWithin,
+  joinPage,
+  knownCount,
   missingBranches,
   neighbourOf,
+  openParents,
   putFresh,
   removeNode,
   replaceNode,

@@ -48,8 +48,8 @@ const sample = () => {
 };
 
 describe('who may pick', () => {
-    it('is a manager, while no new parent is being picked', () => {
-        expect([mayPick(true, null), mayPick(false, null), mayPick(true, 5)]).toEqual([true, false, false]);
+    it('is a manager, while a press means nothing else', () => {
+        expect([mayPick(true, false), mayPick(false, false), mayPick(true, true)]).toEqual([true, false, false]);
     });
 });
 

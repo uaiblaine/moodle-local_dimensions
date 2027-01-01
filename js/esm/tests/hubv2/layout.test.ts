@@ -20,13 +20,14 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {layoutTree, mirrorLayout} from '../../src/hubv2/layout';
+import {CARD, layoutTree, mirrorLayout} from '../../src/hubv2/layout';
+import {boxesAt} from './boxes';
 
 const GRID = {columnWidth: 300, rowHeight: 100, groupGap: 40};
 
 describe('the tidy tree', () => {
     it('puts the root alone at the origin', () => {
-        expect(layoutTree([{key: 'f', parent: null}], GRID)).toEqual({f: {x: 0, y: 0}});
+        expect(layoutTree([{key: 'f', parent: null}], GRID)).toEqual({f: {x: 0, y: 0, ...CARD}});
     });
 
     it('gives every depth a column and every leaf the next row, in order', () => {
@@ -36,10 +37,10 @@ describe('the tidy tree', () => {
             {key: 'b', parent: 'f'},
             {key: 'c', parent: 'f'},
         ], GRID);
-        expect(positions.a).toEqual({x: 300, y: 0});
-        expect(positions.b).toEqual({x: 300, y: 100});
-        expect(positions.c).toEqual({x: 300, y: 200});
-        expect(positions.f).toEqual({x: 0, y: 100});
+        expect(positions.a).toEqual({x: 300, y: 0, ...CARD});
+        expect(positions.b).toEqual({x: 300, y: 100, ...CARD});
+        expect(positions.c).toEqual({x: 300, y: 200, ...CARD});
+        expect(positions.f).toEqual({x: 0, y: 100, ...CARD});
     });
 
     it('centres a parent on its first and last child, and keeps subtrees apart', () => {
@@ -52,12 +53,12 @@ describe('the tidy tree', () => {
             {key: 'b', parent: 'f'},
             {key: 'b1', parent: 'b'},
         ], GRID);
-        expect(positions.a1).toEqual({x: 600, y: 0});
-        expect(positions.a3).toEqual({x: 600, y: 200});
-        expect(positions.a).toEqual({x: 300, y: 100});
+        expect(positions.a1).toEqual({x: 600, y: 0, ...CARD});
+        expect(positions.a3).toEqual({x: 600, y: 200, ...CARD});
+        expect(positions.a).toEqual({x: 300, y: 100, ...CARD});
         // The gap after the first area with children.
-        expect(positions.b1).toEqual({x: 600, y: 340});
-        expect(positions.b).toEqual({x: 300, y: 340});
+        expect(positions.b1).toEqual({x: 600, y: 340, ...CARD});
+        expect(positions.b).toEqual({x: 300, y: 340, ...CARD});
         expect(positions.f.y).toBe((100 + 340) / 2);
     });
 
@@ -89,7 +90,7 @@ describe('the tidy tree', () => {
             {key: 'a', parent: 'f'},
             {key: 'stray', parent: 'gone'},
         ], GRID);
-        expect(positions.stray).toEqual({x: 0, y: 100});
+        expect(positions.stray).toEqual({x: 0, y: 100, ...CARD});
     });
 });
 
@@ -104,7 +105,7 @@ describe('the tree right to left', () => {
 
     it('keeps the root at the origin and puts every depth one column further left', () => {
         const positions = mirrorLayout(layoutTree(items, GRID));
-        expect(positions.f).toEqual({x: 0, y: positions.f.y});
+        expect(positions.f).toEqual({...positions.f, x: 0});
         expect(Object.is(positions.f.x, 0)).toBe(true);
         expect(positions.a.x).toBe(-300);
         expect(positions.a1.x).toBe(-600);
@@ -122,7 +123,14 @@ describe('the tree right to left', () => {
     });
 
     it('is its own inverse', () => {
-        const ltr = layoutTree(items, GRID);
+        const ltr = {...layoutTree(items, GRID), ...boxesAt({narrow: {x: 336, y: 500, width: 196, height: 48}})};
         expect(mirrorLayout(mirrorLayout(ltr))).toEqual(ltr);
+    });
+
+    it('ends at one edge what began at one, however wide each is', () => {
+        // A card and one indented under it, which is as much narrower: they end together, and begin together once mirrored.
+        const {wide, narrow} = mirrorLayout(boxesAt({wide: {x: 300, y: 0}, narrow: {x: 336, y: 100, width: 196, height: 48}}));
+        expect([wide.x, narrow.x]).toEqual([-300, -300]);
+        expect(narrow).toMatchObject({y: 100, width: 196, height: 48});
     });
 });

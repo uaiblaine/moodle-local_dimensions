@@ -26,6 +26,11 @@
  * from one of its rows, or in the message about the last action, is not outside. In a short window it lies over its own button:
  * a second press of a mouse that has not moved is meant for that, and closes it, whatever row is there by then.
  *
+ * One that is tied to its button (`tied`) stays where it was put while what is done in it moves that button, and is placed again in
+ * a window of another size alone: a list that slid under a pointer that did not move would have the next press land on something
+ * else. Over its button it ends right at it, however little it holds yet, and once it was taller it stays so, or its field would
+ * dance.
+ *
  * It keeps every key it hears, but one its content says is the workspace's. React hands a portal's keys to the workspace, whose
  * Escape would release the picks and whose other keys are the tree's. A control inside that uses Escape itself stops it before it
  * gets here.
@@ -36,11 +41,11 @@
  */
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
+import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {stands} from './layerfocus';
+import {putLayer, useFresh} from './layerplace';
 import {placePopover} from './menukeys';
-import type {PopoverPlace} from './menukeys';
 import {inSight, useInSight} from './visibleheight';
 
 /** What can take the focus by Tab inside it, in its order. */
@@ -66,6 +71,8 @@ export type PopoverProps = {
     // What takes the focus as it opens. On a touch screen the popover itself does: a keyboard would cover the list.
     initialFocus: RefObject<HTMLElement | null>,
     rtl: boolean,
+    // Whether it is tied to its button; it is not when not said.
+    tied?: boolean,
     head: ReactNode,
     children: ReactNode,
     foot?: ReactNode,
@@ -82,19 +89,24 @@ export type PopoverProps = {
  * @returns {ReactNode} The popover, in a portal.
  */
 const Popover = (props: PopoverProps): ReactNode => {
-    const {label, region, id, anchor, width, listroom, initialFocus, rtl, head, children, foot, passes, onClose} = props;
+    const {label, region, id, anchor, width, listroom, initialFocus, rtl, tied = false, head, children, foot, passes,
+        onClose} = props;
     const box = useRef<HTMLDivElement>(null);
     const headbox = useRef<HTMLDivElement>(null);
     const footbox = useRef<HTMLDivElement>(null);
-    // Placed before the first paint (the layout effect below).
-    const [place, setPlace] = useState<PopoverPlace | null>(null);
+    const listbox = useRef<HTMLDivElement>(null);
+    // It is given its place before the first paint (the layout effect below).
+    const fresh = useFresh();
     const [short, setShort] = useState(false);
     // Whether the pointer is where it was as the popover opened.
     const still = useRef(true);
     // The most it has needed: what an answer takes from the foot does not bring the head down.
     const needed = useRef(0);
-    const latest = useRef({onClose, anchor, width, listroom, rtl});
-    latest.current = {onClose, anchor, width, listroom, rtl};
+    // Where the button was as it was placed, and the tallest it has been since: a tied one goes by these.
+    const at = useRef<DOMRect | null>(null);
+    const tallest = useRef(0);
+    const latest = useRef({onClose, anchor, width, listroom, rtl, tied});
+    latest.current = {onClose, anchor, width, listroom, rtl, tied};
 
     /**
      * Put the popover by its button; it closes when the button is no longer drawn.
@@ -102,7 +114,7 @@ const Popover = (props: PopoverProps): ReactNode => {
      * @returns {void}
      */
     const position = useCallback((): void => {
-        const {anchor: from, width: wide, listroom: room, rtl: backwards} = latest.current;
+        const {anchor: from, width: wide, listroom: room, rtl: backwards, tied: holds} = latest.current;
         const element = box.current;
         if (!element) {
             return;
@@ -111,21 +123,37 @@ const Popover = (props: PopoverProps): ReactNode => {
             latest.current.onClose();
             return;
         }
+        if (fresh.current) {
+            // As wide as it is asked to be, for its parts to be measured.
+            putLayer(element, {left: 0, top: 0, bottom: null, width: wide, minHeight: null}, false);
+        }
         const frame = element.offsetHeight - element.clientHeight;
         const least = Math.max(needed.current,
             frame + (headbox.current?.offsetHeight ?? 0) + room + (footbox.current?.offsetHeight ?? 0));
         needed.current = least;
         const view = {width: window.innerWidth, height: inSight().height};
-        const next = placePopover(from.getBoundingClientRect(), {width: wide, least}, view, backwards);
-        setPlace(next);
+        at.current = (holds ? at.current : null) ?? from.getBoundingClientRect();
+        const next = placePopover(at.current, {width: wide, least}, view, backwards);
+        // It is held by its top, or by its foot when it is tied to a button under it.
+        const over = holds ? next.foot : null;
+        tallest.current = over === null ? 0 : Math.max(tallest.current, element.offsetHeight);
+        putLayer(element, {
+            left: next.left,
+            top: over === null ? next.top : null,
+            bottom: over === null ? null : window.innerHeight - over,
+            width: next.width,
+            minHeight: over === null ? null : Math.min(tallest.current, next.maxheight),
+            maxHeight: next.maxheight,
+        }, fresh.current);
         setShort(next.maxheight < least);
-    }, []);
+    }, [fresh]);
 
     useLayoutEffect(() => {
         position();
-        // The foot comes, goes and wraps with what is answered.
+        // The foot comes, goes and wraps with what is answered, and a tied one is held by how tall its list is.
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
-        [headbox.current, footbox.current].forEach((part) => part && observer?.observe(part));
+        [headbox.current, footbox.current, latest.current.tied ? listbox.current : null]
+            .forEach((part) => part && observer?.observe(part));
         /**
          * Place it anew in a window of another size, where its parts may wrap otherwise.
          *
@@ -133,6 +161,7 @@ const Popover = (props: PopoverProps): ReactNode => {
          */
         const onResize = (): void => {
             needed.current = 0;
+            at.current = null;
             position();
         };
         window.addEventListener('resize', onResize);
@@ -194,7 +223,7 @@ const Popover = (props: PopoverProps): ReactNode => {
      * @returns {void}
      */
     const onClickCapture = (event: MouseEvent<HTMLDivElement>): void => {
-        const {left, right, top, bottom} = anchor.getBoundingClientRect();
+        const {left, right, top, bottom} = (tied ? at.current : null) ?? anchor.getBoundingClientRect();
         const over = event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
         if (still.current && over && (event.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse') {
             event.preventDefault();
@@ -237,9 +266,6 @@ const Popover = (props: PopoverProps): ReactNode => {
         onClose();
     };
 
-    const style: CSSProperties = place
-        ? {left: place.left, top: place.top, width: place.width, maxHeight: place.maxheight}
-        : {left: 0, top: 0, width};
     return createPortal(
         <div
             ref={box}
@@ -250,13 +276,12 @@ const Popover = (props: PopoverProps): ReactNode => {
             aria-label={label}
             data-region={region}
             tabIndex={-1}
-            style={style}
             onKeyDown={onKeyDown}
             onClickCapture={onClickCapture}
         >
             <div ref={headbox} className="local-dimensions-hubv2-popover-head">{head}</div>
             <div className="local-dimensions-hubv2-popover-body">
-                <div className="local-dimensions-hubv2-popover-list">{children}</div>
+                <div ref={listbox} className="local-dimensions-hubv2-popover-list">{children}</div>
                 {foot ? <div ref={footbox} className="local-dimensions-hubv2-popover-foot">{foot}</div> : null}
             </div>
         </div>,

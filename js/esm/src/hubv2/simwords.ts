@@ -1,0 +1,306 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * What a simulation says, for every place that says something of it: the sentence that is drawn (SimCapsule.tsx) and the one that
+ * is heard, which is also the drawn one's tooltip.
+ *
+ * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
+ * place cuts each by itself: nothing else of a sentence is ever what is cut first. What is heard goes up the whole chain, a
+ * sentence for each parent. Both are made of the same sentences, so they cannot contradict each other.
+ *
+ * Nothing it says of a parent calls the chain ended by its state alone: whoever is marked goes on, whatever their rule does
+ * (Standing.stops).
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/simwords
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import type {Mark} from './simmode';
+import type {Simulation, Standing, State, Step} from './simulation';
+import {fill, fillCount} from './strings';
+import type {Labels} from './strings';
+
+/** A part of a sentence: words, or a name, which is what may be cut. */
+export type Part = {text: string, name: boolean};
+
+/** A sentence, or several, in parts. */
+export type Words = Part[];
+
+/** What a competency is called, '' while nobody told. */
+type NameOf = (id: number) => string;
+
+/** A placeholder of a string. */
+const HOLDER = /\{\$a->(\w+)\}/;
+
+/**
+ * A name, as a part.
+ *
+ * @param {string} text The name.
+ * @returns {Array} The part.
+ */
+const named = (text: string): Words => [{text, name: true}];
+
+/**
+ * A string with its placeholders filled by words, which keep their own parts.
+ *
+ * @param {string} template The string.
+ * @param {object} values What fills each placeholder.
+ * @returns {Array} The parts.
+ */
+const compose = (template: string, values: Record<string, Words | string>): Words =>
+    template.split(HOLDER).flatMap((piece, at): Words => {
+        const value = at % 2 === 0 ? piece : values[piece] ?? '';
+        return typeof value === 'string' ? [{text: value, name: false}] : value;
+    }).filter(({text}) => text !== '');
+
+/**
+ * Sentences one after another.
+ *
+ * @param {Array} sentences The sentences; null for one that is not said.
+ * @returns {Array} The parts.
+ */
+const inTurn = (sentences: (Words | null)[]): Words => sentences.filter((words): words is Words => words !== null)
+    .flatMap((words, at) => (at === 0 ? words : [{text: ' ', name: false}, ...words]));
+
+/**
+ * The words, as one text.
+ *
+ * @param {Array} words The words.
+ * @returns {string} The text.
+ */
+export const plain = (words: Words): string => words.map(({text}) => text).join('');
+
+/** The string of how far a rule is, by what it counts. */
+const COUNTS: Record<Standing['of'], string> = {children: 'hubv2_sim_children', points: 'hubv2_sim_points'};
+
+/**
+ * How far a rule is: "2 of 3 children", "3 of 5 points".
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @returns {string} The words.
+ */
+export const countOf = (labels: Labels, {of, have, need}: Pick<Standing, 'of' | 'have' | 'need'>): string => {
+    const key = need === 1 ? `${COUNTS[of]}_one` : COUNTS[of];
+    return plain(compose(labels[key], {have: String(have), need: String(need)}));
+};
+
+/**
+ * What a rule that has enough points still lacks: a required child, by its name where there is one and somebody told it.
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array|null} The words, null where no required child is what it waits for.
+ */
+const lacks = (labels: Labels, standing: Standing, nameOf: NameOf): Words | null => {
+    const {state, have, need, missing} = standing;
+    if (state !== 'waits' || missing.length === 0 || have < need) {
+        return null;
+    }
+    const name = missing.length === 1 ? nameOf(missing[0]) : '';
+    return name === '' ? [{text: fillCount(labels, 'hubv2_sim_missing', missing.length), name: false}]
+        : compose(labels.hubv2_sim_missingone, {name: named(name)});
+};
+
+/** What a rule does, after "its rule": the string of each state. One that waits has words of its own (doesOf()). */
+const DOES: Record<Exclude<State, 'waits' | 'unjudged'>, string> = {
+    completes: 'hubv2_sim_does_complete', weak: 'hubv2_sim_does_weak', review: 'hubv2_sim_does_review',
+    evidence: 'hubv2_sim_does_evidence', nothing: 'hubv2_sim_does_nothing', never: 'hubv2_sim_does_never',
+};
+
+/** The same of one that cannot be told of, by what is not known. */
+const UNKNOWN: Record<NonNullable<Standing['unknown']>, string> = {
+    rule: 'hubv2_sim_unknown_rule', children: 'hubv2_sim_unknown_children', scale: 'hubv2_sim_unknown_scale',
+};
+
+/** The states whose rule was met, or can never be: how far it is stands after what it does. */
+const COUNTED: State[] = ['completes', 'weak', 'review', 'evidence', 'never'];
+
+/**
+ * What a competency's rule does, as the end of a sentence that begins with the rule.
+ *
+ * @param {object} labels The labels.
+ * @param {object} standing The standing.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array} The words.
+ */
+export const doesOf = (labels: Labels, standing: Standing, nameOf: NameOf): Words => {
+    const {state, unknown, value} = standing;
+    const count = countOf(labels, standing);
+    if (state === 'waits') {
+        const lacking = lacks(labels, standing, nameOf);
+        return compose(labels.hubv2_sim_does_wait, {count: lacking ? [{text: count, name: false}, ...lacking] : count});
+    }
+    if (state === 'unjudged') {
+        return [{text: labels[UNKNOWN[unknown ?? 'rule']], name: false}];
+    }
+    const does = compose(labels[DOES[state]], {value: named(value)});
+    return COUNTED.includes(state) ? [...does, {text: ` (${count})`, name: false}] : does;
+};
+
+/**
+ * What is said of one parent on the way up.
+ *
+ * @param {object} labels The labels.
+ * @param {object} step The parent.
+ * @param {number} from Whom the way came from.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array|null} The words; null for the top level, which is said only of whoever was pressed there.
+ */
+const stepWords = (labels: Labels, {kind, id, marked, standing}: Step, from: number, nameOf: NameOf): Words | null => {
+    if (kind === 'top' || id === null) {
+        return null;
+    }
+    const name = named(nameOf(id));
+    if (kind === 'uncounted') {
+        return compose(labels.hubv2_sim_uncounted, {name, child: named(nameOf(from))});
+    }
+    if (marked) {
+        return standing ? compose(labels.hubv2_sim_markedrule, {name, does: doesOf(labels, standing, nameOf)})
+            : compose(labels.hubv2_sim_markedalone, {name});
+    }
+    if (!standing) {
+        return compose(labels.hubv2_sim_norule, {name});
+    }
+    if (standing.stops) {
+        return compose(labels.hubv2_sim_stops, {name, does: doesOf(labels, standing, nameOf)});
+    }
+    const count = countOf(labels, standing);
+    if (standing.state === 'completes') {
+        return compose(labels.hubv2_sim_completes, {name, count});
+    }
+    const lacking = lacks(labels, standing, nameOf);
+    if (standing.state === 'waits' && !lacking) {
+        return compose(labels.hubv2_sim_waits, {name, count});
+    }
+    return lacking ? compose(labels.hubv2_sim_lacks, {name, count: [{text: count, name: false}, ...lacking]})
+        : compose(labels.hubv2_sim_never, {name, count});
+};
+
+/** What a mark leads to: the mark, the way up from it, and how far its own rule is, null without one. */
+export type Result = {mark: Mark, steps: Step[], own: Standing | null};
+
+/**
+ * What a mark leads to.
+ *
+ * @param {object} mark The mark.
+ * @param {object} sim The simulation.
+ * @param {Array} steps The way up (simulation.follow()).
+ * @returns {object} It.
+ */
+export const resultOf = (mark: Mark, sim: Simulation, steps: Step[]): Result => ({mark, steps, own: sim.standingOf(mark.id)});
+
+/**
+ * What is said of the rule of whoever was pressed: a mark hides that it was not met.
+ *
+ * @param {object} labels The labels.
+ * @param {object} result The result.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array|null} The words, null without a rule.
+ */
+const ownWords = (labels: Labels, {mark, own}: Result, nameOf: NameOf): Words | null =>
+    own && compose(labels.hubv2_sim_own, {name: named(nameOf(mark.id)), does: doesOf(labels, own, nameOf)});
+
+/**
+ * The way up, a sentence for each parent.
+ *
+ * @param {object} labels The labels.
+ * @param {object} result The result.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array} The words.
+ */
+export const chainWords = (labels: Labels, result: Result, nameOf: NameOf): Words => {
+    const {mark, steps} = result;
+    if (steps[0]?.kind === 'top') {
+        return inTurn([ownWords(labels, result, nameOf), compose(labels.hubv2_sim_top, {name: named(nameOf(mark.id))})]);
+    }
+    return inTurn([ownWords(labels, result, nameOf),
+        ...steps.map((step, at) => stepWords(labels, step, steps[at - 1]?.id ?? mark.id, nameOf))]);
+};
+
+/**
+ * What is heard as a competency is marked, or its mark taken off.
+ *
+ * @param {object} labels The labels.
+ * @param {object} result The result.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {string} The sentences.
+ */
+export const heardOf = (labels: Labels, result: Result, nameOf: NameOf): string => {
+    const {mark} = result;
+    return [fill(mark.on ? labels.hubv2_sim_marked : labels.hubv2_sim_unmarked, nameOf(mark.id)),
+        plain(chainWords(labels, result, nameOf))].join(' ');
+};
+
+/**
+ * What is drawn of it, the result first: where the chain ends, then the highest competency it completes, with how many more; or the
+ * other way round where it has not ended, and only waits. What is above somebody who was marked before is as it was, and is heard
+ * but not drawn.
+ *
+ * @param {object} labels The labels.
+ * @param {object} result The result.
+ * @param {Function} nameOf What a competency is called.
+ * @returns {Array} The words.
+ */
+export const drawnOf = (labels: Labels, result: Result, nameOf: NameOf): Words => {
+    const {mark, steps} = result;
+    const before = steps.findIndex(({marked}) => marked);
+    const news = before === -1 ? steps : steps.slice(0, before + 1);
+    const done = news.filter(({goes, marked}) => goes && !marked);
+    const last = news[news.length - 1];
+    if (!last || done.length === 0) {
+        const only = last && stepWords(labels, last, mark.id, nameOf);
+        return inTurn([only ?? compose(labels.hubv2_sim_top, {name: named(nameOf(mark.id))}), ownWords(labels, result, nameOf)]);
+    }
+    const [highest, more] = [done[done.length - 1], done.length - 1];
+    const completes = more === 0 ? stepWords(labels, highest, mark.id, nameOf)
+        : compose(labels.hubv2_sim_completesmore, {name: named(nameOf(highest.id as number)), more: String(more)});
+    const end = stepWords(labels, last, highest.id as number, nameOf);
+    const ends = last.marked || last.standing?.stops === true;
+    return inTurn([...(ends ? [end, completes] : [completes, last === highest ? null : end]), ownWords(labels, result, nameOf)]);
+};
+
+/**
+ * What is said of the marks that are back, before anything is pressed again. Those of a branch that is not read count once it is.
+ *
+ * @param {object} labels The labels.
+ * @param {number} all How many there are.
+ * @param {number} there How many of them are of a competency that is loaded.
+ * @returns {Array} The words.
+ */
+export const keptWords = (labels: Labels, all: number, there: number): Words => inTurn([
+    there > 0 ? [{text: fillCount(labels, 'hubv2_sim_kept', there), name: false}] : null,
+    all > there ? [{text: fillCount(labels, 'hubv2_sim_keptaway', all - there), name: false}] : null,
+]);
+
+/**
+ * What to do while nothing is marked.
+ *
+ * @param {object} labels The labels.
+ * @param {string|null} name What the current competency is called, when it is one with a rule: its children are what to mark.
+ * @param {boolean} keys Whether the person uses the keys.
+ * @returns {Array} The words.
+ */
+export const hintWords = (labels: Labels, name: string | null, keys: boolean): Words => {
+    if (name === null) {
+        return [{text: keys ? labels.hubv2_sim_startkeys : labels.hubv2_sim_start, name: false}];
+    }
+    return compose(keys ? labels.hubv2_sim_startofkeys : labels.hubv2_sim_startof, {name: named(name)});
+};

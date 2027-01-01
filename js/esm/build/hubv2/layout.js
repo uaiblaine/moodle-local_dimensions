@@ -5,9 +5,12 @@
  * of its first and last child, so subtrees never overlap and siblings keep the server's order. A
  * gap after each top-level subtree that has children keeps the framework's areas apart. In a language
  * written right to left the same tree is mirrored, root at the right ({@see mirrorLayout()}). Pure: no
- * library and no DOM, so Jest pins it; positions are the top-left corners React Flow places nodes by.
+ * library and no DOM, so Jest pins it.
+ *
+ * What it answers is a box for each item, its top left corner (which React Flow places nodes by) with its size: whoever asks where
+ * a card is reads how large it is from the same box, and adds no size of its own.
  *
  * @module     local_dimensions/hubv2/layout
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const h={columnWidth:300,rowHeight:100,groupGap:40},x=(s,t=h)=>{const c=new Set(s.map(r=>r.key)),n={},a=[];s.forEach(r=>{if(r.parent===null||!c.has(r.parent)){a.push(r.key);return}(n[r.parent]??=[]).push(r.key)});const o={};let i=0;const p=(r,u)=>{const e=n[r]??[];if(e.length===0){o[r]={x:u*t.columnWidth,y:i},i+=t.rowHeight;return}e.forEach(g=>{p(g,u+1),u===0&&(n[g]??[]).length>0&&(i+=t.groupGap)});const y=o[e[0]].y,l=o[e[e.length-1]].y;o[r]={x:u*t.columnWidth,y:(y+l)/2}};return a.forEach(r=>p(r,0)),o},d=s=>{const t={};return Object.entries(s).forEach(([c,n])=>{t[c]={x:0-n.x,y:n.y}}),t};export{h as GRID,x as layoutTree,d as mirrorLayout};
+ */const p={width:232,height:72},R={columnWidth:300,rowHeight:100,groupGap:40},d=(c,r=R)=>{const u=new Set(c.map(t=>t.key)),n={},a=[];c.forEach(t=>{if(t.parent===null||!u.has(t.parent)){a.push(t.key);return}(n[t.parent]??=[]).push(t.key)});const e={};let i=0;const g=(t,s)=>{const o=n[t]??[];if(o.length===0){e[t]={x:s*r.columnWidth,y:i,...p},i+=r.rowHeight;return}o.forEach(h=>{g(h,s+1),s===0&&(n[h]??[]).length>0&&(i+=r.groupGap)});const y=e[o[0]].y,l=e[o[o.length-1]].y;e[t]={x:s*r.columnWidth,y:(y+l)/2,...p}};return a.forEach(t=>g(t,0)),e},x=c=>{const r={};return Object.entries(c).forEach(([u,n])=>{r[u]={...n,x:p.width-n.x-n.width}}),r};export{p as CARD,R as GRID,d as layoutTree,x as mirrorLayout};

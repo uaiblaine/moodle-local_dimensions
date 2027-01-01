@@ -35,14 +35,17 @@ import {FRAMEWORK_ID, competencyKey} from './graph';
 import type {CanvasEdge} from './graph';
 import {escapeHtml} from './html';
 import type {InsightsIndex} from './insights';
-import type {Viewport} from './keynav';
+import type {Rect, Viewport} from './keynav';
+import {drawnSet} from './lenses';
 import type {Point} from './layout';
 import {isFull, openEnds} from './linebranches';
 import LineTools, {lineName} from './LineTools';
 import type {RelatedState} from './Panel';
 import {track} from './pending';
-import type {Pair, PlacedLine} from './relationlines';
+import {currentFirst, pairName, pairOf} from './relationlines';
+import type {Crowd, Pair, PlacedLine} from './relationlines';
 import {getNodes} from './repository';
+import type {NodeAnswer} from './repository';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {ROOT} from './tree';
@@ -61,6 +64,7 @@ import type {ViewportFeed} from './viewportfeed';
 /** What the lines are drawn from, and where. */
 export type MapLinesFacts = {
     labels: Labels,
+    frameworkid: number,
     rtl: boolean,
     // Whether the map is drawn, and whether the workspace is narrow, which shows one view at a time.
     drawnmap: boolean,
@@ -77,11 +81,17 @@ export type MapLinesFacts = {
     tree: Tree,
     drawn: Set<number>,
     index: InsightsIndex | null,
-    // Whether the lens of the relations is on.
+    // Whether all of the structure's are drawn, and the one chosen while a press relates two; none when not said.
     lens: boolean,
+    first?: number | null,
+    // Whether none is drawn: a press gives a competency another parent meanwhile.
+    hidden?: boolean,
+    // The relations of the network, where that is the map, and the competencies on it that the tree lacks; neither when not said.
+    network?: Pair[] | null,
+    named?: (id: number) => {shortname: string, idnumber: string} | undefined,
     current: number | null,
     related: RelatedState,
-    positions: Record<string, Point>,
+    boxes: Record<string, Rect>,
     canmanage: boolean,
     canvas: RefObject<HTMLElement | null>,
     // Where the last press began.
@@ -99,8 +109,10 @@ export type MapLinesHost = {
     tree: () => Tree,
     selected: () => number | null,
     nameOf: (id: number) => string,
-    // Whether a press on the map picks, a new parent or one of several: no line is pressed meanwhile.
+    // Whether a press on the map picks one of several: no line is pressed meanwhile.
     picking: () => boolean,
+    // Have the cards at their places, where the lines are: one was pressed.
+    lands: () => void,
     // Have a pane drawn in the place of the other, on a narrow workspace.
     draw: (pane: Pane) => void,
     // Note the map as the pane acted in; and the one last acted in, null for none yet.
@@ -115,12 +127,23 @@ export type MapLinesHost = {
     focusItem: (from: LineOrigin) => void,
     focusCard: (key: string) => void,
     focusMap: () => void,
+    // Have the map show more than one branch alone, for the relations of a competency in it that all lead out of it: whether it
+    // does so now.
+    leadOut?: (ids: number[]) => boolean,
+    // Whether the cards those lines hang from are still on their way.
+    waits?: () => boolean,
+    // How many competencies the map draws now, and which: another number than the tree's own on a board and where one branch stands
+    // alone. The tree's when not said.
+    shown?: () => ReadonlySet<number>,
     // Say something to who listens.
     say: (words: string) => void,
     // Whether an answer may take the focus: it is on nothing, in a pane or in the message.
     mayFocus: () => boolean,
     // An end of a line is not there any more: what still draws it is read again.
     gone: () => void,
+    // An Escape closed the toolbar with nothing done; the relation of two was undone in it.
+    left?: () => void,
+    undone?: (pair: Pair) => void,
 };
 
 /** The lines, for the map to draw and hear. */
@@ -128,6 +151,7 @@ export type MapLines = {
     lines: PlacedLine[],
     edges: CanvasEdge[],
     crowded: boolean,
+    crowd: Crowd | null,
     // The line that is open.
     open: string | null,
     // Those above a competency, as far as anything on the page tells.
@@ -143,7 +167,12 @@ export type MapLines = {
     press: (event: MouseEvent) => boolean,
     // Open the lines of a competency's relations, the first of them, once they are known.
     walkTo: (id: number) => void,
-    // The toolbar, on the map or at its foot; null for none.
+    // Open the line of two, whose toolbar has the focus then, and gives it back to the item it was opened from. Answers whether
+    // there is one to open: with no map drawn there always is.
+    openPair: (pair: Pair, from: LineOrigin) => boolean,
+    // Go to one of the two of a relation.
+    goTo: (id: number) => void,
+    // The toolbar, on the map, or at its foot or the tree's; null for none.
     onmap: ReactNode,
     atfoot: ReactNode,
 };
@@ -174,23 +203,33 @@ export const cardOf = ({pairs, from, to}: PlacedLine, current: number | null, dr
 /**
  * Give the focus to a card once the branches opened for a line are drawn, since it may stand elsewhere by then.
  *
- * @param {object} positions Where the cards are.
+ * @param {object} boxes Where the cards are.
  * @param {object} host What the workspace does.
  * @returns {Function} Asks for a card.
  */
-const useCardAfter = (positions: Record<string, Point>, host: RefObject<MapLinesHost | null>): ((key: string) => void) => {
+const useCardAfter = (boxes: Record<string, Rect>, host: RefObject<MapLinesHost | null>): ((key: string) => void) => {
     const [card, setCard] = useState<string | null>(null);
     useEffect(() => {
         if (card === null) {
             return;
         }
         setCard(null);
-        if (positions[card] && host.current?.mayFocus()) {
+        if (boxes[card] && host.current?.mayFocus()) {
             host.current.focusCard(card);
         }
-    }, [card, positions, host]);
+    }, [card, boxes, host]);
     return setCard;
 };
+
+/**
+ * Whether the lines of a competency's relations are still to come: who it is related to, or the cards they hang from, are being
+ * read.
+ *
+ * @param {object} related What it is related to.
+ * @param {object|null} host What the workspace does.
+ * @returns {boolean} Whether they are.
+ */
+const isOnItsWay = ({status}: RelatedState, host: MapLinesHost | null): boolean => status === 'loading' || host?.waits?.() === true;
 
 /**
  * Open a competency's lines once what it is related to was read, unless the person went on to another. Where the outline has the
@@ -216,7 +255,7 @@ const useWalk = ({labels, current, related, canvas, narrow, drawnmap}: MapLinesF
         }
     }, [wanted]);
     useEffect(() => {
-        if (wanted === null || (current === wanted.id && related.status === 'loading')) {
+        if (wanted === null || (current === wanted.id && isOnItsWay(related, host.current))) {
             return;
         }
         const at = host.current;
@@ -228,11 +267,17 @@ const useWalk = ({labels, current, related, canvas, narrow, drawnmap}: MapLinesF
             at.draw('map');
             return;
         }
-        setWanted(null);
         if (!goes || (wanted.drew && !drawnmap)) {
+            setWanted(null);
             return;
         }
         const keys = lines.of(wanted.id);
+        if (keys.length === 0 && some && at.leadOut?.(related.items.map(({id}) => id))) {
+            // They are there with the next drawing.
+            setWanted({...wanted});
+            return;
+        }
+        setWanted(null);
         if (keys.length > 0) {
             // First, since the toolbar is placed by what the page shows of the map.
             showMap(canvas.current, narrow);
@@ -277,11 +322,11 @@ const useRowAfter = (drawnmap: boolean, host: RefObject<MapLinesHost | null>): (
  * @returns {object} The lines.
  */
 export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost | null>): MapLines => {
-    const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, current, related, positions,
-        canmanage, canvas, pressedat, read, subscribe, relations, uses} = facts;
-    // Where no map is drawn there is no line either.
+    const {labels, rtl, drawnmap, narrow, away, stands, low, others, tree, drawn, index, lens, first, hidden, network, named,
+        current, related, boxes, canmanage, canvas, pressedat, read, subscribe, relations, uses, frameworkid} = facts;
+    // Where no map is drawn there is no line either, but for one asked for by its two.
     const lines = useLines({
-        drawnmap, tree, drawn, index, current, positions, rtl, lens, out: relations.out,
+        drawnmap, tree, drawn, index, current, first, hidden, network, boxes, rtl, lens, out: relations.out,
         related: related.status === 'ready' ? related.items : null,
     });
     const {open, above} = lines;
@@ -296,7 +341,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         shut.current = true;
         lines.close();
     };
-    const askCard = useCardAfter(positions, host);
+    const askCard = useCardAfter(boxes, host);
     const walkTo = useWalk(facts, lines, host);
     const goBack = useRowAfter(drawnmap, host);
 
@@ -335,7 +380,20 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         close();
         giveBack(open?.from ?? null, stays);
     };
-    useEscape(open !== null, {uses, ends: {line: leave.bind(null, false)}});
+    useEscape(open !== null, {
+        uses,
+        ends: {
+            /**
+             * Close it, with nothing done.
+             *
+             * @returns {void}
+             */
+            line: () => {
+                leave();
+                at().left?.();
+            },
+        },
+    });
 
     // As each comes, whatever was there already, and not while it lasts: a line asked for by its name while a press picks is one
     // the person wants, and the sheet that then comes over it is another thing.
@@ -368,6 +426,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
 
     const [listed, setListed] = useState<number[]>([]);
     const names = useLineNames(open?.line.pairs.length === 1 ? open.line.pairs[0] : listed, {
+        frameworkid,
         /**
          * A competency as the tree or the current one's list has it.
          *
@@ -375,7 +434,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
          * @returns {object|null} Its name and its ID number, null for one nobody read.
          */
         known: (id) => {
-            const seen = at().tree().nodes[id] ?? related.items.find((item) => item.id === id);
+            const seen = at().tree().nodes[id] ?? named?.(id) ?? related.items.find((item) => item.id === id);
             return seen ? {name: seen.shortname, idnumber: seen.idnumber} : null;
         },
         witness,
@@ -446,6 +505,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         }
         const under = at().picking() ? [] : linesUnder(box, point, read(), lines.lines);
         if (under.length > 0) {
+            at().lands();
             at().act();
             lines.show(under, null);
         } else if (open) {
@@ -453,6 +513,14 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         }
         return under.length > 0 || open !== null;
     };
+
+    /**
+     * Read some competencies as they are now.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves with the answers in the same order.
+     */
+    const readNodes = (ids: number[]): Promise<NodeAnswer[]> => getNodes(frameworkid, ids);
 
     /**
      * Go to one of the two a line joins.
@@ -463,21 +531,22 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     const goTo = (id: number): void => {
         const path = above(id);
         close();
-        track('reveal', (path === null ? getNodes([id]).then(([answer]) => (answer.found ? answer.pathids ?? [] : null))
+        track('reveal', (path === null ? readNodes([id]).then(([answer]) => (answer.found ? answer.pathids ?? [] : null))
             : Promise.resolve(path)).then((pathids) => at().reveal(id, pathids))).catch(notifyError);
     };
 
     /**
-     * Undo a relation. The current competency's list is the one read with it, when it is one of the two.
+     * Undo a relation.
      *
      * @param {Array} pair The two.
      * @returns {void}
      */
     const undo = (pair: Pair): void => {
-        const [a, b] = pair[1] === at().selected() ? [pair[1], pair[0]] : pair;
+        const [a, b] = currentFirst(pair, at().selected());
         if (open?.line.pairs.length === 1) {
             leave();
         }
+        at().undone?.(pair);
         relations.write({a, b, on: false}).catch(notifyError);
     };
 
@@ -489,13 +558,19 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
      * @returns {void}
      */
     const openBranches = (line: PlacedLine): void => {
-        if (isFull(line.pairs, at().tree())) {
+        /**
+         * The competencies that are drawn now.
+         *
+         * @returns {Set} Them.
+         */
+        const shown = (): ReadonlySet<number> => at().shown?.() ?? drawnSet(at().tree());
+        if (isFull(line.pairs, shown().size)) {
             tell(labels.hubv2_line_full, 'info');
             return;
         }
         const hung = cardOf(line, at().selected(), drawn);
         leave(true);
-        track('uses', openEnds(line.pairs, {tree: at().tree, above, witness, read: getNodes, open: at().open}))
+        track('uses', openEnds(line.pairs, {tree: at().tree, shown, above, witness, read: readNodes, open: at().open}))
             .then(({opened, gone, unread}) => {
                 askCard(hung);
                 if (gone.length > 0) {
@@ -510,6 +585,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
     };
 
     const pressed = useSecondClick();
+    const atfoot = away || !drawnmap;
     const toolbar = open ? (
         <LineTools
             labels={labels}
@@ -518,10 +594,10 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
             names={names}
             canmanage={canmanage}
             out={relations.out}
-            foot={away}
+            foot={atfoot}
             stands={stands}
             low={low}
-            positions={positions}
+            boxes={boxes}
             canvas={canvas}
             read={read}
             subscribe={subscribe}
@@ -539,8 +615,28 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         />
     ) : null;
     return {
-        lines: lines.lines, edges: lines.edges, crowded: lines.crowded, open: open?.key ?? null,
-        active: lines.active, above, close, press, walkTo,
+        lines: lines.lines, edges: lines.edges, crowded: lines.crowded, crowd: lines.crowd,
+        open: open?.key ?? null, active: lines.active, above, close, press, walkTo, goTo,
+        /**
+         * Open the line of two.
+         *
+         * @param {Array} pair The two.
+         * @param {object} from The item it is opened from.
+         * @returns {boolean} Whether there is one.
+         */
+        openPair: (pair, from) => {
+            const two = pairOf(...pair);
+            const name = pairName(...two);
+            const line = lines.lines.find(({pairs}) => pairs.some((other) => pairName(...other) === name));
+            if (drawnmap && !line) {
+                return false;
+            }
+            if (drawnmap) {
+                showMap(canvas.current, narrow);
+            }
+            lines.show([line?.key ?? name], from, two);
+            return true;
+        },
         /**
          * A name read for a line.
          *
@@ -554,6 +650,6 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
          * @returns {boolean} Whether it does.
          */
         hears: () => !at().picking(),
-        onmap: away ? null : toolbar, atfoot: away ? toolbar : null,
+        onmap: atfoot ? null : toolbar, atfoot: atfoot ? toolbar : null,
     };
 };

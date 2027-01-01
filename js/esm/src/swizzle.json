@@ -7,6 +7,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/ArrangeButton": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Bar": {
     "eject": "risky",
     "wrap": "risky"
@@ -15,7 +19,19 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/BoardFrames": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/Boundary": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/BranchCapsule": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/Capsule": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -32,6 +48,10 @@
     "wrap": "risky"
   },
   "hubv2/ColumnHeads": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/ConnectorLayer": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -103,6 +123,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LineCrowd": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/LineMarks": {
     "eject": "risky",
     "wrap": "risky"
@@ -115,7 +139,19 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/LinkCapsule": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/LinkedCourses": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LinkKinds": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/LinkSearch": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -123,7 +159,15 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "hubv2/MapCanvas": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/MapFoot": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/MapNote": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -140,6 +184,10 @@
     "wrap": "risky"
   },
   "hubv2/MoveToast": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/NetworkState": {
     "eject": "risky",
     "wrap": "risky"
   },
@@ -216,6 +264,10 @@
     "wrap": "risky"
   },
   "hubv2/ShortcutsWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "hubv2/SimCapsule": {
     "eject": "risky",
     "wrap": "risky"
   },

@@ -19,11 +19,11 @@ import { fill } from "./strings";
 import { visibleItems } from "./tree";
 const levelTerm = /* @__PURE__ */ __name((terms, fallback, level) => level >= 1 && terms[level - 1] ? terms[level - 1] : fallback, "levelTerm");
 const headWords = /* @__PURE__ */ __name((levellabel, head) => `${fill(levellabel, String(head.level))}: ${head.term}`, "headWords");
-const deepestLevel = /* @__PURE__ */ __name((tree) => visibleItems(tree).reduce((deepest, item) => item.kind === "competency" ? Math.max(deepest, item.depth) : deepest, 0), "deepestLevel");
-const columnHeads = /* @__PURE__ */ __name((levels, terms, fallback, rtl, columnwidth = GRID.columnWidth) => {
+const deepestLevel = /* @__PURE__ */ __name((tree, items = visibleItems(tree)) => items.reduce((deepest, item) => item.kind === "competency" ? Math.max(deepest, item.depth) : deepest, 0), "deepestLevel");
+const columnHeads = /* @__PURE__ */ __name((levels, terms, fallback, rtl, columnwidth = GRID.columnWidth, top = 0) => {
   const heads = [];
-  for (let level = 1; level <= levels; level++) {
-    const x = rtl ? 0 - level * columnwidth : level * columnwidth;
+  for (let level = Math.max(1, top); level <= levels; level++) {
+    const x = rtl ? 0 - (level - top) * columnwidth : (level - top) * columnwidth;
     heads.push({ level, x, term: levelTerm(terms, fallback, level) });
   }
   return heads.sort((one, other) => one.x - other.x);

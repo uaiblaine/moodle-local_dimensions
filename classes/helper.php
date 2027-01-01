@@ -2731,6 +2731,8 @@ class helper {
                 'lens' => in_array($structsrc['lens'] ?? null, \local_dimensions\output\hub_map::LENSES, true)
                     ? (string) $structsrc['lens']
                     : '',
+                // How the workspace's map is arranged; anything but a known word is none saved (''), and the map is in Columns.
+                'arrangement' => \local_dimensions\output\hub_map::clean_arrangement($structsrc),
             // The workspace's panes: 0 for a width nobody chose, which is each pane's first one.
             ] + \local_dimensions\output\hub_map::clean_panes($structsrc)
                 + ['outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false],
@@ -3075,9 +3077,9 @@ class helper {
     /**
      * Shape a set of sibling competency records into Structure-tree nodes.
      *
-     * Used by the first page of roots in the workspace's props and by the browse_structure and
-     * get_structure_node web services, so a node that came with the page and a lazily-fetched one are
-     * identical. The node keys are declared in
+     * Used by the first page of roots in the workspace's props and by the browse_structure,
+     * get_structure_node and get_structure_nodes web services, so a node that came with the page and a lazily-fetched
+     * one are identical. The node keys are declared in
      * {@see \local_dimensions\external\browse_structure::node_structure()}: a key added here
      * must be added there, or clean_returnvalue() strips it from the web-service results.
      * Batch queries cover the whole page (children, linked courses, activities and templates,
@@ -3219,6 +3221,35 @@ class helper {
             ];
         }
         return $nodes;
+    }
+
+    /**
+     * What the services that read competencies by id answer: a row for each id asked, in the order asked.
+     *
+     * The one place that says what such a row holds, so that get_structure_node and get_structure_nodes tell the same of a
+     * competency. An id with no record among those given reads as not found, whatever the reason: the caller gives only what
+     * the viewer may read, and none where they may read nothing.
+     *
+     * @param int[] $ids The ids asked; one that is there twice has two rows.
+     * @param competency[] $records Those of them the viewer may read, all of the one framework, in any order.
+     * @param competency_framework|null $framework That framework; null with no records.
+     * @return array List of rows, each: found (bool), node (structure node, when found), pathids (ancestor ids, root to parent).
+     */
+    public static function structure_node_rows(array $ids, array $records, ?competency_framework $framework = null): array {
+        $rows = [];
+        if ($framework !== null) {
+            $records = array_values($records);
+            foreach (self::structure_nodes($records, $framework, $framework->get_context()) as $index => $node) {
+                // The client opens the way to a competency by these: the non-zero segments of its path.
+                $path = array_map('intval', explode('/', (string) $records[$index]->get('path')));
+                $rows[$node['id']] = [
+                    'found' => true,
+                    'node' => $node,
+                    'pathids' => array_values(array_filter($path, static fn(int $id): bool => $id > 0)),
+                ];
+            }
+        }
+        return array_map(static fn(int $id): array => $rows[$id] ?? ['found' => false, 'pathids' => []], array_values($ids));
     }
 
     /**

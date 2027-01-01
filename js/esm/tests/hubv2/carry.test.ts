@@ -22,7 +22,7 @@
  */
 
 import {renderHook} from '@testing-library/react';
-import {carryOf, focusIsFree, hold, take, useCarried} from '../../src/hubv2/carry';
+import {carriedBranch, carryOf, focusIsFree, hold, take, useCarried} from '../../src/hubv2/carry';
 import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -124,4 +124,20 @@ describe('the focus after a reload', () => {
         expect(focusIsFree(at('in'), workspace)).toBe(false);
         expect(focusIsFree(at('pane'), null)).toBe(false);
     });
+});
+
+it('keeps what the map shows, and says nothing of it for a workspace that does not', () => {
+    const view = {arrangement: 'board', only: 12} as const;
+    expect(carryOf(7, opened(), null, null, [], false, view).view).toEqual(view);
+    expect('view' in carryOf(7, opened(), null)).toBe(false);
+});
+
+it('keeps the branch that stands alone with its way and its name, and its number alone where the tree lacked it', () => {
+    const view = {arrangement: 'columns', only: 12} as const;
+    const carry = carryOf(7, opened(), 121, null, [], false, view);
+    expect(carry.only).toEqual({id: 12, pathids: [1], name: 'C12'});
+    expect(carriedBranch(carry)).toMatchObject({id: 12, name: 'C12'});
+    expect(carriedBranch(carryOf(7, createTree({items: [], total: 0}), null, null, [], false, view))).toEqual({id: 12, name: ''});
+    expect([carriedBranch(carryOf(7, opened(), 121, null, [], false, {...view, only: null})), carriedBranch(null)])
+        .toEqual([null, null]);
 });

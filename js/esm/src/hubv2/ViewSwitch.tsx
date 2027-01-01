@@ -43,6 +43,8 @@ export type ViewSwitchProps = {
     // Whether the workspace is narrow.
     stacked?: boolean,
     onView: (view: Layout) => void,
+    // A press on the one that is drawn; nothing when not said.
+    onAgain?: (view: Layout) => void,
 };
 
 /**
@@ -51,7 +53,7 @@ export type ViewSwitchProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The switch.
  */
-const ViewSwitch = ({labels, layout, stacked = false, onView}: ViewSwitchProps): ReactNode => (
+const ViewSwitch = ({labels, layout, stacked = false, onView, onAgain}: ViewSwitchProps): ReactNode => (
     <div className="local-dimensions-central-viewswitch local-dimensions-hubv2-bar-views" role="group"
         aria-label={labels.managecompetencies_view}>
         {CELLS.filter(({view}) => !stacked || view !== 'both').map(({view, label, icon}) => (
@@ -63,7 +65,7 @@ const ViewSwitch = ({labels, layout, stacked = false, onView}: ViewSwitchProps):
                 data-dim-tip={stacked ? undefined : labels[label]}
                 aria-label={labels[label]}
                 aria-pressed={view === layout}
-                onClick={() => (view === layout ? undefined : onView(view))}
+                onClick={() => (view === layout ? onAgain?.(view) : onView(view))}
             >
                 {stacked ? labels[label] : (
                     <>

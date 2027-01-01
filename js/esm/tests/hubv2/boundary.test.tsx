@@ -22,12 +22,19 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {Boundary} from '../../src/hubv2/Boundary';
 import Hub from '../../src/hubv2/Hub';
+import LinkCapsule from '../../src/hubv2/LinkCapsule';
+import LinkSearch from '../../src/hubv2/LinkSearch';
 import type {Labels} from '../../src/hubv2/strings';
 import type {EmptyProps} from '../../src/hubv2/types';
+import {useEscape} from '../../src/hubv2/useescape';
+import {useLastInput} from '../../src/hubv2/uselastinput';
+import {useLinkMode} from '../../src/hubv2/uselinkmode';
+import type {LinkHost} from '../../src/hubv2/uselinkmode';
 import {FRAME, WAY} from './frames';
 
 const follow = jest.fn();
@@ -263,6 +270,58 @@ describe('a workspace that breaks', () => {
             expect(seen).toHaveBeenCalledTimes(1);
         }
     );
+
+    it('while a press links two takes the mode and its search with it, and has the focus that was there', async() => {
+        const all = new Proxy(LABELS, {get: (known, key) => known[String(key)] ?? String(key)});
+        const said = jest.fn();
+        const Mode = ({broken}: {broken: boolean}): ReactNode => {
+            const host = useRef<LinkHost | null>({
+                facts: () => ({may: true, moving: () => false, related: () => false, parentOf: () => 0, inside: () => false}),
+                nameOf: String, way: () => 'press',
+                say: said, pane: () => 'map', afterwards: (task: () => void) => task(), clear: () => undefined,
+                start: () => undefined,
+            } as unknown as LinkHost);
+            const link = useLinkMode(all, host);
+            useEscape(link.mode !== null, {
+                uses: () => ({layer: false, field: false, line: false, first: false, mode: link.on(), area: false,
+                    picks: false}),
+                ends: {mode: link.back},
+            });
+            const input = useLastInput();
+            useEffect(() => {
+                link.begin();
+                link.search();
+                // Once, as it is drawn.
+            }, []);
+            if (broken) {
+                throw new Error('no such member');
+            }
+            return link.mode === null ? null : (
+                <LinkCapsule labels={all} rtl={false} place="map" kind="relate" onKind={said} stacked={false} child={null}
+                    name={null} refused={null} note={null} low={false} input={input} draws={false}
+                    again={null} made={[]} list={{} as never} onSearch={link.closed} onAgain={link.another} onRetry={said}
+                    onDone={said} onRoom={() => undefined}
+                    search={(anchor) => (
+                        <LinkSearch labels={all} rtl={false} frameworkid={1} anchor={anchor} chosen={null} name={null}
+                            related={() => false} onHit={link.hit} onClose={link.closed} />
+                    )} />
+            );
+        };
+        const drawn = (broken: boolean): ReactNode => (
+            <Tab><Boundary labels={LABELS} wayout={WAY} frame={FRAME}><Mode broken={broken} /></Boundary></Tab>
+        );
+        const {rerender} = render(drawn(false));
+        expect(screen.getByRole('searchbox')).toHaveFocus();
+        rerender(drawn(true));
+        refresh().scrollIntoView = () => undefined;
+        await settle();
+        expect(refresh()).toHaveFocus();
+        expect([screen.queryByRole('dialog'), document.querySelector('[data-region="link-capsule"]')]).toEqual([null, null]);
+        // Nobody of it hears the page any more.
+        said.mockClear();
+        fireEvent.keyDown(refresh(), {key: 'Escape'});
+        expect(said).not.toHaveBeenCalled();
+    });
 
     it('leaves the focus with whoever is elsewhere on the page', async() => {
         const elsewhere = document.body.appendChild(document.createElement('button'));

@@ -26,14 +26,17 @@ import {render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import type {BarLayer} from '../../src/hubv2/Bar';
 import type {Layout} from '../../src/hubv2/selection';
-import {LINE_TOOL, MAP_TOOL, afterTurn, focusFirst, layerAfterTurn, menuAfterTurn, spotOf} from '../../src/hubv2/turn';
+import {
+    FOOT_BUTTON, LINE_TOOL, LINK_DONE, LINK_FIELD, MAP_TOOL, afterTurn, focusFirst, layerAfterTurn, menuAfterTurn, spotOf,
+} from '../../src/hubv2/turn';
 import type {Spot, Target} from '../../src/hubv2/turn';
 import {useTurn} from '../../src/hubv2/useturn';
 
 describe('the table of the crossings', () => {
     it.each([
         // The spot, and where the focus goes from it as the page turns narrow, and wide.
-        ['pane', 'item', 'item'], ['line', 'line', 'line'], ['maptools', 'maptools', 'maptools'], ['legend', 'legend', 'legend'],
+        ['pane', 'item', 'item'], ['link', 'link', 'link'], ['line', 'line', 'line'],
+        ['maptools', 'maptools', 'maptools'], ['legend', 'legend', 'legend'],
         ['panel', 'foot', null], ['sheet', null, 'panel'], ['peek', null, 'panel'],
         ['tools', 'view', 'tools'], ['viewmenu', null, 'tools'], ['views', 'cell', 'cell'], ['other', null, null],
     ] as [Spot, Target, Target][])('gives the focus on from %s', (spot, narrow, wide) => {
@@ -98,6 +101,20 @@ const views = (order: string[]): ReactNode => (
 beforeEach(() => {
     jest.clearAllMocks();
     openmenu = null;
+});
+
+it.each(['link-capsule', 'sim-capsule'])('what says that a press links two, or marks, is a spot of its own on the map, and the way'
+    + ' out of it is what stands at the foot: %s', (region) => {
+    render(<div className="local-dimensions-hubv2-canvas"><div data-region={region}>
+        <button type="button" data-action="link-done">Done</button></div></div>);
+    const done = screen.getByRole('button', {name: 'Done'});
+    expect([spotOf(done), document.querySelector(LINK_DONE), document.querySelector(FOOT_BUTTON)]).toEqual(['link', done, done]);
+    // And so is what hangs from it, out of the workspace.
+    render(<div>
+        <div data-region="link-search"><input /></div><div data-region="made-list"><button type="button">C1</button></div>
+    </div>);
+    const hung = [document.querySelector(LINK_FIELD), screen.getByRole('button', {name: 'C1'})];
+    expect(hung.map(spotOf)).toEqual(['link', 'link']);
 });
 
 describe('the two toolbars of the map', () => {

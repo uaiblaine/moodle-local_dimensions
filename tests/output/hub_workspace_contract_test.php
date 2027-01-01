@@ -352,7 +352,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
     public function test_a_card_is_the_size_the_layout_counts_on(): void {
         $this->assertSame(1, preg_match(
             '/export const CARD = \{width: (\d+), height: (\d+)\};/',
-            $this->source('js/esm/src/hubv2/graph.ts'),
+            $this->source('js/esm/src/hubv2/layout.ts'),
             $card
         ));
         $this->assertSame(1, preg_match(
@@ -399,7 +399,87 @@ final class hub_workspace_contract_test extends \basic_testcase {
         );
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
         $this->assertStringContainsString('useZoom(canvasRef, panes.map, readViewport, viewfeed.subscribe);', $hub);
-        $this->assertStringContainsString('onMove={(event, viewport) => viewfeed.publish(viewport)}', $hub);
+        $this->assertStringContainsString('publish={viewfeed.publish}', $hub);
+        $this->assertStringContainsString('onMove={onMove}', $this->source('js/esm/src/hubv2/MapCanvas.tsx'));
+    }
+
+    /**
+     * The map is told of every card that has to stay in the page while it is out of sight, and goes straight to where it is led.
+     *
+     * keepdrawn.test.ts and MapCanvas.test.tsx hold what comes of it; that the workspace says it is held here alone.
+     *
+     * Changes that must make it fail: say null for one of them in Hub.tsx; take the map somewhere by a duration of its own and not
+     * as the framing says, which on a map of thousands is a flight that has every card made halfway.
+     *
+     * @return void
+     */
+    public function test_a_large_map_is_told_what_stays(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/<MapCanvas\s([^>]*)\/>/', $hub, $map));
+        $facts = ['stop={mapStop.active}', 'current={selected}', 'menu={mapMenu}', 'first={link.chosen}'];
+        foreach ($facts as $told) {
+            $this->assertStringContainsString($told, $map[1]);
+        }
+        $this->assertStringContainsString('cards: graph.nodes.length', $hub);
+        foreach (glob(dirname(__DIR__, 2) . '/js/esm/src/hubv2/*.ts*') as $file) {
+            $calls = '/\.(setCenter|fitView|setViewport)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/';
+            preg_match_all($calls, file_get_contents($file), $moves, PREG_SET_ORDER);
+            foreach ($moves as [$move, $by]) {
+                $this->assertStringNotContainsString('duration', $move, basename($file));
+                if ($by !== 'setViewport') {
+                    $this->assertStringContainsString('...motion', $move, basename($file));
+                }
+            }
+        }
+    }
+
+    /**
+     * What the zoom leaves of a card is one answer, given to the cards, to the map and to the legend; and the map is framed over
+     * the room of the toolbar that comes to its foot.
+     *
+     * cardstep.test.ts, Nodes.test.tsx, Legend.test.tsx and footroom.test.ts hold what comes of it; that the workspace hands it on
+     * is held here alone.
+     *
+     * Changes that must make it fail: give one of the three a step of its own, or none; frame the map with no room for the toolbar,
+     * or as if every card had children to open.
+     *
+     * @return void
+     */
+    public function test_the_zoom_reaches_everything_that_changes_with_it(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertStringContainsString('const step = useViewValue(readViewport, viewfeed.subscribe, stepAt);', $hub);
+        $given = '/const canvasActions: CanvasActions = useMemo\(\s*\(\) => \(\{([^}]*)\}\)/';
+        $this->assertSame(1, preg_match($given, $hub, $cards));
+        $this->assertMatchesRegularExpression('/\bstep, coarse: rowroom\.coarse,/', $cards[1]);
+        $this->assertSame(1, preg_match('/<MapCanvas\s([^>]*)\/>/', $hub, $map));
+        $this->assertStringContainsString('step={step}', $map[1]);
+        $this->assertStringContainsString('view: legend, step,', $hub);
+        $this->assertStringContainsString('reserve: comingTools,', $hub);
+        $this->assertStringContainsString('opens: !!tree.nodes[selected ?? ROOT]?.haschildren,', $hub);
+    }
+
+    /**
+     * The library that ships makes a card that is out of sight when it is said to be dragged, and takes from a card's own
+     * `handles` where its lines end: a large map has only the cards in sight in the page, and what stays leans on both
+     * (mapnodes.ts).
+     *
+     * They are details of the version vendored in js/esm/vendor/xyflow, and nothing the library promises.
+     *
+     * Changes that must make it fail: vendor a version that decides on what is in sight in another way.
+     *
+     * @return void
+     */
+    public function test_the_library_keeps_a_card_that_is_said_to_be_dragged(): void {
+        $library = $this->source('js/esm/vendor/xyflow/xyflow.js');
+        // The function that says which cards are in sight: one never measured, one in sight, or one that is dragged.
+        $this->assertSame(1, preg_match_all(
+            '/\(!(\w+)\.internals\.handleBounds\|\|\w+\|\|\w+>=\w+\|\|\1\.dragging\)&&\w+\.push\(\1\)/',
+            $library
+        ));
+        $this->assertSame(1, preg_match_all(
+            '/if\(!(\w+)\.handles\)return \1\.measured\?\w+\?\.internals\.handleBounds:void 0;/',
+            $library
+        ));
     }
 
     /**
@@ -417,8 +497,11 @@ final class hub_workspace_contract_test extends \basic_testcase {
         preg_match_all("/'([^']+)'/", $overlays[1], $written);
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
-            '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', 'className="local-dimensions-hubv2-fartools"'],
+            '.local-dimensions-hubv2-capsule--map' => ['Capsule.tsx', "local-dimensions-hubv2-capsule--map'"],
+            '.local-dimensions-hubv2-branchcapsule' => ['BranchCapsule.tsx', "'local-dimensions-hubv2-branchcapsule'"],
+            '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', "'local-dimensions-hubv2-fartools'"],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
+            '.local-dimensions-hubv2-mapnote' => ['MapNote.tsx', 'className="local-dimensions-hubv2-mapnote"'],
             '.local-dimensions-hubv2-legend' => ['Legend.tsx', "'local-dimensions-hubv2-legend'"],
             '.react-flow__minimap' => ['MapFoot.tsx', '<MiniMap '],
             '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast' => [
@@ -436,6 +519,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString("        onEnter: panTo,\n", $hub);
         foreach (['<Controls', '<MiniMap', '<Panel position'] as $library) {
             $this->assertStringNotContainsString($library, $hub);
+            $this->assertStringNotContainsString($library, $this->source('js/esm/src/hubv2/MapCanvas.tsx'));
         }
         $css = $this->source('styles.css');
         $this->assertSame(1, preg_match('/\n\.local-dimensions-hubv2-colheads \{[^}]*\n    height: ([\d.]+rem);/', $css, $strip));
@@ -501,7 +585,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString("const FOOT_PROPERTY = '--local-dimensions-hubv2-mapfoot';", $hub);
         $this->assertMatchesRegularExpression('/\[FOOT_PROPERTY\]: \W\$\{footroom\}px/', $hub);
         $this->assertMatchesRegularExpression('/useFraming\(\{\s+flow, canvas: canvasRef, foot: footroom, dock: coverroom,/', $hub);
-        $this->assertDoesNotMatchRegularExpression('/\n\s+fitView(Options)?[\s=]/', $hub, 'React Flow would frame it unmeasured.');
+        $map = $this->source('js/esm/src/hubv2/MapCanvas.tsx');
+        $this->assertStringContainsString('<ReactFlow<', $map);
+        $this->assertDoesNotMatchRegularExpression('/\n\s+fitView(Options)?[\s=]/', $map, 'React Flow would frame it unmeasured.');
         $slot = strstr($hub, '<div className="local-dimensions-hubv2-mapslot">');
         $this->assertNotFalse($slot);
         $this->assertLessThan(strpos($slot, '</div>'), strpos($slot, '<MapFoot'));
@@ -533,7 +619,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString('{legend ? <Legend {...legend} place="map"', $foot);
         // After the message about a move, which lies over the rows and not over the legend.
         $this->assertMatchesRegularExpression(
-            '/<div className="local-dimensions-hubv2-messageslot">\{message\}<\/div>\s+\{legend\}/',
+            '/<div className="local-dimensions-hubv2-messageslot">\{message\}<\/div>\s+(?:\{line\}\s+)?\{legend\}/',
             $this->source('js/esm/src/hubv2/Outline.tsx')
         );
     }
@@ -702,6 +788,262 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
+     * The server, the page's store and the workspace know the same arrangements of the map, and the store writes one only after
+     * its choice.
+     *
+     * Change that must make it fail: drop 'board' from STRUCTURE_ARRANGEMENTS in amd/src/central/preferences.js.
+     *
+     * @return void
+     */
+    public function test_the_arrangements_are_one_list(): void {
+        $store = $this->source('amd/src/central/preferences.js');
+        $this->assertSame(['columns', 'board'], hub_map::ARRANGEMENTS);
+        $this->assertSame(hub_map::ARRANGEMENTS, $this->list_of($this->source('js/esm/src/hubv2/mapview.ts'), 'ARRANGEMENTS'));
+        $this->assertSame(hub_map::ARRANGEMENTS, $this->list_of($store, 'STRUCTURE_ARRANGEMENTS'));
+        $this->assertContains('arrangement', $this->list_of($store, 'CHOSEN_ONLY'));
+    }
+
+    /**
+     * The workspace hands on to each part of the map whether that is a board, which every one of them does another thing for. What
+     * comes of it is held where it is done: keynav.test.ts, relationlines.test.ts, toolgroups.test.ts, useframing.test.tsx,
+     * useboardreads.test.tsx, carry.test.ts, commands.test.ts, usearea.test.tsx, useconnector.test.tsx, usearrangesaid.test.tsx and
+     * useshownmap.test.tsx.
+     *
+     * Change that must make it fail: hand 'false' on in place of any of these in js/esm/src/hubv2/Hub.tsx.
+     *
+     * @return void
+     */
+    public function test_the_workspace_tells_the_map_that_it_is_a_board(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'the walk of the map is its own' => '/useRoving\(\{\s*order: maporder,/',
+            'a key goes by the walk of the pane it is pressed in' => '/keyAction\(stopsOf\(from\),/',
+            'no card carries a toolbar' => '/toolsAway\([^)]*, footed\)/',
+            'nor has the room of one over it' => '/toolbarRoom\([^)]*, footed\)/',
+            'the lines are those of the current one' => '/drawsAll\([^;]*, mapway\);/',
+            'they lead to what the map draws' => '/useMapLines\(\{[^}]*\bdrawn: mapdrawn,/',
+            'its first view is owed while it is read' => '/settled: isAnswered\(legend, reads, network\.waits\)/',
+            'it is framed as a board' => '/board: apartFraming\(plan,/',
+            'each shape has its own view' => '/settled: [^\n]*\bshape: mapshape\b/',
+            'what it shows is carried over' => '/carryOf\([^;]*arranged\.chosen\)/',
+            'who is led to one has a card to go to' => '/centreOn\.current = lead\(found\) \?/',
+            'it is read while it is drawn alone' => '/useBoardReads\(\{\s*active: board,/',
+            'what a press opens there is read' => '/\(under \? readUnder : openRead\)\(id\)/',
+            'nothing is done to a tree that nothing shows' => '/arrangement: drawnNow\(\) \?\?/',
+            'a rectangle over it is given up as it comes' => '/useArea\([^;]*?\blaid: [^\n]*\bmapshape\b/',
+            'and begun only where the person may pick' => '/useArea\([^;]*?\bmay: [^\n]*\bpicksNow\b/',
+            'a view of it is kept only where somebody has the map' => '/useMapLeft\(\{[^;]*?\brests: [^\n]*\bframing\.rests\b/',
+            'and with whether that is the whole of it' => '/useMapLeft\(\{[^;]*?\bisWhole: [^\n]*\bframing\.isWhole\b/',
+            'it is left for a competency made current since' =>
+                '/\bwas: \(\) => shapeLeft\([^;)]*, mapStop\.activeRef\.current, mapOf\(\)\)/',
+            'it is still being put back while it is read' => '/restores\.current = [^;]*\breads\.reading\b/',
+            'so is a line that is drawn' => '/laid: \x60[^\x60]*\$\{mapshape\}\x60/',
+            'it is said once it is chosen' => '/useArrangeSaid\(labels, \{\s*chosen: arranged\.chosen\.arrangement,/',
+            'a low window goes to it' => '/useShownMap\(canvasRef, arranged\.drawn, low,/',
+            'and for a key' => '/showForKey\(canvasRef\.current, low, input\.keys\(\)\);/',
+            'the folded sheet takes none of a low map' => '/setCoverroom\(peekRoom\(height, low, panes\.map\)\)/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+    }
+
+    /**
+     * The clock the cards glide by is told what was pressed, which it holds under the pointer, and lets go of what was refused; and
+     * nothing glides on a map that is being put back. What comes of it is held in useglide.test.tsx and useframing.test.tsx.
+     *
+     * Change that must make it fail: take any of these out of js/esm/src/hubv2/Hub.tsx.
+     *
+     * @return void
+     */
+    public function test_the_clock_of_the_glide_is_told_what_was_pressed(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'a map that is put back stands still' => '/restores: \(\) => restores\.current,/',
+            'what opens is held where it was pressed' => '/glide\.press\(\{key: competencyKey\(id\), done: isOpen\}\);/',
+            'what was refused holds nothing' => '/if \(!isOpen\(\)\) \{\s*glide\.forget\(competencyKey\(id\)\);/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+    }
+
+    /**
+     * Nothing a hand begins on the map is refused for the cards that are on their way: a rectangle, a line drawn from a card and a
+     * press on a line end that, and go on. What each does with it is held by usearea.test.tsx, uselinkpress.test.tsx and
+     * usemaplines.test.tsx, and where the cards and the map are then by useglide.test.tsx.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take 'lands' from any of the three, or ask glide.runs().
+     *
+     * @return void
+     */
+    public function test_no_gesture_is_lost_to_the_cards_on_their_way(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $ends = [
+            'a rectangle' => '/\buseArea\([^;]*?\blands: [^\n]*\bglide\.land\b/',
+            'a line that is drawn' => '/\buseLinkPress\(canvasRef,(?:(?!\n    \}\);).)*?\blands: [^\n]*\bglide\.land\(/s',
+            'a press on a line' => '/\bmaplinesHost\.current = \{(?:(?!\n    \};).)*?\blands: [^\n]*\bglide\.land\(/s',
+        ];
+        foreach ($ends as $what => $pattern) {
+            $this->assertMatchesRegularExpression($pattern, $hub, $what);
+        }
+        $this->assertStringNotContainsString('glide.runs(', $hub);
+    }
+
+    /**
+     * A choice of the arrangement closes what goes by where the cards were, and reaches the map by one way, whoever makes it: the
+     * menu of the map's toolbar, a command or the view options. And what is said to be there is never less than the tree tells of.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: leave the open line, or the search of one drawn, as it is; have
+     * the menu call arranged.arrange() by itself; take the server's number alone.
+     *
+     * @return void
+     */
+    public function test_an_arrangement_is_chosen_by_one_way(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $this->assertSame(1, preg_match('/const arrangeMap = \(next: Drawn\): void => \{(.*?)\n    \};/s', $hub, $body));
+        foreach (['linesRef.current?.close();', 'link.closed();', 'arranged.arrange(next);'] as $act) {
+            $this->assertStringContainsString($act, $body[1]);
+        }
+        $this->assertSame(1, substr_count($hub, 'arranged.arrange('));
+        $this->assertMatchesRegularExpression('/const way = arrangementOf\(id\);\s*if \(way\) \{\s*arrangeMap\(way\);/', $hub);
+        $this->assertMatchesRegularExpression('/const known = useMemo\(\(\) => knownCount\(tree\)/', $hub);
+        $this->assertMatchesRegularExpression('/const count = Math\.max\(told, known\);/', $hub);
+    }
+
+    /**
+     * What takes the map somewhere on a board is the board's, and what is late or asked for again is told: Jest holds what each of
+     * these decides, and only the workspace says when it is asked.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: have a branch opened on a board aimed as in columns; send
+     * Page Down to the middle; leave out the first view that comes late, the press on the view in force, or what the note has to
+     * know of the zoom; lead somebody to a card by cardAim().
+     *
+     * @return void
+     */
+    public function test_the_map_goes_by_how_it_is_arranged(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'a branch of a board' => '/board \? underTarget : beside;/',
+            'a block by its key' => '/\[\'PageDown\', \'PageUp\'\]\.includes\(event\.key\) \|\| !headOf\(action\.key\)/',
+            'a first view that comes late' => '/later: \(map\) => lateView\(/',
+            'the view in force pressed' => '/onAgain=\{\(view\) => showForPress\(/',
+            'rows too small for their button, and a board past the map' => '/boardNote\([^;]*small: !onrow, cut: iscut/',
+            'who is led to a card' => '/framing\.go\(leadAim\(/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+    }
+
+    /**
+     * One branch alone on the map: the workspace hands on to each part what stands there, and every way out of it, and into it, is
+     * the one that tells of it. What comes of each is held where it is done: usebranchalone.test.tsx, usemapview.test.tsx,
+     * mapview.test.ts, graph.test.ts, columns.test.ts, boardreads.test.ts, expandall.test.ts, escape.test.ts and carry.test.ts.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out, or have who is led somewhere, or a
+     * competency that is gone, change what the map shows by itself.
+     *
+     * @return void
+     */
+    public function test_one_branch_alone_reaches_every_part_of_the_map(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'who is led out of it is told' => '/useMapView\(\{[^}]*\bshow: alone\.led\b/',
+            'so is who is led to the structure' => '/if \(id === ROOT\) \{\s*lead\(ROOT\);/',
+            'and who is brought into sight' => '/centreOn\.current = lead\(id\) \? key : null;/',
+            'a competency moved out of it takes the map along' => '/if \(!lead\(id\)\) \{\s*centreOn\.current = null;/',
+            'nobody waits for a card the map was left without' => '/centreOn\.current = latestHas\.current\(chosen\.id\) \?/',
+            'an Escape ends it' => '/branch: \(\) => alone\.leave\(/',
+            'once the map is there for it' => '/useEscape\(\[[^\]]*\balone\.on\]/',
+            'its turn is known' => '/branch: panesRef\.current\.map && aloneRef\.current !== null/',
+            'the cards are of what the map holds' => '/buildGraph\(\{\s*tree: maptree,[^}]*\bonly,/',
+            'the headings are of its levels' => '/columnHeads\([^;]*, top\)/',
+            'a board reads it and no more' => '/useBoardReads\(\{[^;]*?\bonly: mapview\.only\b/',
+            'Expand all opens it and no more' => '/expandStep\([^;]*, from\);/',
+            'its view is its own' => '/useMapLeft\(\{[^}]*\bshape: mapshape\b/',
+            'and is gone back to' => '/shapeLeft\(framework\.id, mapshape,/',
+            'the map is framed under what says it' => '/head: Math\.max\(linkview\.head, headroom\)/',
+            'another arrangement ends what leads back' => '/alone\.close\(\);[^}]*\barranged\.arrange\(next\);/',
+            'its findings are walked first' => '/stepInBranch\(/',
+            'selecting in it opens the way in the tree' => '/\(apart\(\) \|\| aloneRef\.current !== null\)/',
+            'the way is open as it ends' => '/\breach: reachCurrent\b/',
+            'a card given the focus then moves nothing' => '/owing\.current = true;\s*mapStop\.focusKey\(key\);/',
+            'an arrangement says how many it has' => '/\bcount: countOn\(tree, only, count\)/',
+            'a board of it opens over its card' => '/apartFraming\([^;]*?current: selected, only,/',
+            'Expand all opens it in the tree too' => '/commit\(\(current\) => rootOpened\(current, from\)\);/',
+            'who stands in for a card under a closed parent has the focus' =>
+                '/\bmapview\.only === null \|\| [^;?]* \? nearest\(competencyOf\(key\)\)/',
+            'relations that all lead out of it lead out' => '/leadOut: \(ids\) =>/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+        // Each that takes a competency out of the tree, since the server has it no more, says so first.
+        $this->assertSame(
+            substr_count($hub, 'removeNode(current, ') + substr_count($hub, 'reduce(removeNode, '),
+            substr_count($hub, 'branchGone([') + substr_count($hub, 'branchGone(ids)')
+        );
+    }
+
+    /**
+     * The network of relations: the workspace hands on to each part what stands there, and does by it what differs there. What
+     * comes of each is held where it is done: usenetworkmap.test.tsx, usenetworkways.test.tsx, networkview.test.ts,
+     * usemapview.test.tsx, usebranchalone.test.tsx, graph.test.ts, uselines.test.tsx and firstview.test.ts.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out; arrange the network instead of showing
+     * it, which would write it in the viewer's saved display.
+     *
+     * @return void
+     */
+    public function test_the_network_reaches_every_part_of_the_map(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'it is shown and not written, round who is current as it is entered' =>
+                '/arranged\.show\(\{\.\.\.arranged\.chosen, arrangement: next, centre: selectedRef\.current\}\);/',
+            'another one is arranged, and only another' =>
+                '/if \(next !== \'network\'\) \{\s*arranged\.arrange\(next\);\s*return;/',
+            'and the relations are asked for at once' => '/centre: selectedRef\.current\}\);\s*ensureInsights\(\)/',
+            'whoever gives another parent leaves it' => '/useNoParents\(\[reparents, network\.on\]/',
+            'for the arrangement there was' => '/useNoParents\([^;]*arranged\.kept, leaveNetwork\);/',
+            'and whoever enters it gives nobody one' => '/if \(link\.kindNow\(\) === \'parent\'\) \{\s*link\.end\(\);/',
+            'the map goes back to what was kept' => '/useMapView\(\{[^}]*\bkept: arranged\.kept\b/',
+            'the cards are its own' => '/buildGraph\(\{[^}]*\bnetwork: network\.graph,/',
+            'so are the lines' => '/useMapLines\(\{[^;]*?\bnetwork: network\.pairs,/',
+            'a card the tree lacks waits for it: a press' => '/if \(isUnread\(id, from\)\) \{\s*onceThere\(id, \(\) => activate\(/',
+            'a key' => '/if \(isUnread\(id, from\)\) \{\s*onceThere\(id, \(\) => keyCommand\([^;]*, \'here\'\);/',
+            'a double click' => '/onceThere\(id, \(\) => doubled\(id\), \'here\'\);/',
+            'its menu' => '/unread \? \(\) => onceThere\(id, open, \'here\'\) : open/',
+            'a click with a key held picks nothing there' => '/\(pane === \'map\' && network\.on\) \|\| !picksNow\(\)/',
+            'nor does a key' => '/!picksNow\(\) \|\| \(stop === mapStop && network\.on\)/',
+            'nor is there a box' => '/const boxes = \[mayPick\(multiselect, linking\), !network\.on\]/',
+            'the sides follow a relation' => '/return stop === mapStop && alongRelation\(event\);/',
+            'its first view is owed until it is read' => '/isAnswered\(legend, reads, network\.waits\)/',
+            'who was led there meanwhile is led again once it is' => '/useLedOnceRead\(centreOn, [^;]*\btellUnread\);/',
+            'who cannot be is told' => '/useMapView\(\{[^}]*\buntold: tellUnread\}/',
+            'who is gone is gone on it' => '/const branchGone = [^;]*;\s*networkLoses\(ids\);/',
+            'and leaves the focus to one of it' =>
+                '/pane\.stop === mapStop && network\.on\) \{[^}]*network\.after\(on, id\)/',
+            'what closes gives the focus to one that is there' =>
+                '/stopsOf\(target\.pane\)\.some\(\(stop\) => stop\.key === asked\) \? asked : nearest\(/',
+            'picking by area ends as one enters it' => '/area\.turn\(false\);\s*arranged\.show\(/',
+            'a view of it is known by what it was drawn of' => '/const mapOf = [^;]*;\s*return [^;]*\bnetwork\.of\b/',
+            'who has no card there has no toolbar at its foot' => '/\(!network\.on \|\| mapdrawn\.has\(id\)\)/',
+            'selecting opens the way in the tree' => '/if \(id !== null && \(apart\(\) \|\|/',
+            'who is current keeps a card as another is chosen in its place' => '/if \(network\.on\) \{\s*reachCurrent\(\);\s*\}/',
+            'whoever is related there is brought into sight' => '/useNewcomer\(drawing, made\./',
+            'the button that leads there gives it the focus' =>
+                '/runAction\(\'arrangenetwork\', null\);\s*alone\.owed\.current = STOP;/',
+            'what opens the ends of a line goes by what the map draws' => '/shown: \(\) => new Set\(stopsOf\(/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+        // What the server keeps has no word for it.
+        $this->assertNotContains('network', hub_map::ARRANGEMENTS);
+    }
+
+    /**
      * The server saves the widths the dividers offer, and no other.
      *
      * Change that must make it fail: raise the panel's maximum in js/esm/src/hubv2/panelwidth.ts.
@@ -853,6 +1195,20 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString(
             'export const BULK_MAX = ' . \local_dimensions\external\set_competencies_appearance::MAX_COMPETENCIES . ';',
             $this->source('js/esm/src/hubv2/bulk.ts')
+        );
+    }
+
+    /**
+     * A call asks for no more competencies by their ids than the service answers.
+     *
+     * Change that must make it fail: change the number at one end.
+     *
+     * @return void
+     */
+    public function test_a_call_for_competencies_has_the_services_limit(): void {
+        $this->assertStringContainsString(
+            'export const NODES_MAX = ' . \local_dimensions\external\get_structure_nodes::MAX_COMPETENCIES . ';',
+            $this->source('js/esm/src/hubv2/repository.ts')
         );
     }
 }

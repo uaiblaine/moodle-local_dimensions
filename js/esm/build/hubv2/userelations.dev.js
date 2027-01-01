@@ -6,6 +6,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * A write goes in the moves' lane (usemoves.ts), so what was done last has one order, whatever it was: a relation waits for the
  * move that is out, and a move for it. One pair is written once at a time: pressed again while it is out, nothing happens.
  *
+ * One that takes long is said to be on its way (useslowly.ts), by the names of the two: the first chosen is let go of as it is
+ * asked for, and nothing else would tell that it was.
+ *
  * Nothing is read after it but what it may have changed: the list it came with is the truth about the first of the two, and the
  * workspace puts it where the relations are shown.
  *
@@ -13,31 +16,43 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { notifyError } from "./amd";
 import { pairName } from "./relationlines";
-import { readRelation, relationWords, runRelation, withNames } from "./relations";
+import { readRelation, relationWait, relationWords, runRelation, withNames } from "./relations";
 import { getNodes, relatedTo, writeRelation } from "./repository";
-const DEPS = { write: writeRelation, list: relatedTo, nodes: getNodes };
-const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
-  const [out, setOut] = useState(/* @__PURE__ */ new Set());
-  const held = useRef(out);
-  const hold = /* @__PURE__ */ __name((pair, on) => {
-    const next = new Set(held.current);
-    if (on) {
-      next.add(pair);
-    } else {
-      next.delete(pair);
+import { useSlowly } from "./useslowly";
+const useRelations = /* @__PURE__ */ __name((labels, frameworkid, moves, host) => {
+  const deps = useMemo(() => ({
+    write: writeRelation,
+    list: relatedTo,
+    /**
+     * Read the two again.
+     *
+     * @param {Array} ids The competencies.
+     * @returns {Promise} Resolves with the answers in the same order.
+     */
+    nodes: /* @__PURE__ */ __name((ids) => getNodes(frameworkid, ids), "nodes")
+  }), [frameworkid]);
+  const [waits, setWaits] = useState(/* @__PURE__ */ new Map());
+  const held = useRef(waits);
+  const out = useMemo(() => new Set(waits.keys()), [waits]);
+  const slowly = useSlowly([...waits.values()].at(-1) ?? "");
+  const hold = /* @__PURE__ */ __name((pair, words) => {
+    const next = new Map(held.current);
+    next.delete(pair);
+    if (words !== null) {
+      next.set(pair, words);
     }
     held.current = next;
-    setOut(next);
+    setWaits(next);
   }, "hold");
   const carry = /* @__PURE__ */ __name(async (ask, work, writes) => {
     const pair = pairName(ask.a, ask.b);
     if (held.current.has(pair)) {
       return;
     }
-    hold(pair, true);
+    hold(pair, relationWait(labels, withNames(ask, host.current.nameOf), writes));
     const told = await moves.run(async ({ live }) => {
       if (writes) {
         moves.wrote([], ask);
@@ -51,6 +66,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
       if ("after" in end) {
         at.put(ask.a, end.after, ask.b);
       }
+      at.ended?.(ask, end);
       const words = relationWords(labels, ask, end, at.nameOf);
       moves.related(words, writes ? stamp : null, {
         undo: "undo" in end && end.undo && !ask.undoing ? { a: ask.a, b: ask.b, made: ask.on, names: ask.names } : null,
@@ -64,13 +80,14 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
       notifyError(error);
       return true;
     });
-    hold(pair, false);
+    hold(pair, null);
     if (told === null && writes) {
-      await carry(ask, () => readRelation(ask, DEPS), false);
+      await carry(ask, () => readRelation(ask, deps), false);
     }
   }, "carry");
   return {
     out,
+    slowly,
     /**
      * Relate two, or undo it.
      *
@@ -79,7 +96,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
      */
     write: /* @__PURE__ */ __name((ask) => {
       const named = withNames(ask, host.current.nameOf);
-      return carry(named, () => runRelation(named, DEPS), true);
+      return carry(named, () => runRelation(named, deps), true);
     }, "write"),
     /**
      * Read again what nobody answered.
@@ -87,7 +104,7 @@ const useRelations = /* @__PURE__ */ __name((labels, moves, host) => {
      * @param {object} ask What was asked.
      * @returns {Promise} Resolves once it is told.
      */
-    again: /* @__PURE__ */ __name((ask) => carry(ask, () => readRelation(ask, DEPS), false), "again")
+    again: /* @__PURE__ */ __name((ask) => carry(ask, () => readRelation(ask, deps), false), "again")
   };
 }, "useRelations");
 export {

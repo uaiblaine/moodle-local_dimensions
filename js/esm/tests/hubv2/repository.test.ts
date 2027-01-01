@@ -22,8 +22,8 @@
 import {load} from '../../src/hubv2/amd';
 import {isRefusal} from '../../src/hubv2/moves';
 import {
-    PATIENCE, browse, childrenOf, countCompetencies, createCompetency, deleteCheck, getNode, getNodes, insights, readForMove,
-    sendMoves, updateRule,
+    NODES_MAX, PATIENCE, browse, browseMany, childrenOf, countCompetencies, createCompetency, deleteCheck, getNode, getNodes,
+    insights, readForMove, sendMoves, updateRule,
 } from '../../src/hubv2/repository';
 
 jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
@@ -113,6 +113,7 @@ describe('a move\'s requests', () => {
         ['what a move is decided from', () => readForMove(9, {nodes: [5], pages: []})],
         ['a branch read again after a step', () => browse(9, 2, 0, 100)],
         ['a competency looked for', () => getNode(5)],
+        ['several of them', () => getNodes(9, [5, 6])],
         ['a creation', () => createCompetency(9, 2, 'A', 'A1')],
         ['the count after it', () => countCompetencies(9)],
         ['the check before a deletion', () => deleteCheck(5)],
@@ -146,14 +147,17 @@ describe('the readings of competencies and of the insights', () => {
         call.mockReset();
         (load as unknown as jest.Mock).mockResolvedValue({call});
         call.mockImplementation((requests: {methodname: string}[]) => requests.map(({methodname}) => new Promise((resolve) => {
-            answers.push(() => resolve(methodname.endsWith('_insights') ? {relations: [], rules: []}
-                : {found: true, node: {id: 5}, items: [{id: 5}], total: 1}));
+            const one = {found: true, node: {id: 5}, items: [{id: 5}], total: 1};
+            const several = methodname.endsWith('_nodes') ? [one] : one;
+            answers.push(() => resolve(methodname.endsWith('_insights') ? {relations: [], rules: []} : several));
         })));
         const asked = [
             getNode(5).then(({node}) => node?.readat),
             insights(9).then(({readat}) => readat),
             browse(9, 0, 0, 1).then(({items}) => items[0].readat),
-            getNodes([5]).then(([{node}]) => node?.readat),
+            getNodes(9, [5]).then(([{node}]) => node?.readat),
+            browseMany(9, [{parent: 0, from: 0}], 1).then(([page]) =>
+                (page.status === 'fulfilled' ? page.value.items[0].readat : undefined)),
             insights(9).then(({readat}) => readat),
             readForMove(9, {nodes: [5], pages: []}).then(({nodes}) => nodes[0].node?.readat),
             readForMove(9, {nodes: [], pages: [{parent: 0, from: 0, count: 1}]}).then(({pages}) => pages[0].items[0].readat),
@@ -172,5 +176,80 @@ describe('the readings of competencies and of the insights', () => {
         call.mockReset();
         call.mockReturnValue([Promise.resolve({found: false})]);
         expect(await getNode(5)).toEqual({found: false});
+    });
+});
+
+describe('several pages in one request', () => {
+    const pages = [{parent: 1, from: 0}, {parent: 1, from: 25}, {parent: 2, from: 0}];
+
+    it('are one call of core\'s with one of the service for each, and each says what became of it', async() => {
+        const page = {items: [], total: 30};
+        const refused = {errorcode: 'nopermissions'};
+        call.mockReset();
+        call.mockReturnValue([Promise.resolve(page), Promise.reject(refused), Promise.reject(refused)]);
+        (load as unknown as jest.Mock).mockResolvedValue({call});
+        expect(await browseMany(7, pages, 25)).toEqual([{status: 'fulfilled', value: page}, {status: 'rejected', reason: refused},
+            {status: 'rejected', reason: refused}]);
+        expect(call.mock.calls).toEqual([[pages.map(({parent, from}) => ({methodname: 'local_dimensions_browse_structure',
+            args: {frameworkid: 7, parentid: parent, limitfrom: from, limitnum: 25}}))]]);
+    });
+
+    it('each end in what ended the request where there was no answer at all', async() => {
+        const lost = new Error('no script');
+        (load as unknown as jest.Mock).mockRejectedValue(lost);
+        expect(await browseMany(7, pages, 25)).toEqual(pages.map(() => ({status: 'rejected', reason: lost})));
+    });
+});
+
+describe('several competencies by their ids', () => {
+    /**
+     * What the service answers for some ids: every third of them is not there.
+     *
+     * @param {Array} ids The ids.
+     * @returns {Array} The rows.
+     */
+    const rows = (ids: number[]) => ids.map((id) => (id % 3 === 0 ? {found: false, pathids: []}
+        : {found: true, node: {id}, pathids: [id - 1]}));
+    /** The answers of a request, a call at a time. */
+    const answerAll = (): void => {
+        call.mockImplementation((requests: {args: {competencyids: number[]}}[]) =>
+            requests.map(({args}) => Promise.resolve(rows(args.competencyids))));
+    };
+    const many = Array.from({length: 2 * NODES_MAX + 5}, (nothing, index) => 1000 - index);
+
+    beforeEach(() => {
+        call.mockReset();
+        (load as unknown as jest.Mock).mockResolvedValue({call});
+    });
+
+    it('come in one call, for the structure they are asked of, and none is asked for nobody', async() => {
+        answerAll();
+        expect(await getNodes(9, [7, 6, 7])).toMatchObject(rows([7, 6, 7]));
+        expect(call.mock.calls).toEqual([[[
+            {methodname: 'local_dimensions_get_structure_nodes', args: {frameworkid: 9, competencyids: [7, 6, 7]}},
+        ]]]);
+        expect(await getNodes(9, [])).toEqual([]);
+        expect(call).toHaveBeenCalledTimes(1);
+    });
+
+    it('come in calls of as many as the service answers, within one request and in the order asked', async() => {
+        answerAll();
+        const exact = many.slice(0, NODES_MAX);
+        await getNodes(9, exact);
+        expect(call.mock.calls[0][0]).toHaveLength(1);
+        expect(await getNodes(9, many)).toMatchObject(rows(many));
+        expect(call).toHaveBeenCalledTimes(2);
+        expect(call.mock.calls[1][0].map(({args}: {args: {competencyids: number[]}}) => args.competencyids.length))
+            .toEqual([NODES_MAX, NODES_MAX, 5]);
+    });
+
+    // Its rows would read as competencies that are gone, and what is gone is taken out of the tree.
+    it('are all lost with one call of theirs, and come whole when they are asked for again', async() => {
+        const lost = new Error('Failed to fetch');
+        call.mockImplementationOnce((requests: {args: {competencyids: number[]}}[]) => requests.map(({args}, index) =>
+            (index === 1 ? Promise.reject(lost) : Promise.resolve(rows(args.competencyids)))));
+        await expect(getNodes(9, many)).rejects.toBe(lost);
+        answerAll();
+        expect(await getNodes(9, many)).toHaveLength(many.length);
     });
 });

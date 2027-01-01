@@ -143,10 +143,13 @@ Feature: Work on a competency framework in the Competency hub on a narrow page
     And I press the ctrl k key
     And I type "Pick the new parent"
     When I press the enter key
-    Then I should see "Choose the new parent of “Domain B”" in the "[data-region='peek']" "css_element"
-    And "See the details of Domain B" "button" should not exist
-    When I click on "Cancel move" "button" in the "[data-region='peek']" "css_element"
-    Then I should not see "Choose the new parent of" in the "[data-region='peek']" "css_element"
+    Then I should see "the new parent of \"Domain B\"" in the "[data-region='link-says']" "css_element"
+    # What says so has the peek's place, and the way out of it is there.
+    And "[data-region='peek']" "css_element" should not exist
+    And "Move to…" "button" should exist in the "[data-region='link-capsule']" "css_element"
+    When I click on "Done" "button" in the "[data-region='link-capsule']" "css_element"
+    Then "[data-region='link-capsule']" "css_element" should not exist
+    And "[data-region='move-toast']" "css_element" should not exist
     And "See the details of Domain B" "button" should exist in the "[data-region='peek']" "css_element"
 
   Scenario: A page that is turned while a name is typed keeps the words

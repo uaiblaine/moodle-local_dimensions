@@ -17,6 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { partsOf } from "./move";
 import { isGone, isRefusal, reasonOf } from "./moves";
 import { fill, fillObject } from "./strings";
 const NO_REASON = "invalidpersistenterror";
@@ -86,6 +87,7 @@ const withNames = /* @__PURE__ */ __name((ask, nameOf) => ({
   ...ask,
   names: Object.fromEntries([ask.a, ask.b].map((id) => [id, nameOf(id) || (ask.names?.[id] ?? "")]))
 }), "withNames");
+const relationWait = /* @__PURE__ */ __name((labels, { a, b, on, names }, writes) => writes ? fillObject(labels[on ? "hubv2_rel_making" : "hubv2_rel_undoing"], { a: names[a], b: names[b] }) : labels["core:loading"], "relationWait");
 const relationWords = /* @__PURE__ */ __name((labels, ask, end, nameOf) => {
   const { a, b, on } = ask;
   const { names } = withNames(ask, nameOf);
@@ -101,10 +103,17 @@ const relationWords = /* @__PURE__ */ __name((labels, ask, end, nameOf) => {
   }
   const [key, failed] = WORDS[end.kind];
   const words = both(key);
-  return { text: words, said: words, failed, whole: true };
+  return {
+    text: words,
+    said: words,
+    failed,
+    whole: true,
+    ...failed ? {} : { parts: partsOf(labels[key], { a: names[a], b: names[b] }) }
+  };
 }, "relationWords");
 export {
   readRelation,
+  relationWait,
   relationWords,
   runRelation,
   withNames

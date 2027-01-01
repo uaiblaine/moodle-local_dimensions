@@ -72,12 +72,14 @@ let stage: ReturnType<typeof render>;
 // What every competency is called, '' for a name of its own.
 let shortname = '';
 const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [number, number[] | null][], reread: 0,
-    items: [] as LineOrigin[], drawn: [] as Pane[]};
+    items: [] as LineOrigin[], drawn: [] as Pane[], left: 0, landed: 0, undone: [] as number[][],
+    ledout: [] as number[][]};
 
 /** What the stage starts from. */
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
-    related?: RelatedState['status'], view?: Pane, open?: number[], pane?: Pane, roots?: number,
-    narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean};
+    related?: RelatedState['status'], hidden?: boolean, view?: Pane, open?: number[], pane?: Pane, roots?: number,
+    narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean,
+    alone?: number, waits?: {current: boolean}, draws?: number};
 
 /**
  * What the structure's answer says of the relations.
@@ -131,21 +133,26 @@ const Stage = (start: Start): ReactNode => {
     const moveshost = useRef<MovesHost | null>(null);
     moves = useMoves(labels, 9, false, moveshost);
     const relationshost = useRef<RelationsHost | null>(null);
-    const relations = useRelations(labels, moves, relationshost);
+    const relations = useRelations(labels, 9, moves, relationshost);
     const host = useRef<MapLinesHost | null>(null);
-    const drawn = drawnSet(tree);
-    const {positions} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [], moving: null,
+    const [alone, setAlone] = useState(start.alone ?? null);
+    // One branch alone has no card but its own here, and none for what its relations lead to.
+    const drawn = alone === null ? drawnSet(tree) : new Set([alone]);
+    const {boxes: all} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
         labels: {roledescription: '', more: () => ''}});
+    const boxes = alone === null ? all : {[`c${alone}`]: all[`c${alone}`]};
     const card = (key: string) => canvas.current?.querySelector<HTMLElement>(`[data-id="${key}"]`)?.focus();
     const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
     lines = useMapLines({
+        frameworkid: 9,
         labels, rtl: false, drawnmap: view === 'map', narrow, away, others: [sheet, false, busy], stands: '', low: false, tree,
-        drawn, index: start.noindex ? null : index, lens, current: selected, related,
-        positions, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
-        uses: () => ({layer: false, field: false, line: lines.active(), move: false, area: false, picks: false}),
+        drawn, index: start.noindex ? null : index, lens, hidden: start.hidden, current: selected, related,
+        boxes, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
+        uses: () => ({layer: false, field: false, line: lines.active(), first: false, mode: false, area: false,
+            picks: false, branch: false}),
     }, host);
     host.current = {
-        tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking,
+        tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking, lands: () => seen.landed++,
         draw: (pane) => {
             seen.drawn.push(pane);
             setView(pane);
@@ -166,6 +173,18 @@ const Stage = (start: Start): ReactNode => {
         mayFocus: () => mayTakeFocus(document.activeElement, document.body),
         gone: () => {
             seen.reread++;
+        },
+        left: () => {
+            seen.left++;
+        },
+        undone: (pair) => seen.undone.push(pair),
+        waits: () => start.waits?.current === true,
+        ...start.draws === undefined ? {}
+            : {shown: () => new Set(Array.from({length: start.draws as number}, (nothing, id) => id))},
+        leadOut: (ids) => {
+            seen.ledout.push(ids);
+            setAlone(null);
+            return alone !== null;
         },
     };
     moveshost.current = {
@@ -202,6 +221,7 @@ const Stage = (start: Start): ReactNode => {
             ))}
             {view === 'outline' ? <div className="local-dimensions-hubv2-tree">
                 {[...drawn].map((id) => <div key={id} data-key={`c${id}`} tabIndex={-1}>{`row ${id}`}</div>)}
+                {lines.atfoot}
             </div> : (
             <div ref={canvas} className="local-dimensions-hubv2-canvas" data-testid="canvas"
                 onPointerDownCapture={(event) => {
@@ -283,12 +303,14 @@ beforeAll(() => {
     window.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent;
 });
 beforeEach(() => {
-    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: []});
+    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: [], left: 0, landed: 0, undone: [],
+        ledout: []});
     ground.mockClear();
     shortname = '';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
         call: (requests: RelationCall[]) => (requests[0].methodname.includes('_related_') ? core.relate(requests)
-            : requests.map(async({args}) => (await core.deps.read({nodes: [Number(args.competencyid)], pages: []})).nodes[0])),
+            : requests.map(async({args}) => (args.frameworkid === 9
+                ? (await core.deps.read({nodes: args.competencyids as number[], pages: []})).nodes : []))),
     } : {add: async(words: string) => seen.toasts.push(words)}));
 });
 
@@ -299,6 +321,14 @@ describe('a press on the map', () => {
         expect(bar()).toHaveAccessibleName('C1 and C2');
         expect(focused()).toBe('Undo relation');
         expect(ground).not.toHaveBeenCalled();
+    });
+
+    it('on a line has the cards at their places first, and one on nothing leaves them on their way', async() => {
+        await draw({pairs: [[1, 2]], selected: 1});
+        await press({x: 2000, y: 2000});
+        expect(seen.landed).toBe(0);
+        await press('1-2');
+        expect([seen.landed, bar() !== null]).toEqual([1, true]);
     });
 
     it.each([[11, true], [13, false]])('%i px from it opens it: %s', async(x, opens) => {
@@ -323,7 +353,7 @@ describe('a press on the map', () => {
         expect(ground).toHaveBeenCalledTimes(1);
     });
 
-    it('is nobody\'s while a new parent is being picked', async() => {
+    it('is nobody\'s while a press picks one of several', async() => {
         await draw({pairs: [[1, 2]], selected: 1, picking: true});
         await press('1-2');
         expect([bar(), ground.mock.calls.length]).toEqual([null, 1]);
@@ -405,6 +435,25 @@ describe('walking to the lines by a key', () => {
         act(() => lines.walkTo(1));
         await settle();
         expect(scrollBy).toHaveBeenCalledTimes(1);
+    });
+
+    it('has the map show the whole first, where all of them lead out of the branch that stands alone', async() => {
+        await draw({pairs: [[1, 2]], selected: 1, alone: 1});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([bar() !== null, seen.toasts, seen.ledout]).toEqual([true, [], [itemsOf(1).map(({id}) => id)]]);
+    });
+
+    it('waits for the cards they hang from, and says nothing of it meanwhile', async() => {
+        const waits = {current: true};
+        await draw({pairs: [[1, 2]], selected: 1, waits});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([bar(), seen.toasts]).toEqual([null, []]);
+        waits.current = false;
+        fireEvent.click(screen.getByText('select 1'));
+        await settle();
+        expect(bar()).not.toBeNull();
     });
 
     it('says so when there is none', async() => {
@@ -641,6 +690,14 @@ describe('a line that leads elsewhere', () => {
         expect(lines.lines.map(({key}) => key)).toEqual(['c1~c3']);
     });
 
+    it('goes by how many the map draws and not by the tree, where the two are others', async() => {
+        await draw({pairs: [[3, 11], [3, 12]], lens: true, draws: 500});
+        await press('c1~c3');
+        fireEvent.click(screen.getByRole('button', {name: 'Open the branches'}));
+        await settle();
+        expect(seen.toasts).toEqual(['FULL']);
+    });
+
     it('says for how many it opened them when the map had room for some, one by its own words', async() => {
         // The first one's branch is the last there is room for.
         await draw({pairs: [[3, 12], [3, 111]], lens: true, roots: 494});
@@ -853,6 +910,13 @@ describe('the toolbar on a map that is far out', () => {
     });
 });
 
+it('none is there while a press gives another parent, under the lens or not, where they are otherwise', async() => {
+    await draw({pairs: [[1, 2], [3, 4]], selected: 1, lens: true, hidden: true});
+    expect([lines.lines, lines.edges]).toEqual([[], []]);
+    await draw({pairs: [[1, 2], [3, 4]], selected: 1, lens: true});
+    expect(lines.lines).toHaveLength(2);
+});
+
 describe('without a map', () => {
     it('still tells where the other end of a relation is, by the current one\'s list alone', async() => {
         await draw({pairs: [[1, 111]], selected: 1, view: 'outline', noindex: true});
@@ -862,5 +926,51 @@ describe('without a map', () => {
     it('there is no line', async() => {
         await draw({pairs: [[1, 2]], selected: 1, lens: true, view: 'outline'});
         expect(lines.lines).toEqual([]);
+    });
+});
+
+describe('the line of two that are asked for by who they are', () => {
+    const ask = async(pair: [number, number], pane: Pane = 'map'): Promise<boolean> => {
+        let some = false;
+        act(() => {
+            some = lines.openPair(pair, {pane, key: `c${pair[1]}`});
+        });
+        await settle();
+        return some;
+    };
+    const escape = async(): Promise<void> => {
+        fireEvent.keyDown(document.activeElement as Element, {key: 'Escape'});
+        await settle();
+    };
+
+    it('opens whichever way round, with the focus on what undoes it, and gives that back to the second', async() => {
+        await draw({pairs: [[1, 2]], lens: true});
+        expect(await ask([2, 1])).toBe(true);
+        expect([bar()?.getAttribute('aria-label'), focused()]).toEqual(['C1 and C2', 'Undo relation']);
+        await escape();
+        expect([bar(), focused(), seen.left]).toEqual([null, 'c1', 1]);
+    });
+
+    it('is there with no map drawn, at the foot, and undoes the relation there', async() => {
+        await draw({pairs: [[1, 2]], view: 'outline', lens: true});
+        expect(await ask([1, 2], 'outline')).toBe(true);
+        expect(document.querySelector('.local-dimensions-hubv2-tree')?.contains(bar())).toBe(true);
+        expect([bar()?.className.includes('--foot'), focused()]).toEqual([true, 'Undo relation']);
+        fireEvent.click(screen.getByText('Undo relation'));
+        await settle();
+        expect([core.related(), bar(), seen.undone, focused(), seen.drawn]).toEqual([[], null, [[1, 2]], 'row 2', []]);
+        // Undone is not left: nobody is told again whom they had chosen.
+        expect(seen.left).toBe(0);
+    });
+
+    it('is not, on a map that draws none', async() => {
+        await draw({pairs: [[1, 2]], selected: 3});
+        expect([await ask([1, 2]), bar()]).toEqual([false, null]);
+    });
+
+    it('is the one that stands for several, where one of the two is in a closed branch', async() => {
+        await draw({pairs: [[2, 11], [2, 12]], lens: true});
+        expect(await ask([11, 2])).toBe(true);
+        expect(bar()).toHaveAccessibleName('2 relations');
     });
 });

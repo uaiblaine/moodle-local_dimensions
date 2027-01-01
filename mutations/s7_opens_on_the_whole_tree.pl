@@ -1,1 +1,1 @@
-s/if \(!column \|\| !measure\) \{/if (column || !measure) {/;
+s/return measure && column \? openingView\(column, measure, rtl\) : domain;/return domain;/;

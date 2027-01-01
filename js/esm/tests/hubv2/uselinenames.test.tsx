@@ -29,9 +29,11 @@ import type {FakeCore} from './fakecore';
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
 let core: FakeCore;
 let asked: number[][] = [];
+const structures = new Set<number>();
 let gate: Promise<void> | null = null;
 jest.mock('../../src/hubv2/repository', () => ({
-    getNodes: async(ids: number[]) => {
+    getNodes: async(frameworkid: number, ids: number[]) => {
+        structures.add(frameworkid);
         asked.push(ids);
         const wait = gate;
         const answer = (await core.deps.read({nodes: ids, pages: []})).nodes;
@@ -49,6 +51,7 @@ const gone = jest.fn();
  * @returns {object} The hook.
  */
 const draw = (first: number[]) => renderHook(({ids}) => useLineNames(ids, {
+    frameworkid: 9,
     known: (id) => (id < 3 ? {name: `KNOWN ${id}`, idnumber: ''} : null), witness: () => 1, onGone: gone,
 }), {initialProps: {ids: first}});
 
@@ -84,7 +87,7 @@ describe('the names of a line\'s ends', () => {
         const {result, rerender} = draw([1, 3, 3, 4]);
         expect(result.current.of(3)).toBeNull();
         await settle();
-        expect(asked).toEqual([[3, 4, 1]]);
+        expect([asked, [...structures]]).toEqual([[[3, 4, 1]], [9]]);
         expect(result.current.of(3)).toEqual({name: 'C3', idnumber: 'ID3'});
         expect([gone.mock.calls.length, result.current.failed]).toEqual([0, false]);
         // Kept from one line to the next.

@@ -23,12 +23,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useRef} from 'react';
 import type {ReactNode} from 'react';
 import Dialog from '../../src/hubv2/Dialog';
 import Popover from '../../src/hubv2/Popover';
-import {LEAST, LOW, inSight} from '../../src/hubv2/visibleheight';
+import {LEAST, LOW, REST, inSight} from '../../src/hubv2/visibleheight';
 
 type View = EventTarget & {height: number, scale: number, offsetTop: number};
 
@@ -201,14 +201,27 @@ describe('how low the window is for a dialogue', () => {
 describe('what has the focus in a dialogue', () => {
     const shown = jest.fn();
     beforeEach(() => {
+        jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame']});
         shown.mockClear();
         Element.prototype.scrollIntoView = function(this: Element, how) {
             shown(this, how);
         };
     });
     afterEach(() => {
+        jest.useRealTimers();
         Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     });
+
+    /**
+     * Let the keyboard rest.
+     *
+     * @param {number} time For how long, in milliseconds.
+     * @returns {number} How often it has been brought into sight by then.
+     */
+    const rests = (time: number = REST): number => {
+        act(() => jest.advanceTimersByTime(time));
+        return shown.mock.calls.length;
+    };
 
     /**
      * How often it was brought into sight for a change of what is in sight.
@@ -219,6 +232,9 @@ describe('what has the focus in a dialogue', () => {
     const brought = (shape: Parameters<typeof becomes>[0]): number => {
         shown.mockClear();
         becomes(shape);
+        frame();
+        // Never in the frame that makes the dialogue shorter: Safari may not draw what is scrolled then.
+        expect(shown).not.toHaveBeenCalled();
         frame();
         return shown.mock.calls.length;
     };
@@ -240,6 +256,36 @@ describe('what has the focus in a dialogue', () => {
         expect(brought({height: 600})).toBe(1);
         expect(brought({offsetTop: 90})).toBe(0);
         expect(brought({height: 700})).toBe(0);
+    });
+
+    it('is brought there once more when the keyboard is at rest, for a browser that places the page itself as it comes', () => {
+        render(<Box />);
+        screen.getByRole('textbox', {name: 'Name'}).focus();
+        expect(brought({height: 600})).toBe(1);
+        expect(rests(REST - 1)).toBe(1);
+        // The page goes on moving under it: the rest begins again, and nothing more is asked.
+        becomes({offsetTop: 90}, 'scroll');
+        expect(frame()).toBe(1);
+        expect(rests(REST - 1)).toBe(1);
+        expect(rests(1)).toBe(2);
+        becomes({offsetTop: 40}, 'scroll');
+        frame();
+        expect(rests(10 * REST)).toBe(2);
+    });
+
+    it('is the person\'s to scroll from the first press on, and nobody\'s once the dialogue is closed', () => {
+        const {unmount} = render(<Box />);
+        const field = screen.getByRole('textbox', {name: 'Name'});
+        field.focus();
+        expect(brought({height: 600})).toBe(1);
+        fireEvent.pointerDown(field);
+        expect(rests()).toBe(1);
+        becomes({height: 500});
+        frame();
+        shown.mockClear();
+        unmount();
+        frame();
+        expect(rests()).toBe(0);
     });
 
     it('is not looked for in what lies over it', () => {

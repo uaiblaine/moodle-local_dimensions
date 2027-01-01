@@ -34,7 +34,7 @@ import type {MoveCall, Place} from '../../src/hubv2/movesteps';
 import {forget} from '../../src/hubv2/pickreturn';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
-import {createTree, followMove, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
+import {childrenOf, createTree, followMove, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {useBulk} from '../../src/hubv2/usebulk';
 import type {BulkHost} from '../../src/hubv2/usebulk';
@@ -91,7 +91,7 @@ jest.mock('../../src/hubv2/repository', () => ({
     readForMove: (frameworkid: number, wanted: ReadAsk) => core.deps.read(wanted),
     sendMoves: (id: number, calls: MoveCall[]) => core.deps.send(id, calls),
     browse: async(frameworkid: number, parent: number, from: number, count: number) => core.browse(parent, from, count),
-    getNodes: async(ids: number[]) => (await core.deps.read({nodes: ids, pages: []})).nodes,
+    getNodes: async(frameworkid: number, ids: number[]) => (await core.deps.read({nodes: ids, pages: []})).nodes,
     deleteChecks: (ids: number[]) => ask('check', ids, () => ids.map((id) => ({
         candelete: !kept.includes(id), descendants: below(id), parenthasrule: ruled, exact: true,
         templates: 0, plans: 0, courses: 1, users: 0, badges: false, blockedcompetencies: 0,
@@ -128,7 +128,8 @@ const labels = {
 } as unknown as Labels;
 
 let tree: Tree;
-const told = {dropped: [] as number[][], settled: [] as string[], marked: [] as number[][], aside: [] as unknown[]};
+const told = {dropped: [] as number[][], settled: [] as string[], marked: [] as number[][], aside: [] as unknown[],
+    reread: [] as number[][]};
 
 /**
  * Mount the picks, the moves and the runs over a framework: 1 with 11 and 12, open; 2, 3, 4 and 5; and as many more as asked.
@@ -144,7 +145,7 @@ const draw = ({more = 0}: {more?: number} = {}) => {
     tree = setExpanded(insertChildren(createTree(core.browse(0, 0, 100)), 1, core.browse(1, 0, 25)), 1, true);
     let tell: (undo: () => void) => void = () => undefined;
     const picks: BulkHost = {
-        may: () => mayPick(true, null), tree: () => tree, order: () => navOrder(tree), changed: () => undefined,
+        may: () => mayPick(true, false), tree: () => tree, order: () => navOrder(tree), changed: () => undefined,
         cleared: (undo) => tell(undo), focusPlace: () => 'elsewhere', focusStop: () => undefined,
         returning: {has: () => true, loaded: () => 0, read: async() => undefined, reach: async() => undefined, find: async() => []},
     };
@@ -165,7 +166,9 @@ const draw = ({more = 0}: {more?: number} = {}) => {
             tree = parents.filter((parent) => tree.branches[parent])
                 .reduce((next, parent) => insertChildren(next, parent, core.browse(parent, 0, 100)), tree);
         },
-        reread: async() => undefined,
+        reread: async(parents) => {
+            told.reread.push(parents);
+        },
         afterSilence: (words, read) => read().then(() => words, () => `${words} UNREAD`),
         settled: (id) => told.settled.push(id),
         mark: (ids) => told.marked.push(ids),
@@ -175,7 +178,7 @@ const draw = ({more = 0}: {more?: number} = {}) => {
     const around: MovesHost = {
         tree: () => tree, nameOf: (id) => `C${id}`, land: async() => undefined, drop: () => undefined, say: () => undefined,
         focus: () => undefined, focusPlace: () => 'elsewhere', layerOpen: () => false, taken: () => false, clear: () => undefined,
-        changed: () => undefined,
+        changed: () => undefined, names: () => false,
     };
     return renderHook(() => {
         const several = useBulk(9, tree, useRef<BulkHost | null>(picks));
@@ -280,6 +283,21 @@ describe('the appearance of several', () => {
             await result.current.runs.dress(FIELDS);
         });
         expect(asked).toEqual(['dress 2,3,5', 'dress 2']);
+    });
+
+    it('has the branch read again of one that has more children than it, whether core refused or nobody answered', async() => {
+        told.reread = [];
+        const {result} = await dress([1, 3, 5], () => {
+            core.others.setParent(4, 1);
+            core.others.remove(5);
+        });
+        expect(told.reread).toEqual([[1]]);
+        expect(childrenOf(tree, 1)).toBe(3);
+        expect(result.current.runs.layer).toMatchObject({ids: [1, 3]});
+        // The control: one that has as many as before.
+        told.reread = [];
+        await dress([1, 3, 5], () => core.others.remove(5));
+        expect(told.reread).toEqual([]);
     });
 
     it('goes on with one that somebody moved where the tree has it, which stays picked', async() => {

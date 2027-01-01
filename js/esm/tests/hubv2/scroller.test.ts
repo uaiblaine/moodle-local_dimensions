@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {bringIntoSight, pageSight, showInPart, showPane} from '../../src/hubv2/scroller';
+import {bringIntoSight, overKeyboard, pageHead, pageSight, showInPart, showPane} from '../../src/hubv2/scroller';
 import type {PageScroll} from '../../src/hubv2/scroller';
 
 /** The window's height in this page. */
@@ -186,6 +186,20 @@ describe('a pane that somebody is led to', () => {
         expect(map.getBoundingClientRect().top).toBe(60);
     });
 
+    it('is told what will stand at the page\'s head, with the bar still in its place over the pane or gone with the page', () => {
+        const map = drawMap({});
+        expect([pageHead(map), pageSight(map).top]).toEqual([117, 380]);
+        expect(pageHead(drawMap({stays: false}))).toBe(60);
+        // What says over both panes that a press links two stays there as the bar does.
+        const strip = document.querySelector('.local-dimensions-hubv2-bar-stacked') as HTMLElement;
+        strip.className = 'local-dimensions-hubv2-capsule--strip';
+        [strip.style.position, strip.style.top] = ['sticky', '60px'];
+        expect(pageHead(document.querySelector('p') as HTMLElement)).toBe(165);
+        strip.remove();
+        document.querySelector('.local-dimensions-hubv2-layout')?.classList.add('local-dimensions-hubv2-expanded');
+        expect(pageHead(document.querySelector('p') as HTMLElement)).toBe(0);
+    });
+
     it('stays where enough of it is in sight, or all there is', () => {
         showPane(drawMap({scrolled: 100}));
         expect(page).toBe(100);
@@ -195,6 +209,20 @@ describe('a pane that somebody is led to', () => {
 
     it('ends for the eye at the peek, as at the dock, and begins under the bar that stays', () => {
         expect(pageSight(drawMap({scrolled: 300}))).toEqual({top: 117, bottom: WINDOW - 112});
+    });
+
+    it('ends at what says that a press links two, and begins under it where it stands over both panes', () => {
+        const at = (place: string, box: Partial<DOMRect>): {top: number, bottom: number} => {
+            document.body.innerHTML = `<div class="local-dimensions-hubv2-layout"><p></p>
+                <div class="local-dimensions-hubv2-capsule--${place}"></div></div>`;
+            const capsule = document.querySelector(`.local-dimensions-hubv2-capsule--${place}`) as HTMLElement;
+            capsule.getBoundingClientRect = () => box as DOMRect;
+            return pageSight(document.querySelector('p') as HTMLElement);
+        };
+        expect(at('foot', {top: WINDOW - 90, bottom: WINDOW})).toEqual({top: 0, bottom: WINDOW - 90});
+        expect(at('strip', {top: 40, bottom: 90})).toEqual({top: 90, bottom: WINDOW});
+        // Over the map it stands on that, and takes nothing of the page.
+        expect(at('map', {top: 40, bottom: 90})).toEqual({top: 0, bottom: WINDOW});
     });
 });
 
@@ -210,6 +238,71 @@ describe('something in a part of the workspace that scrolls', () => {
         ul.style.overflowY = 'visible';
         ul.scrollTop = 0;
         showInPart(row);
+        expect([ul.scrollTop, page]).toEqual([0, 0]);
+    });
+});
+
+describe('something of the list under a phone\'s keyboard', () => {
+    /**
+     * Let a keyboard cover the window's foot.
+     *
+     * @param {number} height How much of the window it leaves.
+     * @param {number} moved How far down the page the browser has moved what is in sight.
+     * @returns {void}
+     */
+    const keyboard = (height: number, moved: number = 0): void => {
+        Object.defineProperty(window, 'visualViewport', {configurable: true,
+            value: {height, scale: 1, offsetTop: moved, pageTop: window.scrollY + moved}});
+    };
+    afterEach(() => {
+        Reflect.deleteProperty(window, 'visualViewport');
+    });
+
+    it('comes out to the middle by the page where the list is as tall as its rows, and stays there', () => {
+        list = {top: 80, height: 1000, content: 1000};
+        const {ul, row} = draw(460, 'local-dimensions-hubv2-stacked');
+        keyboard(300);
+        overKeyboard(ul, row);
+        expect(row.getBoundingClientRect().top).toBe((300 - ROW) / 2);
+        // Wherever it is in sight it is left.
+        page -= 100;
+        overKeyboard(ul, row);
+        expect(row.getBoundingClientRect().top).toBe(100 + (300 - ROW) / 2);
+        // The browser scrolled for it as well, and too far.
+        page += 400;
+        overKeyboard(ul, row);
+        expect(row.getBoundingClientRect().top).toBe((300 - ROW) / 2);
+    });
+
+    it('comes out from behind the dock too, which goes up with what is in sight', () => {
+        list = {top: 80, height: 1000, content: 1000};
+        const {ul, row} = draw(460, 'local-dimensions-hubv2-stacked', {dock: 250});
+        keyboard(300);
+        overKeyboard(ul, row);
+        expect(row.getBoundingClientRect().top).toBe((250 - ROW) / 2);
+    });
+
+    it('comes out by the list first, where that scrolls', () => {
+        const {ul, row} = draw(300);
+        keyboard(500);
+        overKeyboard(ul, row);
+        expect([ul.scrollTop, page]).toEqual([680 - (500 - ROW) / 2, 0]);
+    });
+
+    it('is looked for where the browser has moved what is in sight', () => {
+        list = {top: 80, height: 1000, content: 1000};
+        const {ul, row} = draw(460, 'local-dimensions-hubv2-stacked');
+        keyboard(300, 200);
+        overKeyboard(ul, row);
+        expect(row.getBoundingClientRect().top).toBe(200 + (300 - ROW) / 2);
+    });
+
+    it('is left alone where nothing covers the window, in a browser that does not say too', () => {
+        list = {top: 80, height: 1000, content: 1000};
+        const {ul, row} = draw(700, 'local-dimensions-hubv2-stacked');
+        overKeyboard(ul, row);
+        keyboard(WINDOW);
+        overKeyboard(ul, row);
         expect([ul.scrollTop, page]).toEqual([0, 0]);
     });
 });

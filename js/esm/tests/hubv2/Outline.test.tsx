@@ -26,6 +26,8 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import {createRef} from 'react';
 import {MARK_CLASSES} from '../../src/hubv2/lenses';
 import type {ItemMark} from '../../src/hubv2/lenses';
+import type {LinkLook} from '../../src/hubv2/linkmode';
+import {MANY} from '../../src/hubv2/mapsize';
 import Outline from '../../src/hubv2/Outline';
 import type {OutlineActions, OutlineProps} from '../../src/hubv2/Outline';
 import {outlineRows} from '../../src/hubv2/outlinerows';
@@ -33,9 +35,11 @@ import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {Framework, StructureNode} from '../../src/hubv2/types';
+import {REST} from '../../src/hubv2/visibleheight';
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
+    'hubv2_fw_level': 'Level {$a}',
     'hubv2_a11y_rule': 'rule: {$a}', 'hubv2_children': '{$a} children', 'hubv2_children_one': '1 child',
     'hubv2_outline_related': '{$a} related', 'core:idnumber': 'ID number',
     'managecompetencies_showids': 'Show identifiers', 'managecompetencies_showtaxonomy': 'Show taxonomy',
@@ -84,7 +88,7 @@ const draw = (props: Partial<OutlineProps> = {}) => {
         },
     }) as unknown as OutlineActions;
     const given: OutlineProps = {
-        labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, moving: null, relatedcount: 2,
+        labels, framework, actions, count: 3, rows: outlineRows(tree, 'Framework'), selected: 1, relatedcount: 2,
         active: 'c1', loading: [], paging: [], expanding: false, notice: '', rtl: false, pagesize: 25, listRef: createRef(),
         display: {idnumber: true, taxonomy: true, rule: true}, narrow: false, toolsFor: () => null, menuOpen: null, editor: null,
         mac: false, marks: new Map(), findings: new Map(), findingwords: (count) => `${count} findings`,
@@ -124,6 +128,80 @@ const said = (key: string): string => document.getElementById(row(key).getAttrib
 const lensmark = (className: string): ItemMark => ({className, line: '', full: '', said: 'lens words', icon: '',
     meta: {text: '7', icon: '', dashed: false}});
 
+describe('a long tree', () => {
+    /**
+     * The tree with some competencies in a row.
+     *
+     * @param {number} count How many.
+     * @returns {boolean} Whether the browser may leave what is in the rows out of sight for later.
+     */
+    const leaves = (count: number): boolean => {
+        const flat = createTree({items: Array.from({length: count}, (nothing, index) => node(index + 1, ROOT)), total: count});
+        const {container} = draw({rows: outlineRows(flat, 'Framework')});
+        const list = container.querySelector('[role="tree"]');
+        // Every row is in the page whatever the browser does with what is in it.
+        expect(list?.querySelectorAll('[role="treeitem"]')).toHaveLength(count + 1);
+        return !!list?.classList.contains('local-dimensions-hubv2-tree--many');
+    };
+
+    it('of more than two hundred rows, the structure\'s among them, leaves those out of sight for later', () => {
+        expect([leaves(MANY - 1), leaves(MANY)]).toEqual([false, true]);
+    });
+
+    it('is still the tree while a row is dragged', () => {
+        const flat = createTree({items: Array.from({length: MANY}, (nothing, index) => node(index + 1, ROOT)), total: MANY});
+        const {container} = draw({rows: outlineRows(flat, 'Framework'), dragged: {id: 1, key: 'c1', count: 0} as never});
+        expect(container.querySelector('[role="tree"]')).toHaveClass('local-dimensions-hubv2-tree',
+            'local-dimensions-hubv2-dragging', 'local-dimensions-hubv2-tree--many');
+    });
+});
+
+describe('the rows while a press links two', () => {
+    const looks = new Map<number, LinkLook>([[1, {look: 'first', words: '', said: 'chosen', part: 'CHILD'}],
+        ...[11, 12].map((id): [number, LinkLook] => [id, {look: 'open', words: '', said: '', enter: 'ENTER MAKES'}]),
+        [ROOT, {look: 'refused', words: 'NO', said: 'NO'}]]);
+
+    it('show who is chosen and who cannot be, say it, and have no box', () => {
+        const {again} = draw({link: (id) => looks.get(id) ?? null});
+        expect(row('c1')).toHaveClass('local-dimensions-hubv2-orow-link-first');
+        expect(said('c1')).toContain('chosen');
+        // What it is to the other stands on it, once: the name's own words are the description's.
+        expect(row('c1').querySelector('.local-dimensions-hubv2-opart')).toHaveTextContent('CHILD');
+        expect(row('c1').querySelector('.local-dimensions-hubv2-opart')).toHaveAttribute('aria-hidden', 'true');
+        expect(row('f').querySelector('.local-dimensions-hubv2-opart')).toBeNull();
+        expect(row('f')).toHaveClass('local-dimensions-hubv2-orow-link-refused');
+        expect(row('f')).toHaveAttribute('aria-disabled', 'true');
+        expect(said('f')).toContain('NO');
+        expect([row('c11').className.includes('-link-'), row('c11').hasAttribute('aria-disabled')]).toEqual([false, false]);
+        expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(0);
+        // What Enter does is said of the one the keyboard is on alone.
+        expect([said('c11'), said('c12')].map((words) => words.includes('ENTER'))).toEqual([false, false]);
+        again({link: (id) => looks.get(id) ?? null, active: 'c11'});
+        expect([said('c11'), said('c12')].map((words) => words.includes('ENTER'))).toEqual([true, false]);
+        again({});
+        expect(row('f')).not.toHaveAttribute('aria-disabled');
+        expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(3);
+    });
+
+    it('leave the row of a branch that was lost what it is: no end of a link, and pressed to try again', () => {
+        const tree = setExpanded(createTree({items: [node(1, ROOT, RULED)], total: 1}), 1, true);
+        const link = jest.fn((): LinkLook => ({look: 'open', words: 'Press', said: ''}));
+        const {actions} = draw({link, rows: outlineRows(failBranch(tree, 1), 'Framework')});
+        expect(link.mock.calls).toEqual([[ROOT], [1]]);
+        expect([row('m1').className.includes('-link-'), row('m1').hasAttribute('aria-disabled')]).toEqual([false, false]);
+        expect(row('m1')).toHaveAttribute('aria-label', 'hubv2_branch_failed hubv2_insights_retry');
+        fireEvent.click(row('m1'));
+        expect((actions.loadMore as jest.Mock).mock.calls).toEqual([[1]]);
+        expect(actions.activate).not.toHaveBeenCalled();
+    });
+
+    it('have the toolbar of a relation under them, between the message and the legend', () => {
+        draw({message: <p>message</p>, line: <p>line</p>, legend: <p>legend</p>});
+        const stand = document.querySelector('.local-dimensions-hubv2-treestand');
+        expect([...stand?.children ?? []].map((part) => part.textContent)).toEqual(['message', 'line', 'legend']);
+    });
+});
+
 describe('the head of the outline', () => {
     it('is left out where the view options have its tools, and still names the region', () => {
         const {again} = draw();
@@ -153,7 +231,15 @@ describe('a row', () => {
         expect(end.getAttribute('aria-hidden')).toBe('true');
         expect(parts(end)).toEqual(['ometa-count', 'ometa-rule', 'ometa-related', 'oextra']);
         expect([...(end.lastElementChild as Element).children].map((part) => part.textContent)).toEqual(['ID1', 'Domain']);
-        expect(said('c1')).toBe('ID number ID1, Domain, 2 children, rule: All children, 2 related');
+        expect(said('c1')).toBe('Level 1: Domain, ID number ID1, 2 children, rule: All children, 2 related');
+    });
+
+    it('says its level as its column of the map is headed, one less than its place in a tree whose root is the framework', () => {
+        // The term is said though the row does not show it.
+        draw({display: {idnumber: false, taxonomy: false, rule: false}});
+        expect(['f', 'c1', 'c11'].map((key) => row(key).getAttribute('aria-level'))).toEqual(['1', '2', '3']);
+        expect(['c1', 'c11'].map((key) => said(key).split(', ')[0])).toEqual(['Level 1: Domain', 'Level 2: Skill']);
+        expect(said('f')).not.toContain('Level');
     });
 
     it('has the framework\'s icon in the chevron\'s place and no band', () => {
@@ -206,13 +292,13 @@ describe('the rule\'s display option', () => {
     it('leaves the rule out of the row and of what is said, and nothing else', () => {
         draw({display: off});
         expect(parts(row('c1').querySelector('.local-dimensions-hubv2-oend') as Element)).toEqual(['ometa-count', 'ometa-related']);
-        expect(said('c1')).toBe('2 children, 2 related');
+        expect(said('c1')).toBe('Level 1: Domain, 2 children, 2 related');
     });
 
     it('does not silence the rule while a lens marks it', () => {
         draw({display: off, marks: new Map([[1, lensmark(MARK_CLASSES.ruled)]])});
         expect(row('c1').querySelector('.local-dimensions-hubv2-ometa-rule')).toBeNull();
-        expect(said('c1')).toBe('2 children, rule: All children, 2 related, lens words');
+        expect(said('c1')).toBe('Level 1: Domain, 2 children, rule: All children, 2 related, lens words');
     });
 
     it('is the third check box of the menu, which stays open after a press', () => {
@@ -450,6 +536,49 @@ describe('the message about a move', () => {
         Reflect.deleteProperty(window, 'ResizeObserver');
     });
 
+    it('brings the inline editor out from under a phone\'s keyboard that comes for it, and for nothing else', () => {
+        const view = Object.assign(new EventTarget(), {height: window.innerHeight, scale: 1, offsetTop: 0, pageTop: 0});
+        Object.defineProperty(window, 'visualViewport', {configurable: true, value: view});
+        jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame']});
+        const frames: FrameRequestCallback[] = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+        const scrolled = jest.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+        /**
+         * Have the keyboard come, and draw what follows it.
+         *
+         * @returns {Array} How far the page was scrolled for it.
+         */
+        const comes = (): unknown[] => {
+            scrolled.mockClear();
+            view.height = window.innerHeight;
+            for (const height of [window.innerHeight, 300]) {
+                view.height = height;
+                view.dispatchEvent(new Event('resize'));
+                frames.splice(0).forEach((run) => run(0));
+            }
+            // The browser scrolls the page for the field as well while the keyboard comes.
+            expect(frames).toEqual([]);
+            expect(scrolled).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(REST);
+            return scrolled.mock.calls.map(([how]) => (how as ScrollToOptions).top);
+        };
+        const editor = {key: 'c12', replace: false, node: (
+            <li key="editor" className="local-dimensions-hubv2-oeditor"><input aria-label="Name" /></li>
+        )};
+        const {again} = draw({active: 'none', narrow: true});
+        expect(comes()).toEqual([]);
+        view.height = window.innerHeight;
+        again({active: 'none', narrow: true, editor});
+        const fields = document.querySelector('.local-dimensions-hubv2-oeditor') as HTMLElement;
+        fields.getBoundingClientRect = () => ({top: 480, bottom: 524}) as DOMRect;
+        expect(comes()).toEqual([]);
+        screen.getByRole('textbox', {name: 'Name'}).focus();
+        expect(comes()).toEqual([480 - (300 - 44) / 2]);
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+        Reflect.deleteProperty(window, 'visualViewport');
+    });
+
     it('closes the display options\' menu when a move asks its question', () => {
         const {again} = draw();
         fireEvent.click(screen.getByRole('button', {name: 'managecompetencies_displayoptions'}));
@@ -477,8 +606,8 @@ describe('a branch that holds picks', () => {
         expect(box('c1')?.indeterminate).toBe(true);
     });
 
-    it('has no box while a new parent is being picked, and keeps its room', () => {
-        draw({moving: 11, picked: new Set([12])});
+    it('has no box while a press links two, and keeps its room', () => {
+        draw({link: () => null, picked: new Set([12])});
         expect(document.querySelectorAll('.local-dimensions-hubv2-tree input')).toHaveLength(0);
         expect(parts(row('c12'))[0]).toBe('pickwrap');
     });

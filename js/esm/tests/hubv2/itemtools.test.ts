@@ -24,8 +24,8 @@
 
 import {menuActionsFor} from '../../src/hubv2/commands';
 import type {ActionContext} from '../../src/hubv2/commands';
-import {itemTools, toolbarHome} from '../../src/hubv2/itemtools';
-import type {ToolbarAsk} from '../../src/hubv2/itemtools';
+import {fewTools, itemTools, toolbarHome} from '../../src/hubv2/itemtools';
+import type {ItemTools, ToolbarAsk} from '../../src/hubv2/itemtools';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -48,7 +48,7 @@ const node = (extra: Partial<StructureNode> = {}): StructureNode => ({
  * @returns {object} The context.
  */
 const context = (extra: Partial<ActionContext> = {}): ActionContext => ({
-    node: node(), frameworkcanmanage: true, moving: null, first: false, last: false, layout: 'both', empty: false,
+    node: node(), frameworkcanmanage: true, linking: null, first: false, last: false, layout: 'both', empty: false,
     expanding: false, ...extra,
 });
 
@@ -119,7 +119,7 @@ describe('a competency\'s toolbar', () => {
     it('is absent for a reader, during a move and while something is picked', () => {
         [hovered, selected].forEach((ask) => {
             expect(held(context({node: node({canmanage: false})}), ask)).toBeNull();
-            expect(held(context({moving: node({id: 9})}), ask)).toBeNull();
+            expect(held(context({linking: {kind: 'parent', first: node({id: 9})}}), ask)).toBeNull();
             expect(held(context({picked: 1}), ask)).toBeNull();
             // The bulk dock is there with nothing picked too, while a press picks.
             expect(held(context({picked: 0, several: true}), ask)).toBeNull();
@@ -159,7 +159,7 @@ describe('the framework\'s toolbar', () => {
     it('is absent for a reader, during a move and while something is picked, "+" included', () => {
         [row, {...row, hovered: true}, selected].forEach((ask) => {
             expect(held(root({frameworkcanmanage: false}), ask)).toBeNull();
-            expect(held(root({moving: node({id: 9})}), ask)).toBeNull();
+            expect(held(root({linking: {kind: 'parent', first: node({id: 9})}}), ask)).toBeNull();
             expect(held(root({picked: 2}), ask)).toBeNull();
             expect(held(root(), ask)).not.toBeNull();
         });
@@ -224,5 +224,16 @@ describe('toolbarHome', () => {
         expect(toolbarHome('outline', {id: 6, pane: 'map'}, 5, both)).toBe('outline');
         // The pointer was on a card of a map no longer drawn.
         expect(toolbarHome('outline', {id: 5, pane: 'map'}, 5, {outline: true, map: false})).toBe('outline');
+    });
+});
+
+describe('a toolbar that shares a low window\'s line', () => {
+    it('has its first two actions, or one beside what opens the children, and its first one still', () => {
+        const whole = itemTools(context(), selected) as ItemTools;
+        const ids = (opens: boolean): string[] => fewTools(whole, opens).actions.map(({spec}) => spec.id);
+        expect([ids(false), ids(true), fewTools(whole, true).primary]).toEqual([['edit', 'addchild'], ['edit'], 'edit']);
+        // The menu has what it gives up.
+        const inmenu = menuActionsFor(context()).map(({spec}) => spec.id);
+        expect(whole.actions.filter(({spec}) => !inmenu.includes(spec.id))).toEqual([]);
     });
 });

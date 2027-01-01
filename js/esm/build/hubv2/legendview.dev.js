@@ -16,8 +16,10 @@ import { lensAction, specOf } from "./commands";
 import {
   BUCKET_CLASSES,
   BUCKET_LABELS,
+  BUCKET_REACH,
   LENS_LABELS,
   MARK_CLASSES,
+  MARK_REACH,
   MEASURE_LABELS,
   relationsLegend,
   rulesLegend,
@@ -42,6 +44,7 @@ const usageBody = /* @__PURE__ */ __name((labels, index, measure) => {
     entries: lines.map(({ bucket, count }) => ({
       key: bucket,
       swatch: BUCKET_CLASSES[bucket],
+      reach: BUCKET_REACH[bucket],
       line: null,
       label: labels[BUCKET_LABELS[bucket]],
       count,
@@ -51,7 +54,7 @@ const usageBody = /* @__PURE__ */ __name((labels, index, measure) => {
     list: unused > 0 ? listing(labels, "usage", unused) : null
   };
 }, "usageBody");
-const rulesBody = /* @__PURE__ */ __name((labels, index) => {
+const rulesBody = /* @__PURE__ */ __name((labels, index, drawn) => {
   const total = index.answer.rules.length;
   if (total === 0) {
     return { entries: [], notice: labels.hubv2_lens_rules_empty, list: null };
@@ -62,6 +65,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
       {
         key: "fire",
         swatch: MARK_CLASSES.ruled,
+        reach: MARK_REACH.ruled,
         line: null,
         label: labels.hubv2_lens_rule_with,
         count: counts.fire,
@@ -70,6 +74,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
       {
         key: "cannotfire",
         swatch: MARK_CLASSES.cannotfire,
+        reach: MARK_REACH.cannotfire,
         line: null,
         label: labels.hubv2_lens_rule_cannotfire,
         count: counts.cannotfire,
@@ -78,7 +83,8 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
       {
         key: "counted",
         swatch: MARK_CLASSES.counted,
-        line: "solid",
+        reach: MARK_REACH.counted,
+        line: drawn === "columns" ? "solid" : null,
         label: labels.hubv2_lens_rule_counts,
         count: null,
         row: null
@@ -86,6 +92,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
       {
         key: "without",
         swatch: MARK_CLASSES.quiet,
+        reach: MARK_REACH.quiet,
         line: null,
         label: labels.hubv2_lens_rule_without,
         count: counts.without,
@@ -96,7 +103,7 @@ const rulesBody = /* @__PURE__ */ __name((labels, index) => {
     list: listing(labels, "rules", total)
   };
 }, "rulesBody");
-const relationsBody = /* @__PURE__ */ __name((labels, index, away) => {
+const relationsBody = /* @__PURE__ */ __name((labels, index, away, drawn) => {
   const total = index.answer.pairs.length;
   if (total === 0) {
     return { entries: [], notice: labels.hubv2_lens_pairs_empty, list: null };
@@ -107,16 +114,18 @@ const relationsBody = /* @__PURE__ */ __name((labels, index, away) => {
       {
         key: "related",
         swatch: MARK_CLASSES.related,
+        reach: MARK_REACH.related,
         line: null,
         label: labels.hubv2_lens_related,
         count: counts.related,
         row: { icon: "fa-share-nodes", dashed: false }
       },
-      { key: "pairs", swatch: "", line: "dashed", label: labels.hubv2_lens_pairline, count: total, row: null },
+      { key: "pairs", swatch: "", reach: 0, line: "dashed", label: labels.hubv2_lens_pairline, count: total, row: null },
       // How many lines that is says nothing: one may stand for several pairs.
       ...away ? [{
         key: "away",
         swatch: "",
+        reach: 0,
         line: "dotted",
         label: labels.hubv2_lens_pairaway,
         count: null,
@@ -125,22 +134,23 @@ const relationsBody = /* @__PURE__ */ __name((labels, index, away) => {
       {
         key: "unrelated",
         swatch: MARK_CLASSES.quiet,
+        reach: MARK_REACH.quiet,
         line: null,
         label: labels.hubv2_lens_unrelated,
         count: counts.unrelated,
         row: NUMBER
       }
     ],
-    notice: "",
+    notice: drawn === "board" ? labels.hubv2_board_lines : "",
     list: listing(labels, "relations", total)
   };
 }, "relationsBody");
 const NOTHING = { entries: [], notice: "", list: null };
-const bodyOf = /* @__PURE__ */ __name((labels, lens, index, measure, away) => {
+const bodyOf = /* @__PURE__ */ __name((labels, lens, index, measure, away, drawn) => {
   if (lens === "usage") {
     return usageBody(labels, index, measure);
   }
-  return lens === "rules" ? rulesBody(labels, index) : relationsBody(labels, index, away);
+  return lens === "rules" ? rulesBody(labels, index, drawn) : relationsBody(labels, index, away, drawn);
 }, "bodyOf");
 const statusOf = /* @__PURE__ */ __name((state) => {
   if (state.status === "failed") {
@@ -148,7 +158,7 @@ const statusOf = /* @__PURE__ */ __name((state) => {
   }
   return state.index ? "ready" : "reading";
 }, "statusOf");
-const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = false) => {
+const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = false, drawn = "columns") => {
   if (lens === "none") {
     return null;
   }
@@ -157,7 +167,7 @@ const lensLegend = /* @__PURE__ */ __name((labels, lens, state, measure, away = 
   return {
     title,
     about: measured ? fill(labels.hubv2_lens_usageof, title) : "",
-    ...state.index ? bodyOf(labels, lens, state.index, measure, away) : NOTHING,
+    ...state.index ? bodyOf(labels, lens, state.index, measure, away, drawn) : NOTHING,
     status: statusOf(state)
   };
 }, "lensLegend");

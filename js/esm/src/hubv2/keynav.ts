@@ -26,8 +26,11 @@
  * and Right swap, as core/tree swaps them: the outline is mirrored by the page's direction and the
  * map by its layout (layout.ts mirrorLayout), so the key towards the children is the key that opens.
  *
- * Both panes walk the same order (navOrder), the framework first: a competency's level is its
- * depth plus one in both, so the outline's aria-level and the map's spoken level agree.
+ * Each pane walks what it draws, the framework first (navOrder() for the outline, mapOrder() for the map): in Columns that is the
+ * same. Both say a competency's level as the screen has it over its column (columns.ts), 1 for the first level; the outline's
+ * aria-level is one more, since the framework is the root of that tree. On the map alone Page Down and Page Up go from one
+ * first-level competency to the next, which is as many Downs away as it has rows on a board. There nothing closes: Right reads what
+ * is not read yet, and Left goes to the parent. The network has no parents: its order and its sides are networkview.ts's.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -36,11 +39,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {FRAMEWORK_ID, competencyKey, moreKey, parentKey} from './graph';
+import {FRAMEWORK_ID, competencyKey, competencyOf, moreKey, parentKey} from './graph';
 import {fill, fillCount, fillObject} from './strings';
+import type {MapItems} from './mapview';
 import type {Labels} from './strings';
-import {ROOT, ancestors, isExpanded, visibleItems} from './tree';
-import type {Tree} from './tree';
+import {ROOT, ancestors, isExpanded, openParents, visibleItems} from './tree';
+import type {Tree, VisibleItem} from './tree';
 
 /** One stop of the keyboard walk, in the order both panes draw it. */
 export type NavItem = {
@@ -51,6 +55,11 @@ export type NavItem = {
     id: number,
     expandable: boolean,
     expanded: boolean,
+    // Said of the map's alone: that Left never closes it, and that Page Down and Page Up stop at it.
+    stays?: boolean,
+    block?: boolean,
+    // On the network alone: the keys of those it is related to, where the focus goes once it is gone.
+    beside?: string[],
 };
 
 /** What a key asks the pane to do. */
@@ -68,20 +77,51 @@ export type KeyPress = {key: string, altKey?: boolean, ctrlKey?: boolean, metaKe
 /** The keys the walk consumes; every other key is left to the browser. */
 const WALK_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
 
+/** The framework's stop. */
+const FRAMEWORK_STOP: NavItem = {key: FRAMEWORK_ID, parent: null, kind: 'framework', id: ROOT, expandable: true, expanded: true};
+
 /**
- * Every stop of the walk: the framework first, then what the panes draw, depth first.
+ * The stop of an item.
+ *
+ * @param {object} tree The tree.
+ * @param {object} item The item.
+ * @returns {object} The stop, open as the tree has it.
+ */
+const stopOf = (tree: Tree, item: VisibleItem): NavItem => (item.kind === 'more'
+    ? {key: moreKey(item.parent), parent: parentKey(item.parent), kind: 'more', id: item.parent, expandable: false, expanded: false}
+    : {key: competencyKey(item.id), parent: parentKey(item.parent), kind: 'competency', id: item.id,
+        expandable: !!tree.nodes[item.id]?.haschildren, expanded: isExpanded(tree, item.id)});
+
+/**
+ * Every stop of the outline's walk: the framework first, then what it draws, depth first.
  *
  * @param {object} tree The tree.
  * @returns {Array} The stops.
  */
-export const navOrder = (tree: Tree): NavItem[] => [
-    {key: FRAMEWORK_ID, parent: null, kind: 'framework', id: ROOT, expandable: true, expanded: true},
-    ...visibleItems(tree).map((item): NavItem => (item.kind === 'more'
-        ? {key: moreKey(item.parent), parent: parentKey(item.parent), kind: 'more', id: item.parent, expandable: false,
-            expanded: false}
-        : {key: competencyKey(item.id), parent: parentKey(item.parent), kind: 'competency', id: item.id,
-            expandable: !!tree.nodes[item.id]?.haschildren, expanded: isExpanded(tree, item.id)})),
-];
+export const navOrder = (tree: Tree): NavItem[] => [FRAMEWORK_STOP, ...visibleItems(tree).map((item) => stopOf(tree, item))];
+
+/**
+ * Every stop of the map's walk, in the order of its own list.
+ *
+ * @param {object} tree The tree.
+ * @param {object} shown What the map shows (mapview.mapItems()).
+ * @param {Set|null} heads On a board, the cards that head a column, by which Page Down goes; null in Columns, where they are those
+ *     of the first level, and a card is open as the tree has it and not as it is drawn.
+ * @returns {Array} The stops.
+ */
+export const mapOrder = (tree: Tree, {root, items}: MapItems, heads: ReadonlySet<string> | null): NavItem[] => {
+    const only = tree.nodes[competencyOf(root) ?? ROOT];
+    const open = heads ? openParents(items) : null;
+    // One branch alone hangs from its own card, which stays open whatever the tree has.
+    const first: NavItem = only ? {key: root, parent: null, kind: 'competency', id: only.id, expandable: only.haschildren,
+        expanded: true, stays: true} : FRAMEWORK_STOP;
+    return [first, ...items.map((item): NavItem => {
+        const stop = stopOf(tree, item);
+        const block = (heads && stop.kind === 'competency') ? heads.has(stop.key) : stop.parent === root;
+        return {...stop, ...open && stop.kind === 'competency' ? {expanded: open.has(stop.id), stays: true} : {},
+            ...block ? {block} : {}};
+    })];
+};
 
 /**
  * Whether a key is held with Alt, Ctrl, Meta or Shift: such a key is always the browser's.
@@ -89,7 +129,7 @@ export const navOrder = (tree: Tree): NavItem[] => [
  * @param {object} key The key.
  * @returns {boolean} Whether a modifier is held.
  */
-const modified = (key: KeyPress): boolean => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey);
+export const isModified = (key: KeyPress): boolean => !!(key.altKey || key.ctrlKey || key.metaKey || key.shiftKey);
 
 /**
  * What the key towards the children does: open a closed parent, else go to its first child.
@@ -111,13 +151,13 @@ const intoChildren = (order: NavItem[], index: number): NavAction => {
 };
 
 /**
- * What the key towards the root does: close an open competency, else go to the parent.
+ * What the key towards the root does: close an open competency, where one closes, else go to the parent.
  *
  * @param {object} item The focused item.
  * @returns {object} The action.
  */
 const towardsRoot = (item: NavItem): NavAction => {
-    if (item.kind === 'competency' && item.expandable && item.expanded) {
+    if (item.kind === 'competency' && item.expandable && item.expanded && !item.stays) {
         return {type: 'collapse', id: item.id};
     }
     return item.parent !== null ? {type: 'focus', key: item.parent} : {type: 'none'};
@@ -141,6 +181,24 @@ const alongOrder = (order: NavItem[], index: number, key: string): NavAction | n
 };
 
 /**
+ * Where Page Down and Page Up go: the next first-level competency in the walk, and the one before, which from below one is that
+ * one.
+ *
+ * @param {Array} order The stops.
+ * @param {number} index The focused item's place in them.
+ * @param {string} key The key.
+ * @returns {object|null} The action; null for another key, and in a pane that has no such stops, where the page keeps them.
+ */
+const alongBlocks = (order: NavItem[], index: number, key: string): NavAction | null => {
+    if ((key !== 'PageDown' && key !== 'PageUp') || !order.some(({block}) => block)) {
+        return null;
+    }
+    const target = key === 'PageDown' ? order.slice(index + 1).find(({block}) => block)
+        : order.slice(0, index).reverse().find(({block}) => block);
+    return target ? {type: 'focus', key: target.key} : {type: 'none'};
+};
+
+/**
  * What a key does on an item.
  *
  * A key the walk does not use, or one held with Alt, Ctrl, Meta or Shift, returns null and is left
@@ -154,7 +212,7 @@ const alongOrder = (order: NavItem[], index: number, key: string): NavAction | n
  * @returns {object|null} The action.
  */
 export const keyAction = (order: NavItem[], current: string, key: KeyPress, rtl: boolean = false): NavAction | null => {
-    if (modified(key) || order.length === 0) {
+    if (isModified(key) || order.length === 0) {
         return null;
     }
     const index = order.findIndex((item) => item.key === current);
@@ -172,7 +230,7 @@ export const keyAction = (order: NavItem[], current: string, key: KeyPress, rtl:
     if (key.key === 'Enter' || key.key === ' ') {
         return item.kind === 'more' ? {type: 'loadmore', parent: item.id} : {type: 'select', id: item.id};
     }
-    return alongOrder(order, index, key.key);
+    return alongBlocks(order, index, key.key) ?? alongOrder(order, index, key.key);
 };
 
 /**
@@ -221,7 +279,7 @@ export const typeAhead = (names: {key: string, name: string}[], current: string,
 
 /**
  * Where a pane is entered by Tab: the selected item, else its nearest ancestor that is drawn, else
- * the framework (APG Tree View: "If a node is selected before the tree receives focus, focus is set
+ * the first stop, the framework's (APG Tree View: "If a node is selected before the tree receives focus, focus is set
  * on the selected node").
  *
  * @param {object} tree The tree.
@@ -230,17 +288,19 @@ export const typeAhead = (names: {key: string, name: string}[], current: string,
  * @returns {string} The item's key.
  */
 export const entryKey = (tree: Tree, order: NavItem[], selected: number | null): string => {
+    const first = order[0]?.key ?? FRAMEWORK_ID;
     if (selected === null) {
-        return FRAMEWORK_ID;
+        return first;
     }
     const keys = new Set(order.map((item) => item.key));
     const chain = [...ancestors(tree, selected), selected].reverse();
-    return chain.map(competencyKey).find((key) => keys.has(key)) ?? FRAMEWORK_ID;
+    return chain.map(competencyKey).find((key) => keys.has(key)) ?? first;
 };
 
 /**
  * Where the focus goes when its item leaves the pane (collapsed away, deleted, moved, a branch
- * reloaded without it): its nearest ancestor that is still drawn, else the framework.
+ * reloaded without it): its nearest ancestor that is still drawn, else the first stop, the framework's. A "load more" card that
+ * brought the last of them leaves its place to the first it brought, and one of the network to the first it was related to.
  *
  * The ancestors are read from the walk before the change, because a deleted competency is no
  * longer in the tree.
@@ -253,6 +313,15 @@ export const entryKey = (tree: Tree, order: NavItem[], selected: number | null):
 export const survivorKey = (before: NavItem[], after: NavItem[], lost: string): string => {
     const keys = new Set(after.map((item) => item.key));
     const parents = new Map(before.map((item) => [item.key, item.parent]));
+    const gone = before.find((item) => item.key === lost && item.kind === 'more' && !keys.has(lost));
+    const brought = gone && after.find((item) => item.parent === gone.parent && !parents.has(item.key));
+    if (brought) {
+        return brought.key;
+    }
+    const related = before.find((item) => item.key === lost)?.beside?.find((other) => keys.has(other));
+    if (related !== undefined) {
+        return related;
+    }
     let key: string | null | undefined = lost;
     const seen = new Set<string>();
     while (key && !seen.has(key)) {
@@ -262,12 +331,13 @@ export const survivorKey = (before: NavItem[], after: NavItem[], lost: string): 
         seen.add(key);
         key = parents.get(key);
     }
-    return FRAMEWORK_ID;
+    return after[0]?.key ?? FRAMEWORK_ID;
 };
 
 /** What a competency node's name says on the map. */
 export type NameInfo = {
     name: string,
+    // As the screen has it over its column (columns.ts): 1 for the first level under the structure.
     level: number,
     position: number,
     total: number,
@@ -285,42 +355,57 @@ export type NameInfo = {
     lens?: string,
     // Its findings while the checker is open, in words ("2 findings"); '' or absent for none.
     findings?: string,
-    // The word saying it is picked for the bulk dock, when it is; '' or absent otherwise.
+    // The word saying it is picked for the bulk dock, or chosen while a press links two, or why it cannot be; '' or absent
+    // otherwise.
     picked?: string,
+    // On the network, in place of the level and of whose child it is, which are not drawn there: its domain, whether it is
+    // outside the branch that stands alone, whom it is related to and its group.
+    network?: {domain: string, where: string, related: string, group: string},
+};
+
+/**
+ * What says where a competency is on the map, and what hangs from it.
+ *
+ * @param {object} labels The labels.
+ * @param {object} info What to say.
+ * @returns {Array} The parts.
+ */
+const placeParts = (labels: Labels, info: NameInfo): string[] => {
+    const idnumber = info.idnumber ? [`${labels['core:idnumber']} ${info.idnumber}`] : [];
+    if (info.network) {
+        const {domain, where, related, group} = info.network;
+        return [...idnumber, domain, where, related, group];
+    }
+    const children = info.children === null ? [] : [fillCount(labels, 'hubv2_children', info.children)];
+    return [
+        fill(labels.hubv2_a11y_level, String(info.level)),
+        fillObject(labels.hubv2_a11y_position, {position: String(info.position), total: String(info.total)}),
+        ...idnumber,
+        ...info.expandable ? [labels[info.expanded ? 'hubv2_a11y_expanded' : 'hubv2_a11y_collapsed'], ...children] : [],
+    ];
 };
 
 /**
  * A competency node's accessible name on the map: what the Tree View pattern's states would say, in
  * words, because a node of React Flow's application is a group, which carries none of them.
  *
- * "Domain 1, level 2, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 3, 3 of 3, related to Domain 2"; then
+ * "Domain 1, level 1, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 2, 3 of 3, related to Domain 2"; then
  * "selected" when it is picked for the bulk dock (the panel's competency is aria-current, never this word), what
- * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings").
+ * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings"). On the network: "Feedback, ID number
+ * D4.3, Assessment, related to Reflective practice, group 1 of 3".
  *
  * @param {object} labels The labels.
  * @param {object} info What to say.
  * @returns {string} The name.
  */
 export const nodeName = (labels: Labels, info: NameInfo): string => {
-    const parts = [
-        info.name,
-        fill(labels.hubv2_a11y_level, String(info.level)),
-        fillObject(labels.hubv2_a11y_position, {position: String(info.position), total: String(info.total)}),
-    ];
-    if (info.idnumber) {
-        parts.push(`${labels['core:idnumber']} ${info.idnumber}`);
-    }
-    if (info.expandable) {
-        parts.push(labels[info.expanded ? 'hubv2_a11y_expanded' : 'hubv2_a11y_collapsed']);
-        if (info.children !== null) {
-            parts.push(fillCount(labels, 'hubv2_children', info.children));
-        }
-    }
+    const parts = [info.name, ...placeParts(labels, info)];
     if (info.rule) {
         parts.push(fill(labels.hubv2_a11y_rule, info.rule));
     }
-    parts.push(info.related ?? '');
-    if (info.relatedto) {
+    // The network says both by the names of the others.
+    parts.push(info.network ? '' : info.related ?? '');
+    if (info.relatedto && !info.network) {
         parts.push(fill(labels.hubv2_a11y_related, info.relatedto));
     }
     parts.push(info.picked ?? '', info.lens ?? '', info.findings ?? '');
@@ -362,6 +447,32 @@ export const roomTop = (obstacles: Rect[], view: MapView, margin: number): numbe
     Math.max((view.from ?? 0) + margin, ...obstacles
         .filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2)
         .map((strip) => strip.y + strip.height + margin / 2));
+
+/** A map at whose head something may have a line of its own: what is covered of its foot, and how far down that line ends. */
+export type LinedMap = {view: MapView, obstacles: Rect[], foot?: number, line?: number};
+
+/** The margin over what stands at the foot, which is not counted as covered (useframing.coveredFoot()), in pixels. */
+const FOOT_MARGIN = 16;
+
+/** How far under that line the cards begin, and at the least: as far as a card's ring goes. */
+const UNDER = {most: 12, least: 4};
+
+/**
+ * Where the room for a card begins where something may have a line of its own at the map's head: under that, for as long as what
+ * has to be seen fits between it and the foot. Beside it a part of the map would be empty, and a name would be under it. Where
+ * there is no height for both, the card goes round it.
+ *
+ * @param {object} map The map.
+ * @param {number} margin How far from the map's edges a card must stay, in pixels.
+ * @param {number} need How tall what has to be seen is, in pixels.
+ * @returns {number} The place, in pixels from the map's top.
+ */
+export const underLine = ({view, obstacles, foot = 0, line = 0}: LinedMap, margin: number, need: number): number => {
+    const roof = roomTop(obstacles, view, margin);
+    // What stands at the foot begins a margin over where the cards framed on it end.
+    const spare = (Math.min((view.to ?? view.height) - margin, view.height - foot - FOOT_MARGIN) - line - need) / 2;
+    return line === 0 || spare < UNDER.least ? roof : Math.max(roof, line + Math.min(UNDER.most, spare));
+};
 
 /** What stands on the map and how much of it is seen, for a card of a size. */
 type Room = {view: MapView, obstacles: Rect[], margin: number};
@@ -447,6 +558,16 @@ export const panTarget = (
  * @returns {object} The moved rectangle.
  */
 const shifted = (rect: Rect, dx: number, dy: number): Rect => ({...rect, x: rect.x + dx, y: rect.y + dy});
+
+/**
+ * A box of the map as it is seen, in pixels from the map's top left corner.
+ *
+ * @param {object} rect The box, in flow coordinates.
+ * @param {object} viewport The viewport.
+ * @returns {object} The box in pixels.
+ */
+const onCanvas = (rect: Rect, {x, y, zoom}: Viewport): Rect =>
+    ({x: rect.x * zoom + x, y: rect.y * zoom + y, width: rect.width * zoom, height: rect.height * zoom});
 
 /**
  * The smallest rectangle holding two others.
@@ -571,6 +692,81 @@ export const branchTarget = (
     }
     // The flow point at the view's centre once the viewport has moved by (dx, dy).
     return {x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
+};
+
+/** How many of the first children of a branch opened on a board are brought into sight with it. */
+const FIRST = 3;
+
+/**
+ * Where to centre the map after a branch opened on a board, whose children stand under it: null while the first of them are in
+ * sight, else up or down alone, by the least that has them so. The map never goes sideways for them, and never under what stands
+ * over that column at the map's head or foot: what stands beside it covers none of them.
+ *
+ * @param {object} parent The parent's box, in flow coordinates.
+ * @param {Array} children Its children's, in their order, the "load more" item's last.
+ * @param {object} viewport The current viewport.
+ * @param {object} view The canvas's size, in pixels, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
+ * @returns {object|null} The point to centre on, in flow coordinates, or null.
+ */
+export const underTarget = (
+    parent: Rect, children: Rect[], viewport: Viewport, view: MapView, obstacles: Rect[],
+): {x: number, y: number} | null => {
+    const {zoom} = viewport;
+    const margin = 16;
+    const box = onCanvas(parent, viewport);
+    const [from, to] = [view.from ?? 0, view.to ?? view.height];
+    const [roof, floor] = obstacles.filter(({x, width}) => x < box.x + box.width && box.x < x + width)
+        .reduce(([high, low], {y, height}) => (y + height / 2 < (from + to) / 2
+            ? [Math.max(high, y + height + margin / 2), low] : [high, Math.min(low, y - margin / 2)]),
+        [roomTop(obstacles, view, margin), to - margin]);
+    // Those of a domain that goes on in another column of its frame are not under it.
+    const under = children.filter(({x, width}) => x < parent.x + parent.width && parent.x < x + width).slice(0, FIRST)
+        .map((child) => onCanvas(child, viewport));
+    let all = box;
+    let inside = true;
+    for (const child of under) {
+        const grown = union(all, child);
+        if (grown.height > floor - roof) {
+            break;
+        }
+        all = grown;
+        inside = inside && child.y >= roof && child.y + child.height <= floor;
+    }
+    if (inside) {
+        return null;
+    }
+    const dy = fitAxis(all.y, all.height, roof, floor, false);
+    return {x: (view.width / 2 - viewport.x) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
+};
+
+/** How far under the map's head a block begins that somebody goes to: as a board opens (firstview.ts). */
+const BLOCK_HEAD = 12;
+
+/**
+ * Where to centre the map for who goes to a block of a board, a domain in its frame: null while all of it is in sight, else with
+ * its head at the top of the map and as much of it under that as there is room for; sideways by the least.
+ *
+ * @param {object} block The block's box, in flow coordinates.
+ * @param {object} viewport The current viewport.
+ * @param {object} view The canvas's size, in pixels, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
+ * @param {boolean} rtl Whether the page is written from right to left.
+ * @returns {object|null} The point to centre on, in flow coordinates, or null.
+ */
+export const blockTarget = (
+    block: Rect, viewport: Viewport, view: MapView, obstacles: Rect[], rtl: boolean = false,
+): {x: number, y: number} | null => {
+    const {zoom} = viewport;
+    const box = onCanvas(block, viewport);
+    if (isClear(box, {view, obstacles, margin: BLOCK_HEAD})) {
+        return null;
+    }
+    const dx = fitAxis(box.x, box.width, BLOCK_HEAD, view.width - BLOCK_HEAD, rtl);
+    const dy = roomTop(obstacles, view, BLOCK_HEAD) - box.y;
+    // A view stands on whole pixels (firstview.ts), and the head of one that is there already may be half of one off.
+    return dx === 0 && Math.abs(dy) < 1 ? null
+        : {x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
 };
 
 /**

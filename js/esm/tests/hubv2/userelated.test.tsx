@@ -64,6 +64,21 @@ describe('what the current competency is related to', () => {
         expect(told(result.current)).toEqual(['loading']);
     });
 
+    it('is told of as it is read, and not when another was asked for since', async() => {
+        const heard = jest.fn();
+        const {result} = renderHook(() => useRelated((id, items) => heard(id, items.map((one) => one.id))));
+        act(() => result.current.read(1));
+        const late = out[1];
+        act(() => result.current.read(4));
+        await act(async() => late.answer([item(2)]));
+        await act(async() => out[4].answer([item(5)]));
+        expect(heard.mock.calls).toEqual([[4, [5]]]);
+        // One that failed says nothing of anybody.
+        act(() => result.current.read(4));
+        await act(async() => out[4].fail());
+        expect(heard).toHaveBeenCalledTimes(1);
+    });
+
     it('is said not to have been read when it was not', async() => {
         const {result} = renderHook(() => useRelated());
         act(() => result.current.read(1));

@@ -43,11 +43,11 @@ import {
   topmost
 } from "./bulk";
 import { ruleNotes } from "./move";
-import { isRefusal, moveAsk, reasonOf } from "./moves";
+import { askFrom, isRefusal, moveAsk, reasonOf } from "./moves";
 import { track } from "./pending";
 import { browse, deleteChecks, deleteCompetency, getNodes, setAppearance } from "./repository";
 import { fill, fillCount, fillObject } from "./strings";
-import { ROOT, removeNode, replaceNode, settleMove } from "./tree";
+import { ROOT, isBranchOld, putFresh, removeNode, replaceNode, settleMove } from "./tree";
 import { whatIsLeft } from "./whatisleft";
 const CHECK_BATCH = 20;
 const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves, host) => {
@@ -77,7 +77,8 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     }
   }, "run");
   const anything = /* @__PURE__ */ __name(async () => (await browse(frameworkid, ROOT, 0, 1)).total > 0, "anything");
-  const look = /* @__PURE__ */ __name((ids) => whatIsLeft(ids, getNodes, anything).catch(() => null), "look");
+  const readNodes = /* @__PURE__ */ __name((ids) => getNodes(frameworkid, ids), "readNodes");
+  const look = /* @__PURE__ */ __name((ids) => whatIsLeft(ids, readNodes, anything).catch(() => null), "look");
   const forget = /* @__PURE__ */ __name(async (gone, fresh = []) => {
     if (gone.length > 0) {
       const { nodes } = at().tree();
@@ -160,12 +161,21 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       return replaceNode(next, fresh);
     }, current));
   }, "putAppearance");
+  const putAgain = /* @__PURE__ */ __name((nodes) => {
+    const tree = at().tree();
+    const here = nodes.filter((node) => tree.nodes[node.id]?.parentid === node.parentid);
+    const old = here.filter((node) => isBranchOld(tree, node)).map(({ id }) => id);
+    at().commit((current) => here.reduce((next, node) => next.nodes[node.id] ? putFresh(next, node) : next, current));
+    if (old.length > 0) {
+      at().reread(old).catch(notifyError);
+    }
+  }, "putAgain");
   const refused = /* @__PURE__ */ __name(async (ids, one, words, isopen) => {
     const left = await look(ids);
     if (!left) {
       return words;
     }
-    at().commit((current) => left.fresh.reduce((next, node) => next.nodes[node.id]?.parentid === node.parentid ? replaceNode(next, node) : next, current));
+    putAgain(left.fresh);
     if (left.gone.length === 0) {
       return words;
     }
@@ -206,8 +216,8 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
     } catch (error) {
       const said = reasonOf(error) || labels.hubv2_bulk_appearance_unknown;
       const words = isRefusal(error) ? await refused(ids, one, said, isopen) : await at().afterSilence(labels.hubv2_bulk_appearance_unknown, async () => {
-        const left = await whatIsLeft(ids, getNodes, () => Promise.resolve(false));
-        at().commit((current) => (left?.fresh ?? []).reduce((next, node) => next.nodes[node.id] ? replaceNode(next, node) : next, current));
+        const left = await whatIsLeft(ids, readNodes, () => Promise.resolve(false));
+        putAgain(left?.fresh ?? []);
       });
       if (words !== null && !isopen()) {
         tellFailure(words);
@@ -253,6 +263,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
       let stopped = null;
       let lost = null;
       let before = null;
+      const stood = new Map(plan.move.map((id) => [id, at().tree().nodes[id]?.parentid]));
       for (let index = 0; index < plan.move.length && stopped === null; index++) {
         const id = plan.move[index];
         moves.going(fillObject(labels.hubv2_bulk_move_progress, {
@@ -261,7 +272,7 @@ const useBulkRuns = /* @__PURE__ */ __name((labels, frameworkid, several, moves,
         }));
         const spot = nextPlace(place, before, index);
         mark(id, spot);
-        const outcome = await fly(moveAsk(at().tree(), id, spot, agreed));
+        const outcome = await fly(moveAsk(at().tree(), id, spot, agreed) ?? askFrom(at().tree(), id, stood.get(id) ?? ROOT, spot, agreed));
         if (!live()) {
           return;
         }

@@ -1,0 +1,152 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+/**
+ * What a simulation says, for every place that says something of it: the sentence that is drawn (SimCapsule.tsx) and the one that
+ * is heard, which is also the drawn one's tooltip.
+ *
+ * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
+ * place cuts each by itself: nothing else of a sentence is ever what is cut first. What is heard goes up the whole chain, a
+ * sentence for each parent. Both are made of the same sentences, so they cannot contradict each other.
+ *
+ * Nothing it says of a parent calls the chain ended by its state alone: whoever is marked goes on, whatever their rule does
+ * (Standing.stops).
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/simwords
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import { fill, fillCount } from "./strings";
+const HOLDER = /\{\$a->(\w+)\}/;
+const named = /* @__PURE__ */ __name((text) => [{ text, name: true }], "named");
+const compose = /* @__PURE__ */ __name((template, values) => template.split(HOLDER).flatMap((piece, at) => {
+  const value = at % 2 === 0 ? piece : values[piece] ?? "";
+  return typeof value === "string" ? [{ text: value, name: false }] : value;
+}).filter(({ text }) => text !== ""), "compose");
+const inTurn = /* @__PURE__ */ __name((sentences) => sentences.filter((words) => words !== null).flatMap((words, at) => at === 0 ? words : [{ text: " ", name: false }, ...words]), "inTurn");
+const plain = /* @__PURE__ */ __name((words) => words.map(({ text }) => text).join(""), "plain");
+const COUNTS = { children: "hubv2_sim_children", points: "hubv2_sim_points" };
+const countOf = /* @__PURE__ */ __name((labels, { of, have, need }) => {
+  const key = need === 1 ? `${COUNTS[of]}_one` : COUNTS[of];
+  return plain(compose(labels[key], { have: String(have), need: String(need) }));
+}, "countOf");
+const lacks = /* @__PURE__ */ __name((labels, standing, nameOf) => {
+  const { state, have, need, missing } = standing;
+  if (state !== "waits" || missing.length === 0 || have < need) {
+    return null;
+  }
+  const name = missing.length === 1 ? nameOf(missing[0]) : "";
+  return name === "" ? [{ text: fillCount(labels, "hubv2_sim_missing", missing.length), name: false }] : compose(labels.hubv2_sim_missingone, { name: named(name) });
+}, "lacks");
+const DOES = {
+  completes: "hubv2_sim_does_complete",
+  weak: "hubv2_sim_does_weak",
+  review: "hubv2_sim_does_review",
+  evidence: "hubv2_sim_does_evidence",
+  nothing: "hubv2_sim_does_nothing",
+  never: "hubv2_sim_does_never"
+};
+const UNKNOWN = {
+  rule: "hubv2_sim_unknown_rule",
+  children: "hubv2_sim_unknown_children",
+  scale: "hubv2_sim_unknown_scale"
+};
+const COUNTED = ["completes", "weak", "review", "evidence", "never"];
+const doesOf = /* @__PURE__ */ __name((labels, standing, nameOf) => {
+  const { state, unknown, value } = standing;
+  const count = countOf(labels, standing);
+  if (state === "waits") {
+    const lacking = lacks(labels, standing, nameOf);
+    return compose(labels.hubv2_sim_does_wait, { count: lacking ? [{ text: count, name: false }, ...lacking] : count });
+  }
+  if (state === "unjudged") {
+    return [{ text: labels[UNKNOWN[unknown ?? "rule"]], name: false }];
+  }
+  const does = compose(labels[DOES[state]], { value: named(value) });
+  return COUNTED.includes(state) ? [...does, { text: ` (${count})`, name: false }] : does;
+}, "doesOf");
+const stepWords = /* @__PURE__ */ __name((labels, { kind, id, marked, standing }, from, nameOf) => {
+  if (kind === "top" || id === null) {
+    return null;
+  }
+  const name = named(nameOf(id));
+  if (kind === "uncounted") {
+    return compose(labels.hubv2_sim_uncounted, { name, child: named(nameOf(from)) });
+  }
+  if (marked) {
+    return standing ? compose(labels.hubv2_sim_markedrule, { name, does: doesOf(labels, standing, nameOf) }) : compose(labels.hubv2_sim_markedalone, { name });
+  }
+  if (!standing) {
+    return compose(labels.hubv2_sim_norule, { name });
+  }
+  if (standing.stops) {
+    return compose(labels.hubv2_sim_stops, { name, does: doesOf(labels, standing, nameOf) });
+  }
+  const count = countOf(labels, standing);
+  if (standing.state === "completes") {
+    return compose(labels.hubv2_sim_completes, { name, count });
+  }
+  const lacking = lacks(labels, standing, nameOf);
+  if (standing.state === "waits" && !lacking) {
+    return compose(labels.hubv2_sim_waits, { name, count });
+  }
+  return lacking ? compose(labels.hubv2_sim_lacks, { name, count: [{ text: count, name: false }, ...lacking] }) : compose(labels.hubv2_sim_never, { name, count });
+}, "stepWords");
+const resultOf = /* @__PURE__ */ __name((mark, sim, steps) => ({ mark, steps, own: sim.standingOf(mark.id) }), "resultOf");
+const ownWords = /* @__PURE__ */ __name((labels, { mark, own }, nameOf) => own && compose(labels.hubv2_sim_own, { name: named(nameOf(mark.id)), does: doesOf(labels, own, nameOf) }), "ownWords");
+const chainWords = /* @__PURE__ */ __name((labels, result, nameOf) => {
+  const { mark, steps } = result;
+  if (steps[0]?.kind === "top") {
+    return inTurn([ownWords(labels, result, nameOf), compose(labels.hubv2_sim_top, { name: named(nameOf(mark.id)) })]);
+  }
+  return inTurn([
+    ownWords(labels, result, nameOf),
+    ...steps.map((step, at) => stepWords(labels, step, steps[at - 1]?.id ?? mark.id, nameOf))
+  ]);
+}, "chainWords");
+const heardOf = /* @__PURE__ */ __name((labels, result, nameOf) => {
+  const { mark } = result;
+  return [
+    fill(mark.on ? labels.hubv2_sim_marked : labels.hubv2_sim_unmarked, nameOf(mark.id)),
+    plain(chainWords(labels, result, nameOf))
+  ].join(" ");
+}, "heardOf");
+const drawnOf = /* @__PURE__ */ __name((labels, result, nameOf) => {
+  const { mark, steps } = result;
+  const before = steps.findIndex(({ marked }) => marked);
+  const news = before === -1 ? steps : steps.slice(0, before + 1);
+  const done = news.filter(({ goes, marked }) => goes && !marked);
+  const last = news[news.length - 1];
+  if (!last || done.length === 0) {
+    const only = last && stepWords(labels, last, mark.id, nameOf);
+    return inTurn([only ?? compose(labels.hubv2_sim_top, { name: named(nameOf(mark.id)) }), ownWords(labels, result, nameOf)]);
+  }
+  const [highest, more] = [done[done.length - 1], done.length - 1];
+  const completes = more === 0 ? stepWords(labels, highest, mark.id, nameOf) : compose(labels.hubv2_sim_completesmore, { name: named(nameOf(highest.id)), more: String(more) });
+  const end = stepWords(labels, last, highest.id, nameOf);
+  const ends = last.marked || last.standing?.stops === true;
+  return inTurn([...ends ? [end, completes] : [completes, last === highest ? null : end], ownWords(labels, result, nameOf)]);
+}, "drawnOf");
+const keptWords = /* @__PURE__ */ __name((labels, all, there) => inTurn([
+  there > 0 ? [{ text: fillCount(labels, "hubv2_sim_kept", there), name: false }] : null,
+  all > there ? [{ text: fillCount(labels, "hubv2_sim_keptaway", all - there), name: false }] : null
+]), "keptWords");
+const hintWords = /* @__PURE__ */ __name((labels, name, keys) => {
+  if (name === null) {
+    return [{ text: keys ? labels.hubv2_sim_startkeys : labels.hubv2_sim_start, name: false }];
+  }
+  return compose(keys ? labels.hubv2_sim_startofkeys : labels.hubv2_sim_startof, { name: named(name) });
+}, "hintWords");
+export {
+  chainWords,
+  countOf,
+  doesOf,
+  drawnOf,
+  heardOf,
+  hintWords,
+  keptWords,
+  plain,
+  resultOf
+};
+//# sourceMappingURL=simwords.dev.js.map

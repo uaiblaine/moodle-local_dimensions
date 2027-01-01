@@ -1,1 +1,1 @@
-s/zoom: \(move\) => travel\(PLACING\.step, move\),/zoom: (move) => void move(PLACING.step),/;
+s/placing\.current = way;/placing.current = time === PLACING.step ? null : way;/;

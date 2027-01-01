@@ -1,0 +1,1 @@
+s/\.\.\.isMany\(cards\) \? /...false ? /;

@@ -20,13 +20,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {CARD, FRAMEWORK_ID} from '../../src/hubv2/graph';
+import {FRAMEWORK_ID} from '../../src/hubv2/graph';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {layoutTree, mirrorLayout} from '../../src/hubv2/layout';
-import type {Point} from '../../src/hubv2/layout';
-import {openingColumn, openingView} from '../../src/hubv2/openingview';
+import {openingColumn, openingView, opensOnColumn} from '../../src/hubv2/openingview';
 import type {Opening} from '../../src/hubv2/openingview';
 import {TOOLS_ZOOM} from '../../src/hubv2/toolgroups';
+import {boxesAt} from './boxes';
 
 /** Nine competencies; the second has three children, and the ninth one. */
 const PLACES = layoutTree([
@@ -46,9 +46,9 @@ const tools = (height: number): Rect => ({x: 8, y: height - 68, width: 146, heig
  * @param {object} at The card's place.
  * @returns {object} Its box, in pixels of the map.
  */
-const shown = (view: Viewport, at: Point): {left: number, right: number, top: number, bottom: number} => {
+const shown = (view: Viewport, at: Rect): {left: number, right: number, top: number, bottom: number} => {
     const [left, top] = [at.x * view.zoom + view.x, at.y * view.zoom + view.y];
-    return {left, right: left + CARD.width * view.zoom, top, bottom: top + CARD.height * view.zoom};
+    return {left, right: left + at.width * view.zoom, top, bottom: top + at.height * view.zoom};
 };
 
 /**
@@ -61,18 +61,25 @@ const shown = (view: Viewport, at: Point): {left: number, right: number, top: nu
  * @param {boolean} rtl Whether the tree grows from right to left.
  * @returns {object} The view.
  */
-const open = (key: string | null, width: number = 364, height: number = 560, places: Record<string, Point> = PLACES,
+const open = (key: string | null, width: number = 364, height: number = 560, places: Record<string, Rect> = PLACES,
     rtl: boolean = false): Viewport => openingView(openingColumn(places, FRAMEWORK_ID, key) as Opening,
     {view: {width, height}, obstacles: [strip(width), tools(height)]}, rtl);
 
 describe('the column a map opens on', () => {
+    it('is for a narrow workspace, a low window and a structure with nothing in it, and the whole tree for any other', () => {
+        const wide = {stacked: false, low: false, empty: false};
+        expect([opensOnColumn({...wide, stacked: true}), opensOnColumn({...wide, low: true}), opensOnColumn({...wide, empty: true}),
+            opensOnColumn(wide)]).toEqual([true, true, true, false]);
+    });
+
     it('is the first level while nothing is selected, and the current competency\'s own when one is', () => {
         expect(openingColumn(PLACES, FRAMEWORK_ID, null)).toEqual({top: PLACES.c1, current: null});
         expect(openingColumn(PLACES, FRAMEWORK_ID, 'c22')).toEqual({top: PLACES.c21, current: PLACES.c22});
     });
 
     it('is the framework\'s own with nothing under it, and none before a card is drawn', () => {
-        expect(openingColumn({[FRAMEWORK_ID]: {x: 0, y: 0}}, FRAMEWORK_ID, null)).toEqual({top: {x: 0, y: 0}, current: null});
+        const alone = boxesAt({[FRAMEWORK_ID]: {x: 0, y: 0}});
+        expect(openingColumn(alone, FRAMEWORK_ID, null)).toEqual({top: alone[FRAMEWORK_ID], current: null});
         expect(openingColumn({}, FRAMEWORK_ID, null)).toBeNull();
         // One that is not drawn is no place to open on.
         expect(openingColumn(PLACES, FRAMEWORK_ID, 'c777')).toEqual({top: PLACES.c1, current: null});
@@ -92,6 +99,14 @@ describe('the view a map opens with', () => {
             expect(Math.round(top)).toBe(32 + 8 + 48);
         });
 
+    it('goes by how wide the column\'s cards are', () => {
+        const wide = {...PLACES, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) =>
+            [`c${id}`, {...PLACES[`c${id}`], width: 300}]))};
+        const view = open(null, 364, 560, wide);
+        expect(view.zoom).toBeCloseTo((364 - 80) / 300, 2);
+        expect(shown(view, wide.c1).right).toBeLessThanOrEqual(364 - 15);
+    });
+
     it('stands from the other side where the tree grows to the left', () => {
         const mirrored = mirrorLayout(PLACES);
         const {left, right} = shown(open(null, 364, 560, mirrored, true), mirrored.c1);
@@ -109,6 +124,15 @@ describe('the view a map opens with', () => {
         expect(far.bottom).toBeLessThanOrEqual(560 - 68);
         expect(far.bottom).toBeGreaterThan(560 - 68 - 20);
         expect(far.left).toBe(64);
+    });
+
+    it('begins under what has a line of its own at the map\'s head, and has the current card clear of it with its toolbar', () => {
+        const capsule = {x: 12, y: 40, width: 340, height: 94};
+        const lined = (key: string): Viewport => openingView(openingColumn(PLACES, FRAMEWORK_ID, key) as Opening,
+            {view: {width: 364, height: 560}, obstacles: [strip(364), capsule, tools(560)], line: 134}, false);
+        expect(shown(lined('c1'), PLACES.c1).top - 48).toBeGreaterThanOrEqual(134);
+        const third = shown(lined('c3'), PLACES.c3);
+        expect([third.top - 48 >= 134, third.bottom <= 560 - 68]).toEqual([true, true]);
     });
 
     it('lets go of the room for the toolbar first, where a low map has none for both', () => {

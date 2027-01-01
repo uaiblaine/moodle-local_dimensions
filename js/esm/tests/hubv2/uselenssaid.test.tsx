@@ -40,8 +40,9 @@ const answer = (): InsightsState => ({status: 'ready', index: indexInsights({
  * @param {object} props The lens, its measure and the insights.
  * @returns {null} Nothing.
  */
-const Holder = ({lens, measure = 'courses', state}: {lens: Lens, measure?: Measure, state: InsightsState}): null => {
-    useLensSaid(labels, lens, measure, lensLegend(labels, lens, state, measure), say);
+const Holder = ({lens, measure = 'courses', state, muted}: {lens: Lens, measure?: Measure, state: InsightsState, muted?: boolean
+}): null => {
+    useLensSaid(labels, lens, measure, lensLegend(labels, lens, state, measure), say, muted);
     return null;
 };
 
@@ -72,6 +73,17 @@ describe('a lens', () => {
         // Read again after an action.
         rerender(<Holder lens="rules" state={answer()} />);
         expect(said()).toEqual(['hubv2_cmd_lensrules']);
+    });
+
+    it('is not said when what turned it on says so itself, nor once that is over; the next one is', () => {
+        const state = answer();
+        const {rerender} = render(<Holder lens="none" state={IDLE} />);
+        rerender(<Holder lens="rules" state={{status: 'loading', index: null}} muted />);
+        rerender(<Holder lens="rules" state={state} muted />);
+        rerender(<Holder lens="rules" state={state} />);
+        expect(say).not.toHaveBeenCalled();
+        rerender(<Holder lens="relations" state={state} />);
+        expect(said()).toEqual(['hubv2_cmd_lensrelations']);
     });
 
     it('is said again with another measure, and so is its end; the measure means nothing to the others', () => {

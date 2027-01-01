@@ -22,7 +22,7 @@
  */
 
 import {navOrder} from '../../src/hubv2/keynav';
-import {LAYOUTS, LAYOUT_EVENT, activation, isLayout, nextStop, panesOf} from '../../src/hubv2/selection';
+import {LAYOUTS, LAYOUT_EVENT, isLayout, nextStop, panesOf} from '../../src/hubv2/selection';
 import {ROOT, createTree, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -51,18 +51,6 @@ const sample = () => {
     tree = insertChildren(tree, 1, {items: [node(11, 1), node(12, 1)], total: 2});
     return setExpanded(tree, 1, true);
 };
-
-describe('a pick in either pane', () => {
-    it('selects the competency, or the framework with null', () => {
-        expect(activation(null, 12)).toEqual({type: 'select', id: 12});
-        expect(activation(null, ROOT)).toEqual({type: 'select', id: null});
-    });
-
-    it('picks the new parent instead while a competency is being moved, the framework as the top level', () => {
-        expect(activation(11, 2)).toEqual({type: 'pick', parent: 2});
-        expect(activation(11, ROOT)).toEqual({type: 'pick', parent: ROOT});
-    });
-});
 
 describe('a pane\'s Tab stop after a change', () => {
     const tree = sample();

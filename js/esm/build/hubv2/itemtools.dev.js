@@ -59,7 +59,9 @@ const itemTools = /* @__PURE__ */ __name((context, ask) => {
   }
   return { actions, primary: wide ? primaryOf(actions, context, ask.pane) : null, replaces: shown };
 }, "itemTools");
+const fewTools = /* @__PURE__ */ __name((tools, opens) => ({ ...tools, actions: tools.actions.slice(0, opens ? 1 : 2) }), "fewTools");
 export {
+  fewTools,
   itemTools,
   toolbarHome
 };

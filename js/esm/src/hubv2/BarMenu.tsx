@@ -34,7 +34,7 @@ import {LENSES, MEASURES} from './insights';
 import type {Lens, Measure} from './insights';
 import Menu from './Menu';
 import type {DisplayOption} from './outlinerows';
-import {DISPLAY_LABELS, lensGroups, viewItems} from './viewmenu';
+import {DISPLAY_LABELS, arrangeGroups, lensGroups, viewItems} from './viewmenu';
 import type {ViewFacts, ViewPage} from './viewmenu';
 
 /** What the menu's items do; an action is one of the registry's, `commands` and `context` open what they name. */
@@ -71,7 +71,8 @@ const Pages = ({facts, offered, rtl, mac, buttonRef, onOpen, run}: Omit<BarMenuP
     const [from, setFrom] = useState<ViewPage>('top');
     const [lenses] = useState(offered);
     const names: Record<ViewPage, string> = {
-        top: labels.hubv2_viewmenu, lens: labels.hubv2_lens, display: labels.managecompetencies_displayoptions,
+        top: labels.hubv2_viewmenu, lens: labels.hubv2_lens, arrange: labels.hubv2_arrange,
+        display: labels.managecompetencies_displayoptions,
     };
 
     /**
@@ -96,7 +97,7 @@ const Pages = ({facts, offered, rtl, mac, buttonRef, onOpen, run}: Omit<BarMenuP
             out();
             return;
         }
-        if (page === 'top' && (id === 'lens' || id === 'display')) {
+        if (page === 'top' && (id === 'lens' || id === 'arrange' || id === 'display')) {
             setPage(id);
             return;
         }
@@ -122,7 +123,7 @@ const Pages = ({facts, offered, rtl, mac, buttonRef, onOpen, run}: Omit<BarMenuP
             name="view"
             label={names[page]}
             items={viewItems(facts, page, lenses)}
-            groups={lensGroups(labels)}
+            groups={{...lensGroups(labels), ...arrangeGroups(labels)}}
             anchor={buttonRef.current}
             pane={null}
             rtl={rtl}

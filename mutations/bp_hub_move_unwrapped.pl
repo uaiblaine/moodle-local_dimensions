@@ -1,1 +1,1 @@
-s/return inLane\(async\(tools\) => \{/return (async(tools: MoveTools) => {/;
+s/=> inLane\(async\(tools\) => \{/=> (async(tools: MoveTools) => {/;

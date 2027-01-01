@@ -7,12 +7,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * of its first and last child, so subtrees never overlap and siblings keep the server's order. A
  * gap after each top-level subtree that has children keeps the framework's areas apart. In a language
  * written right to left the same tree is mirrored, root at the right ({@see mirrorLayout()}). Pure: no
- * library and no DOM, so Jest pins it; positions are the top-left corners React Flow places nodes by.
+ * library and no DOM, so Jest pins it.
+ *
+ * What it answers is a box for each item, its top left corner (which React Flow places nodes by) with its size: whoever asks where
+ * a card is reads how large it is from the same box, and adds no size of its own.
  *
  * @module     local_dimensions/hubv2/layout
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+const CARD = { width: 232, height: 72 };
 const GRID = { columnWidth: 300, rowHeight: 100, groupGap: 40 };
 const layoutTree = /* @__PURE__ */ __name((items, options = GRID) => {
   const keys = new Set(items.map((item) => item.key));
@@ -25,12 +29,12 @@ const layoutTree = /* @__PURE__ */ __name((items, options = GRID) => {
     }
     (children[item.parent] ??= []).push(item.key);
   });
-  const positions = {};
+  const boxes = {};
   let cursor = 0;
   const place = /* @__PURE__ */ __name((key, depth) => {
     const kids = children[key] ?? [];
     if (kids.length === 0) {
-      positions[key] = { x: depth * options.columnWidth, y: cursor };
+      boxes[key] = { x: depth * options.columnWidth, y: cursor, ...CARD };
       cursor += options.rowHeight;
       return;
     }
@@ -40,21 +44,22 @@ const layoutTree = /* @__PURE__ */ __name((items, options = GRID) => {
         cursor += options.groupGap;
       }
     });
-    const first = positions[kids[0]].y;
-    const last = positions[kids[kids.length - 1]].y;
-    positions[key] = { x: depth * options.columnWidth, y: (first + last) / 2 };
+    const first = boxes[kids[0]].y;
+    const last = boxes[kids[kids.length - 1]].y;
+    boxes[key] = { x: depth * options.columnWidth, y: (first + last) / 2, ...CARD };
   }, "place");
   roots.forEach((root) => place(root, 0));
-  return positions;
+  return boxes;
 }, "layoutTree");
-const mirrorLayout = /* @__PURE__ */ __name((positions) => {
+const mirrorLayout = /* @__PURE__ */ __name((boxes) => {
   const mirrored = {};
-  Object.entries(positions).forEach(([key, point]) => {
-    mirrored[key] = { x: 0 - point.x, y: point.y };
+  Object.entries(boxes).forEach(([key, box]) => {
+    mirrored[key] = { ...box, x: CARD.width - box.x - box.width };
   });
   return mirrored;
 }, "mirrorLayout");
 export {
+  CARD,
   GRID,
   layoutTree,
   mirrorLayout

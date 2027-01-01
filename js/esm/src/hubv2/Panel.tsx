@@ -45,8 +45,6 @@
 import {Fragment, useId, useRef} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {appearanceOf} from './appearance';
-import {iconClass} from './commands';
-import type {ActionId, ActionView} from './commands';
 import {completionOf, ruleAt} from './completion';
 import type {RuleAt} from './completion';
 import {useHeldFocus} from './heldfocus';
@@ -71,8 +69,6 @@ export type RelatedState = {status: 'loading' | 'ready' | 'failed', items: PathI
 
 /** What the panel's buttons do; none acts on the item. */
 export type PanelActions = {
-    // An action of the move in progress.
-    run: (id: ActionId) => void,
     reveal: (item: PathItem) => void,
     // Show the selected competency in the tree and on the map.
     locate: () => void,
@@ -108,11 +104,8 @@ export type PanelProps = {
     insights: InsightsState,
     // Whether a lens is on, whose legend tells when they cannot be read.
     lenson: boolean,
-    moving: StructureNode | null,
-    // The registry's actions on the move in progress.
-    moveactions: ActionView[],
     actions: PanelActions,
-    // Whether the panel can be hidden now: not as a sheet, nor during a move, whose buttons live here.
+    // Whether the panel can be hidden: not as a sheet.
     canhide: boolean,
     // Puts down the sheet it is drawn in; left out at the workspace's side.
     onClose?: () => void,
@@ -131,6 +124,8 @@ export type PanelProps = {
     held?: HeldFocus,
     // The selected competency's companion sections (sections.ts); absent or idle draws nothing.
     sections?: SectionsState,
+    // Begins to simulate a rule, from how a competency with one is completed; null, or absent, where that is not offered.
+    onSimulate?: (() => void) | null,
 };
 
 /**
@@ -373,31 +368,6 @@ const Summary = ({labels, insights, lenson, actions, summaryRef}: {
 };
 
 /**
- * The move mode's controls: what to do next, and the move's own actions (top level, cancel).
- *
- * @param {object} props The props.
- * @returns {ReactNode} The section.
- */
-const MoveSection = ({labels, moving, views, run}: {
-    labels: Labels,
-    moving: StructureNode,
-    views: ActionView[],
-    run: (id: ActionId) => void,
-}): ReactNode => (
-    <section className="local-dimensions-hubv2-sec local-dimensions-hubv2-movesec">
-        <p className="mb-2">{fill(labels.hubv2_movepick, moving.shortname)}</p>
-        <div className="local-dimensions-hubv2-actions d-flex flex-wrap gap-2">
-            {views.map((view, index) => (
-                <button key={view.spec.id} type="button" onClick={() => run(view.spec.id)}
-                    className={index === 0 ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary'}>
-                    <i className={`${iconClass(view.spec)} me-1`} aria-hidden="true" />{labels[view.spec.label]}
-                </button>
-            ))}
-        </div>
-    </section>
-);
-
-/**
  * One section another plugin adds, folded: its first value in the row, then its rows, its note and its link, every text
  * plain.
  *
@@ -518,8 +488,8 @@ const Related = ({labels, related, actions, nameRef}: {
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const Completion = ({labels, node, rule, values}: {
-    labels: Labels, node: StructureNode, rule: RuleAt | null, values: ScaleValue[],
+const Completion = ({labels, node, rule, values, onSimulate = null}: {
+    labels: Labels, node: StructureNode, rule: RuleAt | null, values: ScaleValue[], onSimulate?: PanelProps['onSimulate'],
 }): ReactNode => {
     const {main, more, never} = completionOf(labels, node, rule, values);
     return (
@@ -533,6 +503,12 @@ const Completion = ({labels, node, rule, values}: {
                 <p className="local-dimensions-hubv2-status local-dimensions-hubv2-status--warning mb-0">
                     <i className="fa fa-triangle-exclamation" aria-hidden="true" />{labels.hubv2_lens_rule_cannotfire}
                 </p>
+            ) : null}
+            {rule && onSimulate ? (
+                <button type="button" className="btn btn-outline-secondary btn-sm align-self-start" data-action="panel-simulate"
+                    aria-label={labels.hubv2_sim} onClick={onSimulate}>
+                    <i className="fa fa-flask" aria-hidden="true" />{' '}{labels.hubv2_sim_go}
+                </button>
             ) : null}
         </section>
     );
@@ -621,7 +597,7 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
  */
 const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode => {
     const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, onClose, asrows, astable,
-        nameRef, hideRef, sections} = props;
+        nameRef, hideRef, sections, onSimulate} = props;
     const values = valuesOf(node, framework.scale.values);
     return (
         <>
@@ -638,7 +614,8 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
             </Head>
             <PanelUsage labels={labels} state={usage} coursecount={node.coursecount} chosen={list} onChoose={actions.list}
                 onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
-            <Completion labels={labels} node={node} rule={ruleAt(node, insights.index)} values={values} />
+            <Completion labels={labels} node={node} rule={ruleAt(node, insights.index)} values={values}
+                onSimulate={onSimulate} />
             <Description labels={labels} html={node.description} />
             <Related labels={labels} related={related} actions={actions} nameRef={nameRef} />
             <ScaleFold labels={labels} name={node.scale} values={values} open={folds.includes('scale')}
@@ -674,11 +651,10 @@ const Back = ({words, count, onBack}: BackProps): ReactNode => (
  * @returns {ReactNode} The panel.
  */
 const Panel = (props: PanelProps): ReactNode => {
-    const {labels, framework, node, moving, moveactions, actions, filled, back, held} = props;
+    const {framework, node, filled, back, held} = props;
     const label = filled ? filled.label : (node ?? framework).shortname;
     return (
         <aside id={PANEL_ID} className="local-dimensions-hubv2-panel" aria-label={label} {...held}>
-            {moving ? <MoveSection labels={labels} moving={moving} views={moveactions} run={actions.run} /> : null}
             {filled ? filled.content : (
                 <>
                     {back ? <Back {...back} /> : null}

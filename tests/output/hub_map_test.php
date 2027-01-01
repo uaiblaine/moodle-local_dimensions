@@ -457,6 +457,86 @@ final class hub_map_test extends advanced_testcase {
     }
 
     /**
+     * A known arrangement of the map is kept and an unknown one leaves what is stored, through the service the hub writes with.
+     *
+     * What is stored is the board and not Columns, which is what nothing stored comes to as well.
+     *
+     * Change that must make it fail: in hub_map::clean_display(), keep the arrangement the write names whatever it is.
+     *
+     * @return void
+     */
+    public function test_a_known_arrangement_is_kept_and_an_unknown_one_leaves_the_stored(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
+        $save = static function (array $structure) use ($name): array {
+            $_POST['sesskey'] = sesskey();
+            $result = \core_external\external_api::call_external_function('core_user_set_user_preferences', [
+                'preferences' => [['name' => $name, 'value' => json_encode(['structure' => $structure]), 'userid' => 0]],
+            ]);
+            self::assertFalse($result['error']);
+            return json_decode((string) get_user_preferences($name), true)['structure'];
+        };
+
+        $this->assertSame(['arrangement' => 'board'], $save(['arrangement' => 'board']));
+        foreach (['network', 'Board', ' board', '', '<b>board</b>', 0, true, null, ['board']] as $unknown) {
+            $this->assertSame(['arrangement' => 'board'], $save(['arrangement' => $unknown]), json_encode($unknown));
+        }
+        $this->assertSame('board', \local_dimensions\helper::get_central_prefs()['display']['structure']['arrangement']);
+
+        // The control: another one that is known is taken.
+        $this->assertSame(['arrangement' => 'columns'], $save(['arrangement' => 'columns']));
+
+        // An unknown one that is stored all the same, as by another version, is read as none.
+        set_user_preference($name, json_encode(['structure' => ['arrangement' => 'network']]));
+        $this->assertSame('', \local_dimensions\helper::get_central_prefs()['display']['structure']['arrangement']);
+    }
+
+    /**
+     * A write that names no arrangement leaves the stored one: a page left open never puts its own back.
+     *
+     * Change that must make it fail: in hub_map::clean_display(), take 'arrangement' out of the members kept from what is stored.
+     *
+     * @return void
+     */
+    public function test_a_write_that_names_no_arrangement_leaves_the_stored_one(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
+        set_user_preference($name, json_encode(['structure' => ['arrangement' => 'board', 'lens' => 'rules']]));
+        $write = static fn(array $structure): array =>
+            json_decode(\core_user::clean_preference(json_encode(['structure' => $structure]), $name), true)['structure'];
+
+        $this->assertEquals(['tax' => true, 'arrangement' => 'board', 'lens' => 'rules'], $write(['tax' => true]));
+        // The control: one that names it.
+        $this->assertEquals(
+            ['tax' => true, 'arrangement' => 'columns', 'lens' => 'rules'],
+            $write(['tax' => true, 'arrangement' => 'columns'])
+        );
+        // With none stored, none is written down.
+        unset_user_preference($name);
+        $this->assertSame(['tax' => true], $write(['tax' => true]));
+    }
+
+    /**
+     * The props carry a known arrangement only: anything else, and nothing saved, is Columns.
+     *
+     * @return void
+     */
+    public function test_the_props_carry_a_known_arrangement_only(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
+        $structures = ['contextid' => 1, 'cancreate' => false, 'canscalespage' => false];
+        $props = static fn(array $display): array =>
+            hub_map::props($framework, 0, [], 0, false, null, 'both', $structures, self::SITE, [], 'none', $display);
+        $this->assertSame('board', $props(['arrangement' => 'board'])['arrangement']);
+        foreach ([[], ['arrangement' => ''], ['arrangement' => 'network'], ['arrangement' => ['board']]] as $display) {
+            $this->assertSame('columns', $props($display)['arrangement'], json_encode($display));
+        }
+    }
+
+    /**
      * The props carry what the panes were saved at, each only when it is valid, and nobody's choice as none.
      *
      * @return void

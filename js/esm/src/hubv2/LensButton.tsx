@@ -35,6 +35,7 @@ import type {Lens, Measure} from './insights';
 import Menu from './Menu';
 import type {Labels} from './strings';
 import {lensGroups, lensItems} from './viewmenu';
+import type {ViewFacts} from './viewmenu';
 
 /** The button's props. */
 export type LensButtonProps = {
@@ -51,6 +52,10 @@ export type LensButtonProps = {
     onLens: (lens: Lens) => void,
     // A measure chosen, which turns the usage lens on.
     onMeasure: (measure: Measure) => void,
+    // Whether a rule is being simulated, and whether that can begin; the menu has no such item when not said. And what begins it,
+    // or ends it.
+    simulate?: ViewFacts['simulate'],
+    onSimulate?: () => void,
 };
 
 /** Cards painted by a value: the lens itself, while none is on. */
@@ -71,7 +76,7 @@ const LENS_ICON = (
  * @returns {ReactNode} The button.
  */
 const LensButton = (props: LensButtonProps): ReactNode => {
-    const {labels, lens, measure, offered, asked, rtl, mac, buttonRef, onLens, onMeasure} = props;
+    const {labels, lens, measure, offered, asked, rtl, mac, buttonRef, onLens, onMeasure, simulate, onSimulate} = props;
     const [menu, setMenu] = useState<Lens[] | null>(null);
     const on = lens !== 'none';
     const word = on ? labels[specOf(lensAction(lens)).label] : labels.hubv2_lens;
@@ -122,6 +127,8 @@ const LensButton = (props: LensButtonProps): ReactNode => {
             onLens(next);
         } else if (counted) {
             onMeasure(counted);
+        } else {
+            onSimulate?.();
         }
     };
 
@@ -147,7 +154,7 @@ const LensButton = (props: LensButtonProps): ReactNode => {
                 <Menu
                     name="lens"
                     label={labels.hubv2_lens}
-                    items={lensItems({labels, lens, measure}, menu)}
+                    items={lensItems({labels, lens, measure, simulate}, menu)}
                     groups={lensGroups(labels)}
                     anchor={buttonRef.current}
                     pane={null}

@@ -2,11 +2,11 @@
  * Who has the Escape pressed in the workspace: the first of its uses that is there to be had.
  *
  * Expanded, the workspace gives the page back on one. So everything else that ends on an Escape is asked first, and asked before
- * anybody acts on the key: the one that ends a pick would otherwise find nothing more to end, and take the page as well.
+ * anybody acts on the key: the one that ends a mode would otherwise find nothing more to end, and take the page as well.
  *
  * Pure: Jest pins the order without a DOM.
  *
  * @module     local_dimensions/hubv2/escape
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const o=["layer","field","line","move","area","picks","expanded"],n=e=>o.find(a=>e[a])??null;export{n as escapeUse};
+ */const o=["layer","field","line","first","mode","area","picks","branch","expanded"],n=e=>o.find(a=>e[a])??null;export{n as escapeUse};

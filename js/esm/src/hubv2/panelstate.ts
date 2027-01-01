@@ -24,7 +24,7 @@
  * The picks fill the panel that would describe what is selected (withPicks()), and nobody asked for that: so they take the place
  * of nothing that a press opened, but wait behind it, and they open no panel that a person hid.
  *
- * A hidden panel shows itself for as long as something lives only there: what fills it, a way back, a move in progress; the picks
+ * A hidden panel shows itself for as long as something lives only there: what fills it, a way back; the picks
  * only once they were asked for. It is hidden again after, and nothing of it is saved.
  *
  * Where the panes do not fit side by side the panel is a sheet (PanelSheet.tsx), drawn while it is up and at no other time: the
@@ -224,7 +224,6 @@ export type PanelFacts = Content & {
     sheet: boolean,
     // The viewer's own choice, which is saved.
     hidden: boolean,
-    moving: boolean,
 };
 
 /**
@@ -233,11 +232,11 @@ export type PanelFacts = Content & {
  * @param {object} facts The facts.
  * @returns {boolean} Whether it is.
  */
-export const panelDrawn = ({stacked, sheet, hidden, moving, filling, ways, asked}: PanelFacts): boolean => {
+export const panelDrawn = ({stacked, sheet, hidden, filling, ways, asked}: PanelFacts): boolean => {
     if (stacked) {
         return sheet;
     }
-    return !hidden || moving || [filling, ...ways].some((what) => what !== null && (what !== 'picks' || asked === true));
+    return !hidden || [filling, ...ways].some((what) => what !== null && (what !== 'picks' || asked === true));
 };
 
 /**
@@ -249,17 +248,17 @@ export const panelDrawn = ({stacked, sheet, hidden, moving, filling, ways, asked
 export const showsSelection = (facts: PanelFacts): boolean => panelDrawn(facts) && facts.filling === null;
 
 /**
- * Whether the peek is at the workspace's foot: on a narrow one, unless the bulk dock has the place, as it has while a press picks;
- * and through a move, whose way out it holds.
+ * Whether the peek is at the workspace's foot: on a narrow one, unless the bulk dock has the place, as it has while a press picks,
+ * or what says that a press links two.
  *
  * @param {boolean} stacked Whether the workspace is narrow.
- * @param {boolean} moving Whether a new parent is being picked.
  * @param {number} picks How many are picked.
  * @param {boolean} several Whether a press picks.
+ * @param {boolean} linking Whether a press links two.
  * @returns {boolean} Whether it is.
  */
-export const peekDrawn = (stacked: boolean, moving: boolean, picks: number, several: boolean = false): boolean =>
-    stacked && (moving || picks === 0) && !several;
+export const peekDrawn = (stacked: boolean, picks: number, several: boolean = false, linking: boolean = false): boolean =>
+    stacked && picks === 0 && !several && !linking;
 
 /** What stays while the page does. */
 export type KeptView = {
@@ -300,28 +299,43 @@ export const keepView = (view: KeptView | null): void => {
     kept = view;
 };
 
-/** Where the map was left: of which structure, how it stood, and the item that was current then, by its key. */
-export type MapLeft = {frameworkid: number, view: Viewport, current: string};
+/**
+ * Where the map was left: of which structure, how it stood, the item that was current then, by its key, and how it was arranged, in
+ * Columns when not said; and, in a word of its own, what it was drawn of and where that item stood (useview.ts).
+ */
+export type MapLeft = {frameworkid: number, view: Viewport, current: string, shape?: string, whole?: boolean, of?: string};
 
-/** The one kept, null before a map of the page moved. */
-let left: MapLeft | null = null;
+/** The shape of a map of which none is said. */
+const UNSAID = 'columns';
+
+/** Where each shape was left, all of one structure; none before a map of the page moved. */
+let left = new Map<string, MapLeft>();
 
 /**
  * Where the map of a structure was left on this page.
  *
  * @param {number} frameworkid The structure.
- * @returns {object|null} It, null when its map was not drawn, or another structure's was since.
+ * @param {string|null} shape How the map is arranged, null while it has nothing to be seen.
+ * @returns {object|null} It, null when it was not drawn in that shape, or another structure's was since.
  */
-export const mapLeft = (frameworkid: number): MapLeft | null => (left?.frameworkid === frameworkid ? left : null);
+export const mapLeft = (frameworkid: number, shape: string | null = UNSAID): MapLeft | null => {
+    const one = shape === null ? undefined : left.get(shape);
+    return one?.frameworkid === frameworkid ? one : null;
+};
 
 /**
- * Keep where the map stands.
+ * Keep where the map stands. What was kept of another structure goes.
  *
- * @param {object|null} now It; null forgets it.
+ * @param {object|null} now It; null forgets all of them.
  * @returns {void}
  */
 export const keepMapLeft = (now: MapLeft | null): void => {
-    left = now;
+    if (now === null || [...left.values()].some(({frameworkid}) => frameworkid !== now.frameworkid)) {
+        left = new Map();
+    }
+    if (now) {
+        left.set(now.shape ?? UNSAID, now);
+    }
 };
 
 /** The size of the map that was drawn last and what stood on it, null before one was. */

@@ -15,12 +15,14 @@
 
 /**
  * The canvas's motion: every animated move of the view is instant for a viewer who asked the system
- * for reduced motion (WCAG 2.3.3).
+ * for reduced motion (WCAG 2.3.3), and on a large map goes straight there.
  *
  * @module     local_dimensions/hubv2/motion
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {isMany} from './mapsize';
 
 /** The media query a viewer who wants less motion matches. */
 export const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -40,3 +42,17 @@ export const prefersReducedMotion = (): boolean =>
  * @returns {number} That duration, or 0.
  */
 export const motionDuration = (milliseconds: number): number => (prefersReducedMotion() ? 0 : milliseconds);
+
+/** How the view goes somewhere, as the library is asked for it. */
+export type ViewMotion = {duration: number, interpolate?: 'linear'};
+
+/**
+ * How the view goes somewhere. The library's own way to a place far off is a flight, which draws back until both ends are seen: on
+ * a map of thousands every card is in sight halfway, and all of them are made for it.
+ *
+ * @param {number} milliseconds The duration the move would take.
+ * @param {number} cards How many cards the map has.
+ * @returns {object} The options of the move.
+ */
+export const viewMotion = (milliseconds: number, cards: number): ViewMotion =>
+    ({duration: motionDuration(milliseconds), ...isMany(cards) ? {interpolate: 'linear' as const} : {}});

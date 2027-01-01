@@ -210,7 +210,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_a_write_carries_only_what_was_chosen_since(): void {
         $source = $this->code($this->source('preferences'));
         $this->assertStringContainsString(
-            "const CHOSEN_ONLY = ['lens', 'outlinewidth', 'panelwidth', 'panelhidden'];",
+            "const CHOSEN_ONLY = ['lens', 'arrangement', 'outlinewidth', 'panelwidth', 'panelhidden'];",
             $source
         );
         $this->assert_in_order($this->body($source, 'displayPayload'), [
@@ -600,8 +600,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertGreaterThan(100, $workspace);
         sort($own);
         $this->assertSame([
-            'cohort_manager.js', 'enrol_methods.js', 'participants_users.js', 'plans.js', 'related_competencies.js',
-            'roles_manager.js',
+            'cohort_manager.js', 'enrol_methods.js', 'participants_users.js', 'plans.js', 'roles_manager.js',
         ], $own);
     }
 
@@ -624,8 +623,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'enrol_methods' => ["queueAction(state, 'remove').catch(notifyError);", 'if (!await askSave('],
             'plans' => ["removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError)",
                 'if (!await askSave('],
-            'related_competencies' => ["removeRelated(state, event.target.closest('[data-relatedid]')).catch(notifyError);",
-                'if (!await askDelete('],
         ];
         foreach ($callers as $module => $fragments) {
             foreach ($fragments as $fragment) {
@@ -788,7 +785,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '}, id));',
         ]);
         $carry = $this->between($moves, 'const carry = (', "\n        };");
-        $this->assertStringContainsString('return inLane(async(tools) => {', $carry);
+        $this->assertStringContainsString('=> inLane(async(tools) => {', $carry);
 
         // What the dock's run does in the lane is Jest's (usebulkruns.test.tsx).
         $hub = $this->workspace_source('Hub.tsx');
@@ -907,15 +904,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
             '/drop: \(id, place\) => \{\s*if \(!covered\(\)\) \{\s*moveTo\(id, place\);\s*\}\s*\},/',
             $host
         );
-        $this->assertStringContainsString(
-            'moves.move(moveAsk(treeRef.current, id, place, agreed)).catch(notifyError);',
+        // One the tree does not hold has a parent nobody here knows, and is moved from none.
+        $this->assertMatchesRegularExpression(
+            '/const ask = moveAsk\(treeRef\.current, id, place, agreed\);\s*if \(ask\) \{\s*moves\.move\(ask\)/',
             $this->between($hub, 'const moveTo = (', "\n    };")
         );
         $this->assertStringContainsString('const covered = (): boolean => taken() || layered();', $hub);
-        // Both halves: what is open over the panes, and a new parent being picked.
+        // Both halves: what is open over the panes, and a press that links two.
         $covered = $this->between($hub, 'const layered = ()', ';') . $this->between($hub, 'const overlaid = ()', ';');
-        $open = ['overlaid()', 'formRef.current !== null', 'layers.some(', 'palette', 'movingRef.current !== null',
-            'coreDialogueOpen()'];
+        $open = ['overlaid()', 'formRef.current !== null', 'layers.some(', 'palette', 'link.on()', 'coreDialogueOpen()'];
         foreach ($open as $over) {
             $this->assertStringContainsString($over, $covered);
         }
@@ -963,6 +960,149 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
+     * What the workspace asks of the mode in which a press links two (uselinkmode.ts): it ends for a place the person asks
+     * for, where a drawing nobody asked for waits, as for all that is open; it keeps the rows from being dragged and the
+     * items from being picked; and it is no layer, so that Ctrl+Z undoes with it on what was linked last. The mode, the
+     * drawing and the places are driven together by uselinkmode.test.tsx, and the line drawn between two cards by
+     * useconnector.test.tsx, wired as this holds them.
+     *
+     * Changes that must make it fail: leave another structure waiting until it ends; drag a row, or pick, while it is on;
+     * count it among the layers that Ctrl+Z waits for; take a press on the empty map for letting go of the current one; let a
+     * line drawn between two cards decide or write by itself, or keep it as the workspace is laid out in another way; lose
+     * what is typed in the search as the page turns narrow; leave the search open under a question; keep a pair of which one
+     * is gone, or that was read since to be none; bring the current card clear of what says so with a toolbar it does not have
+     * then; say nothing of a relation that is long on its way.
+     *
+     * @return void
+     */
+    public function test_the_mode_that_links_two_is_asked_where_it_counts(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertMatchesRegularExpression('/usePlaces\([^;]*\(\) => link\.end\(true\)\);/', $hub);
+        $this->assertStringContainsString('link.on()', $this->between($hub, 'const layered = (', ";\n"));
+        $this->assertStringContainsString('link.on()', $this->between($hub, 'const picksNow = (', ";\n"));
+        $host = $this->between($hub, 'movesHost.current = {', "\n    };");
+        $this->assertDoesNotMatchRegularExpression('/link\.|layered\(/', $this->between($host, 'layerOpen: () => ', ",\n"));
+        $changes = $this->between($hub, 'const onNodesChange = (', "\n    };");
+        $this->assertMatchesRegularExpression('/if \(link\.on\(\)\) \{\s*return;\s*\}.*getByType\(\'select\'\)/s', $changes);
+        $connector = $this->between($hub, 'const connector = useConnector(', "\n    });");
+        foreach (['link.verdict', 'link.draw(', 'link.drop', 'link.giveUp'] as $act) {
+            $this->assertStringContainsString($act, $connector);
+        }
+        // What gives it up as the workspace is laid out in another way: the panes, a narrow page, the whole of it.
+        foreach (['layout', 'stacked', 'expanded'] as $way) {
+            $this->assertMatchesRegularExpression('/laid: [^,]*\b' . $way . '\b/', $connector);
+        }
+        $this->assertStringContainsString('link.closed();', $this->between($hub, 'const closeLayers = (', "\n    };"));
+        // What is typed in its search is kept where a width that changes draws that anew.
+        $search = $this->between($hub, 'const linkSearch = (', "\n    );");
+        $this->assertStringContainsString('link.typed()', $search);
+        $this->assertStringContainsString('link.type}', $search);
+        $this->assertStringContainsString('link.holds()', $this->between($hub, 'const dropGone = (', "\n    };"));
+        $this->assertStringContainsString('madeAfter(', $this->between($hub, 'relationsHost.current = {', "\n    };"));
+        // What is read later wins over what this visit made: one competency's own list, and everybody's.
+        $this->assertStringContainsString('madeSince(', $this->between($hub, '= useRelated(', ";\n"));
+        $this->assertStringContainsString('madeSince(', $this->between($hub, 'const loadInsights = useCallback(', "\n    }, ["));
+        $this->assertStringContainsString('!link.on()', $this->between($hub, 'const boxOf = (', "\n    };"));
+        // A relation that is long on its way is told to who sees and to who listens.
+        $this->assertStringContainsString('relations.slowly', $this->between($hub, 'const message = (pane', "\n    };"));
+        $this->assertStringContainsString('role="status">{relations.slowly}<', $hub);
+    }
+
+    /**
+     * How the workspace leads to the mode in which a press links two, which decides everything else by itself (linkmode.ts):
+     * it is told who may relate, and only they have its button, and whether there is anybody to relate; what is the press
+     * before it once more, by a key held down or a double click, is told as that, also where it is of another item or comes once
+     * the mode is over, and so is one on what came under a pointer that is still (gestures.ts); a click on a card comes to
+     * it before React Flow, which says nothing of the card that is current; and as it begins it ends what else a press meant and
+     * reads who is related.
+     *
+     * Changes that must make it fail: let a reader relate, or give them the button; count a held key or the second click of a
+     * double one as another press; join to the one chosen what came under the pointer by itself; forget a press that
+     * travelled, which may be the first of the two; ask it after React Flow, or after the picks; keep the picks or the
+     * rectangle as it begins; begin without reading the relations; leave it on, or begin it, in a structure with no competency.
+     *
+     * @return void
+     */
+    public function test_the_mode_that_links_two_is_led_to(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $lent = $this->between($hub, 'linkHost.current = {', "\n    };");
+        $this->assertStringContainsString('may: framework.canmanage', $lent);
+        $this->assertMatchesRegularExpression('/useLinkMode\([^;]*count === 0\);/', $hub);
+        $clears = $this->between($lent, 'clear: () => {', "\n        },");
+        foreach (['closeLayers(', 'area.turn(false)', 'several.clear(', 'ensureInsights('] as $ends) {
+            $this->assertStringContainsString($ends, $clears);
+        }
+        $this->assertStringContainsString('framework.canmanage', $this->between($hub, 'const relateTool = (', ";\n"));
+        $this->assertMatchesRegularExpression(
+            '/const takeLink = [^;]*!ownsPress\([^;]*&& linkPress\(id, pane, pressOf\(id, event\)\);/',
+            $hub
+        );
+        $press = $this->between($hub, 'const linkPress = (', "\n    };");
+        $this->assert_in_order($press, [
+            'readLinkPress(pressed.current, next,', 'still: hand.still()', 'read === null', 'pressed.current = pressAfter(',
+            'hand.pressed(next)', "read === 'press'", 'activate(id, pane)', 'link.remind()',
+        ]);
+        foreach (['map', 'outline'] as $pane) {
+            $this->assertStringContainsString("linkPress(id, '{$pane}', {id, ...up, linking: true})", $hub);
+        }
+        $this->assertStringContainsString('event.repeat', $this->between($hub, "case 'select':", 'break;'));
+        $heard = $this->between($hub, 'onClickCapture={(event) => {', "\n                                }}");
+        $this->assert_in_order($heard, ['takeLink(', 'stopPropagation()', 'pickClick(']);
+    }
+
+    /**
+     * What the mode does for who gives competencies another parent, as the workspace lends it: each goes through the one door
+     * of every move, last among its new siblings, and is judged by the tree of this moment; a place given in "Move to", or its
+     * end with nothing done, is told to the mode; what lands takes along whoever is chosen, or waits, below it (landing.ts),
+     * and takes nobody back who has gone on since; what is told of it names it; a question that goes unanswered is told, one
+     * of its own for each competency, and none is left open for a competency that is not there; and no relation is drawn
+     * meanwhile. They are driven together by reparent.test.tsx, wired as this holds them.
+     *
+     * Changes that must make it fail: send a move of its own, or to another place; judge by the tree as it was drawn; leave the
+     * child chosen once "Move to" moved it, or that dialogue unsaid as it closes; give the focus of a question, or of an Undo, to
+     * the competency it was about where the next one is chosen; forget the one chosen below what moved, or let go of it without
+     * a word; tell of a move without its name; close a question as if it were answered, or answer it as if it were not;
+     * select and show what lands to who chose the next one; draw the lines of the relations.
+     *
+     * @return void
+     */
+    public function test_the_mode_gives_a_parent_through_the_one_door(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $lent = $this->between($hub, 'linkHost.current = {', "\n    };");
+        $this->assertStringContainsString('move: (id, parent) => moveTo(id, atTheEnd(parent)),', $lent);
+        $this->assertStringContainsString('...placesIn(treeRef.current)', $lent);
+        $this->assertStringContainsString('link.placed(id);', $this->between($hub, 'const commitMove = (', "\n    };"));
+        $dialogue = $this->between($hub, 'subjects={movesubjects}', "\n                    />");
+        $this->assertMatchesRegularExpression(
+            "/onClose=\\{\\(\\) => \\{\\s*closeMoveDialog\\('unanswered'\\);\\s*link\\.closed\\(\\);/",
+            $dialogue
+        );
+        $this->assertStringContainsString("closeMoveDialog('picked');", $dialogue);
+        $commit = $this->between($hub, 'const commitMove = (', "\n    };");
+        $this->assertStringContainsString("closeMoveDialog('answered');", $commit);
+        $close = $this->between($hub, 'const closeMoveDialog = (', "\n    };");
+        $this->assertStringContainsString('moves.closeQuestion(end);', $close);
+        $this->assertStringContainsString('key={dialogueKey(question)}', $this->between($hub, '{movednode ? (', 'labels='));
+        $missing = $this->between($hub, 'useClosedOver(movedid !== null && !moveto, () => {', "\n    });");
+        $this->assert_in_order($missing, ["closeMoveDialog('unanswered');", 'link.closed();']);
+        $names = $this->between($hub, "        names: (id) => ", ",\n");
+        $this->assertSame("link.kindNow() === 'parent' || selectedRef.current !== id", $names);
+        $this->assertStringContainsString('link.goesOnFrom(movednode.id)', $dialogue);
+        $this->assertStringContainsString(
+            'link.goesOnFrom(id)',
+            $this->between($hub, 'focus: (id) => giveFocusBack(', 'focusPlace:')
+        );
+        $this->assertStringContainsString('link.pick(', $dialogue);
+        $land = $this->between($hub, 'const land = async(', "\n    };");
+        $this->assert_in_order($land, [
+            'await landing(() => treeRef.current, placed,', 'link.holds().includes(other)', 'moves.holds(other)',
+            'link.lost(lost);', 'if (link.wentOn(id)) {', 'commit(() => next);', 'return;', 'centreOn.current',
+            'commit(() => next);', 'choose(id);',
+        ]);
+        $this->assertStringContainsString('hidden: reparents', $this->between($hub, 'const lines = useMapLines(', ";\n"));
+    }
+
+    /**
      * A question and whatever else has the person's attention are never open together, nor with a move: what was opened while
      * a move was read closes as its question is asked, a step whose turn comes under one is let go of, and no Undo starts
      * while a dialogue is on its way.
@@ -988,7 +1128,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
         }
         $this->assertStringContainsString('linesRef.current?.close();', $layers);
         $this->assertStringContainsString("sheet.lower('asked');", $layers);
-        $this->assertStringContainsString('layerOpen: () => layered() || menu !== null || drag.active(),', $host);
+        $open = $this->between($host, 'layerOpen: () => ', ",\n");
+        foreach (['overlaid()', 'menu !== null', 'drag.active()'] as $layer) {
+            $this->assertStringContainsString($layer, $open);
+        }
         // The window of a deletion opens over no question on its way.
         $this->assertMatchesRegularExpression(
             '/if \(!asking\.current\) \{\s*deletion\.ask\(subject\);\s*\}/',
@@ -1053,29 +1196,125 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * judged by how many there are. Whether they differ is asked before the competency is put, which takes the new number; and one
      * of them that was selected and is gone is described no more.
      *
-     * How the number is told and taken is Jest's (tree.test.ts); that the workspace asks for it is read here, since drawing it
-     * whole is beyond Jest.
+     * How the number is told and taken is Jest's (tree.test.ts), and so are the dock's readings (usebulkruns.test.tsx); that the
+     * workspace asks for it, wherever it puts what was read of one competency, is read here, since drawing it whole is beyond Jest.
      *
-     * Changes that must make it fail: put the competency and leave its branch as it was; ask once it is put.
+     * Changes that must make it fail: put the competency and leave its branch as it was; ask once it is put; put one that was read
+     * again as any other, from a dialogue's end, the panel's numbers or the rule's window.
      *
      * @return void
      */
     public function test_a_branch_with_another_number_of_children_is_read_again(): void {
-        $this->assert_in_order($this->between($this->workspace_source('Hub.tsx'), 'const putRead = (', "\n    };"), [
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assert_in_order($this->between($hub, 'const putAgain = useCallback(', "\n    }, ["), [
             'isBranchOld(',
             'putFresh(',
             'reloadBranch(fresh.id)',
-            'deselectGone',
+            "choose(null, 'followed')",
         ]);
+        // One that keeps an older number is put for nobody: what is left is its parent's own row, whose branch was just read.
+        $this->assertStringNotContainsString('replaceNode(', $hub);
+        $this->assertSame(2, substr_count($hub, 'putFresh(current, '));
+        foreach (['refreshNode' => "\n    }, [", 'refreshNumbers' => "\n    }, [", 'putRead' => "\n    };"] as $puts => $end) {
+            $this->assertStringContainsString('putAgain(', $this->between($hub, "const {$puts} = ", $end), $puts);
+        }
     }
 
     /**
-     * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the row whose new
-     * parent is picked. Either can come long after it was asked for, once a move was written or a branch was read, and the person
-     * may have opened the commands or the list of the keys meanwhile.
+     * Simulating a rule writes nothing, and is in no address and no preference: nothing it is made of reaches the server or the
+     * page's store. Each of its modules is found in the tree, so one that is added is held too.
+     *
+     * Changes that must make it fail: have any of them import repository.ts or moves.ts, or load a script of the page; keep the
+     * marks in the browser's storage.
+     *
+     * @return void
+     */
+    public function test_a_simulation_reaches_nothing_that_writes(): void {
+        $folder = __DIR__ . '/../../js/esm/src/hubv2/';
+        $modules = array_filter(
+            array_map('basename', glob($folder . '*.ts*')),
+            static fn(string $name): bool => preg_match('/^(sim|Sim|usesimul)/', $name) === 1
+        );
+        $this->assertGreaterThanOrEqual(6, count($modules), 'The modules of a simulation were not found.');
+        foreach ($modules as $name) {
+            $source = $this->workspace_source($name);
+            $this->assertDoesNotMatchRegularExpression(
+                '~from \'\./(repository|amd|moves|usemoves|deeplink|carry|lenskeep|pending)\'~',
+                $source,
+                $name
+            );
+            $this->assertDoesNotMatchRegularExpression(
+                '/\b(fetch|localStorage|sessionStorage|history|location)\b[.(]/',
+                $source,
+                $name
+            );
+        }
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertDoesNotMatchRegularExpression('/(saveDisplay|rememberLens)\([^;]*simulat/', $hub);
+    }
+
+    /**
+     * What the workspace does for a simulation, and what stands aside while it is on: whoever sees the structure is offered it, by
+     * the registry, from each of its doors; it turns its lens on, reads the rules again once and opens the branch of who is
+     * current; another lens ends it; a competency that is gone takes its mark along before it leaves the tree; the key that undoes
+     * takes no move back, and no relation is undone from its line; and nothing is drawn from a card. What each comes to is Jest's
+     * (simulating.test.tsx, commands.test.ts, usemoves.test.tsx), wired as this holds it.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out.
+     *
+     * @return void
+     */
+    public function test_a_simulation_is_wired_into_the_workspace(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $begun = $this->between($hub, 'begun: () => {', "\n            },");
+        $this->assert_in_order($begun, ["changeLens('rules')", 'loadInsights()', 'openBranch(id']);
+        $this->assertSame(1, substr_count($begun, 'loadInsights()'));
+        $this->assertStringContainsString(
+            'link.unpressed()',
+            $begun,
+            'Who began to press is led to a branch that was read late.'
+        );
+        $this->assertMatchesRegularExpression(
+            "/if \(next !== 'rules' && link\.marking\(\)\) \{[^}]*link\.end\(true\);/",
+            $this->between($hub, 'const changeLens = (', "\n    };")
+        );
+        $gone = $this->between($hub, 'const branchGone = useCallback(', "\n    }, [");
+        $this->assertStringContainsString('forgetMarks(ids, treeRef.current);', $gone);
+        $this->assertStringContainsString('undoHeld: link.marking,', $this->between($hub, 'movesHost.current = {', "\n    };"));
+        $context = $this->between($hub, 'const contextFor = (', "\n    };");
+        $this->assertStringContainsString('simulating: link.marking(),', $context);
+        $this->assertStringContainsString('undoable: moves.undoable() && !link.marking(),', $context);
+        $drawn = $this->between($hub, 'const lines = useMapLines({', "\n    }, maplinesHost);");
+        $this->assertStringContainsString('!simulating', $drawn);
+        $this->assertStringContainsString('line: ofPairs(connector.line),', $hub);
+        $lent = $this->between($hub, 'linkHost.current = {', "\n    };");
+        $this->assertStringContainsString('completed: simulation.completed,', $lent);
+        // Its doors: the lens's menu, on a wide page and on a narrow one, the legend of that lens and the panel.
+        foreach (
+            [
+                'onSimulate={toggleSimulation}', "id === 'simulate'", "onSimulate: waySimulated(lens === 'rules')",
+                'onSimulate={waySimulated()}',
+            ] as $door
+        ) {
+            $this->assertStringContainsString($door, $hub);
+        }
+        $this->assertStringContainsString(
+            'const pairing = link.mode !== null;',
+            $hub,
+            'What only a press that links two has is asked of that.'
+        );
+        foreach (['drawsAll\([^;]*\bpairing\b', 'const relateTool = [^;]*\bon: pairing\b'] as $asks) {
+            $this->assertMatchesRegularExpression("/{$asks}/", $hub);
+        }
+    }
+
+    /**
+     * What takes the focus to the page and is no dialogue leaves nothing open over it: the inline editor, and the item with which
+     * the mode begins in which a press links two. Either can come long after it was asked for, once a move was written or a branch
+     * was read, and the person may have opened the commands or the list of the keys meanwhile.
      *
      * Changes that must make it fail: open the editor without closing what lies over the page, from any of the places that open
-     * it; begin a move under the list of the keys.
+     * it; begin the mode under the list of the keys.
      *
      * @return void
      */
@@ -1087,7 +1326,9 @@ final class hub_javascript_guards_test extends \basic_testcase {
         sort($found[1]);
         $this->assertSame(['next', 'null', 'null'], $found[1]);
         $this->assertGreaterThanOrEqual(3, substr_count($hub, 'openEditor({'));
-        $this->assert_in_order($this->between($hub, 'const startMove = (', "\n    };"), ['closeLayers();', 'focusItem(']);
+        $this->assertStringContainsString('closeLayers();', $this->between($hub, 'linkHost.current = {', "\n    };"));
+        $mode = $this->between($this->workspace_source('uselinkmode.ts'), 'begin: (', "\n            }),");
+        $this->assert_in_order($mode, ['at().clear();', 'at().start(']);
     }
 
     /**
@@ -1203,7 +1444,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString('inTime(', $line);
             }
         }
-        $this->assertSame(array_fill(0, 3, 'repository.ts'), $calls);
+        $this->assertSame(array_fill(0, 4, 'repository.ts'), $calls);
 
         $question = $this->source('question');
         $this->assertMatchesRegularExpression(
@@ -1245,12 +1486,50 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         $this->assertStringContainsString(
             'listRef.current?.contains(row) && !(centreQuietly.current && centreStill.current)) {',
-            $this->between($hub, 'const walk = centreFor.current;', '}, [graph, flow, landed]);')
+            $this->between($hub, 'const walk = centreFor.current;', '}, [graph, landed]);')
         );
         $this->assertStringContainsString(
             '[outlineStop, mapStop].forEach((stop) => stop.standAt(beside));',
             $this->between($hub, 'runsHost.current = {', "\n    };")
         );
+    }
+
+    /**
+     * One thing at a time takes the map somewhere, and one place knows: what goes there by itself ends the way of what went before,
+     * half-way there, and where the map then stands depends on how fast the page is. So every way goes through useframing.ts, whose
+     * behaviour is Jest's (useframing.test.tsx); but for the edge of the map that a line is drawn to, which is under the hand. Who
+     * lands while a press links two comes into sight by the least, as the next one to press is beside it, and whoever is centred on
+     * has the map from a branch opened there before.
+     *
+     * Changes that must make it fail: move the map through React Flow from anywhere else; take a landing in the mode to the middle;
+     * leave an opened branch its claim on the map as somebody else is centred on.
+     *
+     * @return void
+     */
+    public function test_one_thing_at_a_time_takes_the_map_somewhere(): void {
+        $moves = '/\.(?:setCenter|setViewport|fitView|fitBounds|zoomIn|zoomOut|zoomTo)\(/';
+        $files = glob(__DIR__ . '/../../js/esm/src/hubv2/*.ts*');
+        $this->assertGreaterThan(100, count($files));
+        $found = [];
+        foreach ($files as $file) {
+            $name = basename($file);
+            $code = $this->workspace_source($name);
+            // The clock of the glide is the framing's own hand: it moves the view in the frame that moves the cards.
+            if (!in_array($name, ['useframing.ts', 'useglide.ts'], true) && preg_match_all($moves, $code, $calls)) {
+                $found[$name] = $calls[0];
+            }
+        }
+        $this->assertSame(['Hub.tsx' => ['.setViewport(']], $found);
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertStringContainsString(
+            'flow.setViewport(view)',
+            $this->between($hub, 'const connector = useConnector(', "\n    });")
+        );
+        $land = $this->between($hub, 'const land = async(', "\n    };");
+        $this->assertStringContainsString('centreLeast.current = link.on();', $land);
+        $centres = $this->between($hub, 'const walk = centreFor.current;', '}, [graph, landed]);');
+        $this->assertStringContainsString("panTo(key, centreLeast.current ? 'least' : 'middle');", $centres);
+        $this->assertStringContainsString('settleReveal();', $centres);
     }
 
     /**
@@ -1331,8 +1610,10 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * Core's two services that write a relation are named by the workspace's repository and by the related competencies' dialogue,
-     * and by no other script: whoever relates two competencies another way would say nothing of what became of it.
+     * Core's two services that write a relation are named by the workspace's repository and by no other script: whoever relates two
+     * competencies another way would say nothing of what became of it. Every way in the workspace, a press, a line drawn between
+     * two cards, a hit of the search, a line's toolbar and the list of what was made, ends in the one hook that asks the
+     * repository.
      *
      * Changes that must make it fail: call either from another module; import writeRelation() anywhere but in userelations.ts.
      *
@@ -1340,7 +1621,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     public function test_a_relation_is_written_in_one_place(): void {
         $root = dirname(__DIR__, 2);
-        $callers = ['core' => [], 'repository' => []];
+        $callers = ['core' => [], 'repository' => [], 'mode' => []];
         foreach (["{$root}/amd/src", "{$root}/js/esm/src"] as $directory) {
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory)) as $file) {
                 if (!in_array($file->getExtension(), ['js', 'ts', 'tsx'], true)) {
@@ -1353,10 +1634,15 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 if (preg_match('/\bwriteRelation\b/', $source) && $file->getFilename() !== 'repository.ts') {
                     $callers['repository'][] = $file->getFilename();
                 }
+                if (preg_match('/\brelations\.write\(/', $source)) {
+                    $callers['mode'][] = $file->getFilename();
+                }
             }
         }
-        sort($callers['core']);
-        $this->assertSame(['core' => ['related_competencies.js', 'repository.ts'], 'repository' => ['userelations.ts']], $callers);
+        sort($callers['mode']);
+        $this->assertSame([
+            'core' => ['repository.ts'], 'repository' => ['userelations.ts'], 'mode' => ['Hub.tsx', 'usemaplines.tsx'],
+        ], $callers);
     }
 
     /**
@@ -1372,7 +1658,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      */
     public function test_the_walk_waits_for_a_reading_on_its_way(): void {
         $hub = $this->workspace_source('Hub.tsx');
-        $reads = $this->between($hub, 'const loadInsights = useCallback(', '}, [framework.id, insightsAsk, labels, turnCheck]);');
+        $reads = $this->between($hub, 'const loadInsights = useCallback(', "\n    }, [");
         $this->assertMatchesRegularExpression('/insightsAsk\.keep\(read\);\s+return read;/', $reads);
         $ensures = $this->between($hub, 'const ensureInsights = useCallback(', '}, [insightsAsk, loadInsights]);');
         $this->assertSame(1, preg_match_all('/return [^;]+;/', $ensures, $returns));
@@ -1406,11 +1692,14 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $listens = $this->between($hub, 'useRedraw({', ";\n    const places");
         $this->assertStringContainsString(
             'busy: () => formRef.current !== null || layersRef.current || busy() || runs.busy()'
-                . " || deletion.busy() || rules.busy()\n            || links.busy() || writes.busy(),",
+                . " || deletion.busy() || rules.busy()\n            || links.busy() || writes.busy() || link.on(),",
             $listens
         );
-        $this->assertStringContainsString('}, [form, ...layers, dragged, moves.working, runs.working, deletion.working, '
-            . 'rules.working, links.working, writes.working]', $listens);
+        $this->assertMatchesRegularExpression(
+            '/\}, \[form, \.\.\.layers, dragged, moves\.working, runs\.working, deletion\.working, '
+                . 'rules\.working, links\.working, writes\.working,\s+linking\]/',
+            $listens
+        );
         // What went wrong with a move outlives the workspace it was told in.
         $this->assertStringContainsString("toast.add(escapeHtml(words), {type: 'danger', autohide: false})", $hub);
 

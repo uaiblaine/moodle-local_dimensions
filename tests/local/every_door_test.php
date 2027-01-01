@@ -121,6 +121,8 @@ final class every_door_test extends \basic_testcase {
             'competency_framework::can_read_context($context)'],
         'get_plan_journey' => ['isguestuser()', self::LEARNER, 'plan_journey::page('], // Which reads through plan_access.
         'get_structure_node' => ['competency_framework::can_read_context($framework->get_context())'],
+        'get_structure_nodes' => ['isguestuser()', 'competency_framework::can_read_context($context)',
+            'self::records((int) $framework->get('],
         'list_enrol_competencies' => [self::TEMPLATES],
         'list_enrol_courses' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'enrol_methods::allowed_map('],
         'list_template_cohort_roles' => [self::ROLES, self::TEMPLATES_READ],

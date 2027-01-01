@@ -25,8 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {withinReach} from './gestures';
-import {CARD, competencyOf} from './graph';
+import {competencyOf} from './graph';
 import type {Rect, Viewport} from './keynav';
 import type {Point} from './layout';
 
@@ -55,15 +54,6 @@ export const startsArea = ({pointer, button, shift, other, tool, may, onmap}: Ar
     may && onmap && pointer !== 'touch' && button === 0 && !other && (tool || shift);
 
 /**
- * Whether the pointer went further than a click does.
- *
- * @param {object} from Where it was pressed.
- * @param {object} to Where it is.
- * @returns {boolean} Whether it did.
- */
-export const travelled = (from: Point, to: Point): boolean => !withinReach(from, to);
-
-/**
  * The rectangle between two corners, whichever they are.
  *
  * @param {object} from One corner.
@@ -89,15 +79,15 @@ export const heldTo = (point: Point, box: {left: number, top: number, right: num
  * The competencies whose cards a rectangle touches, in the order they are drawn. The framework and the "load more" cards are none.
  *
  * @param {object} rect The rectangle, in the pixels of the map's box.
- * @param {object} positions Where each item is, in the map's own coordinates, by its key.
+ * @param {object} boxes Where each item is, in the map's own coordinates, by its key.
  * @param {object} viewport The map's view.
  * @returns {Array} The competencies.
  */
-export const caught = (rect: Rect, positions: Record<string, Point>, viewport: Viewport): number[] => {
+export const caught = (rect: Rect, boxes: Record<string, Rect>, viewport: Viewport): number[] => {
     const [left, top] = [(rect.x - viewport.x) / viewport.zoom, (rect.y - viewport.y) / viewport.zoom];
     const [right, bottom] = [left + rect.width / viewport.zoom, top + rect.height / viewport.zoom];
-    return Object.entries(positions).flatMap(([key, {x, y}]) => {
+    return Object.entries(boxes).flatMap(([key, {x, y, width, height}]) => {
         const id = competencyOf(key);
-        return id !== null && x <= right && x + CARD.width >= left && y <= bottom && y + CARD.height >= top ? [id] : [];
+        return id !== null && x <= right && x + width >= left && y <= bottom && y + height >= top ? [id] : [];
     });
 };

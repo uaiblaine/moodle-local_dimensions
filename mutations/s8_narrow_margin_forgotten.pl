@@ -1,1 +1,1 @@
-s/\{width, \.\.\.beside\(\)\}, margin\)/{width, ...beside()})/;
+s/\{width, \.\.\.beside\(\)\}, \Kmargin(?=, head, !board\))/undefined/;

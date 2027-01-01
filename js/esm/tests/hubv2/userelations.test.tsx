@@ -34,9 +34,12 @@ import {createTree, insertChildren, settleMove} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {FocusPlace} from '../../src/hubv2/undo';
 import {useMoves} from '../../src/hubv2/usemoves';
+import {madeAfter} from '../../src/hubv2/madepairs';
+import type {MadePair} from '../../src/hubv2/madepairs';
 import type {MovesHost} from '../../src/hubv2/usemoves';
 import {useRelations} from '../../src/hubv2/userelations';
 import type {RelationsHost} from '../../src/hubv2/userelations';
+import {SLOW} from '../../src/hubv2/useslowly';
 import {fakeCore, refusal} from './fakecore';
 import type {FakeCore, RelationCall} from './fakecore';
 
@@ -46,6 +49,7 @@ jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
     'hubv2_rel_made': '{$a->a}+{$a->b}', 'hubv2_rel_undone': '{$a->a}-{$a->b}', 'hubv2_rel_already': 'HAD {$a->a}+{$a->b}',
+    'hubv2_rel_making': '{$a->a}~{$a->b}', 'hubv2_rel_undoing': '{$a->a}/{$a->b}',
     'hubv2_rel_notmade': 'NO {$a->a}+{$a->b}', 'hubv2_rel_unknown': '{$a->a}?{$a->b}', 'hubv2_move_gone': 'GONE {$a}',
     'hubv2_moved_to': 'MOVED {$a->name}', 'hubv2_undo_key': 'PRESS {$a}',
 } as unknown as Labels;
@@ -79,9 +83,16 @@ const answer = (requests: RelationCall[]): Promise<unknown>[] => {
         if (name === 'local_dimensions_browse_structure') {
             return core.browse(Number(args.parentid), Number(args.limitfrom), Number(args.limitnum));
         }
+        if (name === 'local_dimensions_get_structure_nodes') {
+            const asked = args.frameworkid === 9 ? args.competencyids as number[] : [];
+            return (await core.deps.read({nodes: asked, pages: []})).nodes;
+        }
         return (await core.deps.read({nodes: [Number(args.competencyid)], pages: []})).nodes[0];
     });
 };
+
+/** The pairs made in this visit. */
+let made: MadePair[] = [];
 
 /**
  * Draw both hooks over a structure of 1 with 11, and 2, 3 and 4.
@@ -90,6 +101,7 @@ const answer = (requests: RelationCall[]): Promise<unknown>[] => {
  */
 const draw = () => {
     core = fakeCore([{id: 1}, {id: 2}, {id: 3}, {id: 4}, {id: 11, parent: 1}]);
+    made = [];
     tree = insertChildren(createTree(core.browse(0, 0, 25)), 1, core.browse(1, 0, 25));
     return renderHook(() => {
         const moveshost = useRef<MovesHost | null>(null);
@@ -97,9 +109,12 @@ const draw = () => {
             nameOf: (id) => `C${id}`,
             put: (id, items, other) => seen.put.push([id, items.map((item) => item.id), other]),
             drop: (ids) => seen.dropped.push(...ids),
+            ended: (ask, end) => {
+                made = madeAfter(made, ask, end);
+            },
         });
         const moves = useMoves(labels, 9, false, moveshost);
-        const relations = useRelations(labels, moves, relationshost);
+        const relations = useRelations(labels, 9, moves, relationshost);
         moveshost.current = {
             tree: () => tree, nameOf: (id) => `C${id}`,
             land: async(placed) => {
@@ -190,6 +205,22 @@ describe('a relation', () => {
         expect([hooks.current.moves.undoable(), await undoKey()]).toEqual([false, false]);
     });
 
+    it('is among those made in this visit until it is undone, and again once that is, and no pair that was there is', async() => {
+        const hooks = draw();
+        const pairs = (): string => made.map(({pair}) => pair.join('-')).join(' ');
+        await act(() => hooks.current.relations.write({a: 3, b: 4, on: true}));
+        await act(() => hooks.current.relations.write(ASK));
+        expect(pairs()).toBe('1-2 3-4');
+        expect(made[0].names).toEqual({'1': 'C1', '2': 'C2'});
+        await act(() => hooks.current.relations.write({...ASK, on: false}));
+        expect(pairs()).toBe('3-4');
+        expect(await undoKey()).toBe(true);
+        expect(pairs()).toBe('1-2 3-4');
+        core.others.relate([2, 3]);
+        await act(() => hooks.current.relations.write({a: 2, b: 3, on: true}));
+        expect(pairs()).toBe('1-2 3-4');
+    });
+
     it('that was undone comes back by Ctrl+Z', async() => {
         const hooks = draw();
         core.others.relate([1, 2]);
@@ -230,6 +261,28 @@ describe('a relation', () => {
         await letgo();
         expect(core.relations.calls).toEqual(['list 1', 'add 1 2', 'list 1']);
         expect(hooks.current.relations.out.size).toBe(0);
+    });
+
+    it('that is long on its way is said to be, by the names of the two and by what is done, and no quick one is', async() => {
+        const hooks = draw();
+        const said = (): string => hooks.current.relations.slowly;
+        const letgo = hold();
+        act(() => {
+            hooks.current.relations.write(ASK);
+        });
+        await pass(SLOW - 1);
+        expect(said()).toBe('');
+        await pass(1);
+        expect(said()).toBe('C1~C2');
+        // Another asked for meanwhile waits for it in the lane, and its own time.
+        act(() => {
+            hooks.current.relations.write({a: 3, b: 4, on: false});
+        });
+        expect(said()).toBe('');
+        await pass(SLOW);
+        expect(said()).toBe('C3/C4');
+        await letgo();
+        expect(said()).toBe('');
     });
 
     it('one of which is gone is said and taken out, and what is not known can be read again', async() => {
