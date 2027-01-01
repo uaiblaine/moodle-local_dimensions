@@ -12825,6 +12825,7 @@ button.local-dimensions-hubv2-fold-row:hover {
     font-size: 0.875rem;
     line-height: 1.25;
     pointer-events: auto;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-mapnote + .local-dimensions-hubv2-mapend {
@@ -12850,6 +12851,7 @@ button.local-dimensions-hubv2-fold-row:hover {
 
 .local-dimensions-hubv2-mapnote-words {
     display: block;
+    unicode-bidi: plaintext;
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--local-dimensions-line);
     border-radius: var(--local-dimensions-radius-lg);

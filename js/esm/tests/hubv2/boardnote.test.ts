@@ -26,6 +26,7 @@ import type {Labels} from '../../src/hubv2/strings';
 
 const labels = {
     'hubv2_board_onedomain': 'One domain.', 'hubv2_board_some': '{$a->shown} of {$a->total}.', 'hubv2_board_held': 'One at a time.',
+    'hubv2_board_held_small': 'Press one first.', 'hubv2_board_cut': 'Not whole.',
     'hubv2_board_onedomain_short': 'One.', 'hubv2_board_some_short': '{$a->shown}/{$a->total}',
     'hubv2_a11y_node': 'Tree keys.', 'hubv2_a11y_blocks': 'Page keys.', 'hubv2_a11y_board': 'Board keys.',
 } as unknown as Labels;
@@ -37,6 +38,11 @@ it('says how much of the structure is there where the rest is not read, and why 
     expect(text({held: true})).toBe('103 of 2001. One at a time.');
     expect(text({plan: {onedomain: 'c1'}})).toBe('One domain.');
     expect(text({held: true, plan: {onedomain: 'c1'}})).toBe('One domain. 103 of 2001. One at a time.');
+    // Where the rows are too small for their button it does not ask for one.
+    expect(text({held: true, small: true})).toBe('103 of 2001. Press one first.');
+    expect(text({small: true})).toBeNull();
+    // Of one that not even the least zoom holds it says so, and not how to open what is a crowd of blocks there.
+    expect([text({cut: true}), text({held: true, small: true, cut: true})]).toEqual(['Not whole.', '103 of 2001. Not whole.']);
     // In Columns nothing is held back: what is closed has its button.
     expect(text({held: true, plan: null})).toBeNull();
 });
@@ -45,6 +51,7 @@ it('folds to how many are there, or else to why the columns are no domains, and 
     const brief = (extra: Partial<NoteFacts>): string | undefined => boardNote(labels, {...facts, ...extra})?.brief;
     expect([brief({held: true}), brief({plan: {onedomain: 'c1'}}), brief({held: true, plan: {onedomain: 'c1'}})])
         .toEqual(['103/2001', 'One.', '103/2001']);
+    expect([brief({cut: true}), brief({cut: true, held: true})]).toEqual(['Not whole.', '103/2001']);
     expect([waitNote('Reading'), waitNote('')]).toEqual([{text: 'Reading', brief: '', waits: true}, null]);
 });
 

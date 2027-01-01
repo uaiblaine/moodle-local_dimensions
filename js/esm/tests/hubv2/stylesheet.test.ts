@@ -724,7 +724,7 @@ describe('the frame in a narrow workspace\'s place', () => {
 
 describe('what is said of a wait, of nothing found and of a failure', () => {
     it.each(['frameslow', 'search-wait', 'palette-none', 'framesaid', 'oempty-title', 'oempty-text', 'failed > p',
-        'insights-failed > p', 'legend-failed > span'].map((name) => [name]))(
+        'insights-failed > p', 'legend-failed > span', 'mapnote', 'mapnote-words'].map((name) => [name]))(
         'ends at its own end on a page written right to left: %s', (name) => {
             const said = rules.filter(({names}) => names.some((selector) => selector.endsWith(`-hubv2-${name}`)));
             expect(said.map(({body}) => body).join()).toContain('unicode-bidi: plaintext;');

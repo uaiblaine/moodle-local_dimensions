@@ -187,10 +187,10 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
         const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: 11, related: [13], labels});
         expect(graph.nodes[0].ariaLabel).toBe('DigCompEdu, 5');
         expect(graph.nodes.find((n) => n.id === 'c12')?.ariaLabel).toBe('name of C12');
-        // The framework is level 1, as in the outline: a root competency is level 2.
-        expect(names[1]).toEqual({name: 'C1', level: 2, position: 1, total: 2, expandable: true, expanded: true, children: 3,
+        // As their columns are headed (columns.ts): the first level under the framework is level 1.
+        expect(names[1]).toEqual({name: 'C1', level: 1, position: 1, total: 2, expandable: true, expanded: true, children: 3,
             rule: 'Points', relatedto: null});
-        expect(names[13]).toEqual({name: 'C13', level: 3, position: 3, total: 3, expandable: false, expanded: false,
+        expect(names[13]).toEqual({name: 'C13', level: 2, position: 3, total: 3, expandable: false, expanded: false,
             children: null, rule: '', relatedto: 'C11'});
         expect(names[12]).toMatchObject({relatedto: null});
     });

@@ -28,7 +28,7 @@ import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {BoardFraming} from '../../src/hubv2/firstview';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {ZOOM} from '../../src/hubv2/toolgroups';
-import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
+import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, leadAim, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
 import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import {glideClock} from '../../src/hubv2/useglide';
@@ -58,6 +58,8 @@ let resized: () => void;
 let shape: string | undefined;
 let board: BoardFraming | null;
 let was: MapBack | null;
+// The first view of a map by columns that comes later than the page did.
+let later: Viewport | null;
 // The clock the cards glide by, and where they are going to.
 let glide: Glide | undefined;
 let boxes: Record<string, Rect>;
@@ -102,7 +104,7 @@ const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
-        onView, onStands, cards, shape, board, was: () => was, glide, boxes: () => boxes, stop: () => 'c1',
+        onView, onStands, cards, shape, board, later: () => later, was: () => was, glide, boxes: () => boxes, stop: () => 'c1',
     }));
     return !drawn ? null : (
         <div ref={canvas} data-testid="canvas">
@@ -185,7 +187,7 @@ beforeEach(() => {
     frames = [];
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
-    [shape, board, was, glide, boxes] = [undefined, null, null, undefined, {}];
+    [shape, board, was, later, glide, boxes] = [undefined, null, null, null, undefined, {}];
     window.ResizeObserver = class {
         /**
          * Keep what is told of a new size.
@@ -352,6 +354,127 @@ describe('a board', () => {
         await act(async() => refit());
         await act(async() => refit());
         expect(view).toEqual(FRAMED);
+    });
+});
+
+describe('a map by columns', () => {
+    beforeEach(atOnce);
+    const OVER: Viewport = {x: -30, y: 12, zoom: 0.75};
+
+    it('opens whole with the page, and over the current card when it comes later: arranged so, or after the tree', async() => {
+        later = OVER;
+        const all = render(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(FRAMED);
+        // A map that goes and is drawn once more is of what was opened meanwhile.
+        all.rerender(<Canvas room={0} />);
+        all.rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        all.unmount();
+        // The page opened on the tree.
+        view = {x: 0, y: 0, zoom: 1};
+        const tree = render(<Canvas room={0} />);
+        tree.rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        tree.unmount();
+        // The page opened on a board.
+        [shape, board] = ['board', {view: () => ({...OVER, x: 7}), narrow: false, cards: 6}];
+        const turned = render(<Canvas room={40} />);
+        await settle();
+        expect(view.x).toBe(7);
+        [shape, board] = ['columns', null];
+        turned.rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        // "Fit everything" is the whole all the same.
+        await act(async() => refit());
+        expect(view).toEqual(FRAMED);
+    });
+
+    it('is over the current card once more when the lens has its answer', async() => {
+        [shape, board, later] = ['board', {view: () => null, narrow: false, cards: 6}, OVER];
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        [shape, board] = ['columns', null];
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        later = {...OVER, y: 30};
+        rerender(<Canvas room={40} shows="answered" />);
+        await settle();
+        expect(view).toEqual({...OVER, y: 30});
+    });
+});
+
+describe('a board that the least zoom cannot hold', () => {
+    beforeEach(atOnce);
+    it('is seen from its beginning by "Fit everything", which is the whole of it as far as that goes', async() => {
+        boxes = {f: {x: 0, y: -100, width: 232, height: 72}, c1: {x: 0, y: 5000, width: 232, height: 72}};
+        board = {view: () => ({x: 0, y: 0, zoom: 1}), narrow: false, cards: 2};
+        const {unmount} = render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        expect([view, flow.fitView.mock.calls.length, isWhole(view)])
+            .toEqual([{x: 300 - 116 * 0.2, y: 32 + 100 * 0.2, zoom: 0.2}, 0, true]);
+        unmount();
+        // Controls: one that it holds, and columns, whose root is in the middle: React Flow frames both.
+        boxes = {f: boxes.f, c1: {...boxes.c1, y: 300}};
+        const small = render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        expect(view).toEqual(FRAMED);
+        small.unmount();
+        flow.fitView.mockClear();
+        [board, boxes] = [null, {f: boxes.f, c1: {...boxes.c1, y: 5000}}];
+        render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        expect(flow.fitView).toHaveBeenCalled();
+    });
+});
+
+describe('who is led to a card', () => {
+    const room: MapMeasure = {view: {width: 600, height: 500}, obstacles: [{x: 16, y: 444, width: 300, height: 40}],
+        sight: {top: 0, bottom: 500}};
+    const box = {x: 100, y: 100, width: 232, height: 72};
+    const goes = (at: Viewport, to: Rect = box, given: MapMeasure = room, alone: Rect | null = null): Viewport => {
+        const aim = leadAim(() => to, alone)(at, given);
+        const zoom = aim?.zoom ?? at.zoom;
+        return aim ? {x: 300 - aim.x * zoom, y: 250 - aim.y * zoom, zoom} : at;
+    };
+
+    it('finds the map as it was where the card is in sight and has its name, however small', () => {
+        [{x: 0, y: 0, zoom: 1}, {x: 0, y: 0, zoom: 0.6}, {x: 0, y: 0, zoom: 0.34}].forEach((at) => expect(goes(at)).toBe(at));
+    });
+
+    it('has it brought in by the least, at the zoom there was, from out of sight and from under what stands there', () => {
+        expect(goes({x: 0, y: -300, zoom: 0.6})).toEqual({x: 0, y: 16 - 60, zoom: 0.6});
+        // Its lower edge at 463 of 500, over the tools that begin at 444.
+        expect(goes({x: 0, y: 360, zoom: 0.6}).y).toBeCloseTo(444 - 172 * 0.6, 9);
+        expect(goes({x: 400, y: 0, zoom: 0.6}).x).toBeCloseTo(600 - 16 - 332 * 0.6, 9);
+    });
+
+    it('has the map larger only where cards of that size have no name, round the card', () => {
+        const at = {x: 200, y: 200, zoom: 0.3};
+        const to = goes(at);
+        expect(to.zoom).toBe(0.8);
+        // Its middle is where it was.
+        expect(216 * 0.8 + to.x).toBeCloseTo(216 * 0.3 + at.x, 9);
+        expect(136 * 0.8 + to.y).toBeCloseTo(136 * 0.3 + at.y, 9);
+        // One that was at the edge, or out of sight, is whole.
+        const edge = goes({x: -20, y: 420, zoom: 0.3});
+        expect(100 * 0.8 + edge.x).toBeCloseTo(16, 9);
+        expect(172 * 0.8 + edge.y).toBeLessThanOrEqual(444);
+    });
+
+    it('has the card alone where the map is too low for its toolbar as well, and stays for one that is not placed', () => {
+        const low: MapMeasure = {...room, view: {width: 600, height: 500, from: 0, to: 110}, obstacles: []};
+        const [both, alone] = [{x: 100, y: 300, width: 232, height: 120}, {x: 100, y: 348, width: 232, height: 72}];
+        const to = goes({x: 0, y: 0, zoom: 1}, both, low, alone);
+        expect(348 + to.y).toBeGreaterThanOrEqual(8);
+        expect(348 + 72 + to.y).toBeLessThanOrEqual(110 - 8);
+        expect(leadAim(() => null, null)({x: 0, y: 0, zoom: 1}, room)).toBeNull();
     });
 });
 

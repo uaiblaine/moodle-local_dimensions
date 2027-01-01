@@ -53,7 +53,7 @@ import {useEffect, useRef, useState} from 'react';
 import type {
     CSSProperties, FocusEvent, HTMLAttributes, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, RefObject,
 } from 'react';
-import {levelTerm} from './columns';
+import {headWords, levelTerm} from './columns';
 import {DropLine} from './DragLayer';
 import type {Cue} from './droptarget';
 import {isHexColour} from './html';
@@ -313,7 +313,8 @@ const displayed = (
         parts.push({shown: node.idnumber, said: `${labels['core:idnumber']} ${node.idnumber}`});
     }
     if (node && display.taxonomy && term) {
-        parts.push({shown: term, said: term});
+        // The level is said with its term whether that is shown or not.
+        parts.push({shown: term, said: ''});
     }
     return parts;
 };
@@ -661,7 +662,9 @@ const Row = (props: {
     const {shown, said: metasaid} = meta(labels, row, count, related, display.rule, marksRule(mark));
     const node = row.node;
     const extras = displayed(labels, node, display, term);
-    const said = [...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords),
+    // As the column of the map is headed. aria-level counts from the framework, the root of the tree, and is one more.
+    const level = row.kind === 'competency' ? headWords(labels.hubv2_fw_level, {level: row.level - 1, term}) : '';
+    const said = [level, ...extras.map((extra) => extra.said), metasaid, ...markWords(mark, findings, findingwords),
         insideWords(labels, inside), linked.said]
         .filter((part) => part !== '').join(', ');
     const band = bandOf(node);

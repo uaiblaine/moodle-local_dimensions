@@ -23,9 +23,10 @@
  */
 
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, mapOrder, middleTarget, navOrder, nodeName, panTarget,
-    survivorKey, typeAhead,
+    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, mapOrder, middleTarget, navOrder, nodeName,
+    panTarget, survivorKey, typeAhead, underTarget,
 } from '../../src/hubv2/keynav';
+import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {mapItems} from '../../src/hubv2/mapview';
 import type {MapView} from '../../src/hubv2/mapview';
 import type {Labels} from '../../src/hubv2/strings';
@@ -530,6 +531,90 @@ describe('when the map moves after a branch opens on it', () => {
         expect(parent.y + size.height).toBeLessThanOrEqual(view.height - 16);
         const middle = landed({x: 1320, y: 1200}, target);
         expect(middle.x + size.width).toBeLessThanOrEqual(view.width - 16);
+    });
+});
+
+describe('when a branch opens on a board, whose children stand under it', () => {
+    const view = {width: 972, height: 512};
+    const under = (index: number): Rect => ({x: 18, y: 104 + 54 * index, width: 214, height: 48});
+    // The third row of a column, with twenty under it.
+    const [parent, children] = [{x: 0, y: 104, width: 232, height: 48}, Array.from({length: 20}, (_, index) => under(index + 1))];
+    // The map's tools at its start and the note at its end, side by side at its foot.
+    const foot = [{x: 16, y: 456, width: 524, height: 40}, {x: 560, y: 456, width: 396, height: 40}];
+    const ends = (at: Viewport, obstacles = foot, kids = children): Viewport => {
+        const to = underTarget(parent, kids, at, view, obstacles);
+        return to ? {x: view.width / 2 - to.x * at.zoom, y: view.height / 2 - to.y * at.zoom, zoom: at.zoom} : at;
+    };
+
+    it('stays where it is while the first of them are in sight, however many go on under the foot', () => {
+        const at = {x: 32, y: 23, zoom: 0.75};
+        expect(ends(at)).toBe(at);
+        // Control: what has the children beside it takes as many as the height holds, and dodges what stands there.
+        expect(branchTarget(parent, children, at, view, foot)).not.toBeNull();
+        // At the last pixel that has the third clear of the tools, and not one lower.
+        const last = {...at, y: 448 - (under(3).y + 48) * 0.75};
+        expect(ends(last)).toBe(last);
+        const lower = ends({...last, y: last.y + 1});
+        expect(lower.y).toBeCloseTo(last.y, 9);
+    });
+
+    it('goes up alone, by the least that has the first three over what stands across that column', () => {
+        const to = ends({x: 32, y: 320, zoom: 0.75});
+        expect(to.x).toBeCloseTo(32, 9);
+        expect((under(3).y + 48) * 0.75 + to.y).toBeCloseTo(456 - 8, 9);
+        // What stands beside the column is not in the way.
+        const beside = ends({x: 32, y: 320, zoom: 0.75}, [{x: 560, y: 100, width: 396, height: 396}]);
+        expect((under(3).y + 48) * 0.75 + beside.y).toBeCloseTo(512 - 16, 9);
+    });
+
+    it('comes down for a row whose children are over the head, which what stands there pushes down', () => {
+        const capsule = {x: 20, y: 12, width: 400, height: 44};
+        const to = ends({x: 32, y: -200, zoom: 0.75}, [capsule, ...foot]);
+        expect(parent.y * 0.75 + to.y).toBeCloseTo(12 + 44 + 8, 9);
+    });
+
+    it('takes as many of the first as a low map holds, and none where it holds none', () => {
+        const low = {width: 600, height: 512, from: 0, to: 150};
+        const fits = underTarget(parent, children, {x: 0, y: 100, zoom: 1}, low, []) as {x: number, y: number};
+        // The row and one under it, from the margin.
+        expect(low.height / 2 - fits.y + parent.y).toBeCloseTo(150 - 16 - 102, 9);
+        expect(underTarget(parent, children, {x: 0, y: 0, zoom: 2}, low, [])).toBeNull();
+    });
+
+    it('goes nowhere for those that stand in another column of the frame', () => {
+        const at = {x: 32, y: 23, zoom: 0.75};
+        // One a little under the foot, for which the map would go up if it stood under its parent.
+        expect(ends(at, foot, [{x: 244, y: 600, width: 214, height: 48}])).toBe(at);
+        expect(ends(at, foot, [{x: 18, y: 600, width: 214, height: 48}]).y).toBeLessThan(at.y);
+    });
+});
+
+describe('when somebody goes to a block of a board by its key', () => {
+    const view = {width: 600, height: 500};
+    const foot = {x: 16, y: 444, width: 300, height: 40};
+    const seen = (block: Rect, at: Viewport, rtl = false): {x: number, y: number} | null => {
+        const to = blockTarget(block, at, view, [foot], rtl);
+        return to && {x: (block.x - to.x) * at.zoom + view.width / 2, y: (block.y - to.y) * at.zoom + view.height / 2};
+    };
+
+    it('has its head at the top of the map, and sideways goes the least', () => {
+        const at = {x: 0, y: -900, zoom: 1};
+        // Taller than the map: from its head on.
+        expect(seen({x: 40, y: 100, width: 260, height: 1200}, at)).toEqual({x: 40, y: 12});
+        expect(seen({x: 500, y: 100, width: 260, height: 200}, at)).toEqual({x: 600 - 12 - 260, y: 12});
+        // From under the map's end too, where the least move would leave it at the foot.
+        expect(seen({x: 40, y: 400, width: 260, height: 200}, {x: 0, y: 0, zoom: 1})).toEqual({x: 40, y: 12});
+        // Wider than the map it keeps the side it is read from.
+        expect(seen({x: 500, y: 100, width: 700, height: 200}, at)?.x).toBe(12);
+        expect(seen({x: 500, y: 100, width: 700, height: 200}, at, true)?.x).toBe(600 - 12 - 700);
+    });
+
+    it('moves nothing for one that is all in sight, nor for a tall one that has its head there already', () => {
+        const at = {x: 0, y: 0, zoom: 1};
+        expect(seen({x: 40, y: 150, width: 260, height: 200}, at)).toBeNull();
+        expect(seen({x: 40, y: 12.5, width: 260, height: 1200}, at)).toBeNull();
+        // Control: a little of it under the tools.
+        expect(seen({x: 40, y: 250, width: 260, height: 200}, at)).toEqual({x: 40, y: 12});
     });
 });
 

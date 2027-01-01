@@ -23,7 +23,8 @@
 import type {Labels} from '../../src/hubv2/strings';
 import {WHOLE_FROM, opensOnCard, stepOf} from '../../src/hubv2/cardstep';
 import {
-    TIGHT, TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, farRoom, fitOptions, isTight, mapTools, toolbarRoom, toolsAway, wholeView,
+    TIGHT, TOOLS_ZOOM, TOOLS_ZOOM_WIDE, ZOOM, beginningView,
+    farRoom, fitOptions, isTight, mapTools, toolbarRoom, toolsAway, wholeView,
 } from '../../src/hubv2/toolgroups';
 import type {ToolFacts} from '../../src/hubv2/toolgroups';
 
@@ -223,5 +224,18 @@ describe('the view of the whole tree, for the places the cards are going to', ()
         // Never larger than life, and as far as the map goes at the most.
         expect(wholeView(cards(500, 300), {width: 1440, height: 900}, options)).toEqual({x: 470, y: 300, zoom: 1});
         expect(wholeView(cards(500, 90000), {width: 1440, height: 900}, options).zoom).toBe(ZOOM.min);
+    });
+
+    it('is the beginning of a board that the least zoom cannot hold: its top, and the side it is read from', () => {
+        const [map, options] = [{width: 1440, height: 900}, fitOptions(40, null, 32, 0, false)];
+        // Too tall alone: in the middle across, as ever.
+        expect(beginningView(cards(500, 90000), map, options, false)).toEqual({x: 670, y: 32, zoom: ZOOM.min});
+        expect(wholeView(cards(500, 90000), map, options).y).toBeLessThan(-8000);
+        // Too wide alone: from the start, which is the right where the page is written from there.
+        expect(beginningView(cards(90000, 500), map, options, false)?.x).toBe(32);
+        expect(beginningView(cards(90000, 500), map, options, true)?.x).toBe(1440 - 32 - 90000 * ZOOM.min);
+        // One that is whole at the least zoom, or at any.
+        expect(beginningView(cards(500, (900 - 104) / ZOOM.min), map, options, false)).toBeNull();
+        expect(beginningView(cards(500, 300), map, options, false)).toBeNull();
     });
 });

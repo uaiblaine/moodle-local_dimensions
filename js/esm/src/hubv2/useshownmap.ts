@@ -46,6 +46,21 @@ export const showForKey = (canvas: HTMLElement | null, low: boolean, keys: boole
 };
 
 /**
+ * Bring the page to the map for a press on the view of it that is in force: nothing is drawn anew, and in a low window the map may
+ * be under the window's end all the same, as when the page opened on it.
+ *
+ * @param {HTMLElement|null} canvas The map's box.
+ * @param {boolean} low Whether the window is a low one.
+ * @param {boolean} keys Whether what was pressed last was a key, whose button would leave the window with the focus on it.
+ * @returns {void}
+ */
+export const showForPress = (canvas: HTMLElement | null, low: boolean, keys: boolean): void => {
+    if (canvas && low && !keys) {
+        showPane(canvas);
+    }
+};
+
+/**
  * Bring the page to the map.
  *
  * @param {object} canvas The map's box.

@@ -28,8 +28,9 @@
 
 import {opensOnCard, stepOf} from './cardstep';
 import type {Rect} from './keynav';
-import {farRoom, fitOptions, isTight, toolsZoom} from './toolgroups';
+import {ZOOM, farRoom, fitOptions, isTight, toolsZoom} from './toolgroups';
 import {coveredFoot} from './useframing';
+import {HAIR} from './viewportfeed';
 
 /** What is known of the toolbar and of where it would stand. */
 export type FarFacts = {
@@ -103,6 +104,17 @@ export const wholeZoom = (boxes: Rect[], map: {width: number, height: number, fo
     return Math.min(1, (map.width - sides.left - sides.right) / (right - left),
         (map.height - sides.top - sides.bottom) / (bottom - top));
 };
+
+/**
+ * Whether a board stands at the least zoom and is larger than the map even so.
+ *
+ * @param {number} zoom The map's zoom.
+ * @param {Array} boxes The cards' boxes.
+ * @param {object} map The map's size, and how much of its foot is covered.
+ * @returns {boolean} Whether it does.
+ */
+export const isPastMap = (zoom: number, boxes: Rect[], map: {width: number, height: number, foot: number}): boolean =>
+    zoom <= ZOOM.min + HAIR && wholeZoom(boxes, {...map, heads: false}) + HAIR < ZOOM.min;
 
 /**
  * How wide the toolbar will be.
