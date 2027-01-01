@@ -64,6 +64,9 @@ export type BoardPlan = {
     onedomain: string | null,
 };
 
+/** The branch that stands alone: its own card, from which the board hangs then. */
+export type BoardTop = Pick<BoardItem, 'key' | 'depth'>;
+
 /** A column of the board: what heads it, whether that has a frame, and its rows. */
 type Column = {head: BoardItem, framed: boolean, rows: BoardItem[]};
 
@@ -113,19 +116,24 @@ const columnsUnder = (items: BoardItem[], parent: string): Column[] => {
 };
 
 /**
- * Lay the board.
+ * Lay the board. Where one branch stands alone its children head the columns, as the domains do; where none of them has any of its
+ * own they are rows, in one frame that the branch's card heads.
  *
  * @param {string} root The key of the card all of it hangs from.
  * @param {Array} items The items, in the order of the walk.
  * @param {boolean} rtl Whether the page is written from right to left.
+ * @param {object|null} top The branch that stands alone, null for the whole structure.
  * @returns {object} The board.
  */
-export const boardLayout = (root: string, items: BoardItem[], rtl: boolean = false): BoardPlan => {
-    const domains = columnsUnder(items, root);
+export const boardLayout = (root: string, items: BoardItem[], rtl: boolean = false, top: BoardTop | null = null): BoardPlan => {
+    const flat = top !== null && items.length > 0 && items.every((item) => item.parent === root && !item.haschildren);
+    const domains: Column[] = flat
+        ? [{head: {...top, parent: '', kind: 'competency', haschildren: true}, framed: true, rows: items}]
+        : columnsUnder(items, root);
     const [first] = domains;
     // Told by what is known of its children before any of theirs is read, so that no level that comes lays it out in another way.
     const alone = domains.length === 1 && first.rows.length > 0;
-    const parted = alone && first.rows.some((row) => row.parent === first.head.key && row.haschildren);
+    const parted = top === null && alone && first.rows.some((row) => row.parent === first.head.key && row.haschildren);
     const columns = parted ? columnsUnder(first.rows, first.head.key) : domains;
 
     const boxes: Record<string, Rect> = {[root]: {x: 0, y: -BOARD.above, ...CARD}};

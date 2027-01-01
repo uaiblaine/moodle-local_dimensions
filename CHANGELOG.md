@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: one branch alone on the map
+
+Version `2026100586`.
+
+- **Show only this branch**, in a competency's menu and in the commands, leaves that competency and what is below it on the map, in *Columns* and on the
+  board. Who may only look has it too, in the commands. What is over the map says *Only* and its name, with a cross; the outline beside stays whole.
+  The levels keep their real numbers, and on the board the competency's children are the columns, or the rows of one frame where none of them has any.
+- **Every way out leads back**: the cross, *Show the whole structure* in the commands, Escape, or being led to a competency that is elsewhere, by the
+  search, the check, a name of the panel or a move. What is over the map then says so, with *Show only … again*, which brings the same view back.
+- A competency selected in the outline that is in another branch leaves the map as it is, and the map says that it is not there.
+- The branch stays alone while its competency is moved or read again, when the outline closes it, when the map is closed and drawn again and after
+  *Refresh*. It ends with a competency that was deleted, and the map says so. It is for the visit, and never the way the page opens.
+- *Next finding* goes through the findings of the branch first, and says how many of all they are. *Expand all* opens the branch alone, and the board
+  reads it alone: one that had no room in a large structure is there whole.
+
 ### Added: the map as a board, a column for each domain
 
 Version `2026100585`.

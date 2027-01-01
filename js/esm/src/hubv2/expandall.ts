@@ -52,9 +52,11 @@ export type ExpandStep = {
  * How many competencies the panes draw.
  *
  * @param {object} tree The tree.
+ * @param {number} from The competency whose branch stands alone, ROOT for the whole structure.
  * @returns {number} The count.
  */
-export const visibleCount = (tree: Tree): number => visibleItems(tree).filter((item) => item.kind === 'competency').length;
+export const visibleCount = (tree: Tree, from: number = ROOT): number =>
+    visibleItems(tree, {from}).filter((item) => item.kind === 'competency').length;
 
 /**
  * The next round of "Expand all".
@@ -69,10 +71,12 @@ export const visibleCount = (tree: Tree): number => visibleItems(tree).filter((i
  * @param {number} bound The most competencies to show.
  * @param {number} pagesize The size of a first page.
  * @param {Set} lost The parents whose page this walk asked for in vain.
+ * @param {number} from The competency whose branch stands alone, below which alone it opens; ROOT for the whole structure.
  * @returns {object} The step: nothing to open and not capped when every visible branch is open.
  */
-export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: ReadonlySet<number> = new Set()): ExpandStep => {
-    const closed = visibleItems(tree).flatMap((item) => (
+export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: ReadonlySet<number> = new Set(),
+    from: number = ROOT): ExpandStep => {
+    const closed = visibleItems(tree, {from}).flatMap((item) => (
         item.kind === 'competency' && tree.nodes[item.id]?.haschildren && !lost.has(item.id)
             && (!isExpanded(tree, item.id) || !hasBranch(tree, item.id)) ? [{id: item.id, depth: item.depth}] : []
     ));
@@ -81,11 +85,11 @@ export const expandStep = (tree: Tree, bound: number, pagesize: number, lost: Re
     }
     const depth = Math.min(...closed.map((item) => item.depth));
     const step: ExpandStep = {open: [], load: [], capped: false};
-    let shown = visibleCount(tree);
+    let shown = visibleCount(tree, from);
     let opened = tree;
     for (const item of closed.filter((candidate) => candidate.depth === depth)) {
         const loaded = tree.branches[item.id] !== undefined;
-        const cost = loaded ? visibleCount(setExpanded(opened, item.id, true)) - visibleCount(opened) : pagesize;
+        const cost = loaded ? visibleCount(setExpanded(opened, item.id, true), from) - visibleCount(opened, from) : pagesize;
         if (shown + cost > bound) {
             step.capped = true;
             break;

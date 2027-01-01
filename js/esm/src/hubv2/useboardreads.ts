@@ -39,7 +39,7 @@ import {isRefusal} from './moves';
 import {track} from './pending';
 import type {ReadLedger} from './readledger';
 import type {Labels} from './strings';
-import {joinPage} from './tree';
+import {ROOT, joinPage} from './tree';
 import type {Branch, Tree} from './tree';
 import type {NodePage} from './types';
 import {readOf} from './usebranches';
@@ -49,6 +49,8 @@ import type {Asked} from './usebranches';
 export type BoardReadsHost = {
     // Whether the map is a board.
     active: boolean,
+    // The competency whose branch stands alone, null for the whole structure, as when nothing is said.
+    only?: number | null,
     tree: Tree,
     treeRef: {current: Tree},
     commit: (update: (current: Tree) => Tree) => void,
@@ -125,7 +127,8 @@ export const readLevel = async(pages: Page[], browse: BoardReadsHost['browse'], 
  * @returns {object} How the reading is.
  */
 export const useBoardReads = (host: BoardReadsHost): BoardReads => {
-    const {active, tree, pagesize, lost} = host;
+    const {active, tree, pagesize, lost, only} = host;
+    const from = only ?? ROOT;
     const latest = useRef(host);
     latest.current = host;
     const alive = useRef(true);
@@ -142,7 +145,7 @@ export const useBoardReads = (host: BoardReadsHost): BoardReads => {
      * @returns {object} The step.
      */
     const stepOf = useCallback((of: Tree) => boardStep(of, EXPAND_ALL_BOUND, latest.current.pagesize,
-        new Set([...latest.current.lostNow(), ...of.failed, ...shortRef.current])), []);
+        new Set([...latest.current.lostNow(), ...of.failed, ...shortRef.current]), latest.current.only ?? ROOT), []);
 
     /**
      * Read a level, and look at what each of its branches has then.
@@ -182,8 +185,9 @@ export const useBoardReads = (host: BoardReadsHost): BoardReads => {
         }
     }, []);
 
-    const step = useMemo(() => (active ? boardStep(tree, EXPAND_ALL_BOUND, pagesize, new Set([...lost, ...tree.failed, ...short]))
-        : {pages: [], held: false}), [active, tree, pagesize, lost, short]);
+    const step = useMemo(() => (active
+        ? boardStep(tree, EXPAND_ALL_BOUND, pagesize, new Set([...lost, ...tree.failed, ...short]), from)
+        : {pages: [], held: false}), [active, tree, pagesize, lost, short, from]);
     const more = step.pages.length > 0;
     useEffect(() => {
         alive.current = true;

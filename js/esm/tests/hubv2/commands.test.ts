@@ -75,10 +75,11 @@ const LINKS: ActionContext['linking'] = {kind: 'relate', first: null};
 const MOVES: ActionContext['linking'] = {kind: 'parent', first: node({id: 9, parentid: 1})};
 
 describe('a reader', () => {
-    it('is offered no action on a competency, in the panel, the menu or the palette, but the one that only looks', () => {
+    it('is offered no action on a competency, in the panel, the menu or the palette, but those that only look', () => {
         const reader = context({node: node({canmanage: false}), frameworkcanmanage: false});
-        expect(offered(['node'], reader)).toEqual(['lines']);
-        NODE_ACTIONS.filter((id) => id !== 'lines').forEach((id) => expect(actionState(id, reader)).toBe('hidden'));
+        expect(offered(['node'], reader)).toEqual(['lines', 'onlybranch']);
+        NODE_ACTIONS.filter((id) => id !== 'lines' && id !== 'onlybranch').forEach((id) =>
+            expect(actionState(id, reader)).toBe('hidden'));
         // An item of a reader's has no menu at all: the palette has it.
         expect(menuActionsFor(reader)).toEqual([]);
         expect(menuActionsFor(context()).map(({spec}) => spec.id)).toContain('lines');
@@ -115,7 +116,7 @@ describe('a reader', () => {
     it('is offered nothing on a competency the manager of the framework does not manage', () => {
         // Each competency carries its own right, read in its own context by the server.
         const given = context({node: node({canmanage: false}), frameworkcanmanage: true});
-        expect(offered(['node'], given)).toEqual(['lines']);
+        expect(offered(['node'], given)).toEqual(['lines', 'onlybranch']);
     });
 });
 
@@ -181,10 +182,10 @@ describe('a manager', () => {
 describe('an item\'s menu', () => {
     const ids = (given: ActionContext): ActionId[] => menuActionsFor(given).map((view) => view.spec.id);
 
-    it('holds thirteen actions on a competency, the first editing and the last deleting', () => {
+    it('holds fourteen actions on a competency, the first editing and the last deleting', () => {
         expect(ids(context())).toEqual([
             'edit', 'rename', 'addchild', 'quicksibling', 'moveto', 'moveup', 'movedown', 'rule', 'links',
-            'appearance', 'relate', 'lines', 'delete',
+            'appearance', 'relate', 'lines', 'onlybranch', 'delete',
         ]);
         expect(menuActionsFor(context())[0].spec.shortcut).toEqual({key: 'Enter', alt: true});
     });
@@ -199,7 +200,8 @@ describe('an item\'s menu', () => {
 
     it('leaves the inline editor\'s actions out where the outline is not drawn', () => {
         expect(ids(context({layout: 'map'}))).toEqual([
-            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'appearance', 'relate', 'lines', 'delete',
+            'edit', 'addchild', 'moveto', 'moveup', 'movedown', 'rule', 'links', 'appearance', 'relate', 'lines', 'onlybranch',
+            'delete',
         ]);
     });
 
@@ -597,5 +599,37 @@ describe('the ways the map is arranged in', () => {
     it('are every arrangement that is kept, each by one action', () => {
         expect(ARRANGEMENTS.map((one) => arrangementOf(arrangeAction(one)))).toEqual([...ARRANGEMENTS]);
         expect(arrangementOf('expandall')).toBeUndefined();
+    });
+});
+
+describe('one branch alone', () => {
+    const reader = context({node: node({canmanage: false}), frameworkcanmanage: false});
+
+    it('is offered of whoever has children, to a reader too, and not of the one that stands alone already', () => {
+        [context(), reader].forEach((given) => {
+            expect(actionState('onlybranch', given)).toBe('enabled');
+            expect(actionState('onlybranch', {...given, only: 5})).toBe('hidden');
+            // Another one in it takes its place.
+            expect(actionState('onlybranch', {...given, only: 1})).toBe('enabled');
+        });
+        expect(actionState('onlybranch', context({node: node({haschildren: false})}))).toBe('disabled');
+        expect(actionState('onlybranch', context({node: null}))).toBe('hidden');
+        expect(actionState('onlybranch', context({linking: LINKS}))).toBe('hidden');
+    });
+
+    it('is offered where the map is drawn, or where a narrow page can draw it', () => {
+        expect(actionState('onlybranch', context({layout: 'outline'}))).toBe('hidden');
+        expect(actionState('onlybranch', context({layout: 'outline', stacked: true}))).toBe('enabled');
+    });
+
+    it('has a way back to the whole for as long as it lasts, where it is seen', () => {
+        const whole = {...reader, node: null};
+        expect(actionState('wholetree', whole)).toBe('hidden');
+        expect(actionState('wholetree', {...whole, only: 1})).toBe('enabled');
+        expect(actionState('wholetree', {...whole, only: 1, layout: 'outline'})).toBe('hidden');
+    });
+
+    it('waits for no move, as it changes nothing', () => {
+        expect([waitsForMoves('onlybranch'), waitsForMoves('wholetree'), waitsForMoves('delete')]).toEqual([false, false, true]);
     });
 });

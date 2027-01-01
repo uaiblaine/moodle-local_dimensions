@@ -1,1 +1,1 @@
-s/        laid: arrangement,\n//;
+s/        laid: mapshape,\n//;

@@ -262,6 +262,9 @@ describe('the relations on the map', () => {
         // On a board by the lines of the current one alone.
         const of = (current: number | null): boolean => leadsAway(index, new Set([11, 12, 30]), true, current);
         expect([of(30), of(11), of(null)]).toEqual([true, false, false]);
+        // One that leads out of the branch that stands alone has no line, which the legend would look for.
+        const inside = (ids: number[]): boolean => leadsAway(index, new Set([11, 12, 30]), false, null, (id) => ids.includes(id));
+        expect([inside([11, 12, 30]), inside([11, 12, 30, 31])]).toEqual([false, true]);
     });
 
     it('counts the legend from the relation counts', () => {

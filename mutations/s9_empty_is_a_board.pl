@@ -1,1 +1,1 @@
-s/\(some \? wanted : \{\.\.\.wanted, arrangement: 'columns'\}\)/wanted/;
+s/\(some \? wanted : \{arrangement: 'columns', only: null\}\)/wanted/;

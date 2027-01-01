@@ -1,1 +1,1 @@
-s/visibleItems\(tree, \{all: true\}\)/visibleItems(tree)/;
+s/visibleItems\(tree, \{from, all: true\}\)/visibleItems(tree, {from})/;

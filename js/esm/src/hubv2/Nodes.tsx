@@ -587,7 +587,12 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
     const {labels, rtl, toggle} = useCanvas();
     const {node, expanded, opening, childcount, place} = data;
     if (!isOpenable(data)) {
-        return null;
+        // What stands alone is not opened or closed, and says on its card all the same that its children are on their way.
+        return data.top && opening ? (
+            <span className="local-dimensions-hubv2-open" aria-hidden="true">
+                <span className="spinner-border spinner-border-sm" />
+            </span>
+        ) : null;
     }
     const count = cardCount(node, childcount);
     /**

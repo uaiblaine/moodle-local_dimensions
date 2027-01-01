@@ -1,1 +1,1 @@
-s/arrangement, mapStop\.activeRef\.current\),/arrangement, 'f'),/;
+s/mapshape, mapStop\.activeRef\.current\),/mapshape, 'f'),/;

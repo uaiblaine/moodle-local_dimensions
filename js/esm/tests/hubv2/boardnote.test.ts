@@ -58,3 +58,8 @@ it('folds to how many are there, or else to why the columns are no domains, and 
 it('says of a board that nothing closes there, and of both what Page Down does', () => {
     expect([walkWords(labels, false), walkWords(labels, true)]).toEqual(['Tree keys. Page keys.', 'Board keys.']);
 });
+
+it('says of one branch alone that the rest is not read, and no number of a whole it is not of', () => {
+    expect(boardNote(labels, {...facts, held: true, total: null})).toEqual({text: 'One at a time.', brief: '', waits: false});
+    expect(boardNote(labels, {...facts, total: null})).toBeNull();
+});

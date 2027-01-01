@@ -598,6 +598,15 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   in sight at 643 by 290.
 - **A dry run does not show a gate that still matches and breaks another line**: after code is moved, what each pattern changes is compared with what it
   changed before. Gates of all these since "What the map draws is its own list": `mutations/hub_board.conf`.
+- **Whoever is led to a competency asks `lead()` first** (`usemapview.ts`, over the pure `viewFor()` of `mapview.ts`), before `centreOn` is set: a request for a card
+  the map has not stays pending for ever. A press on a row of the tree is not being led, and where the map may lack a card without leading, `has()` tells.
+  A new way of drawing the map adds its line to the candidates of `viewFor()`, the nearest view first, and its words to `branchwords.ts`.
+- **A tree that lacks a competency is no proof that it is gone**: a move takes it out and puts it back. One branch alone ends by `alone.gone()`, called before
+  each `removeNode()`, or once the server was asked (`usebranchalone.ts`), and meanwhile the map holds what it showed: what it draws is of `maptree`, not of `tree`.
+- **What became of a branch is told over the map, and not in the message of the moves** (`BranchCapsule.tsx`): that has one Undo at a time, and `notify()` ends it, Ctrl+Z
+  included. A competency moved out of the branch kept no Undo with the way back there.
+- **What keeps a view of the map is its shape, and the branch that stands alone is part of it** (`shapeOf()`): whoever passes `arrangement` where a view is kept, or
+  where something goes by where the cards are, passes `mapshape`. Gates of these four: `mutations/hub_branch.conf`.
 - **A test's fake of the map that takes its time runs by a fake clock** (`glides()` in `useframing.test.tsx`), and what it was told to do is taken back before
   each test: an interval of the real clock went on under the tests after it, and moved their map on a loaded machine.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and

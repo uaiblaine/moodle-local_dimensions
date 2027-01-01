@@ -72,7 +72,7 @@ export type Arrange = {
 export const useArrange = (saved: unknown, carried: {view?: MapView} | null, {some, drawn}: ArrangeFacts): Arrange => {
     const [wanted, setView] = useState<MapView>(() => carried?.view
         ?? {arrangement: chosen ?? (isArrangement(saved) ? saved : 'columns'), only: null});
-    const view = useMemo((): MapView => (some ? wanted : {...wanted, arrangement: 'columns'}), [some, wanted]);
+    const view = useMemo((): MapView => (some ? wanted : {arrangement: 'columns', only: null}), [some, wanted]);
     const board = drawn && view.arrangement === 'board';
     const boardRef = useRef(board);
     boardRef.current = board;

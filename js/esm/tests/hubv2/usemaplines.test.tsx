@@ -72,12 +72,14 @@ let stage: ReturnType<typeof render>;
 // What every competency is called, '' for a name of its own.
 let shortname = '';
 const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [number, number[] | null][], reread: 0,
-    items: [] as LineOrigin[], drawn: [] as Pane[], left: 0, landed: 0, undone: [] as number[][]};
+    items: [] as LineOrigin[], drawn: [] as Pane[], left: 0, landed: 0, undone: [] as number[][],
+    ledout: [] as number[][]};
 
 /** What the stage starts from. */
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
     related?: RelatedState['status'], hidden?: boolean, view?: Pane, open?: number[], pane?: Pane, roots?: number,
-    narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean};
+    narrow?: boolean, away?: boolean, busy?: boolean, sheet?: boolean, noindex?: boolean,
+    alone?: number};
 
 /**
  * What the structure's answer says of the relations.
@@ -133,9 +135,12 @@ const Stage = (start: Start): ReactNode => {
     const relationshost = useRef<RelationsHost | null>(null);
     const relations = useRelations(labels, 9, moves, relationshost);
     const host = useRef<MapLinesHost | null>(null);
-    const drawn = drawnSet(tree);
-    const {boxes} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
+    const [alone, setAlone] = useState(start.alone ?? null);
+    // One branch alone has no card but its own here, and none for what its relations lead to.
+    const drawn = alone === null ? drawnSet(tree) : new Set([alone]);
+    const {boxes: all} = buildGraph({tree, framework: {id: 1, shortname: 'F'} as Framework, selected, related: [],
         labels: {roledescription: '', more: () => ''}});
+    const boxes = alone === null ? all : {[`c${alone}`]: all[`c${alone}`]};
     const card = (key: string) => canvas.current?.querySelector<HTMLElement>(`[data-id="${key}"]`)?.focus();
     const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
     lines = useMapLines({
@@ -144,7 +149,7 @@ const Stage = (start: Start): ReactNode => {
         drawn, index: start.noindex ? null : index, lens, hidden: start.hidden, current: selected, related,
         boxes, canmanage, canvas, pressedat, read: () => ({x: 0, y: 0, zoom: 1}), subscribe: () => () => undefined, relations,
         uses: () => ({layer: false, field: false, line: lines.active(), first: false, mode: false, area: false,
-            picks: false}),
+            picks: false, branch: false}),
     }, host);
     host.current = {
         tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking, lands: () => seen.landed++,
@@ -173,6 +178,11 @@ const Stage = (start: Start): ReactNode => {
             seen.left++;
         },
         undone: (pair) => seen.undone.push(pair),
+        leadOut: (ids) => {
+            seen.ledout.push(ids);
+            setAlone(null);
+            return alone !== null;
+        },
     };
     moveshost.current = {
         nameOf, say: (words: string) => seen.said.push(words), taken: () => false, layerOpen: () => false,
@@ -290,7 +300,8 @@ beforeAll(() => {
     window.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent;
 });
 beforeEach(() => {
-    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: [], left: 0, landed: 0, undone: []});
+    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: [], left: 0, landed: 0, undone: [],
+        ledout: []});
     ground.mockClear();
     shortname = '';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
@@ -421,6 +432,13 @@ describe('walking to the lines by a key', () => {
         act(() => lines.walkTo(1));
         await settle();
         expect(scrollBy).toHaveBeenCalledTimes(1);
+    });
+
+    it('has the map show the whole first, where all of them lead out of the branch that stands alone', async() => {
+        await draw({pairs: [[1, 2]], selected: 1, alone: 1});
+        act(() => lines.walkTo(1));
+        await settle();
+        expect([bar() !== null, seen.toasts, seen.ledout]).toEqual([true, [], [itemsOf(1).map(({id}) => id)]]);
     });
 
     it('says so when there is none', async() => {

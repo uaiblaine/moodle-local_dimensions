@@ -498,6 +498,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
             '.local-dimensions-hubv2-capsule--map' => ['LinkCapsule.tsx', "local-dimensions-hubv2-capsule--map'"],
+            '.local-dimensions-hubv2-branchcapsule' => ['BranchCapsule.tsx', "'local-dimensions-hubv2-branchcapsule'"],
             '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', "'local-dimensions-hubv2-fartools'"],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
             '.local-dimensions-hubv2-mapnote' => ['MapNote.tsx', 'className="local-dimensions-hubv2-mapnote"'],
@@ -823,19 +824,19 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'they lead to what the map draws' => '/useMapLines\(\{[^}]*\bdrawn: mapdrawn,/',
             'its first view is owed while it is read' => '/settled: isAnswered\(legend, reads\)/',
             'it is framed as a board' => '/board: boardFraming\(plan,/',
-            'each shape has its own view' => '/shape: arrangement,/',
+            'each shape has its own view' => '/settled: [^\n]*\bshape: mapshape\b/',
             'what it shows is carried over' => '/carryOf\([^;]*arranged\.chosen\)/',
             'who is led to one has a card to go to' => '/centreOn\.current = lead\(found\) \?/',
             'it is read while it is drawn alone' => '/useBoardReads\(\{\s*active: board,/',
             'what a press opens there is read' => '/\(under \? readUnder : openRead\)\(id\)/',
             'nothing is done to a tree that nothing shows' => '/arrangement: onboard\(\) \?/',
-            'a rectangle over it is given up as it comes' => '/useArea\([^;]*?\blaid: arrangement\b/',
+            'a rectangle over it is given up as it comes' => '/useArea\([^;]*?\blaid: mapshape\b/',
             'and begun only where the person may pick' => '/useArea\([^;]*?\bmay: [^\n]*\bpicksNow\b/',
             'a view of it is kept only where somebody has the map' => '/useMapLeft\(\{[^;]*?\brests: [^\n]*\bframing\.rests\b/',
             'and with whether that is the whole of it' => '/useMapLeft\(\{[^;]*?\bisWhole: [^\n]*\bframing\.isWhole\b/',
             'it is left for a competency made current since' => '/shapeLeft\([^;)]*, mapStop\.activeRef\.current\)/',
             'it is still being put back while it is read' => '/restores\.current = [^;]*\breads\.reading\b/',
-            'so is a line that is drawn' => '/laid: \x60[^\x60]*\$\{arrangement\}\x60/',
+            'so is a line that is drawn' => '/laid: \x60[^\x60]*\$\{mapshape\}\x60/',
             'it is said once it is chosen' => '/useArrangeSaid\(labels, \{\s*chosen: arranged\.chosen\.arrangement,/',
             'a low window goes to it' => '/useShownMap\(canvasRef, arranged\.drawn, low,/',
             'and for a key' => '/showForKey\(canvasRef\.current, low, input\.keys\(\)\);/',
@@ -926,12 +927,54 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'a block by its key' => '/\[\'PageDown\', \'PageUp\'\]\.includes\(event\.key\) \|\| !headOf\(action\.key\)/',
             'a first view that comes late' => '/later: \(map\) => lateView\(/',
             'the view in force pressed' => '/onAgain=\{\(view\) => showForPress\(/',
-            'rows too small for their button, and a board past the map' => '/boardNote\(.*small: !onrow, cut: iscut/',
+            'rows too small for their button, and a board past the map' => '/boardNote\([^;]*small: !onrow, cut: iscut/',
             'who is led to a card' => '/framing\.go\(leadAim\(/',
         ];
         foreach ($told as $what => $token) {
             $this->assertMatchesRegularExpression($token, $hub, $what);
         }
+    }
+
+    /**
+     * One branch alone on the map: the workspace hands on to each part what stands there, and every way out of it, and into it, is
+     * the one that tells of it. What comes of each is held where it is done: usebranchalone.test.tsx, usemapview.test.tsx,
+     * mapview.test.ts, graph.test.ts, columns.test.ts, boardreads.test.ts, expandall.test.ts, escape.test.ts and carry.test.ts.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out, or have who is led somewhere, or a
+     * competency that is gone, change what the map shows by itself.
+     *
+     * @return void
+     */
+    public function test_one_branch_alone_reaches_every_part_of_the_map(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'who is led out of it is told' => '/useMapView\(\{[^}]*\bshow: alone\.led\b/',
+            'so is who is led to the structure' => '/if \(id === ROOT\) \{\s*lead\(ROOT\);/',
+            'and who is brought into sight' => '/centreOn\.current = lead\(id\) \? key : null;/',
+            'a competency moved out of it takes the map along' => '/if \(!lead\(id\)\) \{\s*centreOn\.current = null;/',
+            'nobody waits for a card the map was left without' => '/centreOn\.current = latestHas\.current\(chosen\.id\) \?/',
+            'an Escape ends it' => '/branch: \(\) => alone\.leave\(/',
+            'once the map is there for it' => '/useEscape\(\[[^\]]*\balone\.on\]/',
+            'its turn is known' => '/branch: panesRef\.current\.map && aloneRef\.current !== null/',
+            'the cards are of what the map holds' => '/buildGraph\(\{\s*tree: maptree,[^}]*\bonly,/',
+            'the headings are of its levels' => '/columnHeads\([^;]*, top\)/',
+            'a board reads it and no more' => '/useBoardReads\(\{[^;]*?\bonly: mapview\.only\b/',
+            'Expand all opens it and no more' => '/expandStep\([^;]*, from\);/',
+            'its view is its own' => '/useMapLeft\(\{[^}]*\bshape: mapshape\b/',
+            'and is gone back to' => '/shapeLeft\(framework\.id, mapshape,/',
+            'the map is framed under what says it' => '/head: Math\.max\(linkview\.head, headroom\)/',
+            'another arrangement ends what leads back' => '/alone\.close\(\);\s*arranged\.arrange\(next\);/',
+            'its findings are walked first' => '/stepInBranch\(/',
+            'relations that all lead out of it lead out' => '/leadOut: \(ids\) =>/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+        // Each that takes a competency out of the tree, since the server has it no more, says so first.
+        $this->assertSame(
+            substr_count($hub, 'removeNode(current, ') + substr_count($hub, 'reduce(removeNode, '),
+            substr_count($hub, 'branchGone([') + substr_count($hub, 'branchGone(ids)')
+        );
     }
 
     /**

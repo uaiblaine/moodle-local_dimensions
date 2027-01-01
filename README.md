@@ -145,6 +145,14 @@ chosen is kept for the next visit, and in a visit each goes back to exactly wher
   domain has its competencies as columns. Only the selected competency's relations have lines, and its tools stand at the map's foot. A board too
   large for the smallest zoom is seen from its beginning by **Fit everything**, and the map says that it does not fit.
 
+**Show only this branch**, in a competency's menu or in the commands, which a viewer who manages nothing has as well, leaves the map with that
+competency and what is below it, in either arrangement. What is over the map says **Only** and its name. The cross there, **Show the whole
+structure** in the commands or Escape end it, and so does being led to a competency that is elsewhere, by the search, the check, the panel or a move;
+the map says which, with a button that goes back to the branch as it was. The outline beside stays whole, and a competency selected in it that is in
+another branch leaves the map as it is, with a word on it. The levels keep their real numbers, the numbers of a lens stay the whole structure's,
+and **Next finding** goes through the branch's own findings first. It lasts for the visit: closing the map, a move of the competency and **Refresh** keep
+it, and the page never opens with it.
+
 The cards glide to their new places, and the one that was pressed stays under the pointer; with more than 200 of them, or for who asked for less
 motion, they are there at once. No change leaves the map without a card in sight. Who is led to a competency, by the search, the panel or the check, finds
 the map as it was where that is in sight already. **Page Down** and **Page Up** go to the next and the previous first-level competency, in both ways.

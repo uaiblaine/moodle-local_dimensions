@@ -23,7 +23,7 @@
 
 import {renderHook} from '@testing-library/react';
 import type {MapView} from '../../src/hubv2/mapview';
-import {insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {failBranch, forgetBranch, insertChildren, removeNode, setExpanded} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import {useMapView} from '../../src/hubv2/usemapview';
 import {pageOf, treeOf} from './trees';
@@ -66,8 +66,55 @@ it('answers a key that comes before what was read is drawn by the tree as it is 
 
 it('leads to whoever has a card with nothing changed, to another by what gives way, and to nobody else', () => {
     expect([mount(treeOf(ALL), BOARD).result.current.lead(111), show.mock.calls]).toEqual([true, []]);
+    // With whom it was for, and what gave way, for who tells of it.
     expect([mount(treeOf(ALL), {arrangement: 'board', only: 11}).result.current.lead(2), show.mock.calls]).toEqual([true,
-        [[BOARD]]]);
+        [[BOARD, 2, ['branch']]]]);
     show.mockClear();
     expect([mount(treeOf(ALL), COLUMNS).result.current.lead(111), show.mock.calls]).toEqual([false, []]);
+});
+
+describe('one branch alone', () => {
+    const ALONE: MapView = {arrangement: 'columns', only: 1};
+
+    it('is what has a card, its own among them, whatever the tree beside it has open', () => {
+        const {result: {current}} = mount(treeOf(ALL), ALONE);
+        expect([current.only, [...current.drawn].sort(), [...current.intree]]).toEqual([1, [1, 11, 12], [1, 2]]);
+        expect(current.order.map(({key}) => key)).toEqual(['c1', 'c11', 'c12']);
+        expect([1, 12, 2, 0].map(current.has)).toEqual([true, true, false, false]);
+    });
+
+    it('is one frame on a board where its children have none of their own, and else a column for each', () => {
+        const flat = mount(treeOf(ALL), {arrangement: 'board', only: 11}).result.current.plan;
+        expect([flat?.frames.map(({key}) => key), [...flat?.rows ?? []]]).toEqual([['c11'], ['c111']]);
+        const parted = mount(treeOf(ALL), {arrangement: 'board', only: 1}).result.current.plan;
+        expect([parted?.frames.map(({key}) => key), parted?.onedomain]).toEqual([['c11', 'c12'], null]);
+    });
+
+    it('goes on showing what it did while its competency, or what is under it, is read again', () => {
+        const before = setExpanded(treeOf(ALL), 11, true);
+        const {result, rerender} = mount(before, ALONE);
+        const keys = (): string[] => result.current.order.map(({key}) => key);
+        const had = keys();
+        expect(had).toEqual(['c1', 'c11', 'c111', 'c12']);
+        // Moved: first nothing is known below it, then the branch it was in is read without it.
+        const forgotten = forgetBranch(before, 1);
+        rerender({tree: forgotten});
+        expect([keys(), result.current.tree]).toEqual([had, before]);
+        rerender({tree: removeNode(forgotten, 1)});
+        expect([keys(), result.current.only, result.current.tree]).toEqual([had, 1, before]);
+        // It is there again, with what is under it: that is what is shown.
+        rerender({tree: treeOf(ALL)});
+        expect([keys(), result.current.tree === before]).toEqual([['c1', 'c11', 'c12'], false]);
+    });
+
+    it('shows its own card, and the word that its children were lost, where they never came', () => {
+        const {result, rerender} = mount(treeOf(ALL), ALONE);
+        rerender({tree: failBranch(forgetBranch(treeOf(ALL), 1), 1)});
+        expect(result.current.order.map(({key}) => key)).toEqual(['c1', 'm1']);
+    });
+
+    it('is the whole structure meanwhile where nothing was shown yet, as while the tab is drawn again', () => {
+        const {result: {current}} = mount(treeOf({'0': [2]}), ALONE);
+        expect([current.only, current.order.map(({key}) => key)]).toEqual([null, ['f', 'c2']]);
+    });
 });

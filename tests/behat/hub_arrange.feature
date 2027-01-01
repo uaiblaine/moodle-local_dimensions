@@ -133,3 +133,48 @@ Feature: Arrange the Competency hub's map as a board, a column for each domain
     Then I should see "Domain A" in the ".local-dimensions-hubv2-canvas" "css_element"
     And "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Part A1a,')]" "xpath_element" should exist
     And the focused element is "View options" "button"
+
+  Scenario: One branch stands alone on the map, and every way out of it leads back
+    Given I click on "Both" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I set the focus on the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    When I press Shift+F10
+    And I click on "//*[@role='menu'][@aria-label='Actions of Domain A']//button[@role='menuitem'][normalize-space(.)='Show only this branch']" "xpath_element"
+    Then I should see "Only Domain A" in the "[data-region='branch-capsule']" "css_element"
+    And I should see "Leaf A1" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I should not see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    # The tree beside it is whole, and as it was: the map has the branch open by itself.
+    And I should see "Domain B" in the ".local-dimensions-hubv2-tree" "css_element"
+    And I should not see "Leaf A1" in the ".local-dimensions-hubv2-tree" "css_element"
+    # An Escape ends it, and the focus stays.
+    When I press the escape key
+    Then I should see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And I should see "Showing the whole structure." in the "[data-region='branch-left']" "css_element"
+    When I click on "Show only Domain A again" "button" in the "[data-region='branch-left']" "css_element"
+    Then I should see "Only Domain A" in the "[data-region='branch-capsule']" "css_element"
+    And I should not see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    When I click on "Show the whole structure" "button" in the "[data-region='branch-capsule']" "css_element"
+    Then I should see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+
+  Scenario: A row of another branch leaves the one that stands alone as it is, and a search hit leads out of it and says so
+    Given I click on "Both" "button" in the ".local-dimensions-central-viewswitch" "css_element"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    And I set the focus on the "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And I press Shift+F10
+    And I click on "//*[@role='menu'][@aria-label='Actions of Domain A']//button[@role='menuitem'][normalize-space(.)='Show only this branch']" "xpath_element"
+    And I should see "Only Domain A" in the "[data-region='branch-capsule']" "css_element"
+    When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain B']" "xpath_element"
+    Then I should see "Domain B" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And I should see "\"Domain B\" is not in this branch." in the "[data-region='branch-capsule']" "css_element"
+    And I should not see "Domain B" in the ".local-dimensions-hubv2-canvas .react-flow" "css_element"
+    When I set the focus on the "Search the tree" "field"
+    And I type "Domain B"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-search-results" "css_element"
+    And I press the down key
+    And I press the enter key
+    Then I should see "Showing the whole structure: \"Domain B\" is not in that branch." in the "[data-region='branch-left']" "css_element"
+    And I should see "Domain B" in the ".local-dimensions-hubv2-canvas .react-flow" "css_element"
+    And "Show only Domain A again" "button" should exist in the "[data-region='branch-left']" "css_element"

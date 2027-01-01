@@ -289,10 +289,13 @@ export const relatedElsewhere = (pairs: {a: number, b: number}[], drawn: Set<num
  * @param {Set} drawn The competencies drawn.
  * @param {boolean} board Whether the map is a board, which draws those of the current one alone.
  * @param {number|null} current The current one, null for the structure.
+ * @param {Function} within Whether a competency is in what the map shows, where that is one branch alone: one that leads out of it
+ *     has no line.
  * @returns {boolean} Whether one is.
  */
-export const leadsAway = (index: InsightsIndex | null, drawn: Set<number>, board: boolean = false, current: number | null = null):
-boolean => index !== null && index.pairs.some((pair) => (!board || pair.some((id) => id === current))
+export const leadsAway = (index: InsightsIndex | null, drawn: Set<number>, board: boolean = false, current: number | null = null,
+    within: (id: number) => boolean = () => true): boolean => index !== null && index.pairs.some((pair) => pair.every(within)
+        && (!board || pair.some((id) => id === current))
         && pair.some((id) => !drawn.has(id)));
 
 /** The relations legend: competencies with a relation and without. */

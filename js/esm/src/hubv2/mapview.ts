@@ -29,7 +29,7 @@
  */
 
 import {FRAMEWORK_ID, competencyKey, competencyOf} from './graph';
-import {ROOT, visibleItems} from './tree';
+import {ROOT, ancestors, visibleItems} from './tree';
 import type {Tree, VisibleItem} from './tree';
 
 /** The arrangements that are kept from one visit to the next (hub_map::ARRANGEMENTS). */
@@ -62,7 +62,11 @@ export type MapItems = {root: string, items: VisibleItem[]};
  */
 export const mapItems = (tree: Tree, {arrangement, only}: MapView, lost?: ReadonlySet<number>): MapItems => ({
     root: only === null ? FRAMEWORK_ID : competencyKey(only),
-    items: visibleItems(tree, {from: only ?? ROOT, ...arrangement === 'board' ? {all: true, lost} : {}}),
+    items: visibleItems(tree, {
+        from: only ?? ROOT, ...arrangement === 'board' ? {all: true, lost} : {},
+        // A branch alone is open by itself, so what was lost of it has its place there too, whatever the tree has open.
+        ...only !== null && arrangement !== 'board' && lost?.has(only) ? {lost: new Set([only])} : {},
+    }),
 });
 
 /**
@@ -75,30 +79,68 @@ export const mapItems = (tree: Tree, {arrangement, only}: MapView, lost?: Readon
 export const hasCard = ({root, items}: MapItems, id: number): boolean => (id === ROOT ? root === FRAMEWORK_ID
     : competencyOf(root) === id || items.some((item) => item.kind === 'competency' && item.id === id));
 
-/** What gives way for a competency that has no card, one at a time and in this order: each takes away what it answers to. */
-const WAYS_OUT: ((view: MapView) => MapView | null)[] = [
-    /**
-     * One branch alone, for the whole structure.
-     *
-     * @param {object} view What the map shows.
-     * @returns {object|null} What it shows then, null where that is so already.
-     */
-    (view) => (view.only === null ? null : {...view, only: null}),
-];
-
 /**
- * What the map has to show for an item to have a card: what it shows, or the first that has it as one thing after another gives
- * way. It ends, since none of them comes back.
+ * What keeps each view of the map apart from the others (useframing.ts, useview.ts): how it is arranged, and the branch that stands
+ * alone.
  *
  * @param {object} view What the map shows.
- * @param {Function} shows Whether the item has a card under a view.
- * @returns {object|null} The view, the same one where it has a card already; null when it has one under none.
+ * @returns {string} The shape.
  */
-export const viewFor = (view: MapView, shows: (view: MapView) => boolean): MapView | null => {
-    let now: MapView | null = view;
-    while (now !== null && !shows(now)) {
-        const from: MapView = now;
-        now = WAYS_OUT.map((out) => out(from)).find((next) => next !== null) ?? null;
-    }
-    return now;
+export const shapeOf = ({arrangement, only}: MapView): string => (only === null ? arrangement : `${arrangement}:${only}`);
+
+/**
+ * The level of the card the map hangs from: 0 for the structure's, 1 for a first-level competency's, where its branch stands alone.
+ *
+ * @param {object} tree The tree.
+ * @param {number|null} only The competency, null for the whole structure.
+ * @returns {number} The level.
+ */
+export const topLevel = (tree: Tree, only: number | null): number => (only === null ? 0 : ancestors(tree, only).length + 1);
+
+/** How a map can be drawn: as it is kept, or as the network of relations, which lasts for the visit. */
+export type Drawn = Arrangement | 'network';
+
+/**
+ * What a map shows, by how it can be drawn. Of a network that has room for some of the related ones alone, `centre` is the one they
+ * are the nearest to.
+ */
+export type ViewOf<A extends Drawn> = {arrangement: A, only: number | null, centre?: number | null};
+
+/** What gave way for somebody, which they are told of. */
+export type Why = 'branch' | 'network';
+
+/** What decides what gives way. */
+export type LedFacts<A extends Drawn> = {
+    // The arrangement a network goes back to.
+    kept: A,
+    // Whether the one led to has a card under a view.
+    shows: (view: ViewOf<A>) => boolean,
+};
+
+/** Where somebody is led: the view, and what gave way for it, in order; nothing where only another part of the network is drawn. */
+export type Led<A extends Drawn> = {view: ViewOf<A>, why: Why[]};
+
+/**
+ * What the map has to show for an item to have a card: what it shows, or the nearest to it that has it. The network is drawn round
+ * another competency; else a branch alone goes back to the whole structure; else a network to the arrangement there was before it,
+ * with the branch still alone; else both. There is no other way, so it ends, and nothing gives way that did not have to.
+ *
+ * Whoever is led to a competency asks this before it is selected. A press on a row of the tree is not being led.
+ *
+ * @param {object} view What the map shows.
+ * @param {number} target The competency, ROOT for the structure.
+ * @param {object} facts What decides it.
+ * @returns {object|null} The view, the same one where the item has a card already, and what gave way; null when it has one in none.
+ */
+export const viewFor = <A extends Drawn>(view: ViewOf<A>, target: number, {kept, shows}: LedFacts<A>): Led<A> | null => {
+    const [network, alone] = [view.arrangement === 'network', view.only !== null];
+    const round = network && view.centre !== undefined ? {...view, centre: target} : view;
+    const ways: [boolean, Led<A>][] = [
+        [true, {view, why: []}],
+        [round !== view, {view: round, why: []}],
+        [alone, {view: {...round, only: null}, why: ['branch']}],
+        [network, {view: {arrangement: kept, only: view.only}, why: ['network']}],
+        [network && alone, {view: {arrangement: kept, only: null}, why: ['branch', 'network']}],
+    ];
+    return ways.find(([there, led]) => there && shows(led.view))?.[1] ?? null;
 };

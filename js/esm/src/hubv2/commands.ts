@@ -47,11 +47,12 @@ export type ActionId =
     'edit' | 'rename' | 'addchild' | 'quicksibling' | 'quickchild'
     | 'moveto' | 'movepick' | 'moveup' | 'movedown'
     | 'rule' | 'links' | 'appearance' | 'relate' | 'lines'
+    | 'onlybranch'
     | 'delete'
     | 'moveroot' | 'relatedone' | 'reparentdone'
     | 'undomove'
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
-    | 'arrangecolumns' | 'arrangeboard' | 'expandall' | 'collapseall'
+    | 'arrangecolumns' | 'arrangeboard' | 'wholetree' | 'expandall' | 'collapseall'
     | 'addtop' | 'pickagain' | 'relatemode' | 'reparentmode' | 'summary' | 'refresh'
     | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
@@ -125,8 +126,10 @@ export type ActionContext = {
     elsewhere?: boolean,
     // Whether the viewer may create or import a framework in the tab's context.
     cancreate?: boolean,
-    // How the map is arranged; in Columns when not said.
+    // How the map is arranged; in Columns when not said. And the competency whose branch stands alone there, null, or not said,
+    // for the whole structure.
     arrangement?: Arrangement,
+    only?: number | null,
     // The lens shown; none when not said.
     lens?: Lens,
     // How much usage the insights tell the viewer, null before they are read.
@@ -184,7 +187,9 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'relate', scope: 'node', group: 3, label: 'hubv2_cmd_relate', icon: 'fa-share-nodes'},
     {id: 'lines', scope: 'node', group: 3, label: 'hubv2_cmd_lines', icon: 'fa-bezier-curve', maponly: true, looks: true,
         drawsmap: true},
-    {id: 'delete', scope: 'node', group: 4, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
+    {id: 'onlybranch', scope: 'node', group: 4, label: 'hubv2_cmd_onlybranch', icon: 'fa-code-branch', maponly: true, looks: true,
+        drawsmap: true},
+    {id: 'delete', scope: 'node', group: 5, label: 'hubv2_delete', icon: 'fa-trash', shortcut: {key: 'Delete'}, danger: true,
         changes: true},
     {id: 'fwedit', scope: 'framework', group: 1, label: 'central_frameworks_edit', icon: 'fa-pen'},
     {id: 'fwlevels', scope: 'framework', group: 1, label: 'hubv2_column_edit', icon: 'fa-i-cursor'},
@@ -207,6 +212,7 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'arrangecolumns', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangecolumns', icon: 'fa-bars-staggered',
         turns: true},
     {id: 'arrangeboard', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangeboard', icon: 'fa-table'},
+    {id: 'wholetree', scope: 'workspace', group: 2, label: 'hubv2_cmd_wholetree', icon: 'fa-sitemap'},
     {id: 'expandall', scope: 'workspace', group: 2, label: 'managecompetencies_expandall', icon: 'fa-angles-down'},
     {id: 'collapseall', scope: 'workspace', group: 2, label: 'managecompetencies_collapseall', icon: 'fa-angles-up'},
     {id: 'addtop', scope: 'workspace', group: 3, label: 'managecompetencies_addcompetency', icon: 'fa-plus', changes: true},
@@ -314,6 +320,20 @@ const isElsewhere = ({outlineonly, maponly, drawsmap}: ActionSpec, {layout, stac
     (outlineonly && layout === 'map') || (maponly && layout === 'outline' && !(drawsmap && stacked)) || false;
 
 /**
+ * Whether showing one branch alone is offered: of a competency that has one, and not of the one that stands alone already.
+ *
+ * @param {object} node The competency.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const aloneState = ({id, haschildren}: StructureNode, {only}: ActionContext): ActionState => {
+    if (only === id) {
+        return 'hidden';
+    }
+    return haschildren ? 'enabled' : 'disabled';
+};
+
+/**
  * Whether an action acting on one competency is offered, and whether now.
  *
  * Hidden without a competency, without the right to manage it unless the action only looks, or while a press means something else
@@ -335,6 +355,8 @@ const nodeState = (spec: ActionSpec, context: ActionContext): ActionState => {
     switch (spec.id) {
         case 'rule':
             return node.haschildren ? 'enabled' : 'disabled';
+        case 'onlybranch':
+            return aloneState(node, context);
         case 'lines':
             return context.relations === 0 ? 'disabled' : 'enabled';
         case 'moveup':
@@ -488,6 +510,9 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
         return decides(context);
     }
     switch (spec.id) {
+        case 'wholetree':
+            // With no map drawn it would change what is nowhere on the page.
+            return (context.only ?? null) !== null && context.layout !== 'outline' ? 'enabled' : 'hidden';
         case 'undomove':
             return context.undoable ? 'enabled' : 'hidden';
         case 'addtop':

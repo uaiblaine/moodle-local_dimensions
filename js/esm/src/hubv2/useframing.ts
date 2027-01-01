@@ -55,9 +55,13 @@ import type {Glide, GlideWay} from './useglide';
 import {useHand} from './usehand';
 import type {MapBack} from './useview';
 
+/** What says over the map that a press links two, which has the middle of its head. */
+export const OVER_MAP = '.local-dimensions-hubv2-capsule--map';
+
 /** What stands on the map, which a focused card must not sit under (WCAG 2.4.11). */
 export const OVERLAYS =
-    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-fartools, '
+    '.local-dimensions-hubv2-colheads, .local-dimensions-hubv2-capsule--map, .local-dimensions-hubv2-branchcapsule, '
+    + '.local-dimensions-hubv2-fartools, '
     + '.local-dimensions-hubv2-maptools, .local-dimensions-hubv2-mapnote, .local-dimensions-hubv2-legend, .react-flow__minimap, '
     + '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast, .local-dimensions-hubv2-linetools';
 

@@ -31,7 +31,7 @@
 import {GRID} from './layout';
 import {fill} from './strings';
 import {visibleItems} from './tree';
-import type {Tree} from './tree';
+import type {Tree, VisibleItem} from './tree';
 
 /** One heading: the level, the column's left edge in the map's coordinates, and its term. */
 export type ColumnHead = {level: number, x: number, term: string};
@@ -64,10 +64,11 @@ export const headWords = (levellabel: string, head: Pick<ColumnHead, 'level' | '
  * The deepest level the map draws: the level of its deepest visible competency, 0 with none.
  *
  * @param {object} tree The tree.
+ * @param {Array} items What the map draws; what the tree has open when not said.
  * @returns {number} The level.
  */
-export const deepestLevel = (tree: Tree): number =>
-    visibleItems(tree).reduce((deepest, item) => (item.kind === 'competency' ? Math.max(deepest, item.depth) : deepest), 0);
+export const deepestLevel = (tree: Tree, items: VisibleItem[] = visibleItems(tree)): number =>
+    items.reduce((deepest, item) => (item.kind === 'competency' ? Math.max(deepest, item.depth) : deepest), 0);
 
 /**
  * The headings of the levels the map draws, left to right on the screen.
@@ -77,6 +78,8 @@ export const deepestLevel = (tree: Tree): number =>
  * @param {string} fallback Core's term for a level the framework does not name.
  * @param {boolean} rtl Whether the tree grows right to left.
  * @param {number} columnwidth The layout's column width.
+ * @param {number} top The level of the card the map hangs from: 0 for the structure's, which has no heading, or that of the
+ *     competency whose branch stands alone. A level is called by what it is, wherever its column is.
  * @returns {Array} The headings.
  */
 export const columnHeads = (
@@ -85,11 +88,12 @@ export const columnHeads = (
     fallback: string,
     rtl: boolean,
     columnwidth: number = GRID.columnWidth,
+    top: number = 0,
 ): ColumnHead[] => {
     const heads: ColumnHead[] = [];
-    for (let level = 1; level <= levels; level++) {
+    for (let level = Math.max(1, top); level <= levels; level++) {
         // As mirrorLayout() places them: 0 - x keeps the root's column at +0.
-        const x = rtl ? 0 - level * columnwidth : level * columnwidth;
+        const x = rtl ? 0 - (level - top) * columnwidth : (level - top) * columnwidth;
         heads.push({level, x, term: levelTerm(terms, fallback, level)});
     }
     return heads.sort((one, other) => one.x - other.x);

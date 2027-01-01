@@ -123,6 +123,9 @@ export type MapLinesHost = {
     focusItem: (from: LineOrigin) => void,
     focusCard: (key: string) => void,
     focusMap: () => void,
+    // Have the map show more than one branch alone, for the relations of a competency in it that all lead out of it: whether it
+    // does so now.
+    leadOut?: (ids: number[]) => boolean,
     // Say something to who listens.
     say: (words: string) => void,
     // Whether an answer may take the focus: it is on nothing, in a pane or in the message.
@@ -245,11 +248,17 @@ const useWalk = ({labels, current, related, canvas, narrow, drawnmap}: MapLinesF
             at.draw('map');
             return;
         }
-        setWanted(null);
         if (!goes || (wanted.drew && !drawnmap)) {
+            setWanted(null);
             return;
         }
         const keys = lines.of(wanted.id);
+        if (keys.length === 0 && some && at.leadOut?.(related.items.map(({id}) => id))) {
+            // They are there with the next drawing.
+            setWanted({...wanted});
+            return;
+        }
+        setWanted(null);
         if (keys.length > 0) {
             // First, since the toolbar is placed by what the page shows of the map.
             showMap(canvas.current, narrow);

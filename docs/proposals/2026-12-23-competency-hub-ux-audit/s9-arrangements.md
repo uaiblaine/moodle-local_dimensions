@@ -1,7 +1,7 @@
 # S9 of the Competency hub: Arrange
 
-The design of the stage, with every decision taken on it as it stands. Parts 1 (`2026100584`) and 2 (`2026100585`) are built and told as built; part 3 is to be
-built, and where a picture and the text differ the numbers here are the ones measured on the pictures, in Outfit, with HUBUX's 43 names in Portuguese.
+The design of the stage, with every decision taken on it as it stands. Parts 1 (`2026100584`) and 2 (`2026100585`) are built and told as built; of part 3
+(`2026100586`) the service, the layout of the network, sections 10 and 11 are built, and the network on the map is not. Where a picture and the text differ the numbers here are the ones measured on the pictures, in Outfit, with HUBUX's 43 names in Portuguese.
 
 Files without a folder are in `js/esm/src/hubv2/`; class names lose their prefix `local-dimensions-hubv2-`. "Card" is an item of the map, "row" one of
 the tree or of the board, "domain" a competency of the first level, "the current one" what the panel describes, "led to" what a search, F8, a name of
@@ -275,27 +275,42 @@ page. **Gates**: `mutations/hub_board.conf`.
 
 # Part 3. One branch alone, and the network
 
-## 10. One rule for what has no card
+## 10. One rule for what has no card (built)
 
-`viewFor(view, target, facts)`: has it a card in this view? If not, the branch alone is dropped; if still not, the network is left. It is a loop with an
-end, tested over every combination of arrangement, branch, related or not, and the structure itself; it answers both reasons, and one sentence says them.
-Whatever ends one branch alone or the network leaves a message with the way back, "Show only … again" or "Back to the network".
+`viewFor(view, target, {kept, shows})` (`mapview.ts`, pure): the first of a closed list of views in which the target has a card, the nearest to what is shown
+first, and what gave way for it, in order. The list: what is shown; the network round another centre; the whole structure; the network's kept
+arrangement with the branch still alone; both. `shows` is asked of each, so the rule knows nothing of how a view draws. Null where the target has a card in
+none, and then nobody waits for one. It is tested over every arrangement, branch, centre and target, the structure among them.
 
-A press on a row of the tree beside is not being led: it selects, the panel describes it, and the map stays, with that said on it.
+It was to be a loop that drops the branch and then leaves the network. A competency with no relation that is inside the branch would have lost the branch for
+nothing; the closed list ends by itself and keeps it.
 
-## 11. One branch alone
+`lead()` of `usemapview.ts` asks it, before the card is waited for: for the search, the check, a name, a line, an address, a move that landed, what is brought into
+sight, and the structure itself. A press on a row of the tree beside is not being led: it selects, the panel describes it, and the map stays, with that said on it.
+
+**What is told, with the way back**, stands over the map where the branch's capsule stood, and not in the message of the moves: that one has a single Undo, and
+telling anything else there ends it, so a competency moved out of the branch would have lost it. It stays until another branch or arrangement is chosen or it
+is closed; with no way back, as for a competency that is gone, it goes by itself after twenty seconds.
+
+## 11. One branch alone (built)
 
 **"Show only this branch"** (`onlybranch`), an action that looks: a reader has it in the commands. Its card stands in the structure's place, opened;
-the headings keep the real levels; on the board its children are the columns. The tree beside stays whole.
+the headings keep the real levels; on the board its children are the columns, or the rows of one frame where none has any. The tree beside stays whole.
 
-- **It holds its root open by itself**, whatever the tree has open, reads it again when it was left unread, and is left only when the server says that the
-  root is gone.
+- **It holds its root open by itself** (`usebranchalone.ts`), whatever the tree has open, and reads it again when it was left unread. While the tree lacks the
+  root, or what is under it, the map holds what it showed. Then the server is asked where the root is, and the branch ends only when it is not there.
 - **The capsule** (`BranchCapsule.tsx`): "Only {name}" and a cross, over the map at its start, 12 px in and 40 down, 12 and 12 on the board; `brand-tint`,
-  `radius-lg`, 40 px tall, 44 on a narrow page. Beside a mode's from a map of 1,100 px, else 8 under it.
+  `radius-lg`, 40 px tall, 44 on a narrow page. Under the name one line says, where there is something to say, that the current competency is not in
+  the branch, how many of the findings are, or that the branch could not be read.
+- **Beside a mode's capsule** where the two are 8 px apart, else 8 under it. That is measured: the mode's is 780 px wide in Portuguese since it has the choice of what is
+  linked, not the 540 of the picture, so they stand side by side from about 1,350 px of map and not from 1,100.
 - **Left** by the cross, "Show the whole structure", Escape (`USES`, between the picks and the workspace over the page), being led out, its competency
-  deleted, another structure. The focus goes to that branch's card, now in the whole, or to who was led to.
-- F8 walks the branch's own findings first and says how many of all they are. A relation that leads out has no line, and the card says how many are off the
-  map. A move out of it is being led to where it landed.
+  deleted, another structure. The focus goes to that branch's card, now in the whole, or to who was led to; an Escape leaves it where it is.
+- **Its view is its own** (`shapeOf()`), so that both ways go back to exactly where the map was. A redraw of the tab carries the branch with its path and its name.
+- F8 walks the branch's own findings first and says how many of all they are as it comes into them; after the last of them in that direction it leads out. Where a finding
+  is that the tree has not read is asked of the server, once, in one request.
+- A relation that leads out has no line, and the card says how many are off the map; *Relations on the map* of one whose relations all lead out leads out first.
+- *Expand all* opens the branch, its root in the tree too; the board reads the branch alone, by the same limit of 500.
 
 ## 12. The network
 

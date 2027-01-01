@@ -15986,6 +15986,143 @@ button.local-dimensions-hubv2-linkname:hover {
     }
 }
 
+/*
+ * One branch alone on the map (BranchCapsule.tsx): what says so, at the map's start under its headings, and after it what became of
+ * it, in the same place. The script says how far under that it stands where what links two has no room beside it.
+ */
+.local-dimensions-hubv2-branchcapsule {
+    --local-dimensions-hubv2-branchtop: 0.75rem;
+
+    position: absolute;
+    top: var(--local-dimensions-hubv2-branchtop);
+    inset-inline-start: 0.75rem;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: calc(100% - 1.5rem);
+    min-height: 2.5rem;
+    padding: 0.1875rem;
+    padding-inline-start: 0.75rem;
+    border: 1px solid var(--local-dimensions-brand-edge);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-brand-tint);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    font-size: 0.875rem;
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-branchcapsule--heads {
+    --local-dimensions-hubv2-branchtop: 2.5rem;
+}
+
+/* What became of it is a message, and looks as the others do. */
+.local-dimensions-hubv2-branchcapsule--left {
+    border-color: var(--local-dimensions-line);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-branchcapsule > .fa {
+    flex: none;
+}
+
+.local-dimensions-hubv2-branchcapsule-words {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 20rem;
+}
+
+.local-dimensions-hubv2-branchcapsule--left > .local-dimensions-hubv2-branchcapsule-words {
+    max-width: 30rem;
+}
+
+.local-dimensions-hubv2-branchcapsule-words > p {
+    margin: 0;
+    line-height: 1.25;
+}
+
+.local-dimensions-hubv2-branchcapsule-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+/* A sentence is read whole. */
+.local-dimensions-hubv2-branchcapsule--left .local-dimensions-hubv2-branchcapsule-name {
+    font-weight: 400;
+    white-space: normal;
+}
+
+.local-dimensions-hubv2-branchcapsule-note {
+    font-size: 0.8125rem;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 9rem;
+    max-width: 24rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    font-weight: 600;
+    white-space: pre;
+    color: inherit;
+}
+
+.local-dimensions-hubv2-branchcapsule-of {
+    overflow: hidden;
+    min-width: 0;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-branchcapsule--left .local-dimensions-hubv2-branchcapsule-back {
+    color: var(--local-dimensions-brand-ink);
+}
+
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close {
+    flex: none;
+    color: inherit;
+}
+
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back:hover,
+.local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close:hover {
+    background-color: var(--local-dimensions-hover);
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule {
+    min-height: 2.75rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--left {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--left > .local-dimensions-hubv2-branchcapsule-words {
+    flex: 1 1 100%;
+    padding-block-start: 0.25rem;
+    padding-inline-end: 0.5rem;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back,
+    .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
 /* While pairs are made one after another the message about the last one stands at the map's end: in the middle it lay over the
    column the next one is pressed in, and pushed the map up at each. */
 .local-dimensions-hubv2-linking:not(.local-dimensions-hubv2-stacked)

@@ -37,7 +37,8 @@ export type NoteFacts = {
     // Whether the next level does not fit, how many competencies are there and how many the structure has.
     held: boolean,
     shown: number,
-    total: number,
+    // Null where nobody told it, as of one branch alone.
+    total: number | null,
     // Whether the rows are too small for the button that opens one, which the current one's toolbar has then; and whether the board
     // is larger than the map at its least zoom, where it stands over all it can. Neither when not said.
     small?: boolean,
@@ -58,10 +59,11 @@ export type MapNote = {
  * @param {object} labels The labels.
  * @param {string} some How many of all are there, '' for all of them.
  * @param {boolean} cut Whether the board is larger than the map.
+ * @param {boolean} one Whether its columns are of one domain.
  * @returns {string} The words.
  */
-const briefOf = (labels: Labels, some: string, cut: boolean): string =>
-    some || (cut ? labels.hubv2_board_cut : labels.hubv2_board_onedomain_short);
+const briefOf = (labels: Labels, some: string, cut: boolean, one: boolean): string =>
+    some || (cut && labels.hubv2_board_cut) || (one ? labels.hubv2_board_onedomain_short : '');
 
 /**
  * What is written.
@@ -74,16 +76,16 @@ export const boardNote = (labels: Labels, {plan, held, shown, total, small = fal
     if (plan === null || (plan.onedomain === null && !held && !cut)) {
         return null;
     }
-    const some = {shown: String(shown), total: String(total)};
+    const some = held && total !== null ? {shown: String(shown), total: String(total)} : null;
     return {
         text: [
             ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
-            ...held ? [fillObject(labels.hubv2_board_some, some)] : [],
+            ...some ? [fillObject(labels.hubv2_board_some, some)] : [],
             // From where it is a crowd of blocks nobody opens one, and on a phone a third sentence would cover them.
             ...held && !cut ? [small ? labels.hubv2_board_held_small : labels.hubv2_board_held] : [],
             ...cut ? [labels.hubv2_board_cut] : [],
         ].join(' '),
-        brief: briefOf(labels, held ? fillObject(labels.hubv2_board_some_short, some) : '', cut),
+        brief: briefOf(labels, some ? fillObject(labels.hubv2_board_some_short, some) : '', cut, plan.onedomain !== null),
         waits: false,
     };
 };

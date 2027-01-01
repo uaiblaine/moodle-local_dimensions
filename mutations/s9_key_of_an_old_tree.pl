@@ -1,1 +1,1 @@
-s/if \(now\.current\.tree !== treeRef\.current\) \{/if (false as boolean) {/;
+s/if \(now\.current\?\.of !== treeRef\.current\) \{/if (now.current === null) {/;
