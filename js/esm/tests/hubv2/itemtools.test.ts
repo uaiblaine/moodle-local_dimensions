@@ -116,6 +116,11 @@ describe('a competency\'s toolbar', () => {
         expect(held(context(), {...hovered, touch: false})).toEqual(['edit', 'addchild']);
     });
 
+    it('is absent while a rule is simulated, though that rule can be set', () => {
+        expect([held(context({simulating: true}), selected), held(root({simulating: true}), selected)]).toEqual([null, null]);
+        expect(held(context({simulating: false}), selected)).toContain('rule');
+    });
+
     it('is absent for a reader, during a move and while something is picked', () => {
         [hovered, selected].forEach((ask) => {
             expect(held(context({node: node({canmanage: false})}), ask)).toBeNull();

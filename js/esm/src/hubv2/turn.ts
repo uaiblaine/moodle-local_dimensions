@@ -31,6 +31,7 @@
  */
 
 import type {BarLayer} from './Bar';
+import {CAPSULE} from './focusreturn';
 
 /**
  * Where the focus was: an item of a pane, what says that a press links two, the toolbar of a relation's line or its list, what
@@ -63,7 +64,7 @@ const SPOTS: [Spot, string][] = [
     ['maptools', '.local-dimensions-hubv2-maptools'],
     ['legend', '.local-dimensions-hubv2-legend'],
     // Over the map, over both panes, or at the workspace's foot.
-    ['link', '[data-region="link-capsule"], [data-region="link-search"], [data-region="made-list"]'],
+    ['link', `${CAPSULE}, [data-region="link-search"], [data-region="made-list"], [data-region="sim-list"]`],
     // It stands on the map or at its foot, and its list in a layer of its own.
     ['line', '[data-region="line-tools"], [data-region="line-list"]'],
     // The toolbar of an item too, which has fewer buttons on a narrow page, and is at the map's foot there.
@@ -80,12 +81,14 @@ export const spotOf = (element: Element | null): Spot => SPOTS.find(([, selector
 
 /**
  * What stands at a narrow workspace's foot and leads to its panel: the peek's button, or the dock's, which lists the picks or, with
- * none, ends the picking. One of them is drawn at a time. While a press links two it is the way out of that.
+ * none, ends the picking. One of them is drawn at a time. While a press links two, or marks, it is the way out of that.
  */
 export const FOOT_BUTTON = '[data-action="see-details"], [data-action="list-picks"], [data-action="end-picking"], '
     + '[data-action="link-done"]';
 
-/** The way out of the mode in which a press links two; and, while it is open, the search for one of them, and its field. */
+/**
+ * The way out of the mode in which a press links two, or marks; and, while it is open, the search for one of them, and its field.
+ */
 export const LINK_DONE = '[data-action="link-done"]';
 export const LINK_SEARCH = '[data-region="link-search"]';
 export const LINK_FIELD = `${LINK_SEARCH} input`;

@@ -10671,6 +10671,12 @@ p.local-dimensions-hubv2-popline {
     font-weight: 600;
 }
 
+.local-dimensions-hubv2-simfact {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 /* What points to a side of the page points to the other one in a page written right to left. */
 .dir-rtl .local-dimensions-hubv2-chevron {
     transform: scaleX(-1);
@@ -11630,6 +11636,13 @@ button.local-dimensions-hubv2-fold-row:hover {
     margin: 0 -6px 0 0;
 }
 
+/* A sign on a row's corner reaches into it by about half of what it is, and the name ends before that. */
+.local-dimensions-hubv2-card-signed.local-dimensions-hubv2-card-names .local-dimensions-hubv2-card-title {
+    --local-dimensions-hubv2-disc: min(2.5, 1 / var(--local-dimensions-hubv2-zoom));
+
+    margin-inline-end: calc(0.625rem * var(--local-dimensions-hubv2-disc) - 2px);
+}
+
 /* On the network the name leaves a line to the domain, and is one line itself under a half with the strip of a lens at the foot. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-net.local-dimensions-hubv2-card-names {
     padding-block: 0;
@@ -11991,6 +12004,12 @@ button.local-dimensions-hubv2-fold-row:hover {
 .local-dimensions-hubv2 .local-dimensions-hubv2-edge-rule .react-flow__edge-path {
     stroke: var(--local-dimensions-info-ink);
     stroke-width: 2;
+}
+
+/* Only in a simulation: what is done flows on to the parent. Wide, since its colour is as dark as a rule's. */
+.local-dimensions-hubv2 .local-dimensions-hubv2-edge-done .react-flow__edge-path {
+    stroke: var(--local-dimensions-success-ink);
+    stroke-width: calc(3px / var(--local-dimensions-hubv2-zoom));
 }
 
 .local-dimensions-hubv2 .local-dimensions-hubv2-edge-more .react-flow__edge-path {
@@ -12865,6 +12884,89 @@ button.local-dimensions-hubv2-fold-row:hover {
     .local-dimensions-hubv2-linetools .btn,
     .local-dimensions-hubv2-linetools .local-dimensions-hubv2-iconbtn,
     .local-dimensions-hubv2-linelist .local-dimensions-hubv2-iconbtn {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+}
+
+/* What follows from the marks of a simulation (SimList.tsx), a parent in each row: its sign, its words, and what opens its rule's
+   window at the end. */
+.local-dimensions-hubv2-simlist > li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.5rem 0.375rem;
+}
+
+.local-dimensions-hubv2-simlist > li + li {
+    border-top: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-hubv2-simlist .local-dimensions-hubv2-simsign {
+    margin-top: 0.125rem;
+    font-size: 1rem;
+}
+
+.local-dimensions-hubv2-simlist .local-dimensions-hubv2-iconbtn {
+    flex: none;
+}
+
+.local-dimensions-hubv2-simlist-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+    min-width: 0;
+}
+
+.local-dimensions-hubv2-simlist-text > p,
+.local-dimensions-hubv2-simlist-foot {
+    margin: 0;
+}
+
+.local-dimensions-hubv2-simlist-text > .btn {
+    --bs-btn-color: var(--local-dimensions-ink);
+
+    margin-block: 0.25rem;
+}
+
+.local-dimensions-hubv2-simlist-name {
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-xs);
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-simlist-name:hover {
+    text-decoration: underline;
+}
+
+.local-dimensions-hubv2-simlist-name:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 1px;
+}
+
+.local-dimensions-hubv2-simlist-under,
+.local-dimensions-hubv2-simlist-foot {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-simlist-foot {
+    padding: 0.25rem 0.375rem;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-simlist-name,
+    .local-dimensions-hubv2-simlist .btn,
+    .local-dimensions-hubv2-simlist .local-dimensions-hubv2-iconbtn {
         min-width: 2.75rem;
         min-height: 2.75rem;
     }
@@ -15027,6 +15129,29 @@ button.local-dimensions-hubv2-linkname:hover {
     box-shadow: none;
 }
 
+/* What is done in a simulation, by the person's mark or by its rule: the one thing on a lens in the tone of success, since it is a
+   state and no value of the lens. Its line and its sign tell it in the dark, where its ground is as dark as the map. Where the
+   chain stops, the heavy edge is round the ground of a plain card: that of a rule is the lens's, and would look like one that
+   waits. */
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-done,
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-stops {
+    --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-done {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-success-ink);
+
+    background-color: var(--local-dimensions-success-tint);
+    color: var(--local-dimensions-ink-strong);
+}
+
+.local-dimensions-hubv2-card.local-dimensions-hubv2-lens-stops {
+    --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-info-ink);
+
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink-strong);
+}
+
 /* From far away a dashed edge keeps its width on the screen as the others do. */
 .local-dimensions-hubv2-card-names:is(.local-dimensions-hubv2-lens-unused, .local-dimensions-hubv2-lens-cannotfire),
 .local-dimensions-hubv2-card-block:is(.local-dimensions-hubv2-lens-unused, .local-dimensions-hubv2-lens-cannotfire) {
@@ -15050,6 +15175,10 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-lens-counted .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-sub,
 .local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-done .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-stops .local-dimensions-hubv2-card-sub,
+.local-dimensions-hubv2-lens-done .local-dimensions-hubv2-card-domain,
+.local-dimensions-hubv2-lens-stops .local-dimensions-hubv2-card-domain,
 .local-dimensions-hubv2-lens-low .local-dimensions-hubv2-card-domain,
 .local-dimensions-hubv2-lens-used .local-dimensions-hubv2-card-domain,
 .local-dimensions-hubv2-lens-mid .local-dimensions-hubv2-card-domain,
@@ -15060,6 +15189,55 @@ button.local-dimensions-hubv2-linkname:hover {
 .local-dimensions-hubv2-lens-unused .local-dimensions-hubv2-card-domain,
 .local-dimensions-hubv2-lens-cannotfire .local-dimensions-hubv2-card-domain {
     color: inherit;
+}
+
+/* The sign of what an item is in a simulation (SimSign.tsx), each of its own shape: on a card's corner, over its edge; at a row's
+   end; in the legend, the list and the panel. */
+.local-dimensions-hubv2-simsign {
+    flex: none;
+    color: var(--local-dimensions-info-ink);
+}
+
+.local-dimensions-hubv2-simsign.local-dimensions-hubv2-simsign--done {
+    color: var(--local-dimensions-success-ink);
+}
+
+.local-dimensions-hubv2-olens > .local-dimensions-hubv2-simsign,
+.local-dimensions-hubv2-card-sign > .local-dimensions-hubv2-simsign {
+    font-size: 1rem;
+}
+
+/* What tells something is as large on the screen at any zoom, up to where two of them would touch. The empty one goes small. */
+.local-dimensions-hubv2-card-disc {
+    position: absolute;
+    top: -9px;
+    inset-inline-end: -9px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background-color: var(--local-dimensions-surface);
+    font-size: 1.25rem;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.local-dimensions-hubv2-card-disc--keeps {
+    --local-dimensions-hubv2-disc: min(2.5, 1 / var(--local-dimensions-hubv2-zoom));
+
+    scale: var(--local-dimensions-hubv2-disc);
+}
+
+/* Across the line that leads to its parent, where the chain stops: the line goes no further. */
+.local-dimensions-hubv2-card-ends {
+    position: absolute;
+    top: calc(50% - 8px);
+    inset-inline-start: calc(-8px - 3px);
+    height: 16px;
+    border-inline-start: 3px solid var(--local-dimensions-info-ink);
+    pointer-events: none;
 }
 
 /* Forced colours keep no ground, so what is on by its tint alone has an edge: no outline, which is the focus's. The swatches
@@ -15229,6 +15407,11 @@ button.local-dimensions-hubv2-linkname:hover {
     margin-bottom: 0.25rem;
 }
 
+/* In the tree it stands at the page's foot, and what it says over its buttons would be off the window. */
+.local-dimensions-hubv2-legend-tree.local-dimensions-hubv2-legend-folds {
+    justify-content: space-between;
+}
+
 /* Open on a narrow workspace it leaves the map most of itself: what it says scrolls between its two buttons. */
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-legend-folds .local-dimensions-hubv2-legend-body {
     max-height: calc(var(--local-dimensions-hubv2-mapheight) * 0.4 - 3.25rem);
@@ -15268,7 +15451,7 @@ button.local-dimensions-hubv2-linkname:hover {
     unicode-bidi: plaintext;
 }
 
-.local-dimensions-hubv2-legend-entries .fa {
+.local-dimensions-hubv2-legend-entries .fa:not(.local-dimensions-hubv2-simsign) {
     color: var(--local-dimensions-ink-muted);
 }
 
@@ -16116,6 +16299,208 @@ button.local-dimensions-hubv2-linkname:hover {
     white-space: normal;
 }
 
+/* While a press marks in a simulation (SimCapsule.tsx). Whom it holds for is read whole at any width, in as many lines as it takes;
+   what follows gives way first, and of that the names, each by itself. */
+.local-dimensions-hubv2-capsule-about {
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-capsule-about > span:first-child {
+    color: var(--local-dimensions-ink);
+    font-weight: 600;
+}
+
+/* A name has up to half of the line, so that two of them and the words between are in the two lines there are. Its weight tells it
+   from them: of a pair of quotes one would be gone with what is cut. */
+.local-dimensions-hubv2-capsule-name {
+    --local-dimensions-hubv2-namewide: min(14rem, 50%);
+
+    display: inline-block;
+    max-width: var(--local-dimensions-hubv2-namewide);
+    overflow: hidden;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    vertical-align: bottom;
+    white-space: nowrap;
+}
+
+.local-dimensions-hubv2-capsule--sim .local-dimensions-hubv2-capsule-follows {
+    -webkit-line-clamp: 3;
+}
+
+.local-dimensions-hubv2-capsule--sim > .local-dimensions-hubv2-capsule-words {
+    flex-basis: 20rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--sim > .local-dimensions-hubv2-capsule-words {
+    flex-basis: 100%;
+}
+
+.local-dimensions-hubv2-capsule--sim .btn[aria-disabled="true"],
+.local-dimensions-hubv2-capsule--sim .btn[aria-disabled="true"]:hover {
+    border-color: var(--local-dimensions-line);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    cursor: default;
+}
+
+/* What follows from the marks, behind a button that counts it. On a low map it is an icon with the number. */
+.local-dimensions-hubv2-capsule-follow > .fa-chevron-down {
+    margin-inline-start: 0.375rem;
+    font-size: 0.75rem;
+}
+
+.local-dimensions-hubv2-capsule-follow .local-dimensions-hubv2-capsule-followicon,
+.local-dimensions-hubv2-capsule-follow .local-dimensions-hubv2-capsule-followcount {
+    display: none;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low
+.local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followicon {
+    display: inline;
+    margin-inline-end: 0.375rem;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low
+.local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followcount {
+    display: inline;
+}
+
+/* Out of sight and not gone: it is the button's name. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low
+.local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followword {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.local-dimensions-hubv2-capsule-leaveshort {
+    display: none;
+}
+
+/* In one line a second sentence that has not the room for all of it goes to a line under this one, which nobody sees. Of the first
+   the words around the names stay whole for as long as there is room for them, and the names share what is left. It is as wide as
+   what it holds, so that one in another direction than the page's begins where the page does. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-follows,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-follows {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25rem;
+    width: fit-content;
+    max-width: 100%;
+    height: 1.25rem;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: pre;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence > span,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence > span {
+    flex: none;
+}
+
+/* In few words the name comes last, with what stands before it, and is for where some letters of it have room: else both go to a
+   line that nobody sees. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence {
+    flex-wrap: wrap;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low
+.local-dimensions-hubv2-capsule-sentence > .local-dimensions-hubv2-capsule-whose {
+    display: flex;
+    flex: 1 0 5.5rem;
+    min-width: 0;
+    max-width: max-content;
+}
+
+/* Once the names gave way as far as they do. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence > span,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence > span:last-child {
+    flex-shrink: 0.00001;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-name,
+.local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-name {
+    flex: 1 0 3rem;
+    min-width: 0;
+    max-width: max-content;
+}
+
+/* With the tree alone one button gives up its word as the one beside it does. On a narrow page what it says has a line of its own
+   over them, also where the letters make that page low. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low.local-dimensions-hubv2-capsule--foot
+.local-dimensions-hubv2-capsule-find > span {
+    display: none;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low.local-dimensions-hubv2-capsule--foot
+.local-dimensions-hubv2-capsule-find > .fa {
+    margin-inline-end: 0;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low {
+    flex-wrap: wrap;
+}
+
+/* It is last there, and is what is cut, as far as it has to be. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-name:last-child {
+    min-width: 0;
+}
+
+/* Both of what it says there are of one weight, in words few enough for the line. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-about > span {
+    font-weight: 400;
+}
+
+/* Where the page's text leaves the buttons no width the list's is an icon with its number there too. */
+.local-dimensions-hubv2-capsule--slim .local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followicon {
+    display: inline;
+    margin-inline-end: 0.375rem;
+}
+
+.local-dimensions-hubv2-capsule--slim .local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followcount {
+    display: inline;
+}
+
+.local-dimensions-hubv2-capsule--slim .local-dimensions-hubv2-capsule-follow > .local-dimensions-hubv2-capsule-followword {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-leave,
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-leave {
+    display: none;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule-leaveshort,
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-leaveshort {
+    display: inline;
+}
+
 /* The top level is in the view options there. */
 @media (max-height: 30rem) {
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-main .local-dimensions-hubv2-capsule--foot {
@@ -16595,7 +16980,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 /* One that cannot be chosen is quiet, its name read all the same; pointed at, or with the keyboard on it, it is whole again with
-   the edge of a refusal. */
+   the edge of a refusal; but not with the keyboard where the mode itself put that. */
 .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused {
     background-color: transparent;
     box-shadow: none;
@@ -16613,7 +16998,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-linking .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused:hover,
 .local-dimensions-hubv2-linking
-.react-flow__node:focus-visible > .local-dimensions-hubv2-card.local-dimensions-hubv2-card-link-refused {
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused:not(.local-dimensions-hubv2-card-link-quiet) {
     --local-dimensions-hubv2-card-edge: round(up, calc(2px / var(--local-dimensions-hubv2-zoom)), 1px);
     --local-dimensions-hubv2-card-edge-style: dashed;
     --local-dimensions-hubv2-card-edge-colour: var(--local-dimensions-danger-ink);
@@ -16623,7 +17008,7 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-card-link-refused:hover
 :is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain),
-.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused
+.react-flow__node:focus-visible > .local-dimensions-hubv2-card-link-refused:not(.local-dimensions-hubv2-card-link-quiet)
 :is(.local-dimensions-hubv2-card-title, .local-dimensions-hubv2-card-sub, .local-dimensions-hubv2-card-domain) {
     color: var(--local-dimensions-ink);
     opacity: 1;

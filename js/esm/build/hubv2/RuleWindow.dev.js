@@ -59,23 +59,23 @@ const ChildRow = memo(({ labels, id, child, name, isfresh, points, required, wro
     /* @__PURE__ */ jsxDEV("th", { scope: "row", children: [
       /* @__PURE__ */ jsxDEV("span", { children: name }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 136,
+        lineNumber: 138,
         columnNumber: 17
       }),
       isfresh ? /* @__PURE__ */ jsxDEV("span", { id: `${id}-new`, className: "local-dimensions-hubv2-status local-dimensions-hubv2-status--info", children: labels.hubv2_rule_new }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 138,
+        lineNumber: 140,
         columnNumber: 21
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 135,
+      lineNumber: 137,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("td", { children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ruleword", "aria-hidden": "true", children: labels["tool_lp:points"] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 144,
+        lineNumber: 146,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -99,19 +99,19 @@ const ChildRow = memo(({ labels, id, child, name, isfresh, points, required, wro
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 145,
+          lineNumber: 147,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 143,
+      lineNumber: 145,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("td", { children: /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-rulecheck", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-ruleword", "aria-hidden": "true", children: labels["core:required"] }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 153,
+        lineNumber: 155,
         columnNumber: 21
       }),
       /* @__PURE__ */ jsxDEV(
@@ -127,43 +127,43 @@ const ChildRow = memo(({ labels, id, child, name, isfresh, points, required, wro
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 154,
+          lineNumber: 156,
           columnNumber: 21
         }
       )
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 152,
+      lineNumber: 154,
       columnNumber: 17
     }) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 151,
+      lineNumber: 153,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 134,
+    lineNumber: 136,
     columnNumber: 9
   }),
   wrong ? /* @__PURE__ */ jsxDEV("tr", { children: [
     /* @__PURE__ */ jsxDEV("td", { colSpan: 2, id: `${id}-wrong`, className: "local-dimensions-hubv2-rulewrong", children: labels.hubv2_rule_fault_points }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 162,
+      lineNumber: 164,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("td", {}, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 165,
+      lineNumber: 167,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 161,
+    lineNumber: 163,
     columnNumber: 13
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-  lineNumber: 133,
+  lineNumber: 135,
   columnNumber: 5
 }));
 ChildRow.displayName = "ChildRow";
@@ -177,13 +177,13 @@ const Sum = /* @__PURE__ */ __name(({ labels, id, draft }) => {
   return /* @__PURE__ */ jsxDEV("span", { id, className: isshort ? "local-dimensions-hubv2-rulesum local-dimensions-hubv2-rulesum--short" : "local-dimensions-hubv2-rulesum", "data-region": "rule-sum", children: [
     isshort ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 188,
+      lineNumber: 190,
       columnNumber: 24
     }) : null,
     words
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 186,
+    lineNumber: 188,
     columnNumber: 9
   });
 }, "Sum");
@@ -194,12 +194,12 @@ const sumWords = /* @__PURE__ */ __name((labels, draft) => {
 const Foot = /* @__PURE__ */ __name(({ labels, sumid, lossid, phase, status, draft, ready, onCancel, onCommit }) => /* @__PURE__ */ jsxDEV(Fragment, { children: [
   draft && phase !== "unanswered" ? /* @__PURE__ */ jsxDEV(Sum, { labels, id: sumid, draft }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 223,
+    lineNumber: 225,
     columnNumber: 44
   }) : null,
   /* @__PURE__ */ jsxDEV("span", { className: phase === "unanswered" ? "local-dimensions-hubv2-window-status" : "visually-hidden", role: "status", children: status }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 224,
+    lineNumber: 226,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV(
@@ -215,7 +215,7 @@ const Foot = /* @__PURE__ */ __name(({ labels, sumid, lossid, phase, status, dra
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 227,
+      lineNumber: 229,
       columnNumber: 9
     }
   ),
@@ -230,7 +230,7 @@ const Foot = /* @__PURE__ */ __name(({ labels, sumid, lossid, phase, status, dra
       children: [
         phase === "saving" || phase === "unanswered" ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-2", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 234,
+          lineNumber: 236,
           columnNumber: 19
         }) : null,
         labels["core:savechanges"]
@@ -240,13 +240,13 @@ const Foot = /* @__PURE__ */ __name(({ labels, sumid, lossid, phase, status, dra
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 231,
+      lineNumber: 233,
       columnNumber: 9
     }
   )
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-  lineNumber: 222,
+  lineNumber: 224,
   columnNumber: 5
 }), "Foot");
 const Changed = /* @__PURE__ */ __name(({ id, lines }) => lines === null ? null : /* @__PURE__ */ jsxDEV(
@@ -259,16 +259,16 @@ const Changed = /* @__PURE__ */ __name(({ id, lines }) => lines === null ? null 
     children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 249,
+        lineNumber: 251,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("div", { children: lines.map((line, index) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: line }, index, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 251,
+        lineNumber: 253,
         columnNumber: 41
       })) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 250,
+        lineNumber: 252,
         columnNumber: 9
       })
     ]
@@ -277,7 +277,7 @@ const Changed = /* @__PURE__ */ __name(({ id, lines }) => lines === null ? null 
   true,
   {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 247,
+    lineNumber: 249,
     columnNumber: 5
   }
 ), "Changed");
@@ -348,21 +348,21 @@ const canSave = /* @__PURE__ */ __name((view) => {
 const Note = /* @__PURE__ */ __name(({ id, children }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-dialog-note", children: [
   /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 394,
+    lineNumber: 396,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("div", { id, children }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 395,
+    lineNumber: 397,
     columnNumber: 9
   })
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-  lineNumber: 393,
+  lineNumber: 395,
   columnNumber: 5
 }), "Note");
 const RuleWindow = /* @__PURE__ */ __name((props) => {
-  const { labels, name, modules, scale, onRead, onSave, onClose, onLostFocus } = props;
+  const { labels, name, modules, scale, simulating = false, onRead, onSave, onClose, onLostFocus } = props;
   const id = useId();
   const [phase, setPhase] = useState("loading");
   const [failed, setFailed] = useState(false);
@@ -494,7 +494,7 @@ const RuleWindow = /* @__PURE__ */ __name((props) => {
       }).catch(notifyError);
     }
   }, "dismiss");
-  const loss = view ? lossWarning(labels, view) : "";
+  const warning = [simulating ? labels.hubv2_sim_rulereal : "", view ? lossWarning(labels, view) : ""].filter((words) => words !== "").join(" ");
   const frame = /* @__PURE__ */ jsxDEV(
     Window,
     {
@@ -504,14 +504,14 @@ const RuleWindow = /* @__PURE__ */ __name((props) => {
       fits: true,
       onDismiss: dismiss,
       onLostFocus,
-      warning: loss || null,
+      warning: warning || null,
       warningid: `${id}-loss`,
       foot: /* @__PURE__ */ jsxDEV(
         Foot,
         {
           labels,
           sumid: `${id}-sum`,
-          lossid: loss ? `${id}-loss` : void 0,
+          lossid: warning ? `${id}-loss` : void 0,
           phase,
           status,
           ready,
@@ -523,40 +523,40 @@ const RuleWindow = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 587,
+          lineNumber: 590,
           columnNumber: 17
         }
       ),
       children: [
         refusal ? /* @__PURE__ */ jsxDEV("div", { ref: refused, className: "alert alert-danger", role: "alert", children: refusal }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 591,
+          lineNumber: 594,
           columnNumber: 24
         }) : null,
         /* @__PURE__ */ jsxDEV(Changed, { id: `${id}-changed`, lines: view?.changed ?? null }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 592,
+          lineNumber: 595,
           columnNumber: 13
         }),
         failed ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-rulefailed", children: [
           /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.hubv2_rule_unread }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-            lineNumber: 595,
+            lineNumber: 598,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-outline-secondary btn-sm", onClick: read, children: labels.hubv2_insights_retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-            lineNumber: 596,
+            lineNumber: 599,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 594,
+          lineNumber: 597,
           columnNumber: 17
         }) : null,
         !failed && !view ? /* @__PURE__ */ jsxDEV(Skeleton, {}, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 601,
+          lineNumber: 604,
           columnNumber: 33
         }) : null,
         view ? /* @__PURE__ */ jsxDEV(
@@ -578,7 +578,7 @@ const RuleWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-            lineNumber: 603,
+            lineNumber: 606,
             columnNumber: 17
           }
         ) : null
@@ -588,7 +588,7 @@ const RuleWindow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 585,
+      lineNumber: 588,
       columnNumber: 9
     }
   );
@@ -597,32 +597,32 @@ const RuleWindow = /* @__PURE__ */ __name((props) => {
     question.layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 609,
+    lineNumber: 612,
     columnNumber: 12
   });
 }, "RuleWindow");
 const Skeleton = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-sk local-dimensions-hubv2-window-sk", "aria-hidden": "true", children: SKELETON.map((row) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-skrow", children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-window-sklabel", children: /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 622,
+    lineNumber: 625,
     columnNumber: 21
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 621,
+    lineNumber: 624,
     columnNumber: 17
   }),
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-window-skfield" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 624,
+    lineNumber: 627,
     columnNumber: 17
   })
 ] }, row, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-  lineNumber: 620,
+  lineNumber: 623,
   columnNumber: 13
 })) }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-  lineNumber: 618,
+  lineNumber: 621,
   columnNumber: 5
 }), "Skeleton");
 const Points = /* @__PURE__ */ __name(({ labels, id, view, told, locked, onChange, onPoints, onRequired, onLeave }) => {
@@ -634,7 +634,7 @@ const Points = /* @__PURE__ */ __name(({ labels, id, view, told, locked, onChang
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-lookfield", children: [
       /* @__PURE__ */ jsxDEV("label", { htmlFor: needed, children: labels.hubv2_rule_needed }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 652,
+        lineNumber: 655,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -657,7 +657,7 @@ const Points = /* @__PURE__ */ __name(({ labels, id, view, told, locked, onChang
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 653,
+          lineNumber: 656,
           columnNumber: 17
         }
       ),
@@ -666,38 +666,38 @@ const Points = /* @__PURE__ */ __name(({ labels, id, view, told, locked, onChang
         { gives: String(sum.gives), needed: String(sum.needed) }
       ) : labels.hubv2_rule_fault_needed }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 659,
+        lineNumber: 662,
         columnNumber: 21
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 651,
+      lineNumber: 654,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("table", { className: "table-reboot local-dimensions-hubv2-ruletable", children: [
       /* @__PURE__ */ jsxDEV("thead", { children: /* @__PURE__ */ jsxDEV("tr", { children: [
         /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels.hubv2_rule_child }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 669,
+          lineNumber: 672,
           columnNumber: 25
         }),
         /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels["tool_lp:points"] }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 670,
+          lineNumber: 673,
           columnNumber: 25
         }),
         /* @__PURE__ */ jsxDEV("th", { scope: "col", children: labels["core:required"] }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 671,
+          lineNumber: 674,
           columnNumber: 25
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 668,
+        lineNumber: 671,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 667,
+        lineNumber: 670,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("tbody", { children: children.map((child) => /* @__PURE__ */ jsxDEV(
@@ -720,22 +720,22 @@ const Points = /* @__PURE__ */ __name(({ labels, id, view, told, locked, onChang
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 676,
+          lineNumber: 679,
           columnNumber: 25
         }
       )) }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 674,
+        lineNumber: 677,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 666,
+      lineNumber: 669,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 650,
+    lineNumber: 653,
     columnNumber: 9
   });
 }, "Points");
@@ -751,7 +751,7 @@ const Fields = /* @__PURE__ */ __name((props) => {
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-lookfield", children: [
         /* @__PURE__ */ jsxDEV("label", { htmlFor: `${id}-rule`, children: labels.hubv2_rule_which }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 705,
+          lineNumber: 708,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(
@@ -764,12 +764,12 @@ const Fields = /* @__PURE__ */ __name((props) => {
             children: [
               /* @__PURE__ */ jsxDEV("option", { value: "", children: labels.managecompetencies_norule }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-                lineNumber: 708,
+                lineNumber: 711,
                 columnNumber: 25
               }),
               offeredRules(view, modules).map(({ type, name }) => /* @__PURE__ */ jsxDEV("option", { value: type, children: name }, type, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-                lineNumber: 709,
+                lineNumber: 712,
                 columnNumber: 76
               }))
             ]
@@ -778,19 +778,19 @@ const Fields = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-            lineNumber: 706,
+            lineNumber: 709,
             columnNumber: 21
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 704,
+        lineNumber: 707,
         columnNumber: 17
       }),
       ruled ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-lookfield", children: [
         /* @__PURE__ */ jsxDEV("label", { htmlFor: `${id}-then`, children: labels.hubv2_rule_then }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-          lineNumber: 714,
+          lineNumber: 717,
           columnNumber: 25
         }),
         /* @__PURE__ */ jsxDEV(
@@ -803,7 +803,7 @@ const Fields = /* @__PURE__ */ __name((props) => {
             onChange: ({ target: { value } }) => onChange((now) => ({ ...now, outcome: Number(value) })),
             children: effects.map(({ value, label }) => /* @__PURE__ */ jsxDEV("option", { value, children: labels[label] }, value, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-              lineNumber: 718,
+              lineNumber: 721,
               columnNumber: 62
             }))
           },
@@ -811,43 +811,43 @@ const Fields = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-            lineNumber: 715,
+            lineNumber: 718,
             columnNumber: 25
           }
         )
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-        lineNumber: 713,
+        lineNumber: 716,
         columnNumber: 21
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 703,
+      lineNumber: 706,
       columnNumber: 13
     }),
     barren ? /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.central_rule_nochildren }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 723,
+      lineNumber: 726,
       columnNumber: 23
     }) : null,
     warning ? /* @__PURE__ */ jsxDEV(Note, { id: `${id}-effect`, children: warning }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 724,
+      lineNumber: 727,
       columnNumber: 24
     }) : null,
     ruled && draft.rule === POINTS ? /* @__PURE__ */ jsxDEV(Points, { ...props }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 725,
+      lineNumber: 728,
       columnNumber: 47
     }) : null,
     ruled ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-rulelater", children: labels.hubv2_rule_later }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-      lineNumber: 726,
+      lineNumber: 729,
       columnNumber: 22
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/RuleWindow.tsx",
-    lineNumber: 702,
+    lineNumber: 705,
     columnNumber: 9
   });
 }, "Fields");

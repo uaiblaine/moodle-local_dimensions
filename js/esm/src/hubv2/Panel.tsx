@@ -45,7 +45,8 @@
 import {Fragment, useId, useRef} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {appearanceOf} from './appearance';
-import {completionOf} from './completion';
+import {completionOf, ruleAt} from './completion';
+import type {RuleAt} from './completion';
 import {useHeldFocus} from './heldfocus';
 import type {HeldFocus} from './heldfocus';
 import type {InsightsState, Lens} from './insights';
@@ -53,10 +54,12 @@ import {InsightsStatus} from './LensPanel';
 import PanelUsage from './PanelUsage';
 import {valuesOf} from './scalefacts';
 import {headingId, toneClass} from './sections';
+import SimPanel from './SimPanel';
+import type {Simulated} from './SimPanel';
 import type {SectionsState} from './sections';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
-import type {Framework, InsightRule, PanelSection, PathItem, ScaleValue, StructureNode, UsageKind} from './types';
+import type {Framework, PanelSection, PathItem, ScaleValue, StructureNode, UsageKind} from './types';
 import {offeredKinds} from './usage';
 import type {UsageState} from './usage';
 
@@ -123,6 +126,10 @@ export type PanelProps = {
     held?: HeldFocus,
     // The selected competency's companion sections (sections.ts); absent or idle draws nothing.
     sections?: SectionsState,
+    // Begins to simulate a rule, from how a competency with one is completed; null, or absent, where that is not offered.
+    onSimulate?: (() => void) | null,
+    // What a simulation makes of the competency; null, or absent, while none is on.
+    simulated?: Simulated | null,
 };
 
 /**
@@ -485,10 +492,10 @@ const Related = ({labels, related, actions, nameRef}: {
  * @param {object} props The props.
  * @returns {ReactNode} The section.
  */
-const Completion = ({labels, node, known, values}: {
-    labels: Labels, node: StructureNode, known: InsightRule | null, values: ScaleValue[],
+const Completion = ({labels, node, rule, values, onSimulate = null}: {
+    labels: Labels, node: StructureNode, rule: RuleAt | null, values: ScaleValue[], onSimulate?: PanelProps['onSimulate'],
 }): ReactNode => {
-    const {main, more, never} = completionOf(labels, node, known, values);
+    const {main, more, never} = completionOf(labels, node, rule, values);
     return (
         <section className="local-dimensions-hubv2-sec" data-region="completion">
             <h4 className="local-dimensions-hubv2-sectitle">{labels.hubv2_done}</h4>
@@ -500,6 +507,12 @@ const Completion = ({labels, node, known, values}: {
                 <p className="local-dimensions-hubv2-status local-dimensions-hubv2-status--warning mb-0">
                     <i className="fa fa-triangle-exclamation" aria-hidden="true" />{labels.hubv2_lens_rule_cannotfire}
                 </p>
+            ) : null}
+            {rule && onSimulate ? (
+                <button type="button" className="btn btn-outline-secondary btn-sm align-self-start" data-action="panel-simulate"
+                    aria-label={labels.hubv2_sim} onClick={onSimulate}>
+                    <i className="fa fa-flask" aria-hidden="true" />{' '}{labels.hubv2_sim_go}
+                </button>
             ) : null}
         </section>
     );
@@ -588,9 +601,7 @@ const FrameworkBody = (props: PanelProps): ReactNode => {
  */
 const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode => {
     const {labels, framework, node, path, usage, list, folds, related, insights, actions, canhide, onClose, asrows, astable,
-        nameRef, hideRef, sections} = props;
-    // While the insights are read again they are of before the change, and the competency's own configuration is not.
-    const known = insights.status === 'ready' ? insights.index?.rules.get(node.id) ?? null : null;
+        nameRef, hideRef, sections, onSimulate, simulated} = props;
     const values = valuesOf(node, framework.scale.values);
     return (
         <>
@@ -607,7 +618,9 @@ const CompetencyBody = (props: PanelProps & {node: StructureNode}): ReactNode =>
             </Head>
             <PanelUsage labels={labels} state={usage} coursecount={node.coursecount} chosen={list} onChoose={actions.list}
                 onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
-            <Completion labels={labels} node={node} known={known} values={values} />
+            <Completion labels={labels} node={node} rule={ruleAt(node, insights.index)} values={values}
+                onSimulate={onSimulate} />
+            {simulated ? <SimPanel labels={labels} id={node.id} simulated={simulated} /> : null}
             <Description labels={labels} html={node.description} />
             <Related labels={labels} related={related} actions={actions} nameRef={nameRef} />
             <ScaleFold labels={labels} name={node.scale} values={values} open={folds.includes('scale')}

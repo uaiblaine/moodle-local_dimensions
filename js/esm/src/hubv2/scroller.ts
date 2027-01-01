@@ -139,8 +139,19 @@ export type PageScroll = 'never' | 'keys' | 'always';
  * @returns {void}
  */
 const intoWindow = (list: HTMLElement, row: HTMLElement, covered: number, page: PageScroll): void => {
-    const sight = pageSight(list);
     const stand = list.parentElement?.querySelector(STAND);
+    const may = page === 'always' || (page === 'keys' && row.matches(':focus-visible'));
+    /**
+     * Where what is seen of the page ends over the list.
+     *
+     * @returns {number} It, in pixels from the window's top.
+     */
+    const endOf = (): number => {
+        // A legend goes up with the dock, over the rows; without one nothing of them is covered there.
+        const legend = stand?.getBoundingClientRect();
+        return Math.min(pageSight(list).bottom - SIGHT_MARGIN, list.getBoundingClientRect().bottom,
+            legend && legend.height > 0 ? legend.top : Infinity) - covered;
+    };
     /**
      * How far the row is from what is in sight.
      *
@@ -148,19 +159,21 @@ const intoWindow = (list: HTMLElement, row: HTMLElement, covered: number, page: 
      */
     const away = (): number => {
         const {top, bottom} = row.getBoundingClientRect();
-        // A legend goes up with the dock, over the rows; without one nothing of them is covered there.
-        const legend = stand?.getBoundingClientRect();
-        const end = Math.min(sight.bottom - SIGHT_MARGIN, list.getBoundingClientRect().bottom,
-            legend && legend.height > 0 ? legend.top : Infinity) - covered;
-        return pageShift(top, bottom, sight.top + SIGHT_MARGIN, end);
+        return pageShift(top, bottom, pageSight(list).top + SIGHT_MARGIN, endOf());
     };
+    const {top: head} = list.getBoundingClientRect();
+    if (may && endOf() - head < row.offsetHeight && head > pageHead(list)) {
+        // In a low window less than a row of the list is seen, and the list would hide over its own head what it brings up. The
+        // page gives it the window first.
+        window.scrollBy({top: head - pageHead(list), behavior: 'instant'});
+    }
     const first = away();
     if (first === 0) {
         return;
     }
     list.scrollTop += first;
     const left = away();
-    if (left !== 0 && (page === 'always' || (page === 'keys' && row.matches(':focus-visible')))) {
+    if (left !== 0 && may) {
         // At once: core's pages scroll smoothly, and the map is placed by where the page is.
         window.scrollBy({top: left, behavior: 'instant'});
     }

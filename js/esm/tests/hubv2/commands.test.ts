@@ -95,8 +95,33 @@ describe('a reader', () => {
             'viewoutline', 'viewmap', 'expandview', 'arrangeboard', 'arrangenetwork', 'expandall', 'collapseall',
             'summary', 'refresh',
             // Usage waits for what the answer tells a reader.
-            'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding', 'shortcuts',
+            'lensrules', 'lensrelations', 'simulate', 'check', 'nextfinding', 'prevfinding', 'shortcuts',
         ]);
+    });
+
+    it('offers of an item its rule alone while one is simulated, to who manages it and in no menu', () => {
+        const during = (over: Partial<ActionContext> = {}): ActionContext => context({simulating: true, ...over});
+        const scopes: Parameters<typeof offered>[0] = ['node', 'framework', 'link'];
+        expect(offered(scopes, during())).toEqual(['rule']);
+        expect(menuActionsFor(during())).toEqual([]);
+        expect(menuActionsFor(context()).length).toBeGreaterThan(5);
+        expect(offered(scopes, during({node: node({canmanage: false})}))).toEqual([]);
+        expect(offered(['node'], context({linking: LINKS}))).toEqual([]);
+        expect(offered(scopes, during({node: null}))).toEqual([]);
+        // The control: the same without it.
+        expect(offered(scopes, context()).length).toBeGreaterThan(5);
+        expect(offered(['workspace'], during({node: null}))).toEqual(expect.arrayContaining(['relatemode', 'simulatedone']));
+        expect(offered(['workspace'], during({node: null}))).not.toContain('addtop');
+    });
+
+    it('simulates a rule as a manager does, in a structure that is not known to have none, and ends it', () => {
+        [true, false].forEach((frameworkcanmanage) => {
+            const there = (over: Partial<ActionContext> = {}): string[] => (['simulate', 'simulatedone'] as const).filter((id) =>
+                actionState(id, context({frameworkcanmanage, ...over})) === 'enabled');
+            expect([there(), there({rules: null}), there({rules: 2})]).toEqual([['simulate'], ['simulate'], ['simulate']]);
+            expect([there({rules: 0}), there({empty: true})]).toEqual([[], []]);
+            expect([there({simulating: true}), there({simulating: true, rules: 0})]).toEqual([['simulatedone'], ['simulatedone']]);
+        });
     });
 
     it('reaches no write through a key: every key command is refused by the same decision', () => {

@@ -12,10 +12,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { CAPSULE } from "./focusreturn";
 import { isTextField } from "./gestures";
 const HELD = ["Shift", "Control", "Alt", "Meta"];
 const GOES = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Tab", "Enter", "Escape"];
-const SHOWS = '[data-region="link-capsule"], [data-region="link-search"], [data-region="made-list"]';
+const SHOWS = `${CAPSULE}, [data-region="link-search"], [data-region="made-list"], [data-region="sim-list"]`;
 const useLastInput = /* @__PURE__ */ __name(() => {
   const [store] = useState(() => {
     let keys = false;

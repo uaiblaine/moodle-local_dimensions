@@ -29,7 +29,7 @@ import type {BoardFraming} from '../../src/hubv2/firstview';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {ZOOM} from '../../src/hubv2/toolgroups';
 import {
-    OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, leadAim, measureMap, showMap, stillAim, useFraming,
+    OVERLAYS, ZOOM_STEP, cardAim, clearAim, coveredFoot, leadAim, measureMap, showMap, stillAim, useFraming,
 } from '../../src/hubv2/useframing';
 import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
@@ -531,6 +531,44 @@ describe('who gets the focus where the map was put back', () => {
         const card = {x: 100, y: 60, width: 232, height: 72};
         expect(cardAim(() => ({...card, y: 28, height: 104}), card, 'least')({x: 0, y: 0, zoom: 1}, low)).toBeNull();
         expect(aimOf(card)({x: 0, y: 0, zoom: 1}, low)).not.toBeNull();
+    });
+});
+
+describe('a map that something comes over', () => {
+    const over = {x: 12, y: 40, width: 400, height: 40};
+    const foot = {x: 12, y: 420, width: 400, height: 40};
+    const at = (x: number, y: number): Rect => ({x, y, width: 150, height: 40});
+    // How far down the map goes, null where it stays.
+    const down = (bare: Rect, boxes: Rect[], {head = over as Rect | null, from = 0} = {}): number | null => {
+        const to = clearAim(() => bare, bare, [bare, ...boxes], head)({x: 0, y: 0, zoom: 1}, {
+            view: {width: 600, height: 500, from, to: 500}, obstacles: [...head ? [head] : [], foot],
+            sight: {top: from, bottom: 500}});
+        return to && 250 - to.y;
+    };
+
+    it('has its first card under that, with all that follows it', () => {
+        // From 30 to where that ends, at 80, and 32 more; the second one would do with less.
+        expect(down(at(50, 200), [at(50, 30), at(50, 90)])).toBe(82);
+        // One a little over the map's edge comes along, and those under what came are not left there for it.
+        expect(down(at(50, 200), [at(50, -58), at(50, 50)])).toBe(170);
+        // The controls: none under it, one beside it, and nothing at its head.
+        expect(down(at(50, 200), [at(50, 81)])).toBeNull();
+        expect(down(at(50, 200), [at(420, 30)])).toBeNull();
+        expect(down(at(50, 200), [at(50, 30)], {head: null})).toBeNull();
+    });
+
+    it('brings its current card alone where others would come under that, or the card would leave', () => {
+        // The first one is further over the map's edge than what came is tall, or over what is seen of it.
+        expect(down(at(50, 200), [at(50, -90), at(50, 50)])).toBeNull();
+        expect(down(at(50, 200), [at(50, -60), at(50, 50)], {from: 25})).toBeNull();
+        // 82 more would have it under the map's foot.
+        expect(down(at(50, 350), [at(50, 30)])).toBeNull();
+        // The current one is under it, and comes out as ever: beside it, which is nearer.
+        const covered = at(50, 60);
+        const map = {view: {width: 600, height: 500}, obstacles: [over, foot], sight: {top: 0, bottom: 500}};
+        const ever = stillAim(() => covered, covered)({x: 0, y: 0, zoom: 1}, map);
+        expect(ever).not.toBeNull();
+        expect(clearAim(() => covered, covered, [covered, at(50, -200)], over)({x: 0, y: 0, zoom: 1}, map)).toEqual(ever);
     });
 });
 

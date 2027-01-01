@@ -237,6 +237,28 @@ describe('the presses', () => {
         expect(stored()).toEqual(['1-2']);
     });
 
+    it('that are refused say why no longer than it is so', async() => {
+        act(() => link.begin());
+        await press(1);
+        at.moving = 2;
+        await press(2);
+        act(() => moves.tell({text: 'ANY', said: 'ANY', failed: false}));
+        expect([link.refused, link.first()]).toEqual(['hubv2_moving', 1]);
+        // Its move lands, which the message about it draws.
+        at.moving = null;
+        act(() => moves.tell({text: 'OTHER', said: 'OTHER', failed: false}));
+        expect([link.refused, link.first()]).toEqual([null, 1]);
+        // And where a parent is picked; a line that was let go of on it is refused by whom it was drawn from, and not by who is
+        // left.
+        act(() => link.turn('parent'));
+        act(() => {
+            link.draw(1);
+            link.drop(ROOT);
+        });
+        act(() => moves.tell({text: 'ANY', said: 'ANY', failed: false}));
+        expect([link.refused, link.first()]).toEqual(['hubv2_reparent_attop', null]);
+    });
+
     it('that are refused say why until the next one, and keep the first', async() => {
         at.moving = 3;
         act(() => link.begin());

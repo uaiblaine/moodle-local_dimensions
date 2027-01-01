@@ -57,25 +57,31 @@ const showPane = /* @__PURE__ */ __name((pane) => {
 }, "showPane");
 const SIGHT_MARGIN = 4;
 const intoWindow = /* @__PURE__ */ __name((list, row, covered, page) => {
-  const sight = pageSight(list);
   const stand = list.parentElement?.querySelector(STAND);
-  const away = /* @__PURE__ */ __name(() => {
-    const { top, bottom } = row.getBoundingClientRect();
+  const may = page === "always" || page === "keys" && row.matches(":focus-visible");
+  const endOf = /* @__PURE__ */ __name(() => {
     const legend = stand?.getBoundingClientRect();
-    const end = Math.min(
-      sight.bottom - SIGHT_MARGIN,
+    return Math.min(
+      pageSight(list).bottom - SIGHT_MARGIN,
       list.getBoundingClientRect().bottom,
       legend && legend.height > 0 ? legend.top : Infinity
     ) - covered;
-    return pageShift(top, bottom, sight.top + SIGHT_MARGIN, end);
+  }, "endOf");
+  const away = /* @__PURE__ */ __name(() => {
+    const { top, bottom } = row.getBoundingClientRect();
+    return pageShift(top, bottom, pageSight(list).top + SIGHT_MARGIN, endOf());
   }, "away");
+  const { top: head } = list.getBoundingClientRect();
+  if (may && endOf() - head < row.offsetHeight && head > pageHead(list)) {
+    window.scrollBy({ top: head - pageHead(list), behavior: "instant" });
+  }
   const first = away();
   if (first === 0) {
     return;
   }
   list.scrollTop += first;
   const left = away();
-  if (left !== 0 && (page === "always" || page === "keys" && row.matches(":focus-visible"))) {
+  if (left !== 0 && may) {
     window.scrollBy({ top: left, behavior: "instant" });
   }
 }, "intoWindow");

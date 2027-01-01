@@ -57,7 +57,7 @@ import {browse, deleteChecks, deleteCompetency, getNodes, setAppearance} from '.
 import type {NodeAnswer} from './repository';
 import {fill, fillCount, fillObject} from './strings';
 import type {Labels} from './strings';
-import {ROOT, removeNode, replaceNode, settleMove} from './tree';
+import {ROOT, isBranchOld, putFresh, removeNode, replaceNode, settleMove} from './tree';
 import type {Tree} from './tree';
 import type {DeleteCheck, StructureNode} from './types';
 import type {Bulk} from './usebulk';
@@ -379,6 +379,23 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
     };
 
     /**
+     * Put competencies as they were just read, those of them the tree still has in the same place. One with another number of
+     * children than its branch has them read again, as wherever a competency is read (Hub.tsx putAgain()).
+     *
+     * @param {Array} nodes The competencies.
+     * @returns {void}
+     */
+    const putAgain = (nodes: StructureNode[]): void => {
+        const tree = at().tree();
+        const here = nodes.filter((node) => tree.nodes[node.id]?.parentid === node.parentid);
+        const old = here.filter((node) => isBranchOld(tree, node)).map(({id}) => id);
+        at().commit((current) => here.reduce((next, node) => (next.nodes[node.id] ? putFresh(next, node) : next), current));
+        if (old.length > 0) {
+            at().reread(old).catch(notifyError);
+        }
+    };
+
+    /**
      * What is told of an appearance that core refused, after what is left was read again: that some are gone, or core's own words.
      * With none left the window closes, and it is told in the message.
      *
@@ -394,8 +411,7 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
             return words;
         }
         // As they are now: somebody may have changed them, which is what a second try writes over.
-        at().commit((current) => left.fresh.reduce((next, node) =>
-            (next.nodes[node.id]?.parentid === node.parentid ? replaceNode(next, node) : next), current));
+        putAgain(left.fresh);
         if (left.gone.length === 0) {
             return words;
         }
@@ -452,8 +468,7 @@ export const useBulkRuns = (labels: Labels, frameworkid: number, several: Bulk, 
             const words = isRefusal(error) ? await refused(ids, one, said, isopen)
                 : await at().afterSilence(labels.hubv2_bulk_appearance_unknown, async() => {
                     const left = await whatIsLeft(ids, readNodes, () => Promise.resolve(false));
-                    at().commit((current) => (left?.fresh ?? []).reduce((next, node) =>
-                        (next.nodes[node.id] ? replaceNode(next, node) : next), current));
+                    putAgain(left?.fresh ?? []);
                 });
             if (words !== null && !isopen()) {
                 tellFailure(words);

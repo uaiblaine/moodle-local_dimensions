@@ -497,7 +497,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
         preg_match_all("/'([^']+)'/", $overlays[1], $written);
         $components = [
             '.local-dimensions-hubv2-colheads' => ['ColumnHeads.tsx', 'className="local-dimensions-hubv2-colheads"'],
-            '.local-dimensions-hubv2-capsule--map' => ['LinkCapsule.tsx', "local-dimensions-hubv2-capsule--map'"],
+            '.local-dimensions-hubv2-capsule--map' => ['Capsule.tsx', "local-dimensions-hubv2-capsule--map'"],
             '.local-dimensions-hubv2-branchcapsule' => ['BranchCapsule.tsx', "'local-dimensions-hubv2-branchcapsule'"],
             '.local-dimensions-hubv2-fartools' => ['MapFoot.tsx', "'local-dimensions-hubv2-fartools'"],
             '.local-dimensions-hubv2-maptools' => ['MapTools.tsx', 'className="local-dimensions-hubv2-maptools"'],
@@ -612,7 +612,10 @@ final class hub_workspace_contract_test extends \basic_testcase {
      */
     public function test_the_legend_stands_in_each_view(): void {
         $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
-        $this->assertStringContainsString('(legendprops && !panes.map ? <Legend {...legendprops} place="tree" /> : null)', $hub);
+        $this->assertMatchesRegularExpression(
+            '/\(legendprops && !panes\.map\s+\? <TreeLegend \{\.\.\.legendprops\}[^:]*: null\)/',
+            $hub
+        );
         $this->assertStringContainsString('legend={treeLegend()}', $hub);
         $this->assertStringContainsString('legend={legendprops}', $hub);
         $foot = $this->source('js/esm/src/hubv2/MapFoot.tsx');

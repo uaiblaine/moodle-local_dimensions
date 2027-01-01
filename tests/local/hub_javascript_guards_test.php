@@ -1183,12 +1183,174 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $moves = $this->workspace_source('usemoves.ts');
         $this->assertMatchesRegularExpression('/if \(next\) \{\s*at\(\)\.clear\(\);\s*\}\s*asked = next;/', $moves);
         $this->assertStringContainsString('free: () => asked === null && !held(),', $moves);
-        $this->assertStringContainsString('if (offer === null || lane.busy() || held()) {', $moves);
+        $this->assertStringContainsString('if (offer === null || !undoable() || held()) {', $moves);
         // A dialogue on its way shows nothing: that it holds a step or an Undo back is told.
         $this->assertMatchesRegularExpression(
             '/^\s*if \(!at\(\)\.taken\(\)\) \{\s*return false;\s*\}.*at\(\)\.say\(words\);\s*return true;$/s',
             $this->between($moves, 'const held = (): boolean => {', "\n        };")
         );
+    }
+
+    /**
+     * A competency read again with another number of children than its branch has them read again, since a rule of all children is
+     * judged by how many there are. Whether they differ is asked before the competency is put, which takes the new number; and one
+     * of them that was selected and is gone is described no more.
+     *
+     * How the number is told and taken is Jest's (tree.test.ts), and so are the dock's readings (usebulkruns.test.tsx); that the
+     * workspace asks for it, wherever it puts what was read of one competency, is read here, since drawing it whole is beyond Jest.
+     *
+     * Changes that must make it fail: put the competency and leave its branch as it was; ask once it is put; put one that was read
+     * again as any other, from a dialogue's end, the panel's numbers or the rule's window.
+     *
+     * @return void
+     */
+    public function test_a_branch_with_another_number_of_children_is_read_again(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assert_in_order($this->between($hub, 'const putAgain = useCallback(', "\n    }, ["), [
+            "choose(null, 'followed')",
+            'recount.put(fresh, {',
+            'read: readBranch',
+        ]);
+        // One that keeps an older number is put for nobody: what is left is its parent's own row, whose branch was just read.
+        $this->assertStringNotContainsString('replaceNode(', $hub);
+        $this->assertSame(1, substr_count($hub, 'putFresh(current, '));
+        $this->assertStringContainsString(
+            'recount.after(readInsights(framework.id))',
+            $this->between($hub, 'const loadInsights = useCallback(', "\n    }, [")
+        );
+        foreach (['refreshNode' => "\n    }, [", 'refreshNumbers' => "\n    }, [", 'putRead' => "\n    };"] as $puts => $end) {
+            $this->assertStringContainsString('putAgain(', $this->between($hub, "const {$puts} = ", $end), $puts);
+        }
+    }
+
+    /**
+     * Simulating a rule writes nothing, and is in no address and no preference: nothing it is made of reaches the server or the
+     * page's store. Each of its modules is found in the tree, so one that is added is held too.
+     *
+     * Changes that must make it fail: have any of them import repository.ts or moves.ts, or load a script of the page; keep the
+     * marks in the browser's storage.
+     *
+     * @return void
+     */
+    public function test_a_simulation_reaches_nothing_that_writes(): void {
+        $folder = __DIR__ . '/../../js/esm/src/hubv2/';
+        $modules = array_filter(
+            array_map('basename', glob($folder . '*.ts*')),
+            static fn(string $name): bool => preg_match('/^(sim|Sim|usesimul)/', $name) === 1
+        );
+        $this->assertGreaterThanOrEqual(6, count($modules), 'The modules of a simulation were not found.');
+        foreach ($modules as $name) {
+            $source = $this->workspace_source($name);
+            $this->assertDoesNotMatchRegularExpression(
+                '~from \'\./(repository|amd|moves|usemoves|deeplink|carry|lenskeep|pending)\'~',
+                $source,
+                $name
+            );
+            $this->assertDoesNotMatchRegularExpression(
+                '/\b(fetch|localStorage|sessionStorage|history|location)\b[.(]/',
+                $source,
+                $name
+            );
+        }
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertDoesNotMatchRegularExpression('/(saveDisplay|rememberLens)\([^;]*simulat/', $hub);
+    }
+
+    /**
+     * What the workspace does for a simulation, and what stands aside while it is on: whoever sees the structure is offered it, by
+     * the registry, from each of its doors; it turns its lens on, reads the rules again once and opens the branch of who is
+     * current; another lens ends it; a competency that is gone takes its mark along before it leaves the tree, and one that left
+     * it is asked about; nothing takes a move, a relation or a structure's state back, by the key, the message or a line; the
+     * window of a rule says that it is none, and what it reads is judged; and nothing is drawn from a card. What each comes to is
+     * Jest's (simulating.test.tsx, useawaymarks.test.tsx, commands.test.ts, usemoves.test.tsx, RuleWindow.test.tsx), wired as this
+     * holds it.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take any of these out.
+     *
+     * @return void
+     */
+    public function test_a_simulation_is_wired_into_the_workspace(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $begun = $this->between($hub, 'begun: () => {', "\n            },");
+        $this->assert_in_order($begun, ["changeLens('rules')", 'loadInsights()', 'openBranch(id']);
+        $this->assertSame(1, substr_count($begun, 'loadInsights()'));
+        $this->assertStringContainsString(
+            'link.unpressed()',
+            $begun,
+            'Who began to press is led to a branch that was read late.'
+        );
+        $this->assertMatchesRegularExpression(
+            "/if \(next !== 'rules' && link\.marking\(\)\) \{[^}]*link\.end\(true\);/",
+            $this->between($hub, 'const changeLens = (', "\n    };")
+        );
+        $gone = $this->between($hub, 'const branchGone = useCallback(', "\n    }, [");
+        $this->assertStringContainsString('forgetMarks(ids, treeRef.current);', $gone);
+        $this->assertStringContainsString('undoHeld: link.marking,', $this->between($hub, 'movesHost.current = {', "\n    };"));
+        $context = $this->between($hub, 'const contextFor = (', "\n    };");
+        $this->assertStringContainsString('simulating: link.marking(),', $context);
+        $this->assertStringContainsString('undo: offersUndo(toast, simulating)', $hub);
+        $this->assertStringContainsString(
+            '|| !link.marking()',
+            $this->between($hub, 'notify: (id, words, undo, way) =>', "\n            }),"),
+            'A structure that was hidden is shown again by its message.'
+        );
+        $this->assertMatchesRegularExpression('/useAwayMarks\(link\.simulating,[^;]*gone: branchGone,/', $hub);
+        $seen = $this->between($hub, 'seen: (fresh) => {', "\n        },");
+        $this->assert_in_order($seen, ['link.marking()', 'putRead(fresh);']);
+        $this->assertStringContainsString('simulating={simulating}', $this->between($hub, '<RuleWindow', '/>'));
+        $drawn = $this->between($hub, 'const lines = useMapLines({', "\n    }, maplinesHost);");
+        $this->assertStringContainsString('!simulating', $drawn);
+        $this->assertStringContainsString('line: ofPairs(connector.line),', $hub);
+        $lent = $this->between($hub, 'linkHost.current = {', "\n    };");
+        $this->assertStringContainsString('completed: simulation.completed,', $lent);
+        // Its doors: the lens's menu, on a wide page and on a narrow one, the legend of that lens and the panel.
+        foreach (
+            [
+                'onSimulate={toggleSimulation}', "id === 'simulate'", "onSimulate: waySimulated(lens === 'rules')",
+                'onSimulate={waySimulated()}',
+            ] as $door
+        ) {
+            $this->assertStringContainsString($door, $hub);
+        }
+        $this->assertStringContainsString(
+            'const pairing = link.mode !== null;',
+            $hub,
+            'What only a press that links two has is asked of that.'
+        );
+        foreach (['drawsAll\([^;]*\bpairing\b', 'const relateTool = [^;]*\bon: pairing\b'] as $asks) {
+            $this->assertMatchesRegularExpression("/{$asks}/", $hub);
+        }
+    }
+
+    /**
+     * While a rule is simulated the cards, the rows, the lines and the legend show what follows from the marks and not what the
+     * lens says, by one simulation; the rule's window is offered by the registry, for the competency asked about; and whatever a
+     * press means then, the map gives its cards back as what says so comes to lie over it, each card says what Enter does, and one
+     * that has the focus because the mode gave it is not drawn as refused. What each shows is Jest's (simmarks.test.ts,
+     * SimList.test.tsx, useuncovered.test.tsx, boardnote.test.ts, usegivenfocus.test.tsx), wired as this holds it.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: draw the lens's marks, its lines or its legend meanwhile; offer
+     * the rule by the right to the structure; leave the modes that link two with their cards covered.
+     *
+     * @return void
+     */
+    public function test_a_simulation_is_shown_by_what_follows_from_it(): void {
+        $hub = $this->workspace_source('Hub.tsx');
+        $this->assertMatchesRegularExpression('/if \(sim\) \{\s*return simMarks\(/', $hub);
+        $this->assertMatchesRegularExpression('/\bsim \? \{[^}]*entries: simEntries\(labels, sim,/', $hub);
+        $decor = $this->between($hub, 'const decor = useMemo(', "\n    }), [");
+        $this->assertStringContainsString('flowsUp(sim, child)', $decor);
+        $this->assertMatchesRegularExpression('/counts: [^?]*!sim\b/', $decor);
+        $this->assertStringContainsString('simulated={sim &&', $hub);
+        $list = $this->between($hub, 'const simulatedList = (', "\n    });");
+        $this->assertStringContainsString("mayset: (id) => actionState('rule', contextFor(id)) === 'enabled',", $list);
+        $this->assertStringContainsString("onRule: (id) => runAction('rule', id),", $list);
+        $this->assertStringContainsString('useUncovered(means, standsAt(', $hub);
+        $this->assertStringContainsString('clearAim(', $hub);
+        $this->assertStringContainsString('walkWords(labels, mapway, means)', $hub);
+        $start = $this->between($hub, 'start: (first) => {', "\n        },");
+        $this->assert_in_order($start, ['focusStop();', 'handed.give(', 'return;']);
+        $this->assertStringContainsString('useGivenFocus([!linking, link.refused !== null].includes(true))', $hub);
     }
 
     /**

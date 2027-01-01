@@ -31,7 +31,7 @@ Feature: Set the rule of a competency in the Competency hub's workspace
     And I press the enter key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain A']]" "xpath_element"
     And I should see "Complete every child competency" in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
-    And I should see "When met, it completes the competency." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
+    And I should see "When met, it completes the competency for whoever has no rating yet." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
     When I press Shift+F10
     And I press the s key
     And the focused element is "//*[@role='menu'][@aria-label='Actions of Domain A']//button[@role='menuitem'][starts-with(normalize-space(.), 'Set the rule')]" "xpath_element"
@@ -187,7 +187,7 @@ Feature: Set the rule of a competency in the Competency hub's workspace
     And I press the enter key
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain A']]" "xpath_element"
     And I should see "Completing gives the scale’s default value, “A”, which is not proficient" in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
-    And I should not see "When met, it completes the competency." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
+    And I should not see "When met, it completes the competency for whoever has no rating yet." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
     When I press Shift+F10
     And I click on "//*[@role='menu'][@aria-label='Actions of Domain A']//button[@role='menuitem'][starts-with(normalize-space(.), 'Set the rule')]" "xpath_element"
     Then I should see "Completing gives the scale’s default value, “A”, which is not proficient" in the "Rule of “Domain A”" "dialogue"
@@ -195,5 +195,5 @@ Feature: Set the rule of a competency in the Competency hub's workspace
     Then I should not see "which is not proficient" in the "Rule of “Domain A”" "dialogue"
     When I click on "Save changes" "button" in the "Rule of “Domain A”" "dialogue"
     Then I should see "Rule of “Domain A” saved." in the "[data-region='move-toast']" "css_element"
-    And I should see "When met, it asks for a review." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
+    And I should see "When met, it adds evidence and asks for a review. It does not complete it." in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"
     And I should not see "which is not proficient" in the "aside.local-dimensions-hubv2-panel [data-region='completion']" "css_element"

@@ -46,20 +46,26 @@ const choiceOf = (lens: Lens, measure: Measure): string => (lens === 'usage' ? `
  * @param {string} measure The measure.
  * @param {object|null} view Its legend.
  * @param {Function} say Says it to assistive technology.
+ * @param {boolean} muted Whether what turned it on says so itself: nothing is said of it then, nor later.
  * @returns {void}
  */
 export const useLensSaid = (
     labels: Labels, lens: Lens, measure: Measure, view: LegendView | null, say: (words: string) => void,
+    muted: boolean = false,
 ): void => {
     const choice = choiceOf(lens, measure);
     const said = useRef(choice);
     const latest = useRef(say);
     latest.current = say;
     useEffect(() => {
+        if (muted) {
+            said.current = choice;
+            return;
+        }
         if (choice === said.current || (view && view.status !== 'ready')) {
             return;
         }
         said.current = choice;
         latest.current(legendSaid(labels, lens, view));
-    }, [labels, choice, lens, view]);
+    }, [labels, choice, lens, view, muted]);
 };

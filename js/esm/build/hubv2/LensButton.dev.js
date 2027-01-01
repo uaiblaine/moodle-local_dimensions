@@ -32,22 +32,22 @@ const LENS_ICON = /* @__PURE__ */ jsxDEV(
     children: [
       /* @__PURE__ */ jsxDEV("rect", { x: "3", y: "4", width: "8", height: "7", rx: "1.5", fill: "currentColor" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-        lineNumber: 60,
+        lineNumber: 65,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("rect", { x: "13", y: "4", width: "8", height: "7", rx: "1.5" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-        lineNumber: 61,
+        lineNumber: 66,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("rect", { x: "3", y: "13", width: "8", height: "7", rx: "1.5" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-        lineNumber: 62,
+        lineNumber: 67,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("rect", { x: "13", y: "13", width: "8", height: "7", rx: "1.5", fill: "currentColor", fillOpacity: ".45" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-        lineNumber: 63,
+        lineNumber: 68,
         columnNumber: 9
       })
     ]
@@ -56,12 +56,12 @@ const LENS_ICON = /* @__PURE__ */ jsxDEV(
   true,
   {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-    lineNumber: 58,
+    lineNumber: 63,
     columnNumber: 5
   }
 );
 const LensButton = /* @__PURE__ */ __name((props) => {
-  const { labels, lens, measure, offered, asked, rtl, mac, buttonRef, onLens, onMeasure } = props;
+  const { labels, lens, measure, offered, asked, rtl, mac, buttonRef, onLens, onMeasure, simulate, onSimulate } = props;
   const [menu, setMenu] = useState(null);
   const on = lens !== "none";
   const word = on ? labels[specOf(lensAction(lens)).label] : labels.hubv2_lens;
@@ -90,6 +90,8 @@ const LensButton = /* @__PURE__ */ __name((props) => {
       onLens(next);
     } else if (counted) {
       onMeasure(counted);
+    } else {
+      onSimulate?.();
     }
   }, "choose");
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -108,17 +110,17 @@ const LensButton = /* @__PURE__ */ __name((props) => {
         children: [
           on ? /* @__PURE__ */ jsxDEV("i", { className: `fa ${specOf(lensAction(lens)).icon}`, "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-            lineNumber: 142,
+            lineNumber: 149,
             columnNumber: 23
           }) : LENS_ICON,
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-bar-toolword", children: word }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-            lineNumber: 143,
+            lineNumber: 150,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-            lineNumber: 144,
+            lineNumber: 151,
             columnNumber: 17
           })
         ]
@@ -127,7 +129,7 @@ const LensButton = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-        lineNumber: 130,
+        lineNumber: 137,
         columnNumber: 13
       }
     ),
@@ -136,7 +138,7 @@ const LensButton = /* @__PURE__ */ __name((props) => {
       {
         name: "lens",
         label: labels.hubv2_lens,
-        items: lensItems({ labels, lens, measure }, menu),
+        items: lensItems({ labels, lens, measure, simulate }, menu),
         groups: lensGroups(labels),
         anchor: buttonRef.current,
         pane: null,
@@ -149,13 +151,13 @@ const LensButton = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-        lineNumber: 147,
+        lineNumber: 154,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/LensButton.tsx",
-    lineNumber: 129,
+    lineNumber: 136,
     columnNumber: 9
   });
 }, "LensButton");

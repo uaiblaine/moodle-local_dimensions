@@ -64,9 +64,19 @@ const MARK_CLASSES = {
   cannotfire: "local-dimensions-hubv2-lens-cannotfire",
   counted: "local-dimensions-hubv2-lens-counted",
   related: "local-dimensions-hubv2-lens-related",
-  quiet: "local-dimensions-hubv2-lens-quiet"
+  quiet: "local-dimensions-hubv2-lens-quiet",
+  done: "local-dimensions-hubv2-lens-done",
+  stops: "local-dimensions-hubv2-lens-stops"
 };
-const MARK_REACH = { ruled: 3, cannotfire: 3, counted: 0, related: 3, quiet: 0 };
+const MARK_REACH = {
+  ruled: 3,
+  cannotfire: 3,
+  counted: 0,
+  related: 3,
+  quiet: 0,
+  done: 0,
+  stops: 0
+};
 const usageBucket = /* @__PURE__ */ __name((count, level) => {
   if (count <= 0) {
     return "unused";
@@ -158,9 +168,12 @@ const relationsLegend = /* @__PURE__ */ __name((index) => {
   return { related, unrelated: Math.max(0, index.answer.summary.competencies - related) };
 }, "relationsLegend");
 const drawnSet = /* @__PURE__ */ __name((tree, items = visibleItems(tree)) => new Set(items.flatMap((item) => item.kind === "competency" ? [item.id] : [])), "drawnSet");
-const marksRule = /* @__PURE__ */ __name((mark) => mark !== null && (mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire), "marksRule");
+const marksRule = /* @__PURE__ */ __name((mark) => mark !== null && (mark.ruled === true || mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire), "marksRule");
 const rowMark = /* @__PURE__ */ __name((meta) => {
   const text = meta?.text ?? "";
+  if (meta?.kept !== void 0) {
+    return { kept: meta.kept, words: text };
+  }
   if (/^\d*$/.test(text)) {
     return { kept: text, words: "" };
   }
@@ -350,6 +363,7 @@ export {
   childLine,
   countsChild,
   drawnSet,
+  givenWords,
   itemMark,
   leadsAway,
   lensMarks,

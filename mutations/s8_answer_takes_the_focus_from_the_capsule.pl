@@ -1,1 +1,1 @@
-s/, \[data-region=\"link-capsule\"\], \[data-region=\"link-search\"\]//;
+s/, \$\{CAPSULE\}, \[data-region="link-search"\]//;

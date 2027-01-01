@@ -98,6 +98,16 @@ describe('the graph', () => {
         });
     });
 
+    it('tells in a simulation the lines what is done flows on by, last, and not where there is no parent to flow to', () => {
+        const flows = jest.fn((child: number) => child !== 12);
+        const {edges} = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: null, related: [], labels: LABELS,
+            decor: {flows}});
+        const done = edges.filter((e) => e.className?.split(' ').includes('local-dimensions-hubv2-edge-done'));
+        expect(done.map((e) => e.target)).toEqual(['c11', 'c13']);
+        expect(edges.map((e) => e.target)).toEqual(['c1', 'c12', 'c2', 'c11', 'c13']);
+        expect(edges.some((e) => e.className?.includes('edge-rule'))).toBe(false);
+    });
+
     it('says open of what has children drawn under it, and not of what the tree holds to be', () => {
         const labels = {...LABELS, name: ({expanded}: NameInfo) => (expanded ? 'open' : 'closed')};
         // Opened again after a reload, before its children are read: nothing is drawn under it yet.

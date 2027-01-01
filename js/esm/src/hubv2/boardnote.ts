@@ -27,6 +27,7 @@
  */
 
 import type {BoardPlan} from './boardlayout';
+import type {Means} from './linkview';
 import type {Drawn} from './mapview';
 import {fillObject} from './strings';
 import type {Labels} from './strings';
@@ -101,14 +102,19 @@ export const boardNote = (labels: Labels, {plan, held, shown, total, small = fal
  */
 export const waitNote = (words: string): MapNote | null => (words === '' ? null : {text: words, brief: '', waits: true});
 
+/** What Enter does to a card, by what a press means. */
+const PRESSES = {selects: 'hubv2_a11y_select', pairs: 'hubv2_a11y_choose', marks: 'hubv2_a11y_mark'};
+
 /**
- * What each card of the map is described by: the keys that go on from it.
+ * What each card of the map is described by: the keys that go on from it, and what Enter does to it, which is another thing while a
+ * press links two or marks.
  *
  * @param {object} labels The labels.
  * @param {string} drawn How the map is drawn.
+ * @param {string|null} press What a press means besides selecting, null for that.
  * @returns {string} The words.
  */
-export const walkWords = (labels: Labels, drawn: Drawn): string => ({
+export const walkWords = (labels: Labels, drawn: Drawn, press: Means | null = null): string => [({
     columns: `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`, board: labels.hubv2_a11y_board,
     network: labels.hubv2_a11y_network,
-})[drawn];
+})[drawn], labels[PRESSES[press ?? 'selects']]].join(' ');

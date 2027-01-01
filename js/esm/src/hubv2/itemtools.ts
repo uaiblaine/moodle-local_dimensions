@@ -141,7 +141,7 @@ const isPointed = ({hovered, touch, open, selected}: ToolbarAsk): boolean => !se
  * @returns {object|null} The toolbar.
  */
 export const itemTools = (context: ActionContext, ask: ToolbarAsk): ItemTools | null => {
-    if ((context.picked ?? 0) > 0 || context.several) {
+    if ((context.picked ?? 0) > 0 || context.several || context.simulating) {
         return null;
     }
     const pinned = ask.selected && ask.home === ask.pane;

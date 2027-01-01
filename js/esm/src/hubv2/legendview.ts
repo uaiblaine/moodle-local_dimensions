@@ -31,7 +31,7 @@ import {
     BUCKET_CLASSES, BUCKET_LABELS, BUCKET_REACH, LENS_LABELS, MARK_CLASSES, MARK_REACH, MEASURE_LABELS, relationsLegend,
     rulesLegend, usageLegend, usageNotice,
 } from './lenses';
-import type {Reach} from './lenses';
+import type {Reach, SimSign} from './lenses';
 import type {Drawn} from './mapview';
 import {fill} from './strings';
 import type {Labels} from './strings';
@@ -49,6 +49,8 @@ export type LegendEntry = {
     count: number | null,
     // The sign the tree's rows use, neither for one whose rows show a number; null for what the tree does not draw.
     row: {icon: string, dashed: boolean} | null,
+    // The sign of a simulation, the same on the map and in the tree, in the place of the rest.
+    sign?: SimSign,
 };
 
 /** The legend. */

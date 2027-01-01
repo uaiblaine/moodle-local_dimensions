@@ -1,1 +1,1 @@
-s/\(held\.current\.mode\?\.kind === 'parent' \? held\.current\.mode\.first : null\) \?\? id/id/;
+s/\(mode\?\.kind === 'parent' \? mode\.first : null\) \?\? id/id/;

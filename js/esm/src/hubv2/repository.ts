@@ -77,6 +77,29 @@ const callMany = (requests: AjaxRequest[]): Promise<unknown[]> =>
 const call = <T>(methodname: string, args: Record<string, unknown>): Promise<T> =>
     callMany([{methodname, args}]).then(([answer]) => answer as T);
 
+/** How many readings of competencies and of the insights were asked for. */
+let readings = 0;
+
+/**
+ * A page of competencies with when they were asked for. Of two readings the one asked for later has whatever was written before
+ * it, so it is the one to believe (completion.ruleAt()).
+ *
+ * @param {object} page The page.
+ * @param {number} readat When.
+ * @returns {object} The page.
+ */
+const pageAt = (page: NodePage, readat: number): NodePage => ({...page, items: page.items.map((node) => ({...node, readat}))});
+
+/**
+ * A competency's answer with when it was asked for.
+ *
+ * @param {object} answer The answer.
+ * @param {number} readat When.
+ * @returns {object} The answer.
+ */
+const answerAt = (answer: NodeAnswer, readat: number): NodeAnswer =>
+    (answer.node ? {...answer, node: {...answer.node, readat}} : answer);
+
 /**
  * One page of a parent's direct children.
  *
@@ -86,8 +109,11 @@ const call = <T>(methodname: string, args: Record<string, unknown>): Promise<T> 
  * @param {number} limitnum The page size.
  * @returns {Promise} Resolves with the page.
  */
-export const browse = (frameworkid: number, parentid: number, limitfrom: number, limitnum: number): Promise<NodePage> =>
-    call<NodePage>('local_dimensions_browse_structure', {frameworkid, parentid, limitfrom, limitnum});
+export const browse = (frameworkid: number, parentid: number, limitfrom: number, limitnum: number): Promise<NodePage> => {
+    const readat = ++readings;
+    return call<NodePage>('local_dimensions_browse_structure', {frameworkid, parentid, limitfrom, limitnum})
+        .then((page) => pageAt(page, readat));
+};
 
 /**
  * Pages of several parents' children in one request, each with what became of it. Core runs the calls in order and stops at the
@@ -101,12 +127,15 @@ export const browse = (frameworkid: number, parentid: number, limitfrom: number,
  */
 export const browseMany = async(frameworkid: number, pages: {parent: number, from: number}[], limitnum: number):
 Promise<PromiseSettledResult<NodePage>[]> => {
+    const readat = ++readings;
     const calls = pages.map(({parent, from}) => ({
         methodname: 'local_dimensions_browse_structure', args: {frameworkid, parentid: parent, limitfrom: from, limitnum},
     }));
     try {
         const ajax = await load('core/ajax');
-        return await inTime(Promise.allSettled(ajax.call(calls))) as PromiseSettledResult<NodePage>[];
+        const answers = await inTime(Promise.allSettled(ajax.call(calls))) as PromiseSettledResult<NodePage>[];
+        return answers.map((answer) => (answer.status === 'fulfilled'
+            ? {...answer, value: pageAt(answer.value, readat)} : answer));
     } catch (reason) {
         return pages.map(() => ({status: 'rejected', reason}));
     }
@@ -118,8 +147,10 @@ Promise<PromiseSettledResult<NodePage>[]> => {
  * @param {number} competencyid The competency.
  * @returns {Promise} Resolves with the answer.
  */
-export const getNode = (competencyid: number): Promise<NodeAnswer> =>
-    call<NodeAnswer>('local_dimensions_get_structure_node', {competencyid});
+export const getNode = (competencyid: number): Promise<NodeAnswer> => {
+    const readat = ++readings;
+    return call<NodeAnswer>('local_dimensions_get_structure_node', {competencyid}).then((answer) => answerAt(answer, readat));
+};
 
 /** How many competencies one call reads at most: the service refuses more (get_structure_nodes::MAX_COMPETENCIES). */
 export const NODES_MAX = 120;
@@ -135,13 +166,15 @@ export const NODES_MAX = 120;
  * @param {Array} ids The competencies; one that is there twice is answered for twice.
  * @returns {Promise} Resolves with the answers in the same order.
  */
-export const getNodes = (frameworkid: number, ids: number[]): Promise<NodeAnswer[]> =>
-    (ids.length === 0
+export const getNodes = (frameworkid: number, ids: number[]): Promise<NodeAnswer[]> => {
+    const readat = ++readings;
+    return ids.length === 0
         ? Promise.resolve([])
         : callMany(Array.from({length: Math.ceil(ids.length / NODES_MAX)}, (nothing, index) => ({
             methodname: 'local_dimensions_get_structure_nodes',
             args: {frameworkid, competencyids: ids.slice(index * NODES_MAX, (index + 1) * NODES_MAX)},
-        }))).then((answers) => (answers as NodeAnswer[][]).flat()));
+        }))).then((answers) => (answers as NodeAnswer[][]).flat().map((answer) => answerAt(answer, readat)));
+};
 
 /**
  * What the lenses and the checker read of a framework, in one answer: usage, rules, relations, findings
@@ -150,13 +183,16 @@ export const getNodes = (frameworkid: number, ids: number[]): Promise<NodeAnswer
  * @param {number} frameworkid The framework.
  * @returns {Promise} Resolves with the insights.
  */
-export const insights = (frameworkid: number): Promise<Insights> =>
-    call<Insights>('local_dimensions_get_framework_insights', {frameworkid}).then((answer) => ({
+export const insights = (frameworkid: number): Promise<Insights> => {
+    const readat = ++readings;
+    return call<Insights>('local_dimensions_get_framework_insights', {frameworkid}).then((answer) => ({
         ...answer,
+        readat,
         // The newest fields of the answer: an older server sends neither.
         pairs: answer.pairs ?? [],
         relations: answer.relations.map((row) => ({...row, pathids: row.pathids ?? []})),
     }));
+};
 
 /**
  * Competencies of the framework matching a text, by name or ID number.
@@ -443,6 +479,7 @@ export const deleteStructure = (id: number): Promise<boolean> =>
  * @returns {Promise} Resolves with the answers of each, in the same order.
  */
 export const readForMove = async(frameworkid: number, ask: ReadAsk): Promise<Reading> => {
+    const readat = ++readings;
     const answers = await callMany([
         ...ask.nodes.map((competencyid) => ({methodname: 'local_dimensions_get_structure_node', args: {competencyid}})),
         ...ask.pages.map(({parent, from, count}) => ({
@@ -451,8 +488,8 @@ export const readForMove = async(frameworkid: number, ask: ReadAsk): Promise<Rea
         })),
     ]);
     return {
-        nodes: answers.slice(0, ask.nodes.length) as NodeAnswer[],
-        pages: answers.slice(ask.nodes.length) as NodePage[],
+        nodes: (answers.slice(0, ask.nodes.length) as NodeAnswer[]).map((answer) => answerAt(answer, readat)),
+        pages: (answers.slice(ask.nodes.length) as NodePage[]).map((page) => pageAt(page, readat)),
     };
 };
 

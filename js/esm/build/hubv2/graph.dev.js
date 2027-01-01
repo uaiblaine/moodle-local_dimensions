@@ -59,6 +59,15 @@ const cardDecor = /* @__PURE__ */ __name((decor, id) => ({
   impact: !!decor.impact?.has(id)
 }), "cardDecor");
 const ruleStyled = /* @__PURE__ */ __name((parent, decor, parentid, child) => !!decor.counts && !!parent?.ruletype && decor.counts(parentid, child), "ruleStyled");
+const LINE = "local-dimensions-hubv2-edge";
+const LINE_RULE = "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule";
+const LINE_DONE = "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-done";
+const lineOf = /* @__PURE__ */ __name((parent, decor, item) => {
+  if (parent && decor.flows?.(item.id)) {
+    return LINE_DONE;
+  }
+  return ruleStyled(parent, decor, item.parent, item.id) ? LINE_RULE : LINE;
+}, "lineOf");
 const withEnter = /* @__PURE__ */ __name((node) => {
   const enter = "link" in node.data ? node.data.link?.enter : void 0;
   return enter ? { ...node, ariaLabel: `${node.ariaLabel}, ${enter}` } : node;
@@ -231,13 +240,13 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       }
     });
     const parent = item.parent === ROOT ? null : tree.nodes[item.parent];
-    const hasrule = ruleStyled(parent, decor, item.parent, item.id);
-    (hasrule ? counted : edges).push({
+    const line = lineOf(parent, decor, item);
+    (line === LINE ? edges : counted).push({
       id: `e-${key}`,
       source: parentKey(item.parent),
       target: key,
       type: "smoothstep",
-      className: hasrule ? "local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule" : "local-dimensions-hubv2-edge",
+      className: line,
       ...TREE_EDGE
     });
   });

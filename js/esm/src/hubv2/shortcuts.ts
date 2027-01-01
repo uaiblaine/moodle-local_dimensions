@@ -95,6 +95,7 @@ const OTHER_KEYS: OtherRow[] = [
     {id: 'show', group: 'walk', words: 'hubv2_keys_show', heard: 'keyAction', who: 'manager', chords: [{key: 'Enter'}]},
     {id: 'showspace', group: 'walk', words: 'hubv2_keys_show', heard: 'keyAction', who: 'reader',
         chords: [{key: 'Enter'}, {key: ' '}]},
+    {id: 'mark', group: 'walk', words: 'hubv2_keys_mark', heard: 'keyAction', chords: [{key: 'Enter'}, {key: ' '}]},
     {id: 'menu', group: 'item', words: 'hubv2_keys_menu', heard: 'shortcutAction', who: 'manager',
         chords: [{key: 'F10', shift: true}, {key: 'ContextMenu'}, {gesture: 'rightclick'}]},
     {id: 'move', group: 'item', words: 'hubv2_keys_move', of: 'hubv2_cmd_moveto', heard: 'pointer', who: 'manager',

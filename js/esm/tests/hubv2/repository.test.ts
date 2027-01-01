@@ -23,7 +23,7 @@ import {load} from '../../src/hubv2/amd';
 import {isRefusal} from '../../src/hubv2/moves';
 import {
     NODES_MAX, PATIENCE, browse, browseMany, childrenOf, countCompetencies, createCompetency, deleteCheck, getNode, getNodes,
-    readForMove, sendMoves, updateRule,
+    insights, readForMove, sendMoves, updateRule,
 } from '../../src/hubv2/repository';
 
 jest.mock('../../src/hubv2/amd', () => ({load: jest.fn(), notifyError: jest.fn()}));
@@ -97,7 +97,8 @@ describe('a move\'s requests', () => {
                     browsing(0, 0, 1)]],
                 [[browsing(5, 100, 100), browsing(5, 200, 100)]],
             ]);
-            expect([read.answer, read.readable, read.children[0]]).toEqual([{found: true, node}, true, {id: 1, shortname: 'C1'}]);
+            expect([read.answer, read.readable, read.children[0]]).toEqual(
+                [{found: true, node: {...node, readat: expect.any(Number)}}, true, {id: 1, shortname: 'C1'}]);
             expect(read.children.map(({id}) => id)).toEqual(Array.from({length: 299}, (none, index) => index + 1));
         });
 
@@ -136,6 +137,45 @@ describe('a move\'s requests', () => {
         expect(isRefusal(error)).toBe(false);
         // What the hub's error router takes for a connection that failed, and not for a fault to show in a dialogue.
         expect((error as Error).message).toMatch(/^HTTP 5\d\d: /);
+    });
+});
+
+describe('the readings of competencies and of the insights', () => {
+    it('are known by the order they were asked for, whichever is answered first', async() => {
+        const answers: (() => void)[] = [];
+        // What the server says of a call, of whichever service it is.
+        call.mockReset();
+        (load as unknown as jest.Mock).mockResolvedValue({call});
+        call.mockImplementation((requests: {methodname: string}[]) => requests.map(({methodname}) => new Promise((resolve) => {
+            const one = {found: true, node: {id: 5}, items: [{id: 5}], total: 1};
+            const several = methodname.endsWith('_nodes') ? [one] : one;
+            answers.push(() => resolve(methodname.endsWith('_insights') ? {relations: [], rules: []} : several));
+        })));
+        const asked = [
+            getNode(5).then(({node}) => node?.readat),
+            insights(9).then(({readat}) => readat),
+            browse(9, 0, 0, 1).then(({items}) => items[0].readat),
+            getNodes(9, [5]).then(([{node}]) => node?.readat),
+            browseMany(9, [{parent: 0, from: 0}], 1).then(([page]) =>
+                (page.status === 'fulfilled' ? page.value.items[0].readat : undefined)),
+            insights(9).then(({readat}) => readat),
+            readForMove(9, {nodes: [5], pages: []}).then(({nodes}) => nodes[0].node?.readat),
+            readForMove(9, {nodes: [], pages: [{parent: 0, from: 0, count: 1}]}).then(({pages}) => pages[0].items[0].readat),
+        ];
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+        expect(answers).toHaveLength(asked.length);
+        answers.reverse().forEach((answer) => answer());
+        const places = (await Promise.all(asked)).map(Number);
+        expect(places).toEqual(places.map((none, index) => places[0] + index));
+        expect(places[0]).toBeGreaterThan(0);
+    });
+
+    it('are none for a competency that is gone', async() => {
+        call.mockReset();
+        call.mockReturnValue([Promise.resolve({found: false})]);
+        expect(await getNode(5)).toEqual({found: false});
     });
 });
 
@@ -184,7 +224,7 @@ describe('several competencies by their ids', () => {
 
     it('come in one call, for the structure they are asked of, and none is asked for nobody', async() => {
         answerAll();
-        expect(await getNodes(9, [7, 6, 7])).toEqual(rows([7, 6, 7]));
+        expect(await getNodes(9, [7, 6, 7])).toMatchObject(rows([7, 6, 7]));
         expect(call.mock.calls).toEqual([[[
             {methodname: 'local_dimensions_get_structure_nodes', args: {frameworkid: 9, competencyids: [7, 6, 7]}},
         ]]]);
@@ -197,7 +237,7 @@ describe('several competencies by their ids', () => {
         const exact = many.slice(0, NODES_MAX);
         await getNodes(9, exact);
         expect(call.mock.calls[0][0]).toHaveLength(1);
-        expect(await getNodes(9, many)).toEqual(rows(many));
+        expect(await getNodes(9, many)).toMatchObject(rows(many));
         expect(call).toHaveBeenCalledTimes(2);
         expect(call.mock.calls[1][0].map(({args}: {args: {competencyids: number[]}}) => args.competencyids.length))
             .toEqual([NODES_MAX, NODES_MAX, 5]);

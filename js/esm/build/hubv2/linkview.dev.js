@@ -42,6 +42,19 @@ const linkView = /* @__PURE__ */ __name((linking, stacked, panes, room) => {
     pressed: { outline: panes.outline, map: panes.map }
   };
 }, "linkView");
+const SIGN_STANDS = 9;
+const withOver = /* @__PURE__ */ __name((box, over) => over === 0 ? box : { ...box, y: box.y - over, height: box.height + over }, "withOver");
+const meansIn = /* @__PURE__ */ __name((pairing, simulating) => {
+  const other = pairing ? "pairs" : null;
+  return simulating ? "marks" : other;
+}, "meansIn");
+const standsAt = /* @__PURE__ */ __name(({ place, pressed }, room, foot) => {
+  if (place === null || (place === "foot" ? foot : room) <= 0) {
+    return null;
+  }
+  return place === "map" || place === "foot" && pressed.map ? "map" : "beside";
+}, "standsAt");
+const liesOn = /* @__PURE__ */ __name((one, other) => !!one && !!other && one.top < other.bottom && one.bottom > other.top && one.left < other.right && one.right > other.left, "liesOn");
 const pairsRead = /* @__PURE__ */ __name((index) => index?.pairs ?? null, "pairsRead");
 const linkNote = /* @__PURE__ */ __name(({ relates, status, known, waits, many, board = false }) => {
   if (relates && status === "failed") {
@@ -57,9 +70,14 @@ const linkNote = /* @__PURE__ */ __name(({ relates, status, known, waits, many, 
   return relates && many ? some : null;
 }, "linkNote");
 export {
+  SIGN_STANDS,
+  liesOn,
   linkNote,
   linkView,
+  meansIn,
   pairsRead,
-  placesIn
+  placesIn,
+  standsAt,
+  withOver
 };
 //# sourceMappingURL=linkview.dev.js.map

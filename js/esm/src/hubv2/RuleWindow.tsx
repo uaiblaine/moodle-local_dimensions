@@ -63,6 +63,8 @@ export type RuleWindowProps = {
     modules: Module[],
     // The values of the structure's scale.
     scale: ScaleValue[],
+    // Whether a rule is simulated behind it: what is saved here is no simulation, and it says so.
+    simulating?: boolean,
     // Read the rule and the children there are; null when they cannot be read.
     onRead: () => Promise<RuleReading | null>,
     // Store the rule over what the window shows; null once it is stored, or once the window is no more.
@@ -212,7 +214,7 @@ const sumWords = (labels: Labels, draft: Draft): string => {
  */
 const Foot = ({labels, sumid, lossid, phase, status, draft, ready, onCancel, onCommit}: {
     labels: Labels, sumid: string,
-    // What says what saving takes away, undefined for nothing.
+    // What says what saving takes away, or does besides, undefined for nothing.
     lossid: string | undefined,
     phase: Phase, status: string,
     // What to tell the sum of, null for none.
@@ -403,7 +405,7 @@ const Note = ({id, children}: {id: string, children: ReactNode}): ReactNode => (
  * @returns {ReactNode} The window.
  */
 const RuleWindow = (props: RuleWindowProps): ReactNode => {
-    const {labels, name, modules, scale, onRead, onSave, onClose, onLostFocus} = props;
+    const {labels, name, modules, scale, simulating = false, onRead, onSave, onClose, onLostFocus} = props;
     const id = useId();
     const [phase, setPhase] = useState<Phase>('loading');
     const [failed, setFailed] = useState(false);
@@ -580,11 +582,12 @@ const RuleWindow = (props: RuleWindowProps): ReactNode => {
         }
     };
 
-    const loss = view ? lossWarning(labels, view) : '';
+    const warning = [simulating ? labels.hubv2_sim_rulereal : '', view ? lossWarning(labels, view) : '']
+        .filter((words) => words !== '').join(' ');
     const frame = (
         <Window labels={labels} title={fill(labels.hubv2_rule_title, name)} busy={phase === 'saving'} fits onDismiss={dismiss}
-            onLostFocus={onLostFocus} warning={loss || null} warningid={`${id}-loss`} foot={(
-                <Foot labels={labels} sumid={`${id}-sum`} lossid={loss ? `${id}-loss` : undefined} phase={phase} status={status}
+            onLostFocus={onLostFocus} warning={warning || null} warningid={`${id}-loss`} foot={(
+                <Foot labels={labels} sumid={`${id}-sum`} lossid={warning ? `${id}-loss` : undefined} phase={phase} status={status}
                     ready={ready} onCancel={dismiss} onCommit={commit}
                     draft={view && view.reading.children.length > 0 ? view.draft : null} />
             )}>

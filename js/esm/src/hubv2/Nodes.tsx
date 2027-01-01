@@ -30,7 +30,8 @@
  * A lens's mark (lenses.ts) adds a class to a card (a stepped ground with its own ink, a dashed edge, a quieter
  * card) and gives it the line under the name; while the checker is open a card with findings carries a warning mark
  * and their count at that line's end; while a dialogue confirms a change, the cards it touches carry the impact
- * mark. Each is said in the node's name (graph.ts), never by the drawing alone.
+ * mark; and in a simulation it has the sign of what it is there on its corner. Each is said in the node's name (graph.ts), never by
+ * the drawing alone.
  *
  * React Flow wraps each card in an element (role group, named by graph.ts) that the workspace's
  * keyboard (keynav.ts) moves the focus between; the card holds the one control a node has of its
@@ -78,6 +79,7 @@ import type {ItemMark} from './lenses';
 import type {Viewport} from './keynav';
 import type {LinkKind, LinkLook} from './linkmode';
 import type {MoreWords} from './morewords';
+import SimSign from './SimSign';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
@@ -392,28 +394,39 @@ const UNDER: NonNullable<CanvasActions['side']> = {
 };
 
 /** The class of a card for each thing it can be to the press that links two, written whole for the stylesheet's test. */
-const LINK_LOOKS: Record<LinkLook['look'], string> = {
+const LINK_LOOKS: Record<Exclude<LinkLook['look'], 'told'>, string> = {
     first: 'local-dimensions-hubv2-card-link-first',
     open: 'local-dimensions-hubv2-card-link-open',
     related: 'local-dimensions-hubv2-card-link-related',
     refused: 'local-dimensions-hubv2-card-link-refused',
 };
 
+/**
+ * A card's classes for that.
+ *
+ * @param {object|null} link What it is to the press.
+ * @returns {Array} The classes.
+ */
+const linkClasses = (link: LinkLook | null): string[] => (link && link.look !== 'told'
+    ? [LINK_LOOKS[link.look], ...link.quiet ? ['local-dimensions-hubv2-card-link-quiet'] : []] : []);
+
 /** The dot a card's own parent joins it at, where that is what a line changes: it is no other than the card to press. */
 const DOT_UP = 'local-dimensions-hubv2-card-dot local-dimensions-hubv2-card-dot--start local-dimensions-hubv2-card-dot--up';
 
 /**
- * What a card has round it while a press links two: the ground beside it that counts as the card; the dots a line is drawn from,
- * which are one place to press with it; and, on the one chosen, what it is to the other. The structure is nobody's child and is
- * related to none, so it has the dot its children are joined at, and only where it can be a parent.
+ * What a card has round it while a press links two, or marks: in words, what it is to that. And where two are linked, the ground
+ * beside it that counts as the card; the dots a line is drawn from, which are one place to press with it; and, on the one chosen,
+ * what it is to the other. The structure is nobody's child and is related to none, so it has the dot its children are joined at,
+ * and only where it can be a parent.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The place and the dots, or nothing.
  */
 const LinkEnds = ({link, whole}: {link: LinkLook | null, whole: boolean}): ReactNode => {
     const {linking} = useCanvas();
+    const part = link?.part ? <span className="local-dimensions-hubv2-card-part" aria-hidden="true">{link.part}</span> : null;
     if (!linking) {
-        return null;
+        return part;
     }
     const [dots, joins] = [link?.look !== 'refused', linking === 'parent'];
     return (
@@ -426,7 +439,7 @@ const LinkEnds = ({link, whole}: {link: LinkLook | null, whole: boolean}): React
             {dots && (joins || !whole) ? (
                 <span className="local-dimensions-hubv2-card-dot local-dimensions-hubv2-card-dot--end" aria-hidden="true" />
             ) : null}
-            {link?.part ? <span className="local-dimensions-hubv2-card-part" aria-hidden="true">{link.part}</span> : null}
+            {part}
         </>
     );
 };
@@ -446,7 +459,7 @@ const linkWords = ({link, hovered, standing}: Omit<LinkWordsProps, 'id'>): strin
         return '';
     }
     const told = link.enter ?? (link.look === 'open' ? '' : link.words);
-    return standing && told ? told : (hovered && link.words) || '';
+    return standing && told && !link.quiet ? told : (hovered && link.words) || '';
 };
 
 /**
@@ -506,9 +519,7 @@ export const FrameworkNode = ({data, selected}: NodeProps<CanvasNode>): ReactNod
     if (impact) {
         classes.push(IMPACT);
     }
-    if (link) {
-        classes.push(LINK_LOOKS[link.look]);
-    }
+    classes.push(...linkClasses(link));
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined} title={step === 'blocks' ? framework.shortname : undefined}
             onMouseEnter={() => turn(true)} onMouseLeave={() => turn(false)}>
@@ -570,9 +581,7 @@ const cardClasses = (selected: boolean, mark: ItemMark | null, impact: boolean, 
     if (impact) {
         classes.push(IMPACT);
     }
-    if (link) {
-        classes.push(LINK_LOOKS[link.look]);
-    }
+    classes.push(...linkClasses(link));
     return classes;
 };
 
@@ -676,6 +685,7 @@ const RowSigns = ({data}: {data: CompetencyData}): ReactNode => {
                 <span className="local-dimensions-hubv2-card-sign" aria-hidden="true">
                     {meta.dashed ? <span className="local-dimensions-hubv2-ometa-unused" /> : null}
                     {meta.icon ? <i className={`fa ${meta.icon}`} /> : null}
+                    {meta.sign ? <SimSign sign={meta.sign} /> : null}
                     {rowMark(meta).kept}
                 </span>
             ) : null}
@@ -732,6 +742,48 @@ const FarSigns = ({data}: {data: CompetencyData}): ReactNode => {
 };
 
 /**
+ * Whether a row of a board has its name alone with a sign on its corner, which the name is to end before.
+ *
+ * @param {object} data The node's data.
+ * @param {string} step What the zoom leaves of a card.
+ * @returns {boolean} Whether it has.
+ */
+const isSignedRow = (data: CompetencyData, step: CardStep): boolean => {
+    const sign = data.mark?.meta?.sign;
+    return data.place === 'row' && step === 'names' && sign !== undefined && sign !== 'open';
+};
+
+/** The disc of a sign: one of what is done, stops or lacks somebody is as large on the screen at any zoom; the empty one is not. */
+const DISC = 'local-dimensions-hubv2-card-disc';
+const DISC_KEEPS = 'local-dimensions-hubv2-card-disc local-dimensions-hubv2-card-disc--keeps';
+
+/**
+ * What a card is in a simulation: its sign on the corner, but on a row of a board read whole, which has it at its end; and, where a
+ * line leads to its parent, a bar across that where the chain stops.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The two, or nothing.
+ */
+const SimCorner = ({data}: {data: CompetencyData}): ReactNode => {
+    const step = useStep(data);
+    const sign = data.mark?.meta?.sign;
+    if (!sign) {
+        return null;
+    }
+    const open = sign === 'open';
+    const inrow = data.place === 'row';
+    return (
+        <>
+            {inrow && (open || step === 'whole') ? null : (
+                <span className={open ? DISC : DISC_KEEPS} aria-hidden="true"><SimSign sign={sign} /></span>
+            )}
+            {sign === 'stops' && !data.place && !data.top && data.depth > 1
+                ? <span className="local-dimensions-hubv2-card-ends" aria-hidden="true" /> : null}
+        </>
+    );
+};
+
+/**
  * A competency's card: its colour, its name, the line under it, and the button that opens its children.
  *
  * @param {object} props The node's props.
@@ -749,7 +801,8 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
     const classes = [...cardClasses(!!selected, mark, impact, picked, link), ...placeClasses(data), ...farClasses(data, step),
         ...lensClasses(data as CompetencyData),
         ...(step === 'blocks' && !named && colour ? [COLOURED] : []),
-        ...(step !== 'whole' && mark && mark.reach > 0 ? [REACHED] : [])];
+        ...(step !== 'whole' && mark && mark.reach > 0 ? [REACHED] : []),
+        ...(isSignedRow(data as CompetencyData, step) ? ['local-dimensions-hubv2-card-signed'] : [])];
     return (
         <div className={classes.join(' ')} dir={rtl ? 'rtl' : undefined}
             title={step === 'blocks' && !named ? node.shortname : undefined}
@@ -776,6 +829,7 @@ export const CompetencyNode = ({data, selected}: NodeProps<CanvasNode>): ReactNo
             <CardWhat data={data as CompetencyData} />
             <RowSigns data={data as CompetencyData} />
             <FarSigns data={data as CompetencyData} />
+            <SimCorner data={data as CompetencyData} />
             {opens ? <OpenButton data={data as CompetencyData} /> : null}
         </div>
     );

@@ -255,6 +255,8 @@ export type Decor = {
     relations?: (id: number) => number,
     // Under the rules lens: whether a parent's rule counts a child (lenses.countsChild).
     counts?: (parent: number, child: number) => boolean,
+    // In a simulation: whether what is done of a competency flows on to its parent (simmarks.flowsUp()).
+    flows?: (child: number) => boolean,
 };
 
 /**
@@ -334,6 +336,27 @@ const cardDecor = (decor: Decor, id: number): Pick<CompetencyData, 'mark' | 'rel
  */
 const ruleStyled = (parent: StructureNode | null, decor: Decor, parentid: number, child: number): boolean =>
     !!decor.counts && !!parent?.ruletype && decor.counts(parentid, child);
+
+/** The class of a line of the hierarchy: as ever, in the rule's style, and where what is done flows on. */
+const LINE = 'local-dimensions-hubv2-edge';
+const LINE_RULE = 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule';
+const LINE_DONE = 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-done';
+
+/**
+ * The class of the line from a parent to a child. While a rule is simulated the way of what is done is the one that is told from
+ * the rest: with a rule's other lines told too, both would have to be told by their colour.
+ *
+ * @param {object|null} parent The parent, null for the framework.
+ * @param {object} decor What the map shows on top of the tree.
+ * @param {object} item The child, and its parent.
+ * @returns {string} The class.
+ */
+const lineOf = (parent: StructureNode | null, decor: Decor, item: {id: number, parent: number}): string => {
+    if (parent && decor.flows?.(item.id)) {
+        return LINE_DONE;
+    }
+    return ruleStyled(parent, decor, item.parent, item.id) ? LINE_RULE : LINE;
+};
 
 /**
  * A node with what Enter does to it in its name, where that is another thing for each: for the map's Tab stop alone, which is the
@@ -594,13 +617,13 @@ export const buildGraph = (input: GraphInput): Graph => {
             },
         });
         const parent = item.parent === ROOT ? null : tree.nodes[item.parent];
-        const hasrule = ruleStyled(parent, decor, item.parent, item.id);
-        (hasrule ? counted : edges).push({
+        const line = lineOf(parent, decor, item);
+        (line === LINE ? edges : counted).push({
             id: `e-${key}`,
             source: parentKey(item.parent),
             target: key,
             type: 'smoothstep',
-            className: hasrule ? 'local-dimensions-hubv2-edge local-dimensions-hubv2-edge-rule' : 'local-dimensions-hubv2-edge',
+            className: line,
             ...TREE_EDGE,
         });
     });

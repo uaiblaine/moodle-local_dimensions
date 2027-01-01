@@ -112,13 +112,13 @@ import {NO_IMPACT, deleteImpact, moveImpact, sameImpact} from './impact';
 import {IDLE, indexInsights, insightFacts, latest, lensOf, offeredLenses, relatedCount, withRelations} from './insights';
 import type {InsightsIndex, InsightsState, Lens, Measure} from './insights';
 import {lensLegend, listsNothing} from './legendview';
-import Legend from './Legend';
+import {TreeLegend} from './Legend';
 import type {LegendProps} from './Legend';
 import LinkCapsule from './LinkCapsule';
 import type {LinkCapsuleProps} from './LinkCapsule';
 import LinkSearch from './LinkSearch';
-import {looksIn, pointedWay} from './linkmode';
-import {linkNote, linkView, pairsRead, placesIn} from './linkview';
+import {looksIn, pointedWay, quietAt} from './linkmode';
+import {SIGN_STANDS, liesOn, linkNote, linkView, meansIn, pairsRead, placesIn, standsAt, withOver} from './linkview';
 import type {CapsulePlace} from './linkview';
 import LinksWindow from './LinksWindow';
 import LensButton from './LensButton';
@@ -133,7 +133,7 @@ import MapFoot from './MapFoot';
 import type {MapFootProps} from './MapFoot';
 import {LOW_PAGE, hasFarTools, toolbarRoom, toolsAway} from './toolgroups';
 import type {ToolFacts, ToolId} from './toolgroups';
-import {drawnPane, focusPlace, focusReturn, mayLand, mayTakeFocus} from './focusreturn';
+import {CAPSULE, drawnPane, focusPlace, focusReturn, mayLand, mayTakeFocus} from './focusreturn';
 import type {LayerOrigin, Pane, WalkFrom} from './focusreturn';
 import {comingRoom, isPastMap, peekRoom} from './footroom';
 import {useHeldFocus} from './heldfocus';
@@ -227,11 +227,14 @@ import {
     browse, browseMany, countCompetencies, createCompetency, deleteCheck, deleteCompetency, getNode, getNodes,
     insights as readInsights, listStructures, readForMove, renameCompetency, sendMoves,
 } from './repository';
+import {recounter} from './recount';
 import {besideCards, drawsAll, endOf, pairOf} from './relationlines';
 import type {Pair} from './relationlines';
 import type {NodeAnswer} from './repository';
 import {sectionsFor} from './sections';
 import {asksForKeys} from './shortcuts';
+import SimCapsule from './SimCapsule';
+import type {SimCapsuleProps} from './SimCapsule';
 import ShortcutsWindow from './ShortcutsWindow';
 import Skeleton from './Skeleton';
 import StructureButton from './StructureButton';
@@ -242,8 +245,8 @@ import {fill, fillCount, fillObject, loadLabels} from './strings';
 import type {Labels} from './strings';
 import {
     ROOT, ancestors, branchHas, childrenOf, countOn, createTree, expandPath, followMove, forgetBranch, hasBranch,
-    insertChildren, isExpanded, isWithin, knownCount, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
-    settleMove,
+    insertChildren, isBranchOld, isExpanded, isWithin, knownCount, missingBranches, neighbourOf, putFresh, removeNode,
+    setExpanded, settleMove, unreadOf,
 } from './tree';
 import type {Placed, Tree} from './tree';
 import type {
@@ -272,7 +275,14 @@ import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {FLOATS_PROPERTY, useFloats} from './usefloats';
 import {stageOf, useFrameFocus} from './useframefocus';
-import {ZOOM_STEP, cardAim, leadAim, measureMap, stillAim, useFraming, useLowMap} from './useframing';
+import {useSimulation} from './usesimulation';
+import {useAwayMarks} from './useawaymarks';
+import {useGivenFocus} from './usegivenfocus';
+import {useTextRoom} from './usetextroom';
+import {useUncovered} from './useuncovered';
+import {flowsUp, simEntries, simMarks} from './simmarks';
+import type {Simulation} from './simulation';
+import {OVER_MAP, ZOOM_STEP, cardAim, clearAim, leadAim, measureMap, stillAim, useFraming, useLowMap} from './useframing';
 import type {MapMeasure} from './useframing';
 import {glideClock} from './useglide';
 import {useLastInput} from './uselastinput';
@@ -292,7 +302,7 @@ import type {AloneHost} from './usebranchalone';
 import {showForKey, showForPress, useShownMap} from './useshownmap';
 import {useSlowly} from './useslowly';
 import type {MapLines, MapLinesHost} from './usemaplines';
-import {dialogueKey, useMoves} from './usemoves';
+import {dialogueKey, offersUndo, useMoves} from './usemoves';
 import type {MovesHost, Out, Question, QuestionEnd} from './usemoves';
 import {usePanes} from './usepanes';
 import {usePlaces} from './useplace';
@@ -589,7 +599,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     // not.
     const linkHost = useRef<LinkHost | null>(null);
     const link = useLinkMode(labels, linkHost, count === 0);
-    const linking = link.mode !== null;
+    // Whether a press links two; and whether it means anything else than selecting, which a simulation's does too (simmode.ts).
+    const pairing = link.mode !== null;
+    const simulating = link.simulating !== null;
+    const linking = [pairing, simulating].includes(true);
+    /**
+     * What only a press that links two has.
+     *
+     * @param {any} what It.
+     * @returns {any} It, undefined while none does.
+     */
+    const ofPairs = <T extends unknown>(what: T): T | undefined => (pairing ? what : undefined);
+    const {forget: forgetMarks} = link;
     const input = useLastInput();
     const {words: announcement, announce} = useAnnouncer();
     const centreOn = useRef<string | null>(null);
@@ -690,10 +711,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const [lens, setLens] = useState<Lens>(() => lensOf(props.lens));
     const lensRef = useRef<Lens>(lens);
     lensRef.current = lens;
+    // Whether a simulation ended as another lens was chosen: both are told in one go.
+    const leftSimulation = useRef(false);
     const [insightsState, setInsights] = useState<InsightsState>(IDLE);
     const insightsStatus = useRef<InsightsState['status']>('idle');
     const indexRef = useRef<InsightsIndex | null>(null);
     const insightsAsk = useMemo(latest, []);
+    const recount = useMemo(recounter, []);
     // What reads them, for what is written above it (loadInsights).
     const readInsightsAgain = useRef<() => Promise<void>>(() => Promise.resolve());
     const [names, setNames] = useState<Record<number, string>>({});
@@ -875,27 +899,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         browse(framework.id, parent, append ? (treeRef.current.branches[parent]?.ids.length ?? 0) : 0, pagesize),
     [framework.id, pagesize]);
 
-    const branches = useBranches({
-        labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage,
-        /**
-         * Whether the map draws a parent's children though the tree has it closed.
-         *
-         * @param {number} parent The parent.
-         * @returns {boolean} Whether it does.
-         */
-        onboard: (parent) => onboard() || parent === aloneRef.current,
-    });
-    const {asked, open: openRead, read: readUnder, load: loadPage, next: readOn, miss} = branches;
-
     /**
-     * Reload a parent's children, as many as were loaded (one page at least, and at least `atleast`, so a
+     * Read a parent's children again, as many as were loaded (one page at least, and at least `atleast`, so a
      * competency moved or added past the loaded ones stays drawn), after a change among them.
      *
      * @param {number} parent The parent.
      * @param {number} atleast How many children must be loaded at least.
-     * @returns {Promise} Resolves once in the tree.
+     * @returns {Promise} Resolves with them.
      */
-    const reloadBranch = useCallback(async(parent: number, atleast: number = 1): Promise<void> => {
+    const readBranch = useCallback(async(parent: number, atleast: number = 1): Promise<NodePage> => {
         const wanted = Math.max(treeRef.current.branches[parent]?.ids.length ?? 0, atleast, 1);
         const items: StructureNode[] = [];
         let total = 0;
@@ -907,8 +919,32 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 break;
             }
         } while (items.length < Math.min(wanted, total));
-        commit((current) => insertChildren(current, parent, {items: items.slice(0, Math.max(wanted, pagesize)), total}));
-    }, [commit, framework.id, pagesize]);
+        return {items: items.slice(0, Math.max(wanted, pagesize)), total};
+    }, [framework.id, pagesize]);
+
+    const branches = useBranches({
+        labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage, again: readBranch,
+        /**
+         * Whether the map draws a parent's children though the tree has it closed.
+         *
+         * @param {number} parent The parent.
+         * @returns {boolean} Whether it does.
+         */
+        onboard: (parent) => onboard() || parent === aloneRef.current,
+    });
+    const {asked, open: openRead, read: readUnder, load: loadPage, next: readOn, miss} = branches;
+
+    /**
+     * Read a parent's children again, and put them.
+     *
+     * @param {number} parent The parent.
+     * @param {number} atleast How many children must be loaded at least.
+     * @returns {Promise} Resolves once in the tree.
+     */
+    const reloadBranch = useCallback(async(parent: number, atleast: number = 1): Promise<void> => {
+        const page = await readBranch(parent, atleast);
+        commit((current) => insertChildren(current, parent, page));
+    }, [commit, readBranch]);
 
     /**
      * Refresh a parent's own fields (whether it still has children), unless it is the framework.
@@ -923,7 +959,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const answer = await getNode(parent);
         if (answer.found && answer.node) {
             const fresh = answer.node;
-            commit((current) => replaceNode(current, fresh));
+            commit((current) => putFresh(current, fresh));
         }
     }, [commit]);
 
@@ -1066,7 +1102,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     });
     const {drawing, gone: networkLoses} = network;
     /**
-     * Tell the branch that stands alone and the network that some competencies are not there any more, before they leave the tree.
+     * Tell the branch that stands alone, the network and the marks of a simulation that some competencies are not there any more,
+     * before they leave the tree.
      *
      * @param {Array} ids The competencies.
      * @returns {void}
@@ -1074,7 +1111,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const branchGone = useCallback((ids: number[]): void => {
         branchEnds(ids);
         networkLoses(ids);
-    }, [branchEnds, networkLoses]);
+        forgetMarks(ids, treeRef.current);
+    }, [branchEnds, networkLoses, forgetMarks]);
     /**
      * Say that nobody knows who is related, to somebody who was led to a competency. One who has the focus nowhere has it where the
      * relations are asked for again.
@@ -1172,6 +1210,34 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [commit, refreshParent, reloadBranch, reveal]);
 
     /**
+     * Put a competency as it was just read: whoever reads one again puts it here. One with more children than its branch has, or
+     * fewer, is put with them once they are read (recount.ts); one of those that was selected and is gone is described no more.
+     *
+     * @param {object} fresh The competency, where the tree has it.
+     * @returns {void}
+     */
+    const putAgain = useCallback((fresh: StructureNode): void => {
+        /**
+         * Describe nobody, when who was described is gone with its branch.
+         *
+         * @returns {null} Nothing.
+         */
+        const describe = (): null => {
+            if (selectedRef.current !== null && !treeRef.current.nodes[selectedRef.current]) {
+                choose(null, 'followed');
+            }
+            return null;
+        };
+        const isold = isBranchOld(treeRef.current, fresh);
+        const reading = recount.put(fresh, {treeRef, commit, read: readBranch});
+        if (reading) {
+            track('refresh', reading).then(describe).catch(notifyError);
+        } else if (isold) {
+            describe();
+        }
+    }, [choose, commit, readBranch, recount]);
+
+    /**
      * Refresh one competency after a dialogue changed it; one the form moved is placed again, one
      * that is gone is removed.
      *
@@ -1193,12 +1259,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             await relocate(id, known.parentid, answer);
             return;
         }
-        const fresh = answer.node;
-        commit((current) => replaceNode(current, fresh));
+        putAgain(answer.node);
         if (selectedRef.current === id) {
             loadSelection(id);
         }
-    }, [branchGone, choose, commit, loadSelection, relocate]);
+    }, [branchGone, choose, commit, loadSelection, putAgain, relocate]);
 
     /**
      * Read one competency's own numbers again: the panel was told another number of courses than the tree has, and the
@@ -1211,11 +1276,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         track('refresh', getNode(id)).then((answer) => {
             const fresh = answer.found ? answer.node : undefined;
             if (fresh && treeRef.current.nodes[id]?.parentid === fresh.parentid) {
-                commit((current) => replaceNode(current, fresh));
+                putAgain(fresh);
             }
             return null;
         }).catch(notifyError);
-    }, [commit]);
+    }, [putAgain]);
 
     /**
      * Open a competency's children, loading them the first time. Opening one already open, or one
@@ -1378,7 +1443,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const ticket = insightsAsk.begin();
         insightsStatus.current = 'loading';
         setInsights((current) => ({status: 'loading', index: current.index}));
-        const read = track('insights', readInsights(framework.id)).then((answer) => {
+        // A rule that is changed is judged with the children there are: an answer that comes while those are read waits for them.
+        const read = track('insights', recount.after(readInsights(framework.id))).then((answer) => {
             if (!insightsAsk.current(ticket)) {
                 return undefined;
             }
@@ -1404,7 +1470,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         });
         insightsAsk.keep(read);
         return read;
-    }, [framework.id, insightsAsk, labels, turnCheck, keepMade]);
+    }, [framework.id, insightsAsk, labels, turnCheck, keepMade, recount]);
     readInsightsAgain.current = loadInsights;
 
     /**
@@ -1497,6 +1563,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [setImpact]);
 
     /**
+     * How much a card's sign stands over it in a simulation, in the map's coordinates.
+     *
+     * @returns {number} It, 0 while none is on.
+     */
+    const signRoom = (): number => (link.marking() ? SIGN_STANDS : 0);
+
+    /**
      * The box of a card on the map, its toolbar's room above it included.
      *
      * @param {string} key The node's key.
@@ -1508,18 +1581,21 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         if (!box) {
             return null;
         }
-        // No card has a toolbar while a press links two.
-        const room = framework.canmanage && !link.on() ? toolbarRoom(zoom, stackedRef.current, rowroom.coarse, footed) : 0;
-        return {...box, y: box.y - room, height: box.height + room};
+        // No card has a toolbar while a press means something else, and in a simulation each has a sign.
+        const room = framework.canmanage && !link.on() ? toolbarRoom(zoom, stackedRef.current, rowroom.coarse, footed) : signRoom();
+        return withOver(box, room);
     };
 
     /**
-     * The box of a card alone, for a map too low for its toolbar as well.
+     * The box of a card alone, for a map too low for its toolbar as well. What it is in a simulation is part of it.
      *
      * @param {string} key The node's key.
      * @returns {object|null} The box, null while it is not placed.
      */
-    const bareBox = (key: string): Rect | null => graphRef.current.boxes[key] ?? null;
+    const bareBox = (key: string): Rect | null => {
+        const box = graphRef.current.boxes[key];
+        return box ? withOver(box, signRoom()) : null;
+    };
 
     /**
      * Pan the map, unless a node is already wholly visible and clear of what stands on the map (useframing.cardAim).
@@ -1919,7 +1995,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const putRead = (fresh: StructureNode): void => {
         const known = treeRef.current.nodes[fresh.id];
         if (known && known.parentid === fresh.parentid) {
-            commit((current) => replaceNode(current, fresh));
+            putAgain(fresh);
         } else if (known) {
             dropMissing([], [fresh]).catch(notifyError);
         }
@@ -2657,6 +2733,11 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      * @returns {void}
      */
     const changeLens = (next: Lens): void => {
+        if (next !== 'rules' && link.marking()) {
+            // What the lens says tells it (useLensSaid()).
+            link.end(true);
+            leftSimulation.current = true;
+        }
         // The list is the other lens's.
         filling.dropList();
         setLens(next);
@@ -2834,6 +2915,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             node: target,
             frameworkcanmanage: framework.canmanage,
             linking: linkingNow(),
+            simulating: link.marking(),
+            rules: indexRef.current ? indexRef.current.answer.rules.length : null,
             first: index <= 0,
             last: !siblings || index < 0 || (index === siblings.ids.length - 1 && siblings.ids.length >= siblings.total),
             layout: layoutRef.current,
@@ -3330,6 +3413,12 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 undo,
                 way,
                 /**
+                 * Whether that can be pressed now: no structure is hidden or shown while a rule is simulated, by its menu or back.
+                 *
+                 * @returns {boolean} Whether it can.
+                 */
+                may: () => way !== undefined || !link.marking(),
+                /**
                  * Give the focus to the structure's row, or to the bar.
                  *
                  * @returns {void}
@@ -3508,6 +3597,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              * @returns {void}
              */
             reparentdone: () => link.end(),
+            simulate: link.simulate,
+            /**
+             * The same of a simulation.
+             *
+             * @returns {void}
+             */
+            simulatedone: () => link.end(),
             /**
              * Put the competency chosen for another parent at the top level.
              *
@@ -4477,6 +4573,17 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             rereadAfter('rule');
         },
         /**
+         * Show a competency as the window of its rule read it, where a simulation tells of that rule behind it.
+         *
+         * @param {object} fresh The competency.
+         * @returns {void}
+         */
+        seen: (fresh) => {
+            if (link.marking()) {
+                putRead(fresh);
+            }
+        },
+        /**
          * Read a competency again after its rule was written, with what is said of the structure.
          *
          * @param {number} id The competency.
@@ -4580,6 +4687,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {boolean} Whether something is.
          */
         layerOpen: () => overlaid() || menu !== null || drag.active(),
+        // Nothing is written to the structure but by the window of a rule, whose message has its own way back. Who presses the key
+        // then means the last mark.
+        undoHeld: link.marking,
         taken,
         clear: closeLayers,
         /**
@@ -4995,33 +5105,65 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         }
         return maptree.nodes[id]?.shortname ?? tree.nodes[id]?.shortname ?? names[id] ?? null;
     };
-    const marks = useMemo(() => (index ? lensMarks(lens, [...drawn, ...mapdrawn], {
-        labels,
-        index,
-        measure,
-        elsewhere,
+    // What follows from the marks (usesimulation.ts): read as of now by the mode, and as last drawn by what shows it.
+    const simulation = useSimulation(labels, {
+        mode: link.simulating, tree, index, values: framework.scale.values, nameOf: nameNow, say: announce,
         /**
-         * The name of the parent a child's points belong to.
+         * What it is worked out from, as of now.
          *
-         * @param {number} id The parent.
-         * @returns {string} Its name, empty while unknown.
+         * @returns {object} It.
          */
-        nameOf: (id) => tree.nodes[id]?.shortname ?? names[id] ?? '',
+        now: () => ({tree: treeRef.current, index: indexRef.current, values: framework.scale.values}),
+    });
+    const {sim} = simulation;
+    useAwayMarks(link.simulating, tree, {
         /**
-         * A competency's parent.
+         * Where competencies are by now.
          *
-         * @param {number} id The competency.
-         * @returns {number|null} The parent, null for a top-level one.
+         * @param {Array} ids The competencies.
+         * @returns {Promise} Resolves with those above each, null for one that is gone.
          */
-        parentOf: (id) => tree.nodes[id]?.parentid || null,
-    }) : NO_MARKS), [index, lens, drawn, mapdrawn, labels, measure, elsewhere, tree, names]);
+        find: async(ids) => (await getNodes(framework.id, ids)).map((answer) => (answer.found ? answer.pathids ?? [] : null)),
+        gone: branchGone,
+    });
+    const marks = useMemo(() => {
+        const told = {
+            labels,
+            /**
+             * The name of a parent a mark speaks of.
+             *
+             * @param {number} id The parent.
+             * @returns {string} Its name, empty while unknown.
+             */
+            nameOf: (id: number): string => tree.nodes[id]?.shortname ?? names[id] ?? '',
+            /**
+             * A competency's parent.
+             *
+             * @param {number} id The competency.
+             * @returns {number|null} The parent, null for a top-level one.
+             */
+            parentOf: (id: number): number | null => tree.nodes[id]?.parentid || null,
+        };
+        const shown = [...new Set([...drawn, ...mapdrawn])];
+        if (sim) {
+            return simMarks(told, sim, shown);
+        }
+        return index ? lensMarks(lens, shown, {...told, index, measure, elsewhere}) : NO_MARKS;
+    }, [sim, index, lens, drawn, mapdrawn, labels, measure, elsewhere, tree, names]);
     // Whether the lens's lines lead to what is not drawn, which the legend then has a sign for.
     const leads = useMemo(() => leadsAway(panes.map && lens === 'relations' ? index : null, mapdrawn, mapway, selected,
         (id) => only === null || id === only || index?.paths.get(id)?.includes(only) === true),
     [panes.map, lens, index, mapdrawn, mapway, selected, only]);
-    const legend = useMemo(() => lensLegend(labels, lens, insightsState, measure, leads, mapway),
-        [labels, lens, insightsState, measure, leads, mapway]);
-    useLensSaid(labels, lens, measure, legend, announce);
+    const {never: neverfires} = simulation;
+    const legend = useMemo(() => {
+        const view = lensLegend(labels, lens, insightsState, measure, leads, mapway);
+        return view && sim ? {...view, entries: simEntries(labels, sim, neverfires)} : view;
+    }, [labels, lens, insightsState, measure, leads, mapway, sim, neverfires]);
+    // A simulation says itself as it begins, and turns its lens on without a word.
+    useLensSaid(labels, lens, measure, legend, (words) => {
+        announce(leftSimulation.current ? `${labels.hubv2_sim_off} ${words}` : words);
+        leftSimulation.current = false;
+    }, simulating);
     useEmptied(filling, listsNothing(index, legend));
     const findingsmarked = useMemo(
         () => (checking && index ? findingCounts(index.findings) : NO_FINDINGS),
@@ -5042,7 +5184,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              */
             ? (id: number): number => index.relations.get(id) ?? 0
             : undefined,
-        counts: lens === 'rules' && index
+        flows: sim
+            /**
+             * Whether what is done of a competency flows on to its parent.
+             *
+             * @param {number} child The competency.
+             * @returns {boolean} Whether it does.
+             */
+            ? (child: number): boolean => flowsUp(sim, child)
+            : undefined,
+        counts: lens === 'rules' && index && !sim
             /**
              * Whether the parent's rule counts the child.
              *
@@ -5052,7 +5203,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
              */
             ? (parent: number, child: number): boolean => countsChild(index, parent, child)
             : undefined,
-    }), [marks, findingsmarked, findingwords, impact, lens, index]);
+    }), [marks, findingsmarked, findingwords, impact, lens, index, sim]);
 
     const relatedwords = useCallback((total: number): string => fillCount(labels, 'hubv2_outline_related', total), [labels]);
     const relatedids = useMemo(() => related.items.map((item) => item.id), [related]);
@@ -5118,7 +5269,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, made), [reparents, link.chosen, index, selected, related.status, relatedids, made]);
     const {holds} = moves;
     const pointed = pointedWay(panes.map, area.offered);
-    const linkLook = useMemo(() => looksIn(labels, link.mode, {
+    // Whom a mode gave the focus as it began, until the person goes elsewhere or presses it.
+    const handed = useGivenFocus([!linking, link.refused !== null].includes(true));
+    const linkLook = useMemo(() => quietAt(simulation.looks ?? looksIn(labels, link.mode, {
         ...placesIn(tree), may: true, moving: holds,
         /**
          * Whether the one chosen is related to another.
@@ -5128,8 +5281,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {boolean} Whether it is.
          */
         related: (first, other) => partners.has(other),
-    }, (id) => (id === link.chosen ? link.name : tree.nodes[id]?.shortname) ?? ''),
-    [labels, link.mode, link.chosen, link.name, partners, holds, moves.out, tree]);
+    }, (id) => (id === link.chosen ? link.name : tree.nodes[id]?.shortname) ?? ''), handed.given === itemKey(ROOT) ? ROOT : null),
+    [labels, handed.given, simulation.looks, link.mode, link.chosen, link.name, partners, holds, moves.out, tree]);
     // What the rectangle touches looks picked before it is let go of.
     const cardspicked = useMemo(() => (touched === null ? pickedset : new Set([...pickedset, ...touched])), [pickedset, touched]);
     const graph = useMemo(() => buildGraph({
@@ -5172,13 +5325,15 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const onrow = useViewValue(readViewport, viewfeed.subscribe,
         useCallback((view: Viewport): boolean => opensOnRow(view.zoom, rowroom.coarse), [rowroom.coarse]));
     // On a board all of them would cross every column.
-    const everyline = drawsAll(pairsRead(index), lens === 'relations', linking, mapway);
+    const everyline = drawsAll(pairsRead(index), lens === 'relations', pairing, mapway);
     const lines = useMapLines({
         frameworkid: framework.id,
         labels, rtl, tree, drawn: mapdrawn, index, related, boxes: graph.boxes, relations, current: selected,
         drawnmap: panes.map, narrow: stacked, away, stands: `${coverroom} ${footroom} ${messageroom}`,
         low: window.matchMedia(LOW_PAGE).matches, others: [sheet.open, barlayer !== null, several.mode],
-        lens: everyline, first: reparents ? null : link.chosen, hidden: reparents, canmanage: framework.canmanage,
+        lens: everyline, first: reparents ? null : link.chosen, hidden: reparents,
+        // Nothing can be written while a rule is simulated.
+        canmanage: [framework.canmanage, !simulating].every(Boolean),
         network: network.pairs, named: network.nodeOf,
         canvas: canvasRef, pressedat: pressedAt, read: readViewport, subscribe: viewfeed.subscribe, uses: escapes,
     }, maplinesHost);
@@ -5427,6 +5582,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         [legend, minimap, messageroom, linkroom, headroom]);
     const linkview = linkView(linking, stacked, panes, linkroom);
     const lowmap = useLowMap(canvasRef, linkview.place === 'map');
+    const textroom = useTextRoom(simulating);
     /**
      * What the map is drawn of, and where the card stands that is its Tab stop: a view that was left over another is none of this.
      *
@@ -5526,6 +5682,58 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          */
         beside: () => ({...besideCards(lines.lines, graph.boxes, rtl), rtl}),
         onView: viewfeed.publish, onStands: keepMapStood,
+    });
+    // What says what a press means lies over the map once it is measured. It comes after the map has taken what stands on it.
+    const means = meansIn(pairing, simulating);
+    useUncovered(means, standsAt(linkview, linkroom, coverroom), {
+        /**
+         * Bring the page to the map, whatever was pressed: that was no card.
+         *
+         * @returns {void}
+         */
+        show: () => showForKey(canvasRef.current, low || stacked, true),
+        /**
+         * Whether the map goes to the children of who is current.
+         *
+         * @returns {boolean} Whether it does.
+         */
+        leaves: () => revealing.current !== null,
+        /**
+         * Whether a map by columns stands over the whole tree.
+         *
+         * @returns {boolean} Whether it does.
+         */
+        whole: () => !footed && framing.isWhole(readViewport()),
+        fit: framing.fit,
+        /**
+         * Bring the card with the Tab stop from under it, and the map's first cards.
+         *
+         * @param {boolean} first Whether those too.
+         * @returns {void}
+         */
+        bring: (first) => {
+            const [key, box, over] = [mapStop.activeRef.current, canvasRef.current?.querySelector('.react-flow')
+                ?.getBoundingClientRect(), canvasRef.current?.querySelector(OVER_MAP)?.getBoundingClientRect()];
+            const bare = bareBox(key);
+            if (!first || !bare || !box || !over) {
+                panTo(key, 'still');
+                return;
+            }
+            framing.go(clearAim((zoom) => boxOf(key, zoom), bare, Object.values(graph.boxes), {
+                x: over.left - box.left, y: over.top - box.top, width: over.width, height: over.height,
+            })).catch(() => null);
+        },
+        /**
+         * Whether what came lies on that card, or on any of the map's.
+         *
+         * @param {boolean} any Whether on any.
+         * @returns {boolean} Whether it does.
+         */
+        covers: (any) => {
+            const what = rootRef.current?.querySelector(CAPSULE)?.getBoundingClientRect();
+            return [...canvasRef.current?.querySelectorAll<HTMLElement>(NODE_SELECTOR) ?? []].some((card) =>
+                (any || card.dataset.id === mapStop.activeRef.current) && liesOn(what, card.getBoundingClientRect()));
+        },
     });
     useNewcomer(drawing, made.map(({pair}) => pair), (came, before) => {
         const key = came ?? nearest(selected)('map');
@@ -5709,7 +5917,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {object} The facts.
          */
         facts: () => ({
-            ...placesIn(treeRef.current), may: framework.canmanage, moving: moves.holds,
+            ...placesIn(treeRef.current), may: framework.canmanage, moving: moves.holds, completed: simulation.completed,
             /**
              * Whether two are known to be related.
              *
@@ -5758,6 +5966,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         start: (first) => {
             if (first === null) {
                 focusStop();
+                handed.give(mapStop.activeRef.current);
                 return;
             }
             if (selectedRef.current !== first) {
@@ -5828,9 +6037,41 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          */
         release: () => {
             const active = document.activeElement;
-            if (!active || active === document.body || active.closest('[data-region="link-capsule"]')) {
+            if (!active || active === document.body || active.closest(CAPSULE)) {
                 focusStop();
             }
+        },
+        simulation: {
+            /**
+             * Turn its lens on, as a measure does the usage one; read the rules again, once; and open the branch of the current
+             * competency, when that has a rule: it is what the person is about to mark.
+             *
+             * @returns {void}
+             */
+            begun: () => {
+                if (lensRef.current !== 'rules') {
+                    changeLens('rules');
+                }
+                const reading = insightsStatus.current === 'loading' ? insightsAsk.idle() : loadInsights();
+                const id = selectedRef.current;
+                /**
+                 * Open it, when it has a rule as of now.
+                 *
+                 * @returns {boolean} Whether it has one.
+                 */
+                const opens = (): boolean => {
+                    const has = id !== null && treeRef.current.nodes[id]?.haschildren && simulation.hasRule(id);
+                    if (has) {
+                        openBranch(id, panesRef.current.map && !network.on);
+                    }
+                    return has === true;
+                };
+                if (!opens()) {
+                    // What was read before may not know of a rule that is there now. Whoever began to press is not led away by it.
+                    reading.then(() => link.unpressed() && selectedRef.current === id && opens()).catch(notifyError);
+                }
+            },
+            heard: simulation.heard,
         },
     };
     relationsHost.current = {
@@ -5918,7 +6159,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 break;
             case 'relate':
                 actIn('map');
-                (link.on() ? link.end : link.begin)();
+                (link.kindNow() === null ? link.begin : link.end)();
                 break;
             default:
                 break;
@@ -6101,8 +6342,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     });
     useLinkPress(canvasRef, linkview.pressed.map, {
         item: NODE_SELECTOR,
-        round: connector.round,
-        line: connector.line,
+        // A simulation pairs nobody: nothing is drawn from a card.
+        round: ofPairs(connector.round),
+        line: ofPairs(connector.line),
         /**
          * Have the cards at their places, with the one a line sets out from where it is.
          *
@@ -6354,7 +6596,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const silent = (): string => '';
 
-    const walkwords = walkWords(labels, mapway);
+    const walkwords = walkWords(labels, mapway, means);
     const aria: Partial<AriaLabelConfig> = useMemo(() => ({
         // Both, because the library shows keyboardDisabled's text when its own keyboard is off
         // (nodesFocusable false); every node's aria-describedby points at it.
@@ -6456,7 +6698,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     const tools = (): ReactNode => (
         <div className="local-dimensions-hubv2-bartools">
             <LensButton labels={labels} lens={lens} measure={measure} offered={offeredlenses} asked={question !== null || palette}
-                rtl={rtl} mac={mac} buttonRef={lensButton} onLens={changeLens} onMeasure={changeMeasure} />
+                rtl={rtl} mac={mac} buttonRef={lensButton} onLens={changeLens} onMeasure={changeMeasure}
+                simulate={simulateItem} onSimulate={toggleSimulation} />
             <CheckButton labels={labels} findings={facts.findings} open={checker}
                 buttonRef={checkButton} onToggle={() => (checker ? closeChecker() : openChecker())} />
             <span className="local-dimensions-hubv2-tool-sep" aria-hidden="true" />
@@ -6519,7 +6762,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             return null;
         }
         const viewfacts: ViewFacts = {
-            labels, lens, measure, findings: facts.findings, display: panes.outline ? display : null,
+            labels, lens, measure, simulate: simulateItem, findings: facts.findings, display: panes.outline ? display : null,
             arrangement: panes.map && count > 0 ? arrangement : null,
             several: picksNow() ? several.mode : null,
             stateOf: offeredNow,
@@ -6551,6 +6794,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                             setPalette(true);
                         } else if (id === 'several') {
                             pickSeveral();
+                        } else if (id === 'simulate') {
+                            toggleSimulation();
                         } else {
                             runAction(id as ActionId, null);
                         }
@@ -6800,6 +7045,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                         name={rules.layer.name}
                         modules={props.rulesmodules}
                         scale={framework.scale.values}
+                        simulating={simulating}
                         onRead={rules.read}
                         onSave={rules.save}
                         onClose={rules.close}
@@ -6850,17 +7096,33 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      */
     const wayToNetwork = (asks: boolean): (() => void) | null => (asks && index !== null && index.pairs.length > 0
         && actionState('arrangenetwork', contextFor(null)) === 'enabled' ? seeNetwork : null);
+    /**
+     * What begins a simulation from a button that goes with it.
+     *
+     * @param {boolean} asks Whether anybody asks.
+     * @returns {Function|null} It, null where that is not offered.
+     */
+    const waySimulated = (asks: boolean = true): (() => void) | null => (asks
+        && actionState('simulate', contextFor(null)) === 'enabled' ? () => runAction('simulate', null) : null);
+    const simulateItem: ViewFacts['simulate'] = {on: simulating, usable: waySimulated() !== null};
+    /**
+     * Begin a simulation, or end it: its item in the lens's menu is pressed for either.
+     *
+     * @returns {void}
+     */
+    const toggleSimulation = (): void => runAction(link.marking() ? 'simulatedone' : 'simulate', null);
     const legendprops: LegendProps | null = legend && {
         labels, view: legend, step, listed: filling.content.filling === 'list', listRef: listButton,
         onList: filling.toggleList, onRetry: actions.retryInsights, lensRef: lensButton,
-        onNetwork: wayToNetwork(lens === 'relations'),
+        onNetwork: wayToNetwork(lens === 'relations'), onSimulate: waySimulated(lens === 'rules'),
     };
     /**
      * The legend at the tree's foot, while no map is drawn to have it.
      *
      * @returns {object|null} The legend.
      */
-    const treeLegend = (): ReactNode => (legendprops && !panes.map ? <Legend {...legendprops} place="tree" /> : null);
+    const treeLegend = (): ReactNode => (legendprops && !panes.map
+        ? <TreeLegend {...legendprops} folds={textroom.low || textroom.slim} /> : null);
     const wholetree = contextFor(null);
     const loadedids = Object.keys(tree.nodes).map(Number);
     /**
@@ -7023,6 +7285,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             back={wayBack()}
             held={heldpanel}
             sections={sectionsFor(sectionsState, selected)}
+            onSimulate={waySimulated()}
+            simulated={sim && {sim, nameOf: nameNow}}
         />
     );
 
@@ -7107,8 +7371,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                 // The same box for as long as something that went wrong stands in it.
                 key={(toast.standing[0] ?? toast).serial}
                 labels={labels}
-                // No "Undo" that would do nothing now: picking again what was let go of, while a press links two.
-                toast={toast.notice?.may?.() === false ? {...toast, undo: false} : toast}
+                // No "Undo" that would do nothing now: picking again what was let go of, while a press links two; or a move's,
+                // while a rule is simulated.
+                toast={{...toast, undo: offersUndo(toast, simulating)}}
                 onUndo={() => {
                     if (!toast.notice) {
                         moves.undo();
@@ -7199,7 +7464,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      *
      * @returns {object|null} Its state, null for a reader.
      */
-    const relateTool = (): MapFootProps['facts']['relate'] => (framework.canmanage ? {on: linking, usable: count > 0} : null);
+    const relateTool = (): MapFootProps['facts']['relate'] => (framework.canmanage ? {on: pairing, usable: count > 0} : null);
     /**
      * The menu of how the map is arranged.
      *
@@ -7254,12 +7519,94 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         },
     };
     /**
+     * Take how tall what says that a press links two, or marks, is where it stands: at the workspace's foot it stands as the dock
+     * and the peek do.
+     *
+     * @param {string} place The place.
+     * @param {number} height How tall, 0 once it is gone.
+     * @returns {void}
+     */
+    const capsuleRoom = (place: CapsulePlace, height: number): void => {
+        if (place !== 'foot') {
+            setLinkroom(height);
+        } else {
+            setCoverroom(height === 0 || stacked ? height : height + DOCK_STANDS);
+        }
+    };
+    /**
+     * What the list of what follows from the marks needs.
+     *
+     * @param {object} simulated What follows.
+     * @returns {object} It.
+     */
+    const simulatedList = (simulated: Simulation): SimCapsuleProps['list'] => ({
+        rtl, sim: simulated, nameOf: nameNow, onGo: lines.goTo,
+        /**
+         * A competency's parent.
+         *
+         * @param {number} id The competency.
+         * @returns {number|null} The parent, null for a top-level one.
+         */
+        parentOf: (id) => tree.nodes[id]?.parentid || null,
+        /**
+         * How many of a competency's children are not loaded.
+         *
+         * @param {number} id The competency.
+         * @returns {number} The number.
+         */
+        unreadOf: (id) => unreadOf(tree, id),
+        /**
+         * Whether a competency's children are drawn anywhere, and what loads more of them after them.
+         *
+         * @param {number} id The competency.
+         * @returns {boolean} Whether they are.
+         */
+        isOpen: (id) => tree.branches[id]?.ids.some(isSeen) === true,
+        /**
+         * Whether the person may change a competency's rule.
+         *
+         * @param {number} id The competency.
+         * @returns {boolean} Whether they may.
+         */
+        mayset: (id) => actionState('rule', contextFor(id)) === 'enabled',
+        /**
+         * Mark one, as a press on it does.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        onMark: (id) => {
+            link.press(id, 'outline');
+        },
+        /**
+         * Open the window of its rule.
+         *
+         * @param {number} id The competency.
+         * @returns {void}
+         */
+        onRule: (id) => runAction('rule', id),
+    });
+    /**
+     * What says that a press marks in a simulation, and the way out of it.
+     *
+     * @param {string} place The place that asks for it.
+     * @returns {object|null} It, null while none does, or for another place.
+     */
+    const simCapsule = (place: CapsulePlace): ReactNode => (place !== linkview.place || !link.simulating || !simulation.drawn ? null
+        : (
+            <SimCapsule labels={labels} place={place} mode={link.simulating} says={simulation.drawn.says}
+                brief={simulation.drawn.brief} slim={textroom.slim} whole={simulation.drawn.whole} refused={link.refused}
+                of={node?.haschildren && simulation.hasRule(node.id) ? node.shortname : null} waits={drawingwaits}
+                low={lowmap || textroom.low} input={input} onClear={link.clearMarks} onDone={() => link.end()}
+                list={simulatedList(simulation.drawn.sim)} onRoom={(height) => capsuleRoom(place, height)} />
+        ));
+    /**
      * What says that a press links two, and the way out of it.
      *
      * @param {string} place The place that asks for it.
      * @returns {object|null} It, null while no press does, or for another place.
      */
-    const linkCapsule = (place: CapsulePlace): ReactNode => (place !== linkview.place ? null : (
+    const linkCapsule = (place: CapsulePlace): ReactNode => (!pairing || place !== linkview.place ? simCapsule(place) : (
         <LinkCapsule
             labels={labels}
             rtl={rtl}
@@ -7290,14 +7637,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             onRetry={actions.retryInsights}
             onNetwork={wayToNetwork(true)}
             onDone={() => link.end()}
-            // At the workspace's foot it stands as the dock and the peek do.
-            onRoom={(height) => {
-                if (place !== 'foot') {
-                    setLinkroom(height);
-                } else {
-                    setCoverroom(height === 0 || stacked ? height : height + DOCK_STANDS);
-                }
-            }}
+            onRoom={(height) => capsuleRoom(place, height)}
         />
     ));
     /**
@@ -7420,7 +7760,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
      *
      * @returns {object|null} The line.
      */
-    const linkLine = (): ReactNode => (connector.from === null || !linking ? null : (
+    const linkLine = (): ReactNode => (connector.from === null || !pairing ? null : (
         <ConnectorLayer labels={labels} kind={link.kind ?? 'relate'} nameOf={nameNow} aim={connector.aim}
             rests={link.searching === 'line'} layerRef={connector.layer}
             place={connector.place} subscribe={viewfeed.subscribe} boxes={graph.boxes}>
@@ -7620,6 +7960,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                 onFocus={(event) => {
                                     arrive('map');
                                     mapStop.onFocus(event);
+                                    handed.came(mapStop.activeRef.current);
                                     setStanding((event.target as HTMLElement).matches(`${NODE_SELECTOR}:focus-visible`));
                                 }}
                                 onBlur={(event) => {
@@ -7725,6 +8066,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                                         onMinimap={(shown) => keep({minimap: shown})}
                                         note={mapnote}
                                         legend={legendprops}
+                                        folds={[simulating, lowmap].every(Boolean)} pressing={simulating}
                                         onRoom={setFootroom}
                                         line={lines.atfoot}
                                     />
