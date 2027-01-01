@@ -151,6 +151,10 @@ chosen is kept for the next visit, but for the network, and in a visit each goes
   to the competency that was selected as it was opened, and the map says how many there are. Selecting one opens the way to it in the outline. Nothing
   is picked there, and it lasts for the visit. **See as a network**, in the legend of the Relations lens, leads there too.
 
+![Board by domain: three framed columns, one for each first-level competency, with the competencies below each as rows, a dashed line between two related ones, and the selected competency described in the panel](docs/screenshots/hub-board.png)
+
+![Network of relations: three pairs of related competencies, each card with its ID number and its domain, and the line of the selected pair drawn darker](docs/screenshots/hub-network.png)
+
 **Show only this branch**, in a competency's menu or in the commands, which a viewer who manages nothing has as well, leaves the map with that
 competency and what is below it, in any arrangement; the network has those that the branch's own are related to outside it as well. What is over the map says **Only** and its name. The cross there, **Show the whole
 structure** in the commands or Escape end it, and so does being led to a competency that is elsewhere, by the search, the check, the panel or a move;
@@ -158,6 +162,8 @@ the map says which, with a button that goes back to the branch as it was. The ou
 another branch leaves the map as it is, with a word on it. The levels keep their real numbers, the numbers of a lens stay the whole structure's,
 and **Next finding** goes through the branch's own findings first. It lasts for the visit: closing the map, a move of the competency and **Refresh** keep
 it, and the page never opens with it.
+
+![One branch alone on the map: the words Only Summative assessment with a cross over the map, that competency with its toolbar and its three children, and nothing of the other two domains](docs/screenshots/hub-branch.png)
 
 The cards glide to their new places, and the one that was pressed stays under the pointer; with more than 200 of them, or for who asked for less
 motion, they are there at once. No change leaves the map without a card in sight, but for a network of nobody. Who is led to a competency, by the search, the panel or the check, finds
@@ -221,6 +227,10 @@ check and for a lens's list, each with what is looked at from it, and for a move
 
 Under 816 px of workspace, as on a phone, on a tablet held upright or on a desktop page made twice as large, the same workspace has
 another shape. Nothing of it is written down: a wide page shows again the view that was chosen there.
+
+<img src="docs/screenshots/hub-narrow-tree.png" alt="The workspace on a phone: the structure, the two views and the search in two lines, the outline alone, and what is selected with its three counts at the foot" width="300">
+
+<img src="docs/screenshots/hub-narrow-sheet.png" alt="On a phone: the details of a competency in a sheet that rises from the foot, with its counts, how it is completed, its description and its related competency" width="300">
 
 - **One view at a time**, the outline first. **Outline** and **Map** in the bar change it, for the visit. A page that is turned while a
   name is being typed keeps the words.
@@ -378,6 +388,8 @@ address (`&lens=usage`, `rules`, `relations`).
 legend of the Rules lens, in the panel under how a competency is completed, and in the commands; on a narrow page it is in **View options**,
 under **Lens**. No mark is saved, and it is in no address and no preference, so whoever sees the framework has it.
 
+![A rule simulated: two children of Summative assessment marked as proficient in the outline and on the map, and the bar, the card and the panel that say that its rule is met with 2 of 2 points and asks for a review](docs/screenshots/hub-simulate.png)
+
 While it is on, a press on a card or a row, or Enter, marks that competency as if a person had been rated proficient in it, and takes the mark
 off again. It selects nothing, so the panel goes on describing the parent whose children are marked. What follows is worked out as the platform
 does it: a rule that is met and is set to **Mark as complete** completes its competency when the scale's default value is a proficient one, and
@@ -406,6 +418,8 @@ framework. When one of the two is in a closed branch, or not loaded yet, the lin
 it that is drawn; the relations that then join the same two cards are one line. With more than 400 lines at once they are drawn
 thin and solid, but for the selected competency's.
 
+![The Relations lens: related competencies painted, dotted lines to closed branches, and the toolbar of one line with the names of the two, Open the branches and Undo relation](docs/screenshots/hub-relations.png)
+
 A press on a line, or within 12 px of it, opens its toolbar: the names of the two, each a button that goes to its competency, and
 **Undo relation**. It asks nothing, since **Undo** in the message, and Ctrl+Z, give the relation back. The two cards are marked
 meanwhile and the other lines go faint. A line that stands for several relations lists them, each with its own undoing, and **Open
@@ -420,6 +434,8 @@ map's foot, in the place of the selected card's. It closes as the details, a lis
 names and the command, and undoes nothing. Two are related with **Relate**, below.
 
 #### Relating competencies
+
+![Relate: the bar says to press the competency to relate to Gives actionable feedback, whose card is marked First, and every card has a dot at each side to draw a line from](docs/screenshots/hub-relate.png)
 
 **Relate**, the last button of the map's toolbar, turns on a mode that relates two competencies at a time, and a bar says that it is on and
 what to do now. The bar's other choice, **Change parent**, is told below. **Relate to another competency** in a competency's menu turns it on with that one chosen, and **Relate competencies** in the
@@ -465,6 +481,8 @@ the message names who moved. The moves asked for after one that asks wait for it
 the commands ends it. **Pick the new parent on the map**, in the commands, is for the selected competency alone, and ends with its move.
 
 #### Commands and keys of the workspace
+
+![The list of keyboard shortcuts in two columns: moving around, acting on the item in focus, picking several, finding and checking, the map and its panes, relating and changing parents](docs/screenshots/hub-keys.png)
 
 Every action is in three places that run the same thing: the item's own toolbar, the item's menu and the
 command palette. The panel only describes. Hovering a card or a row shows its toolbar: **Edit**, **Add
