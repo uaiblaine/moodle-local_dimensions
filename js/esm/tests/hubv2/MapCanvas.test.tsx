@@ -51,6 +51,8 @@ const VIEW = {width: 1000, height: 600};
 // Where the library's map stands, and what it was drawn with last.
 let mockView = {x: 0, y: 0, zoom: 1};
 let mockLast: ReactFlowProps<CanvasNode, CanvasEdge>;
+// Every card that was ever made.
+const mockMade = new Set<string>();
 // Whether what is on the cards is drawn too.
 let mockWhole = false;
 
@@ -67,7 +69,10 @@ jest.mock('../../vendor/xyflow/xyflow.js', () => ({
             !props.onlyRenderVisibleElements || !(handles || known.current.has(id)) || dragging
             || (position.x * zoom + x < 1000 && (position.x + width) * zoom + x > 0
                 && position.y * zoom + y < 600 && (position.y + height) * zoom + y > 0));
-        mockReact.useEffect(() => made.forEach(({id}) => known.current.add(id)));
+        mockReact.useEffect(() => made.forEach(({id}) => {
+            known.current.add(id);
+            mockMade.add(id);
+        }));
         return (
             <div className="react-flow">
                 {made.map(({id, type, data, ariaLabel, domAttributes}) => {
@@ -236,6 +241,7 @@ const stops = (): (string | undefined)[] =>
 beforeEach(() => {
     [frames, crowd, step, layer, mockWhole] = [[], null, 'whole', false, false];
     lost.mockClear();
+    mockMade.clear();
     mockView = {x: 0, y: 0, zoom: 1};
     glide = glideClock({
         getViewport: () => mockView,
@@ -254,6 +260,18 @@ describe('of a map of thousands', () => {
         draw(2000);
         // Six in a view of 600 pixels, and the structure's, which stands beside their middle: it is the Tab stop.
         expect(drawn()).toEqual([FRAMEWORK_ID, 'c1', 'c2', 'c3', 'c4', 'c5', 'c6']);
+    });
+
+    it('makes none of them for the drawing in which few are left, and all of the few after it', () => {
+        draw(2000);
+        const made = mockMade.size;
+        redraw(9);
+        redraw(9);
+        // The structure's stands beside their middle now; three are out of sight, and there all the same.
+        expect([made, drawn().length, mockMade.size]).toEqual([7, 10, 10]);
+        // And none more than what is in sight the other way round.
+        redraw(2000);
+        expect(mockMade.size).toBeLessThan(20);
     });
 
     it('keeps the focus on a card that the map was moved away from, and goes on from there by a key', () => {

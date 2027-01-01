@@ -134,6 +134,10 @@ export type HeldPlaces = {from: Point, now: Point, to: Point};
  * @returns {object} The view.
  */
 export const viewBetween = (from: Viewport, to: Viewport, at: number, held: HeldPlaces | null): Viewport => {
+    if (at === 1 && !held) {
+        // To the last bit: whether it is the whole tree's is asked by the very numbers (useframing.sameView()).
+        return to;
+    }
     // The way of the view alone, as if the card had not moved.
     const end = held ? heldView(to, held.to, held.from) : to;
     const view = {...pointBetween(from, end, at), zoom: from.zoom + (end.zoom - from.zoom) * at};

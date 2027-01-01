@@ -251,6 +251,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     }
     const under = at().picking() ? [] : linesUnder(box, point, read(), lines.lines);
     if (under.length > 0) {
+      at().lands();
       at().act();
       lines.show(under, null);
     } else if (open) {
@@ -324,7 +325,7 @@ const useMapLines = /* @__PURE__ */ __name((facts, host) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/usemaplines.tsx",
-      lineNumber: 542,
+      lineNumber: 545,
       columnNumber: 9
     }
   ) : null;

@@ -107,6 +107,8 @@ export type MapLinesHost = {
     nameOf: (id: number) => string,
     // Whether a press on the map picks one of several: no line is pressed meanwhile.
     picking: () => boolean,
+    // Have the cards at their places, where the lines are: one was pressed.
+    lands: () => void,
     // Have a pane drawn in the place of the other, on a narrow workspace.
     draw: (pane: Pane) => void,
     // Note the map as the pane acted in; and the one last acted in, null for none yet.
@@ -475,6 +477,7 @@ export const useMapLines = (facts: MapLinesFacts, host: RefObject<MapLinesHost |
         }
         const under = at().picking() ? [] : linesUnder(box, point, read(), lines.lines);
         if (under.length > 0) {
+            at().lands();
             at().act();
             lines.show(under, null);
         } else if (open) {

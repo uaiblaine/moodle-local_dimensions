@@ -30,8 +30,10 @@ import type {Narrow} from '../../src/hubv2/panelstate';
 import {STACK_BELOW} from '../../src/hubv2/panelwidth';
 import {LAYOUT_EVENT} from '../../src/hubv2/selection';
 import type {Layout} from '../../src/hubv2/selection';
+import type {MapLeftFacts} from '../../src/hubv2/useview';
 import {drawnLayout, shapeLeft, useKeptView, useMapLeft, useStackedRoom, useView} from '../../src/hubv2/useview';
 import {viewportFeed} from '../../src/hubv2/viewportfeed';
+import type {ViewportFeed} from '../../src/hubv2/viewportfeed';
 
 /** What a test says of the page. */
 type Page = {opened?: string, stacked?: boolean, holds?: boolean};
@@ -198,6 +200,25 @@ describe('the workspace\'s width', () => {
 });
 
 describe('a map that is drawn again', () => {
+    // Where the map stands, and whether it rests there.
+    let [here, rests] = [{x: 0, y: 0, zoom: 1}, true];
+    beforeEach(() => {
+        rests = true;
+    });
+    /**
+     * What a map tells of itself.
+     *
+     * @param {object} feed What tells its views.
+     * @param {object} at What is current on it.
+     * @returns {object} It.
+     */
+    const facts = (feed: ViewportFeed, at: {current: string} = {current: 'c5'}): MapLeftFacts => ({frameworkid: 7,
+        shape: 'columns', read: () => here, subscribe: feed.subscribe, rests: () => rests, current: () => at.current,
+        returns: () => true});
+    const goTo = (feed: ViewportFeed, view: typeof here): void => {
+        here = view;
+        feed.publish(view);
+    };
     /**
      * A map of structure 7 that stood somewhere, on a page whose views a test changes.
      *
@@ -211,9 +232,9 @@ describe('a map that is drawn again', () => {
             const {view, keep} = useKeptView();
             const all = useView({opened: now.opened ?? 'both', stacked: now.stacked ?? false, holds: false, letGo,
                 narrow: view.narrow, keep, show});
-            return {...all, back: useMapLeft(7, feed.subscribe, () => at.current, all.returns)};
+            return {...all, back: useMapLeft({...facts(feed, at), returns: all.returns})};
         }, {initialProps: page});
-        act(() => feed.publish({x: -40, y: 12, zoom: 0.9}));
+        act(() => goTo(feed, {x: -40, y: 12, zoom: 0.9}));
         return {...hook, at};
     };
     const stood = {view: {x: -40, y: 12, zoom: 0.9}, stood: null, follow: false};
@@ -223,6 +244,7 @@ describe('a map that is drawn again', () => {
         rerender({stacked: true});
         rerender({stacked: false});
         expect(result.current.back()).toEqual(stood);
+        rests = false;
         at.current = 'c9';
         expect(result.current.back()).toEqual({...stood, follow: true});
     });
@@ -250,18 +272,50 @@ describe('a map that is drawn again', () => {
         expect(result.current.back()).toEqual({...stood, stood: measure});
     });
 
-    it('stands in each shape where that was left, and one that comes to a shape does so with the current card in sight', () => {
-        maps({});
-        expect(shapeLeft(7, 'columns')).toEqual({view: stood.view, stood: null, follow: true});
-        expect([shapeLeft(7, 'board'), shapeLeft(8, 'columns')]).toEqual([null, null]);
+    it('stands in each shape exactly where that was left, but for a competency made current since', () => {
+        const {at, rerender: again} = maps({});
+        expect(['c5', 'c9', 'f'].map((key) => shapeLeft(7, 'columns', key))).toEqual([false, true, false]
+            .map((follow) => ({view: stood.view, stood: null, follow})));
+        // One that was made current there, where it was in sight and the map did not move for it, is not one made so since.
+        at.current = 'c9';
+        again({});
+        expect([shapeLeft(7, 'columns', 'c9')?.follow, shapeLeft(7, 'columns', 'c5')?.follow]).toEqual([false, true]);
+        expect([shapeLeft(7, 'board', 'c5'), shapeLeft(8, 'columns', 'c5')]).toEqual([null, null]);
         const feed = viewportFeed();
-        const {result, rerender} = renderHook(({shape}: {shape: string}) => useMapLeft(7, feed.subscribe, () => 'c5', () => true,
-            shape),
+        rests = false;
+        const {result, rerender} = renderHook(({shape}: {shape: string}) => useMapLeft({...facts(feed), shape}),
             {initialProps: {shape: 'board'}});
-        act(() => feed.publish({x: 5, y: 5, zoom: 0.6}));
+        rests = true;
+        act(() => goTo(feed, {x: 5, y: 5, zoom: 0.6}));
         expect(result.current()?.view.zoom).toBe(0.6);
+        rests = false;
         rerender({shape: 'columns'});
         expect(result.current()?.view).toEqual(stood.view);
+    });
+
+    it('is not where the map only passes by, or is still to be taken from', () => {
+        const {result, rerender, at} = maps({});
+        const feed = viewportFeed();
+        const {rerender: again} = renderHook(() => useMapLeft(facts(feed, at)));
+        rests = false;
+        at.current = 'c9';
+        act(() => goTo(feed, {x: 1, y: 2, zoom: 0.7}));
+        again();
+        rerender({stacked: true});
+        expect(result.current.back()).toEqual({...stood, follow: true});
+        // The control: the same view once it rests there.
+        rests = true;
+        act(() => goTo(feed, here));
+        expect(result.current.back()).toEqual({view: here, stood: null, follow: false});
+    });
+
+    it('comes with whether it stood over the whole tree, drawn again or arranged so again', () => {
+        const feed = viewportFeed();
+        const {result} = renderHook(() => useMapLeft({...facts(feed), isWhole: ({zoom}) => zoom < 0.5}));
+        for (const zoom of [0.2, 0.9]) {
+            act(() => goTo(feed, {x: 1, y: 1, zoom}));
+            expect([result.current()?.whole, shapeLeft(7, 'columns', 'c5')?.whole]).toEqual([zoom < 0.5, zoom < 0.5]);
+        }
     });
 
     it('is another map in another structure', () => {
@@ -273,9 +327,9 @@ describe('a map that is drawn again', () => {
         const [feed, drawn] = [viewportFeed(), jest.fn()];
         renderHook(() => {
             drawn();
-            return useMapLeft(7, feed.subscribe, () => 'c5', () => true);
+            return useMapLeft(facts(feed));
         });
-        act(() => [1, 2, 3].forEach((x) => feed.publish({x, y: 0, zoom: 1})));
+        act(() => [1, 2, 3].forEach((x) => goTo(feed, {x, y: 0, zoom: 1})));
         expect([drawn.mock.calls.length, mapLeft(7)?.view.x]).toEqual([1, 3]);
     });
 });

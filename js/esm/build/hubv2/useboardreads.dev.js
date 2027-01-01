@@ -58,7 +58,7 @@ const useBoardReads = /* @__PURE__ */ __name((host) => {
     of,
     EXPAND_ALL_BOUND,
     latest.current.pagesize,
-    /* @__PURE__ */ new Set([...latest.current.lost, ...of.failed, ...shortRef.current])
+    /* @__PURE__ */ new Set([...latest.current.lostNow(), ...of.failed, ...shortRef.current])
   ), []);
   const read = useCallback(async (pages) => {
     const { treeRef, commit, browse, reload, strand } = latest.current;
@@ -87,7 +87,6 @@ const useBoardReads = /* @__PURE__ */ __name((host) => {
       }
     });
     if (missed.length > 0) {
-      latest.current = { ...latest.current, lost: /* @__PURE__ */ new Set([...latest.current.lost, ...missed.map(({ parent }) => parent)]) };
       strand(missed);
     }
   }, []);

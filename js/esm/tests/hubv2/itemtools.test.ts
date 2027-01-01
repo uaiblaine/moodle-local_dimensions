@@ -24,8 +24,8 @@
 
 import {menuActionsFor} from '../../src/hubv2/commands';
 import type {ActionContext} from '../../src/hubv2/commands';
-import {itemTools, toolbarHome} from '../../src/hubv2/itemtools';
-import type {ToolbarAsk} from '../../src/hubv2/itemtools';
+import {fewTools, itemTools, toolbarHome} from '../../src/hubv2/itemtools';
+import type {ItemTools, ToolbarAsk} from '../../src/hubv2/itemtools';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -224,5 +224,16 @@ describe('toolbarHome', () => {
         expect(toolbarHome('outline', {id: 6, pane: 'map'}, 5, both)).toBe('outline');
         // The pointer was on a card of a map no longer drawn.
         expect(toolbarHome('outline', {id: 5, pane: 'map'}, 5, {outline: true, map: false})).toBe('outline');
+    });
+});
+
+describe('a toolbar that shares a low window\'s line', () => {
+    it('has its first two actions, or one beside what opens the children, and its first one still', () => {
+        const whole = itemTools(context(), selected) as ItemTools;
+        const ids = (opens: boolean): string[] => fewTools(whole, opens).actions.map(({spec}) => spec.id);
+        expect([ids(false), ids(true), fewTools(whole, true).primary]).toEqual([['edit', 'addchild'], ['edit'], 'edit']);
+        // The menu has what it gives up.
+        const inmenu = menuActionsFor(context()).map(({spec}) => spec.id);
+        expect(whole.actions.filter(({spec}) => !inmenu.includes(spec.id))).toEqual([]);
     });
 });

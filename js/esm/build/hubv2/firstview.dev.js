@@ -5,7 +5,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * current competency, with its frame's top at the head of the map and "Fit everything" one press away.
  *
  * On a narrow workspace, and in a low window, it always opens over a domain: as wide as the map has it, and the edge of the next
- * one in sight.
+ * one in sight. Where the columns are one domain's competencies, its card, which heads them all, is in sight with the first.
+ *
+ * And where a map by columns stands that was not there as the page opened: by the same rule, over the current card.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -22,13 +24,14 @@ const WHOLE_FROM = 0.55;
 const OVER_DOMAIN = 0.75;
 const MARGIN = { narrow: 16, wide: 32 };
 const HEAD = 12;
-const boardOpening = /* @__PURE__ */ __name(({ boxes, frames }, tree, current, narrow) => {
+const boardOpening = /* @__PURE__ */ __name(({ boxes, frames, onedomain }, tree, current, narrow) => {
   const above = current === null ? [] : [...ancestors(tree, current), current].map(competencyKey);
   return {
     boxes,
     narrow,
     frame: frames.find(({ key }) => above.includes(key)) ?? frames[0] ?? null,
-    current: current === null ? null : boxes[competencyKey(current)] ?? null
+    current: current === null ? null : boxes[competencyKey(current)] ?? null,
+    lone: onedomain === null ? null : boxes[onedomain] ?? null
   };
 }, "boardOpening");
 const across = /* @__PURE__ */ __name((frame, boxes, zoom, width, how) => {
@@ -47,23 +50,53 @@ const across = /* @__PURE__ */ __name((frame, boxes, zoom, width, how) => {
   }
   return Math.min(most, Math.max(least, middle));
 }, "across");
-const boardView = /* @__PURE__ */ __name(({ boxes, frame, current, narrow }, map, rtl) => {
+const withLone = /* @__PURE__ */ __name((frame, lone) => {
+  if (!lone) {
+    return frame;
+  }
+  const [x, y] = [Math.min(frame.x, lone.x), Math.min(frame.y, lone.y)];
+  return { x, y, width: Math.max(frame.x + frame.width, lone.x + lone.width) - x, height: frame.y + frame.height - y };
+}, "withLone");
+const boardView = /* @__PURE__ */ __name(({ boxes, frame, current, narrow, lone }, map, rtl) => {
   const { view, obstacles, foot, head } = map;
   const all = Object.values(boxes);
   if (!frame || !narrow && wholeZoom(all, { ...view, foot, head, heads: false }) + HAIR >= WHOLE_FROM) {
     return null;
   }
-  const fills = Math.floor((view.width - 2 * MARGIN.narrow) / frame.width * 1e3) / 1e3;
-  const zoom = narrow ? Math.min(1, Math.max(OVER_DOMAIN, fills)) : OVER_DOMAIN;
+  const filled = /* @__PURE__ */ __name((box) => Math.floor((view.width - 2 * MARGIN.narrow) / box.width * 1e3) / 1e3, "filled");
+  const both = withLone(frame, lone);
+  const over = narrow && filled(both) < WHOLE_FROM ? frame : both;
+  const least = over === frame ? OVER_DOMAIN : WHOLE_FROM;
+  const zoom = narrow ? Math.min(1, Math.max(least, filled(over))) : OVER_DOMAIN;
   const opened = {
-    x: Math.round(across(frame, all, zoom, view.width, { narrow, rtl })),
-    // Short of the structure's card, which stands over the first line of them.
-    y: Math.round(roomTop(obstacles, view, HEAD) - frame.y * zoom),
+    x: Math.round(across(narrow ? over : frame, all, zoom, view.width, { narrow, rtl })),
+    // Short of the structure's card, which stands over the first line of them; but for the only domain's, beside it.
+    y: Math.round(roomTop(obstacles, view, HEAD) - both.y * zoom),
     zoom
   };
   const target = current && branchTarget(current, [], opened, view, obstacles, rtl);
   return target ? { x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom } : opened;
 }, "boardView");
+const isAnswered = /* @__PURE__ */ __name((legend, { reading }) => legend?.status !== "reading" && !reading, "isAnswered");
+const ROUND = 16;
+const lateView = /* @__PURE__ */ __name((boxes, current, map, rtl) => {
+  const { view, obstacles, foot, head } = map;
+  if (!current || wholeZoom(boxes, { ...view, foot, head }) + HAIR >= WHOLE_FROM) {
+    return null;
+  }
+  const zoom = OVER_DOMAIN;
+  const [roof, floor] = [roomTop(obstacles, view, ROUND), Math.min(view.to ?? view.height, view.height - foot) - ROUND];
+  const least = floor - Math.max(...boxes.map(({ y, height }) => y + height)) * zoom;
+  const most = roof - Math.min(...boxes.map(({ y }) => y)) * zoom;
+  const middle = (roof + floor - current.height * zoom) / 2 - current.y * zoom;
+  const opened = {
+    x: Math.round(across(current, boxes, zoom, view.width, { narrow: false, rtl })),
+    y: Math.round(least > most ? most : Math.min(most, Math.max(least, middle))),
+    zoom
+  };
+  const target = branchTarget(current, [], opened, view, obstacles, rtl);
+  return target ? { x: Math.round(view.width / 2 - target.x * zoom), y: Math.round(view.height / 2 - target.y * zoom), zoom } : opened;
+}, "lateView");
 const boardFraming = /* @__PURE__ */ __name((plan, facts) => {
   const { tree, current, stacked, low, rtl } = facts;
   const narrow = stacked || low;
@@ -84,6 +117,8 @@ export {
   WHOLE_FROM,
   boardFraming,
   boardOpening,
-  boardView
+  boardView,
+  isAnswered,
+  lateView
 };
 //# sourceMappingURL=firstview.dev.js.map

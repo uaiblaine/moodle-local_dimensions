@@ -72,7 +72,7 @@ let stage: ReturnType<typeof render>;
 // What every competency is called, '' for a name of its own.
 let shortname = '';
 const seen = {said: [] as string[], toasts: [] as string[], revealed: [] as [number, number[] | null][], reread: 0,
-    items: [] as LineOrigin[], drawn: [] as Pane[], left: 0, undone: [] as number[][]};
+    items: [] as LineOrigin[], drawn: [] as Pane[], left: 0, landed: 0, undone: [] as number[][]};
 
 /** What the stage starts from. */
 type Start = {pairs: [number, number][], selected?: number | null, lens?: boolean, canmanage?: boolean, picking?: boolean,
@@ -147,7 +147,7 @@ const Stage = (start: Start): ReactNode => {
             picks: false}),
     }, host);
     host.current = {
-        tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking,
+        tree: () => treeRef.current, selected: () => selected, nameOf, picking: () => picking, lands: () => seen.landed++,
         draw: (pane) => {
             seen.drawn.push(pane);
             setView(pane);
@@ -290,7 +290,7 @@ beforeAll(() => {
     window.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent;
 });
 beforeEach(() => {
-    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: [], left: 0, undone: []});
+    Object.assign(seen, {said: [], toasts: [], revealed: [], reread: 0, items: [], drawn: [], left: 0, landed: 0, undone: []});
     ground.mockClear();
     shortname = '';
     (load as jest.Mock).mockImplementation(async(name: string) => (name === 'core/ajax' ? {
@@ -307,6 +307,14 @@ describe('a press on the map', () => {
         expect(bar()).toHaveAccessibleName('C1 and C2');
         expect(focused()).toBe('Undo relation');
         expect(ground).not.toHaveBeenCalled();
+    });
+
+    it('on a line has the cards at their places first, and one on nothing leaves them on their way', async() => {
+        await draw({pairs: [[1, 2]], selected: 1});
+        await press({x: 2000, y: 2000});
+        expect(seen.landed).toBe(0);
+        await press('1-2');
+        expect([seen.landed, bar() !== null]).toEqual([1, true]);
     });
 
     it.each([[11, true], [13, false]])('%i px from it opens it: %s', async(x, opens) => {

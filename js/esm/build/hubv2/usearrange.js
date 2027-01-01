@@ -1,4 +1,4 @@
-import{useCallback as c,useMemo as d,useRef as b,useState as A}from"react";import{load as v,notifyError as f}from"./amd";import{isArrangement as M}from"./mapview";/**
+import{useCallback as g,useMemo as d,useRef as b,useState as A}from"react";import{load as v,notifyError as f}from"./amd";import{isArrangement as M}from"./mapview";/**
  * How the map is arranged, and what keeps it: for this visit on the page, and for the next one in the viewer's saved display.
  *
  * What a workspace starts with is what the one before it carried over (carry.ts), else what was chosen on this page since it was
@@ -9,4 +9,4 @@ import{useCallback as c,useMemo as d,useRef as b,useState as A}from"react";impor
  * @module     local_dimensions/hubv2/usearrange
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */let o=null;const k=()=>{o=null},x=(t,p,{some:s,drawn:g})=>{const[e,l]=A(()=>p?.view??{arrangement:o??(M(t)?t:"columns"),only:null}),i=d(()=>s?e:{...e,arrangement:"columns"},[s,e]),r=g&&i.arrangement==="board",m=b(r);m.current=r;const u=c(()=>m.current,[]),w=c(n=>{o=n,l(a=>({...a,arrangement:n})),v("local_dimensions/central/preferences").then(a=>(a.saveDisplay({structure:{arrangement:n}}),null)).catch(f)},[]);return{chosen:e,view:i,board:r,onboard:u,show:l,arrange:w}};export{k as forgetArrangement,x as useArrange};
+ */let t=null;const k=()=>{t=null},x=(l,u,{some:s,drawn:i})=>{const[e,m]=A(()=>u?.view??{arrangement:t??(M(l)?l:"columns"),only:null}),r=d(()=>s?e:{...e,arrangement:"columns"},[s,e]),n=i&&r.arrangement==="board",c=b(n);c.current=n;const p=g(()=>c.current,[]),w=g(a=>{t=a,m(o=>({...o,arrangement:a})),v("local_dimensions/central/preferences").then(o=>(o.saveDisplay({structure:{arrangement:a}}),null)).catch(f)},[]);return{chosen:e,view:r,board:n,drawn:i?r.arrangement:null,onboard:p,show:m,arrange:w}};export{k as forgetArrangement,x as useArrange};

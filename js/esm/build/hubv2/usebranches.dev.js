@@ -9,7 +9,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * panes: a wait once it has lasted (useslowly.ts), a loss at once.
  *
  * What the board lost is noted here and not in the tree, which would open the branch for it, and go on asking for one that
- * somebody closed: `adrift`, until that page is asked for again or has come.
+ * somebody closed: `adrift`, until that page has come. Whatever a press lost there is noted so before anybody else may read the
+ * branch, or the board, which waits for its turn, would take it for one that nobody asked for yet.
  *
  * Whoever reads a branch, these and what reads the way to a competency (load()), goes by one ledger (readledger.ts).
  *
@@ -32,6 +33,7 @@ const cameAnyway = /* @__PURE__ */ __name((tree, { parent, had }) => {
   return branch !== void 0 && (had === null || branch.ids.length > had || branch.ids.length >= branch.total);
 }, "cameAnyway");
 const isAdrift = /* @__PURE__ */ __name((tree, asked) => (asked.parent === ROOT || tree.nodes[asked.parent] !== void 0) && !cameAnyway(tree, asked), "isAdrift");
+const adriftIn = /* @__PURE__ */ __name((tree, lost) => new Set(lost.filter((one) => isAdrift(tree, one)).map(({ parent }) => parent)), "adriftIn");
 const useBranches = /* @__PURE__ */ __name((host) => {
   const { labels, rootname, treeRef } = host;
   const latest = useRef(host);
@@ -40,6 +42,7 @@ const useBranches = /* @__PURE__ */ __name((host) => {
   const [paging, setPaging] = useState([]);
   const out = useRef(/* @__PURE__ */ new Set());
   const [ledger] = useState(readLedger);
+  const strandedRef = useRef([]);
   const [stranded, setStranded] = useState([]);
   const { words: lost, announce: alarm } = useAnnouncer();
   const nameOf = /* @__PURE__ */ __name((parent) => parent === ROOT ? rootname : treeRef.current.nodes[parent]?.shortname ?? "", "nameOf");
@@ -62,13 +65,23 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     commit((current) => asked2.reduce((next2, one) => lost2.includes(one) ? failBranch(next2, one.parent) : setExpanded(next2, one.parent, true), current));
     tellLost(lost2.map(({ parent }) => parent).filter((parent) => tree.current.failed.includes(parent)));
   }, [tellLost]);
+  const note = useCallback((lost2) => {
+    const { current: tree } = latest.current.treeRef;
+    strandedRef.current = [...strandedRef.current.filter((one) => isAdrift(tree, one) && !lost2.some(({ parent }) => parent === one.parent)), ...lost2];
+    setStranded(strandedRef.current);
+  }, []);
+  const orNote = useCallback((asked2, read2) => read2().catch((error) => {
+    if (latest.current.onboard?.()) {
+      note([asked2]);
+    }
+    throw error;
+  }), [note]);
   const strand = useCallback((asked2) => {
     const { current: tree } = latest.current.treeRef;
     const lost2 = asked2.filter((one) => isAdrift(tree, one));
-    setStranded((before) => [...before.filter(({ parent }) => !lost2.some((one) => one.parent === parent)), ...lost2]);
+    note(lost2);
     tellLost(lost2.map(({ parent }) => parent));
-  }, [tellLost]);
-  const refloat = useCallback((parent) => setStranded((before) => before.some((one) => one.parent === parent) ? before.filter((one) => one.parent !== parent) : before), []);
+  }, [note, tellLost]);
   const lose = useCallback((asked2, wanted, error) => {
     if (isRefusal(error)) {
       throw error;
@@ -86,12 +99,11 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     out.current.add(id);
     setOpening((current) => [...current, id]);
     alarm("");
-    refloat(id);
-    return track("children", ledger.ask(id, () => hasBranch(tree.current, id), () => ask(id, false).then((page) => commit((current) => asWanted(joinPage(current, id, page, 0)))))).then(() => commit(asWanted)).catch((error) => lose({ parent: id, had: null }, opens, error)).finally(() => {
+    return track("children", ledger.ask(id, () => hasBranch(tree.current, id), () => orNote({ parent: id, had: null }, () => ask(id, false).then((page) => commit((current) => asWanted(joinPage(current, id, page, 0))))))).then(() => commit(asWanted)).catch((error) => lose({ parent: id, had: null }, opens, error)).finally(() => {
       out.current.delete(id);
       setOpening((current) => current.filter((other) => other !== id));
     });
-  }, [alarm, ledger, lose, refloat]);
+  }, [alarm, ledger, lose, orNote]);
   const open = useCallback((id) => {
     const { commit, treeRef: tree } = latest.current;
     if (isExpanded(tree.current, id) || out.current.has(id)) {
@@ -125,15 +137,14 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     out.current.add(parent);
     setPaging((current) => [...current, parent]);
     alarm("");
-    refloat(parent);
     return track("children", ledger.ask(
       parent,
       () => (readOf(tree.current, parent) ?? -1) > (had ?? -1),
-      async () => {
+      () => orNote({ parent, had }, async () => {
         const page = await ask(parent, true);
         stayed = stays();
         commit((current) => insertChildren(current, parent, page, true));
-      }
+      })
     )).then(() => {
       const first = tree.current.branches[parent]?.ids.find((id) => !before.has(id)) ?? null;
       return stayed ?? stays() ? first : null;
@@ -144,7 +155,7 @@ const useBranches = /* @__PURE__ */ __name((host) => {
       out.current.delete(parent);
       setPaging((current) => current.filter((other) => other !== parent));
     });
-  }, [alarm, ledger, lose, refloat]);
+  }, [alarm, ledger, lose, orNote]);
   const waiting = /* @__PURE__ */ __name(() => {
     const id = opening.at(-1);
     if (id !== void 0) {
@@ -157,10 +168,8 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     const remaining = hasBranch(treeRef.current, parent) ? 1 : 0;
     return moreWords(labels, { remaining, failed: false, of: nameOf(parent) }, true, 1).line;
   }, "waiting");
-  const adrift = useMemo(
-    () => new Set(stranded.filter((one) => isAdrift(host.tree, one)).map(({ parent }) => parent)),
-    [stranded, host.tree]
-  );
+  const adrift = useMemo(() => adriftIn(host.tree, stranded), [stranded, host.tree]);
+  const adriftNow = useCallback(() => adriftIn(latest.current.treeRef.current, strandedRef.current), []);
   return {
     opening,
     paging,
@@ -173,6 +182,7 @@ const useBranches = /* @__PURE__ */ __name((host) => {
     load,
     strand,
     adrift,
+    adriftNow,
     ledger,
     // What was lost may be read or closed since, by other ways than these.
     lost: host.tree.failed.length > 0 || adrift.size > 0 ? lost : ""

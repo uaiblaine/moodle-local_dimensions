@@ -57,7 +57,8 @@ export const levelTerm = (terms: string[], fallback: string, level: number): str
  * @param {object} head The heading.
  * @returns {string} The words.
  */
-export const headWords = (levellabel: string, head: ColumnHead): string => `${fill(levellabel, String(head.level))}: ${head.term}`;
+export const headWords = (levellabel: string, head: Pick<ColumnHead, 'level' | 'term'>): string =>
+    `${fill(levellabel, String(head.level))}: ${head.term}`;
 
 /**
  * The deepest level the map draws: the level of its deepest visible competency, 0 with none.

@@ -79,8 +79,10 @@ it('tells what went wrong with the write, and stays as it was chosen', async() =
 it('is Columns while there is no competency, and no board while no map is drawn, with the choice kept', () => {
     const all = mount('board', null, {some: false, drawn: true});
     expect([how(all), all.result.current.chosen.arrangement]).toEqual([['columns', false, false], 'board']);
+    expect(all.result.current.drawn).toBe('columns');
     all.rerender({some: true, drawn: false});
-    expect(how(all)).toEqual(['board', false, false]);
+    expect([how(all), all.result.current.drawn]).toEqual([['board', false, false], null]);
     all.rerender(HERE);
+    expect(all.result.current.drawn).toBe('board');
     expect(how(all)).toEqual(['board', true, true]);
 });

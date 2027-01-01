@@ -130,9 +130,24 @@ siblings, its ID number, whether it is open, its children, its rule, how many co
 relation to the selected one.
 
 One line of tools stands at the map's foot: zoom out, the zoom in force (pressed, it goes back to 100 %), zoom in, **Fit
-everything** and **Overview map**, which is hidden until it is asked for; with the map alone, **Expand all** and **Collapse
-all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
+everything** and **Overview map**, which is hidden until it is asked for; then the button that says how the map is arranged and opens the
+menu of that, which has **Expand all** and **Collapse all** too. Ctrl (Cmd) with the wheel zooms as well. The tools are one Tab stop after the map: Left and Right walk them, Home and
 End go to the ends. A card the keyboard reaches is never left under them.
+
+**The map is arranged in one of two ways**, by that button, by the commands or, on a narrow page, by **Arrangement** in the view options. The way
+chosen is kept for the next visit, and in a visit each goes back to exactly where it was left; only a competency selected since is brought into sight.
+
+- **Columns**: a column per level, with what is open in the outline. It answers where a competency is and what is under it.
+- **Board by domain**: a column for each first-level competency, in a frame of its colour, with all that is below it as rows. It answers what there is
+  in all, and which domain has little under it. It shows what the outline has closed, so nothing opens or closes there, and it leaves the outline as it
+  is; selecting a competency opens the way to it in the outline. Up to 500 competencies are read by themselves, a level at a time and never
+  half of one; of a larger structure the map says how many are there, and the button at a row's end brings what is below it. A structure with one
+  domain has its competencies as columns. Only the selected competency's relations have lines, and its tools stand at the map's foot. A board too
+  large for the smallest zoom is seen from its beginning by **Fit everything**, and the map says that it does not fit.
+
+The cards glide to their new places, and the one that was pressed stays under the pointer; with more than 200 of them, or for who asked for less
+motion, they are there at once. No change leaves the map without a card in sight. Who is led to a competency, by the search, the panel or the check, finds
+the map as it was where that is in sight already. **Page Down** and **Page Up** go to the next and the previous first-level competency, in both ways.
 
 As the map is zoomed out a card shows what can be read of it. From 62 % up that is all of it; under that its name, in letters as large on the
 screen at any zoom, beside its band and the button that opens it; under 34 % its colour, and the first level alone keeps its names. The whole
@@ -209,11 +224,11 @@ another shape. Nothing of it is written down: a wide page shows again the view t
 - **The map opens on one column**, at a size that can be read: the first level, or the one of what is selected. Its tools are zoom out, zoom in and
   **Fit everything**, which leads to the whole tree and, pressed there again, back (**Go to the current one**). Under 75 % the selected
   card's toolbar stands at the map's foot, where it covers no other card. A phone lying down, whose window is low and not narrow, opens its map on
-  one column too.
+  one column too. A board opens over one domain, and what it says of itself folds to a few words beside that toolbar, a button that unfolds them.
 - **While competencies are related, or given another parent,** the foot says so and what to do now, with **Done**; once one is chosen for
   another parent, with **Top-level** and **Move to…** too.
 
-In a window under 480 px high, as with a phone lying down, the foot is one line and the sheet as tall as the window: the list that was
+In a window under 480 px high, as with a phone lying down, the bar and the map's foot have one line each, a press on **Map** brings the page to the map, and the sheet is as tall as the window: the list that was
 left is opened again by the button that opened it, and **Top-level** is in **View options**. Where a finger points, every button is 44 px, but for the switch and the
 wide bar's tools, which are 36 in a strip of 44. Everything a finger or a drag does a key or a button does as well.
 
@@ -1146,7 +1161,7 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
 
 - **Five user preferences**: `local_dimensions_central_nav` and `local_dimensions_central_display`
   (the Competency hub's last tab, context, selection, display toggles, the Competencies tab's
-  view, lens, the widths of its panes and whether its panel is hidden and, for whoever used the classic
+  view, lens, how its map is arranged, the widths of its panes and whether its panel is hidden and, for whoever used the classic
   view, that they are still to be told it is gone),
   `local_dimensions_learner_view` (each learner view's scope, sort and layout),
   `local_dimensions_learner_fav` (the favourite competencies, per plan) and

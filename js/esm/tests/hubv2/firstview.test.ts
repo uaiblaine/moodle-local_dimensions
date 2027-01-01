@@ -22,7 +22,7 @@
 
 import {boardLayout} from '../../src/hubv2/boardlayout';
 import type {BoardPlan} from '../../src/hubv2/boardlayout';
-import {OVER_DOMAIN, WHOLE_FROM, boardFraming, boardOpening, boardView} from '../../src/hubv2/firstview';
+import {OVER_DOMAIN, WHOLE_FROM, boardFraming, boardOpening, boardView, isAnswered, lateView} from '../../src/hubv2/firstview';
 import {wholeZoom} from '../../src/hubv2/footroom';
 import {boardItems} from '../../src/hubv2/graph';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
@@ -90,7 +90,7 @@ describe('a board on a wide page', () => {
     });
 
     it('has no domain to open over while there is none', () => {
-        expect(boardView({boxes: {}, frame: null, current: null, narrow: false}, LAPTOP, false)).toBeNull();
+        expect(boardView({boxes: {}, frame: null, current: null, narrow: false, lone: null}, LAPTOP, false)).toBeNull();
     });
 });
 
@@ -117,6 +117,70 @@ describe('a board on a narrow page', () => {
     });
 });
 
+describe('a board of one domain, whose columns are its competencies', () => {
+    const ONE: Structure = {'0': [1], '1': Array.from({length: 12}, (_, index) => 10 + index), '10': [100, 101], '14': [140]};
+    const map = {...LAPTOP, view: {width: 900, height: 500}};
+    const inside = (box: Rect, view: {width: number, height: number}): boolean =>
+        box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height;
+
+    it('has that domain\'s card in sight over them as it opens, on either side', () => {
+        [false, true].forEach((rtl) => {
+            const plan = planOf(ONE, rtl);
+            expect(plan.onedomain).toBe('c1');
+            const view = opens(ONE, null, map, false, rtl) as Viewport;
+            expect([view.zoom, inside(seen(plan.boxes.c1, view), map.view)]).toEqual([OVER_DOMAIN, true]);
+            expect(Math.round(seen(plan.boxes.c1, view).y)).toBe(12);
+        });
+        // Control: where each column is a domain its frame is what stands there.
+        const [first] = planOf(HUBUX).frames;
+        const other = opens(HUBUX, null, {...map, view: {width: 680, height: 500}}) as Viewport;
+        expect(Math.abs(seen(first, other).y - 12)).toBeLessThan(1);
+    });
+
+    it('has it beside the first column on a phone, as long as both can be told apart so', () => {
+        const [phone, small] = [364, 294].map((width) => ({...map, view: {width, height: 459}}));
+        const {boxes, frames} = planOf(ONE);
+        const view = opens(ONE, null, phone, true) as Viewport;
+        expect(view.zoom).toBeGreaterThanOrEqual(WHOLE_FROM);
+        expect([boxes.c1, boxes[frames[0].key]].map((card) => inside(seen(card, view), phone.view))).toEqual([true, true]);
+        // On the smallest it is the column alone, as wide as the map has it.
+        expect(opens(ONE, null, small, true)?.zoom).toBe(1);
+    });
+});
+
+describe('a map by columns that comes later than the page did', () => {
+    const map = {...LAPTOP, view: {width: 900, height: 500}};
+    // Sixty cards down the second of three columns, the structure's in the middle of its own.
+    const column = Array.from({length: 60}, (_, index): Rect => ({x: 300, y: index * 100, width: 232, height: 72}));
+    const boxes = [{x: 0, y: 2950, width: 232, height: 72}, ...column, {x: 600, y: 2950, width: 232, height: 72}];
+
+    it('is the whole where that can be read, by the measure of a board, and else over the current card at 75 per cent', () => {
+        const least = (height: number): Rect[] => [boxes[0], {...boxes[0], y: 2950 + height - 72}];
+        // 32 px round it, 24 for the headings, 40 of foot: 372 are left.
+        expect(lateView(least(Math.floor(372 / WHOLE_FROM)), boxes[0], map, false)).toBeNull();
+        expect(lateView(least(Math.ceil(372 / WHOLE_FROM) + 1), boxes[0], map, false)?.zoom).toBe(OVER_DOMAIN);
+        expect(lateView(boxes, null, map, false)).toBeNull();
+    });
+
+    it('has that card in the middle, or as near to it as leaves no room where there is nothing', () => {
+        const at = (card: Rect): Rect => seen(card, lateView(boxes, card, map, false) as Viewport);
+        const middle = at(column[30]);
+        // Of the 444 px over the foot.
+        expect(Math.abs(middle.y + middle.height / 2 - 230)).toBeLessThan(2);
+        const [first, last] = [at(column[0]), at(column[59])];
+        expect(Math.round(first.y)).toBe(16);
+        expect(Math.round(last.y + last.height)).toBe(500 - 40 - 16);
+        // Three columns are narrower than the map: they stand at its start.
+        expect(Math.round(seen(boxes[0], lateView(boxes, column[30], map, false) as Viewport).x)).toBe(32);
+    });
+
+    it('has it clear of what stands on the map', () => {
+        const over = {x: 0, y: 380, width: 900, height: 80};
+        const card = seen(column[59], lateView(boxes, column[59], {...map, foot: 0, obstacles: [over]}, false) as Viewport);
+        expect(card.y + card.height).toBeLessThanOrEqual(380);
+    });
+});
+
 it('is what frames the map only where there is a board, and says how much of it is there', () => {
     const facts = {tree: treeOf(HUBUX), current: null, stacked: false, low: false, rtl: false};
     expect(boardFraming(null, facts)).toBeNull();
@@ -125,4 +189,10 @@ it('is what frames the map only where there is a board, and says how much of it 
     expect([boardFraming(plan, {...facts, stacked: true})?.narrow, boardFraming(plan, {...facts,
         low: true})?.narrow]).toEqual([true, true]);
     expect(boardFraming(plan, facts)?.view(LAPTOP)).toBeNull();
+});
+
+it('is framed over what is there once the legend has its answer and the board is read', () => {
+    const [read, reads] = [{reading: false}, {reading: true}];
+    expect([isAnswered(null, read), isAnswered({status: 'ready'}, read)]).toEqual([true, true]);
+    expect([isAnswered({status: 'reading'}, read), isAnswered(null, reads)]).toEqual([false, false]);
 });

@@ -82,11 +82,20 @@ describe('the view', () => {
         const held = (at: number) => ({from: start, now: between({c1: start}, {c1: end}, at).c1, to: end});
         const last = viewBetween(from, to, 1, held(1));
         [last.x, last.y, last.zoom].forEach((value, index) => expect(value).toBeCloseTo([-60, -300, 0.5][index]));
+        // It is there before the card is, which goes on to where it will be seen.
+        const early = {...held(1), now: held(0.5).now};
+        seen(viewBetween(from, to, 1, early), early.now).forEach((value, index) => expect(value).toBeCloseTo(seen(to, end)[index]));
         // Between the two, and no detour by what the card moved: 800 pixels down.
         const half = seen(viewBetween(from, to, 0.5, held(0.5)), held(0.5).now)[1];
         expect(half).toBeGreaterThan(90);
         expect(half).toBeLessThan(160);
         expect(viewBetween(from, to, 0.5, null)).toEqual({x: -10, y: -145, zoom: 0.75});
+    });
+
+    it('ends at the very view it was sent to, which the sum of its parts is a hair from', () => {
+        const to = {x: 16, y: 37.6, zoom: 0.2};
+        expect(1 + (to.zoom - 1)).not.toBe(0.2);
+        expect(viewBetween({x: 30, y: 26, zoom: 1}, to, 1, null)).toEqual(to);
     });
 });
 

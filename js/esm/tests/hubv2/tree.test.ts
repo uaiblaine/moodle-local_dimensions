@@ -22,10 +22,11 @@
 
 import {
     ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, failBranch, followMove, forgetBranch, hasBranch,
-    insertChildren, isExpanded, isWithin, joinPage, missingBranches, neighbourOf, removeNode, replaceNode, setExpanded,
-    settleMove, visibleItems,
+    insertChildren, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, removeNode, replaceNode,
+    setExpanded, settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
+import {levelsOf, pageOf, treeOf} from './trees';
 
 /**
  * A node with the fields the tree reads.
@@ -191,6 +192,24 @@ describe('how many children a competency has', () => {
         expect(childrenOf(tree, ROOT)).toBe(2);
         // An older server told none.
         expect(childrenOf(tree, 2)).toBeNull();
+    });
+});
+
+describe('how many competencies the tree tells of', () => {
+    it('are all of the children of whoever is there, read or not, and none of whom nobody opened', () => {
+        // Three domains of four competencies, each of those with two.
+        const all = levelsOf([3, 4, 2]);
+        expect([treeOf(all, [ROOT]), treeOf(all, [ROOT, 1]), treeOf(all)].map(knownCount))
+            .toEqual([3 + 12, 3 + 12 + 8, 3 + 12 + 24]);
+    });
+
+    it('goes with one that is taken away, and is that of a page that has more than the one before', () => {
+        const all = levelsOf([2, 3]);
+        const tree = treeOf(all);
+        expect(knownCount(removeNode(tree, all[1][0]))).toBe(knownCount(tree) - 1);
+        // Somebody else added two under the first since.
+        const more = {...all, '1': [...all[1], 90, 91]};
+        expect(knownCount(insertChildren(tree, 1, pageOf(more, 1)))).toBe(knownCount(tree) + 2);
     });
 });
 

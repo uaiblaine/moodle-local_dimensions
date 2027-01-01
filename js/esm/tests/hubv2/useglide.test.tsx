@@ -91,8 +91,14 @@ const Map = ({graph}: {graph: Graph}): ReactNode => {
     gliding = useGlide(glide, {graph, canvas});
     nodes = placedNodes(graph.nodes, gliding);
     return (
-        <div ref={canvas} data-testid="map">
-            {graph.nodes.map(({id}) => <div key={id} className="react-flow__node" data-id={id} />)}
+        <div ref={canvas}>
+            <div className="react-flow" data-testid="map">
+                {graph.nodes.map(({id}) => <div key={id} className="react-flow__node" data-id={id} />)}
+            </div>
+            <div className="local-dimensions-hubv2-mapfoot">
+                <button type="button">Zoom in</button>
+                <div className="react-flow__minimap" data-testid="overview" />
+            </div>
         </div>
     );
 };
@@ -151,7 +157,8 @@ beforeEach(() => {
     view = {x: 10, y: 20, zoom: 0.5};
     pending.length = 0;
     flow.setViewport.mockClear();
-    host = {way: () => null, owes: () => false, still: () => false, current: () => null, sight: () => null};
+    host = {way: () => null, owes: () => false, still: () => false, rested: jest.fn(), current: () => null,
+        sight: () => null, nearest: () => null};
     glide = glideClock(flow);
     glide.follow(host);
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((one) => frames.push(one));
@@ -331,6 +338,29 @@ describe('the card somebody pressed', () => {
         expect(screenOf('c3')).not.toEqual(again);
     });
 
+    it('is held though the press on another one brings nothing', () => {
+        mount();
+        glide.press({key: 'c3', done: () => false});
+        glide.forget('c1');
+        const from = screenOf('c3');
+        show(OPEN);
+        toEnd();
+        expect(screenOf('c3')).toEqual(from);
+    });
+
+    it('is forgotten with the map: one drawn after it holds what is in sight there', () => {
+        mount();
+        glide.press({key: 'c3', done: () => false});
+        unmount();
+        mount();
+        host.sight = () => ({x: -20, y: -40, width: 600, height: 200});
+        const from = screenOf('c1');
+        host.current = () => 'c1';
+        show(OPEN);
+        toEnd();
+        expect(screenOf('c1')).toEqual(from);
+    });
+
     it('leaves its place to the first that comes, where it goes away', () => {
         const [m1, rest] = [{x: 600, y: 100}, {f: {x: 0, y: 50}, c1: {x: 300, y: 50}, c11: {x: 600, y: 0}}];
         mount(graphOf({...rest, m1}));
@@ -414,6 +444,32 @@ describe('a change nobody pressed a card for', () => {
         expect(screenOf('c1')).toEqual(from);
     });
 
+    it('chooses it anew once the view was sent elsewhere in the middle of it, or a hand held another one', () => {
+        const [near, far] = [{x: 0, y: 100, width: 100, height: 100}, {x: 0, y: 4950, width: 600, height: 200}];
+        const spread = graphOf({f: {x: 0, y: 0}, c1: {x: 0, y: -100}, c2: {x: 0, y: 2000}, c3: {x: 0, y: 5000}});
+        const moved = graphOf({f: {x: 0, y: 0}, c1: {x: 0, y: -900}, c2: {x: 0, y: 2300}, c3: {x: 0, y: 5700}});
+        [(): void => {
+            glide.take({to: {x: 0, y: -2475, zoom: 0.5}, again: null, time: 100}).catch(() => null);
+        }, (): void => glide.hand('c3')].forEach((sends) => {
+            mount();
+            // The structure's is held first.
+            host.sight = () => near;
+            const first = screenOf('f');
+            show(spread);
+            frame();
+            expect(screenOf('f')).toEqual(first);
+            sends();
+            toEnd();
+            host.sight = () => far;
+            const from = screenOf('c3');
+            show(moved);
+            toEnd();
+            expect(screenOf('c3')).toEqual(from);
+            unmount();
+            view = {x: 0, y: 0, zoom: 0.5};
+        });
+    });
+
     it('leaves it to what the card hung from, once that goes', () => {
         mount(OPEN);
         view = {x: -150, y: -110, zoom: 0.5};
@@ -423,6 +479,41 @@ describe('a change nobody pressed a card for', () => {
         toEnd();
         expect(screenOf('c1')).toEqual(place);
         expect(place).not.toEqual(own);
+    });
+
+    it('goes to the nearest card where it would leave none in sight, in the time of the cards, or at once with them', () => {
+        const to = {x: -40, y: -60, zoom: 0.5};
+        host.nearest = jest.fn(() => ({to, again: null, time: 0}));
+        for (const calm of [false, true]) {
+            [reduced, view] = [calm, {x: 900, y: 900, zoom: 0.5}];
+            host.sight = () => null;
+            mount();
+            show(OPEN);
+            const time = toEnd();
+            expect([view, host.nearest, Math.abs(time - (calm ? 16 : GLIDE.branch)) <= 16]).toEqual([to, host.nearest, true]);
+            expect(host.nearest).toHaveBeenLastCalledWith({x: 900, y: 900, zoom: 0.5});
+            unmount();
+        }
+        reduced = false;
+        (host.nearest as jest.Mock).mockClear();
+        // Nobody asks where one that is in sight is held, nor as the map is arranged in another way, which has a view of its own.
+        host.sight = jest.fn(seen);
+        view = {x: 0, y: 0, zoom: 0.5};
+        mount();
+        show(OPEN);
+        toEnd();
+        show(BOARD);
+        toEnd();
+        expect(host.nearest).not.toHaveBeenCalled();
+    });
+
+    it('goes there from where a card that was pressed out of sight leaves the map', () => {
+        host.nearest = jest.fn(() => null);
+        mount();
+        press('c1');
+        show(OPEN);
+        // The first is 150 lower, and the view goes up by half of that.
+        expect(host.nearest).toHaveBeenLastCalledWith({x: 0, y: -75, zoom: 0.5});
     });
 
     it('holds none where nothing was in sight, while a first view is owed, or as the map is put back', () => {
@@ -547,6 +638,117 @@ describe('a hand on the map', () => {
             show(CLOSED);
             toEnd();
         });
+    });
+});
+
+describe('what a hand begins on the map while the cards go', () => {
+    it('has them at their places at once, the one it begins on where it is under the pointer', () => {
+        // Of no press before it, of one on the card, and of one that went further than a click, which lets go of the card.
+        const hands: (string | null)[][] = [[], ['c3'], ['c3', null]];
+        hands.forEach((presses) => {
+            mount();
+            show(OPEN);
+            frame();
+            frame(60);
+            const [from, before] = [screenOf('c3'), placeOf('c3')];
+            presses.forEach((key) => glide.hand(key));
+            act(() => glide.land('c3'));
+            expect([glide.runs(), gliding, frames.length]).toEqual([false, null, 0]);
+            expect(placeOf('c3')).toEqual({x: 300, y: 500});
+            expect(before).not.toEqual(placeOf('c3'));
+            expect(screenOf('c3')).toEqual(from);
+            unmount();
+            view = {x: 10, y: 20, zoom: 0.5};
+        });
+    });
+
+    it('leaves the map where it is when it begins on no card, and does nothing where nothing goes', () => {
+        mount();
+        show(BOARD);
+        glide.take({to: {x: -100, y: 60, zoom: 0.8}, again: null, time: 300}).catch(() => null);
+        frame();
+        frame(60);
+        const at = view;
+        act(() => glide.land(null));
+        expect([glide.runs(), view, placeOf('c3')]).toEqual([false, at, {x: 800, y: 200}]);
+        flow.setViewport.mockClear();
+        act(() => glide.land('c1'));
+        expect(flow.setViewport).not.toHaveBeenCalled();
+    });
+});
+
+describe('what stands over the map', () => {
+    const TO: Viewport = {x: -100, y: 60, zoom: 0.8};
+    /**
+     * Do something to it in the middle of a way, and let all of it end.
+     *
+     * @param {Function} act What is done.
+     * @returns {object} Where the view is then.
+     */
+    const after = (does: () => void): Viewport => {
+        mount();
+        show(BOARD);
+        glide.take({to: TO, again: null, time: 300}).catch(() => null);
+        frame();
+        frame(60);
+        does();
+        toEnd();
+        const end = view;
+        unmount();
+        view = {x: 10, y: 20, zoom: 0.5};
+        return end;
+    };
+    const down = (element: Element | null): void => {
+        fireEvent(element as Element, new MouseEvent('pointerdown', {bubbles: true, clientX: 50, clientY: 50}));
+    };
+    const drag = (): void => {
+        fireEvent(window, new MouseEvent('pointermove', {bubbles: true, clientX: 90, clientY: 50, buttons: 1}));
+    };
+    const tool = (): Element | null => document.querySelector('button');
+    const at = (id: string): Element | null => document.querySelector(`[data-testid="${id}"]`);
+
+    it('is not the map: a press there, moved or not, and a turn of the wheel leave the view on its way', () => {
+        expect(after(() => {
+            down(tool());
+            drag();
+            fireEvent.wheel(tool() as Element);
+        })).toEqual(TO);
+        // The control: on the map each of them ends it.
+        expect(after(() => down(at('map')))).not.toEqual(TO);
+        expect(after(() => {
+            fireEvent.wheel(at('map') as Element);
+        })).not.toEqual(TO);
+    });
+
+    it('has the overview map, by which a hand moves the map once it moves itself', () => {
+        expect(after(() => down(at('overview')))).toEqual(TO);
+        expect(after(() => {
+            down(at('overview'));
+            drag();
+        })).not.toEqual(TO);
+        expect(after(() => {
+            fireEvent.wheel(at('overview') as Element);
+        })).not.toEqual(TO);
+    });
+});
+
+describe('who frames the map', () => {
+    it('is told once all of it is at rest, or is there at once, and not of a map that is gone', () => {
+        mount();
+        const rested = host.rested as jest.Mock;
+        show(OPEN);
+        frame();
+        expect(rested).not.toHaveBeenCalled();
+        toEnd();
+        expect([rested.mock.calls.length, glide.runs()]).toEqual([1, false]);
+        reduced = true;
+        press('c1');
+        show(CLOSED);
+        expect(rested).toHaveBeenCalledTimes(2);
+        reduced = false;
+        show(OPEN);
+        unmount();
+        expect(rested).toHaveBeenCalledTimes(2);
     });
 });
 

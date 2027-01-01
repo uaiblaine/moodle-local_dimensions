@@ -9196,6 +9196,14 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
     }
 }
 
+/* There it has one line, where both parts of it fit. */
+@media (max-height: 30rem) {
+    .local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-structure,
+    .local-dimensions-hubv2-bar-stacked .local-dimensions-hubv2-bar-views {
+        flex-basis: 10rem;
+    }
+}
+
 @media (pointer: coarse) {
     .local-dimensions-hubv2-barbtn,
     .local-dimensions-hubv2-bar-fixed {
@@ -10508,7 +10516,8 @@ p.local-dimensions-hubv2-popline {
     }
 }
 
-/* In a low window it is one line, the name, and what else it says is a press away. */
+/* In a low window it is one line, the name, and what else it says is a press away. Over the map it is no wider than what the map's
+   tools leave of theirs, down to its button alone, and shares that line: two would leave no row of the map in sight. */
 @media (max-height: 30rem) {
     .local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
         min-height: 3rem;
@@ -10530,6 +10539,33 @@ p.local-dimensions-hubv2-popline {
         text-overflow: ellipsis;
         unicode-bidi: plaintext;
         white-space: nowrap;
+    }
+
+    .local-dimensions-hubv2-stacked {
+        --local-dimensions-hubv2-peekline: 3.25rem;
+        --local-dimensions-hubv2-peekwide: max(3.5rem, min(20rem, 100% - var(--local-dimensions-hubv2-footend) - 26.5rem));
+    }
+
+    /* The map goes on under it, and not it over the map: it would rise over the bar until the page is scrolled to the map. */
+    .local-dimensions-hubv2-layout-map .local-dimensions-hubv2-panes:has(~ .local-dimensions-hubv2-peek) {
+        margin-bottom: calc(-0.5rem - var(--local-dimensions-hubv2-peekline));
+    }
+
+    .local-dimensions-hubv2-stacked.local-dimensions-hubv2-layout-map .local-dimensions-hubv2-main .local-dimensions-hubv2-peek {
+        bottom: 0.5rem;
+        align-self: flex-end;
+        width: var(--local-dimensions-hubv2-peekwide);
+        min-height: var(--local-dimensions-hubv2-peekline);
+        margin-block: 0 0.5rem;
+        margin-inline-end: var(--local-dimensions-hubv2-footend);
+        padding-inline: 0.5rem 0.1875rem;
+        border: 1px solid var(--local-dimensions-line);
+        border-radius: var(--local-dimensions-radius-lg);
+        box-shadow: var(--local-dimensions-elevation-sm);
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-canvas .local-dimensions-hubv2-mapfoot {
+        inset-inline-end: calc(var(--local-dimensions-hubv2-footend) + var(--local-dimensions-hubv2-peekwide) + 0.5rem);
     }
 }
 
@@ -12789,15 +12825,48 @@ button.local-dimensions-hubv2-fold-row:hover {
     font-size: 0.875rem;
     line-height: 1.25;
     pointer-events: auto;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-mapnote + .local-dimensions-hubv2-mapend {
     margin-inline-start: 0;
 }
 
-.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapnote {
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapnote,
+.local-dimensions-hubv2-mapnote.local-dimensions-hubv2-mapnote--folds {
     padding-block: 0.25rem;
     font-size: 0.75rem;
+}
+
+/* Beside the current item's toolbar on a narrow or a low map it is a button, that takes a finger's height round its few words and
+   none of the map for it. */
+.local-dimensions-hubv2-mapnote.local-dimensions-hubv2-mapnote--folds {
+    margin-block: -0.5rem;
+    padding: 0.5rem 0;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+    text-align: start;
+}
+
+.local-dimensions-hubv2-mapnote-words {
+    display: block;
+    unicode-bidi: plaintext;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--local-dimensions-line);
+    border-radius: var(--local-dimensions-radius-lg);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+}
+
+.local-dimensions-hubv2-mapnote--folds:hover > .local-dimensions-hubv2-mapnote-words {
+    background-color: var(--local-dimensions-surface-alt);
+}
+
+/* Nearer to the words than the box that takes the press. */
+:root .local-dimensions-hubv2-mapnote--folds:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: -0.25rem;
 }
 
 /* The Design System's canvas toolbar (canvas-toolbar.md): the filter bar's capsule. On the narrowest maps its buttons give way,
@@ -12824,10 +12893,22 @@ button.local-dimensions-hubv2-fold-row:hover {
 }
 
 @media (pointer: coarse) {
+    .local-dimensions-hubv2-mapnote--folds {
+        min-height: 2.75rem;
+    }
+
     .local-dimensions-hubv2-maptools .local-dimensions-hubv2-iconbtn {
         width: 2.75rem;
         height: 2.75rem;
     }
+}
+
+/* One that opens a menu has its chevron beside the icon. */
+.local-dimensions-hubv2-maptools .local-dimensions-hubv2-arrange {
+    flex: none;
+    gap: 0.25rem;
+    width: auto;
+    padding-inline: 0.375rem;
 }
 
 /* One with its word is as wide as that. */
@@ -12910,6 +12991,22 @@ button.local-dimensions-hubv2-fold-row:hover {
     pointer-events: auto;
 }
 
+/* Where it shares a low window's one line with the map's own, its first button is an icon too, which keeps its word for who
+   listens. */
+.local-dimensions-hubv2-fartools--tight .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-primary {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.local-dimensions-hubv2-fartools--tight .local-dimensions-hubv2-tool-primary > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* What opens the current card's children, whose card is too small to have it: how many there are, and the way they open. */
 .local-dimensions-hubv2-tools .local-dimensions-hubv2-tool-opens {
     gap: 0.25rem;
@@ -12932,7 +13029,7 @@ button.local-dimensions-hubv2-fold-row:hover {
         order: 1;
     }
 
-    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapfoot {
+    .local-dimensions-hubv2-canvas .local-dimensions-hubv2-mapfoot {
         bottom: 0.5rem;
     }
 }
@@ -12941,6 +13038,12 @@ button.local-dimensions-hubv2-fold-row:hover {
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-fartools,
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-mapend {
         flex-basis: 100%;
+        order: 1;
+    }
+
+    /* The note's few words fit beside the map's own tools, under what they gave way to. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linetools--foot {
+        order: 1;
     }
 }
 
@@ -15665,6 +15768,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds .local-dimensions-hubv2-capsule-find,
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-made,
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-again {
     order: -1;
 }
@@ -15680,9 +15784,17 @@ button.local-dimensions-hubv2-linkname:hover {
     flex-basis: 10rem;
 }
 
-/* All of the line but for the search, up to where everything is on one. */
+/* All of the line but for the search, and the pairs once there are any, up to where everything is on one. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule {
+    --local-dimensions-hubv2-linkbeside: 3.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--hasmade {
+    --local-dimensions-hubv2-linkbeside: 9rem;
+}
+
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--kinds > .local-dimensions-hubv2-capsule-words {
-    --local-dimensions-hubv2-linkwords: min(100% - 3.5rem, max(18rem, (41rem - 100%) * 999));
+    --local-dimensions-hubv2-linkwords: min(100% - var(--local-dimensions-hubv2-linkbeside), max(18rem, (41rem - 100%) * 999));
 
     order: -1;
     flex-basis: var(--local-dimensions-hubv2-linkwords);
@@ -15791,7 +15903,7 @@ button.local-dimensions-hubv2-linkname:hover {
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .local-dimensions-hubv2-capsule-again {
-    --local-dimensions-hubv2-linkwords: min(100% - 3.5rem, max(18rem, (41rem - 100%) * 999));
+    --local-dimensions-hubv2-linkwords: min(100% - var(--local-dimensions-hubv2-linkbeside), max(18rem, (41rem - 100%) * 999));
 
     flex: 1 1 var(--local-dimensions-hubv2-linkwords);
     max-width: none;
@@ -15803,6 +15915,11 @@ button.local-dimensions-hubv2-linkname:hover {
     line-height: 1.125rem;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+}
+
+/* With less of the line for it the sentence may have a third: the buttons beside it leave that room. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule--hasmade .local-dimensions-hubv2-capsule-says {
+    -webkit-line-clamp: 3;
 }
 
 /* On a low map each is one line, whole in its tooltip: two lines and the buttons under them would leave two cards in sight. */
@@ -15836,7 +15953,11 @@ button.local-dimensions-hubv2-linkname:hover {
         padding-block: 0.25rem;
     }
 
-    /* On that one line the sentence gives way, cut and whole in its tooltip, and what linking does is read whole. */
+    /* On that one line the sentence gives way, cut and whole in its tooltip; what linking does and the buttons are read whole. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-capsule .btn:not(.local-dimensions-hubv2-capsule-again) {
+        flex: none;
+    }
+
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds,
     .local-dimensions-hubv2-stacked .local-dimensions-hubv2-linkkinds .local-dimensions-central-viewswitch-cell {
         flex: none;

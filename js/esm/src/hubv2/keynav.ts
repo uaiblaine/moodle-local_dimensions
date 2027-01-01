@@ -27,9 +27,10 @@
  * map by its layout (layout.ts mirrorLayout), so the key towards the children is the key that opens.
  *
  * Each pane walks what it draws, the framework first (navOrder() for the outline, mapOrder() for the map): in Columns that is the
- * same, and a competency's level is its depth plus one in both, so the outline's aria-level and the map's spoken level agree. On
- * the map alone Page Down and Page Up go from one first-level competency to the next, which is as many Downs away as it has rows
- * on a board. There nothing closes: Right reads what is not read yet, and Left goes to the parent.
+ * same. Both say a competency's level as the screen has it over its column (columns.ts), 1 for the first level; the outline's
+ * aria-level is one more, since the framework is the root of that tree. On the map alone Page Down and Page Up go from one
+ * first-level competency to the next, which is as many Downs away as it has rows on a board. There nothing closes: Right reads what
+ * is not read yet, and Left goes to the parent.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -330,6 +331,7 @@ export const survivorKey = (before: NavItem[], after: NavItem[], lost: string): 
 /** What a competency node's name says on the map. */
 export type NameInfo = {
     name: string,
+    // As the screen has it over its column (columns.ts): 1 for the first level under the structure.
     level: number,
     position: number,
     total: number,
@@ -356,7 +358,7 @@ export type NameInfo = {
  * A competency node's accessible name on the map: what the Tree View pattern's states would say, in
  * words, because a node of React Flow's application is a group, which carries none of them.
  *
- * "Domain 1, level 2, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 3, 3 of 3, related to Domain 2"; then
+ * "Domain 1, level 1, 1 of 8, ID number D1, collapsed, rule: All, 2 related", "Leaf, level 2, 3 of 3, related to Domain 2"; then
  * "selected" when it is picked for the bulk dock (the panel's competency is aria-current, never this word), what
  * the lens says of it ("4 courses") and its findings while the checker is open ("2 findings").
  *
@@ -512,6 +514,16 @@ export const panTarget = (
 const shifted = (rect: Rect, dx: number, dy: number): Rect => ({...rect, x: rect.x + dx, y: rect.y + dy});
 
 /**
+ * A box of the map as it is seen, in pixels from the map's top left corner.
+ *
+ * @param {object} rect The box, in flow coordinates.
+ * @param {object} viewport The viewport.
+ * @returns {object} The box in pixels.
+ */
+const onCanvas = (rect: Rect, {x, y, zoom}: Viewport): Rect =>
+    ({x: rect.x * zoom + x, y: rect.y * zoom + y, width: rect.width * zoom, height: rect.height * zoom});
+
+/**
  * The smallest rectangle holding two others.
  *
  * @param {object} a One.
@@ -634,6 +646,81 @@ export const branchTarget = (
     }
     // The flow point at the view's centre once the viewport has moved by (dx, dy).
     return {x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
+};
+
+/** How many of the first children of a branch opened on a board are brought into sight with it. */
+const FIRST = 3;
+
+/**
+ * Where to centre the map after a branch opened on a board, whose children stand under it: null while the first of them are in
+ * sight, else up or down alone, by the least that has them so. The map never goes sideways for them, and never under what stands
+ * over that column at the map's head or foot: what stands beside it covers none of them.
+ *
+ * @param {object} parent The parent's box, in flow coordinates.
+ * @param {Array} children Its children's, in their order, the "load more" item's last.
+ * @param {object} viewport The current viewport.
+ * @param {object} view The canvas's size, in pixels, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
+ * @returns {object|null} The point to centre on, in flow coordinates, or null.
+ */
+export const underTarget = (
+    parent: Rect, children: Rect[], viewport: Viewport, view: MapView, obstacles: Rect[],
+): {x: number, y: number} | null => {
+    const {zoom} = viewport;
+    const margin = 16;
+    const box = onCanvas(parent, viewport);
+    const [from, to] = [view.from ?? 0, view.to ?? view.height];
+    const [roof, floor] = obstacles.filter(({x, width}) => x < box.x + box.width && box.x < x + width)
+        .reduce(([high, low], {y, height}) => (y + height / 2 < (from + to) / 2
+            ? [Math.max(high, y + height + margin / 2), low] : [high, Math.min(low, y - margin / 2)]),
+        [roomTop(obstacles, view, margin), to - margin]);
+    // Those of a domain that goes on in another column of its frame are not under it.
+    const under = children.filter(({x, width}) => x < parent.x + parent.width && parent.x < x + width).slice(0, FIRST)
+        .map((child) => onCanvas(child, viewport));
+    let all = box;
+    let inside = true;
+    for (const child of under) {
+        const grown = union(all, child);
+        if (grown.height > floor - roof) {
+            break;
+        }
+        all = grown;
+        inside = inside && child.y >= roof && child.y + child.height <= floor;
+    }
+    if (inside) {
+        return null;
+    }
+    const dy = fitAxis(all.y, all.height, roof, floor, false);
+    return {x: (view.width / 2 - viewport.x) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
+};
+
+/** How far under the map's head a block begins that somebody goes to: as a board opens (firstview.ts). */
+const BLOCK_HEAD = 12;
+
+/**
+ * Where to centre the map for who goes to a block of a board, a domain in its frame: null while all of it is in sight, else with
+ * its head at the top of the map and as much of it under that as there is room for; sideways by the least.
+ *
+ * @param {object} block The block's box, in flow coordinates.
+ * @param {object} viewport The current viewport.
+ * @param {object} view The canvas's size, in pixels, and what of it is seen.
+ * @param {Array} obstacles The overlays' boxes, in pixels from the canvas's top left corner.
+ * @param {boolean} rtl Whether the page is written from right to left.
+ * @returns {object|null} The point to centre on, in flow coordinates, or null.
+ */
+export const blockTarget = (
+    block: Rect, viewport: Viewport, view: MapView, obstacles: Rect[], rtl: boolean = false,
+): {x: number, y: number} | null => {
+    const {zoom} = viewport;
+    const box = onCanvas(block, viewport);
+    if (isClear(box, {view, obstacles, margin: BLOCK_HEAD})) {
+        return null;
+    }
+    const dx = fitAxis(box.x, box.width, BLOCK_HEAD, view.width - BLOCK_HEAD, rtl);
+    const dy = roomTop(obstacles, view, BLOCK_HEAD) - box.y;
+    // A view stands on whole pixels (firstview.ts), and the head of one that is there already may be half of one off.
+    return dx === 0 && Math.abs(dy) < 1 ? null
+        : {x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom};
 };
 
 /**

@@ -13,10 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * The map's own toolbar: zoom, fit, the overview map, and with the map alone "Expand all" and "Collapse all" (toolgroups.ts says
- * what it holds). On a narrow workspace it is zoom and fit alone, and fit leads back from the whole tree.
+ * The map's own toolbar: zoom, fit, the overview map, how the map is arranged, and relating two (toolgroups.ts says what it
+ * holds). On a narrow workspace it is zoom and fit alone, and fit leads back from the whole tree.
  *
- * One Tab stop, right after the map's, with the arrows between its buttons (toolbarkeys.ts). It hears the map's view and keeps
+ * One Tab stop, right after the map's, with the arrows between its buttons (toolbarkeys.ts); the menu that one of them opens has
+ * its own keys, which React brings here all the same. It hears the map's view and keeps
  * the whole per cent alone, and whether that is the view of the whole tree, so a pan draws nothing here again.
  *
  * @module     local_dimensions/hubv2/MapTools
@@ -26,6 +27,9 @@
 
 import {Fragment, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
+import ArrangeButton from './ArrangeButton';
+import type {ArrangeMenu} from './ArrangeButton';
+import {iconClass} from './commands';
 import type {Viewport} from './keynav';
 import {mapTools} from './toolgroups';
 import type {Tool, ToolFacts, ToolId} from './toolgroups';
@@ -45,6 +49,8 @@ export type MapToolsProps = {
     // Whether a view is that of the whole tree, where the map was last taken over it; none is when not said.
     isWhole?: (viewport: Viewport) => boolean,
     onRun: (id: ToolId) => void,
+    // The menu of how the map is arranged; absent where that is not said.
+    arrange?: ArrangeMenu,
 };
 
 /**
@@ -82,7 +88,7 @@ const never = (): boolean => false;
  * @param {object} props The props.
  * @returns {ReactNode} The toolbar.
  */
-const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}: MapToolsProps): ReactNode => {
+const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun, arrange}: MapToolsProps): ReactNode => {
     const percent = useViewValue(read, subscribe, percentOf);
     const whole = useViewValue(read, subscribe, isWhole);
     const [stop, setStop] = useState<ToolId>('zoomout');
@@ -93,12 +99,15 @@ const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}:
     const active = Math.max(0, tools.findIndex((tool) => tool.id === stop));
 
     /**
-     * Walk the buttons; a key that is the toolbar's goes no further.
+     * Walk the buttons; a key that is the toolbar's goes no further, and one of a menu's is not the toolbar's.
      *
      * @param {object} event The key event.
      * @returns {void}
      */
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+        if (!event.currentTarget.contains(event.target as Node)) {
+            return;
+        }
         const next = toolbarKey(tools.length, active, event, rtl);
         if (next !== null) {
             event.preventDefault();
@@ -113,7 +122,13 @@ const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}:
      * @param {object} tool The tool.
      * @returns {ReactNode} The button.
      */
-    const button = (tool: Tool): ReactNode => (
+    const button = (tool: Tool): ReactNode => (tool.opens && arrange ? (
+        <ArrangeButton key={tool.id} labels={labels} rtl={rtl} tool={tool} menu={arrange} stop={tools[active].id === tool.id}
+            keep={(element) => {
+                buttons.current[tool.id] = element;
+            }}
+            onFocus={() => setStop(tool.id)} />
+    ) : (
         <button
             key={tool.id}
             ref={(element) => {
@@ -134,10 +149,10 @@ const MapTools = ({labels, rtl, facts, read, subscribe, isWhole = never, onRun}:
                 }
             }}
         >
-            {tool.text ?? <i className={`fa ${tool.icon}`} aria-hidden="true" />}
+            {tool.text ?? <i className={iconClass(tool)} aria-hidden="true" />}
             {tool.word === undefined ? null : <span>{tool.word}</span>}
         </button>
-    );
+    ));
 
     return (
         <div className="local-dimensions-hubv2-maptools" role="toolbar" aria-label={labels.hubv2_a11y_controls}

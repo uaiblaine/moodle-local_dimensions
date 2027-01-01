@@ -34,7 +34,7 @@ const useArrange = /* @__PURE__ */ __name((saved, carried, { some, drawn }) => {
       return null;
     }).catch(notifyError);
   }, []);
-  return { chosen: wanted, view, board, onboard, show: setView, arrange };
+  return { chosen: wanted, view, board, drawn: drawn ? view.arrangement : null, onboard, show: setView, arrange };
 }, "useArrange");
 export {
   forgetArrangement,

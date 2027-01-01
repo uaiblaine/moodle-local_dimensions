@@ -270,6 +270,19 @@ describe('what was lost', () => {
         await run(() => branches.miss([{parent: 9, had: null}]));
         expect(said()).toEqual(['', '']);
     });
+
+    it('by the board is nothing either where somebody else has read it by then', async() => {
+        const {end} = start(() => branches.open(1));
+        answers[0].come({items: [node(11, 1)], total: 1});
+        await run(() => end);
+        const heard: (string | null)[] = [];
+        const watch = new MutationObserver(() => heard.push(said()[1]));
+        watch.observe(document.querySelector('[role="alert"]') as Element, {childList: true, characterData: true, subtree: true});
+        // The other one is lost still: one is told, by its name.
+        await run(() => branches.strand([{parent: 1, had: null}, {parent: 2, had: null}]));
+        expect([heard, [...branches.adrift]]).toEqual([['C2 failed'], [2]]);
+        watch.disconnect();
+    });
 });
 
 describe('one ledger', () => {
