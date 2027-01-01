@@ -45,7 +45,8 @@ Version `2026100586`.
   *Back to the network*. With nobody related it offers *Relate competencies*.
 - With *Show only this branch* it has the branch's related competencies, and those they are related to outside it, which look another way.
 - It is for the visit, kept by *Refresh*, and never the way the page opens.
-- Opened with nobody selected it is over the competency that is related to most, and a relation made there brings the new card into sight.
+- Opened with nobody selected it is over the competency that is related to most, and a relation made there brings the new card into sight, or the
+  selected one where it joins two groups that were there.
 
 ### Fixed
 
@@ -60,6 +61,8 @@ Version `2026100586`.
 - The map always has a place for the Tab key, also once a menu closes over a competency that the map no longer draws.
 - A press on a large network draws the few cards that change, and a press anywhere no longer has the browser work out the whole page several times.
 - What is told as one branch alone ends no longer lies over the selected competency or its tools: it is made narrower, or stands at the map's other side.
+- A competency one is led to no longer comes to stand under what is told over the map: where neither side has room for it, it comes down from under it.
+- On a phone the commands' window no longer names keys at its foot.
 - With larger text, what to press while two competencies are related on the map is read before the words of the buttons beside it, which keep their icons.
 - *Open the branches*, in the toolbar of a relation's line, counts what the map draws: with one branch alone in a large structure it said that the map had no
   room, and on a board that is full it opened what nobody saw.

@@ -612,7 +612,8 @@ const fitAxis = (start: number, size: number, low: number, high: number, keepend
  * above it); the children's column is always reached across. The move is the smallest that brings
  * that box inside the view's margins: a box wider than the view keeps its parent's side (the left,
  * or the right in a right-to-left tree, whose children grow leftwards), and a box under an overlay
- * moves up off it, else sideways, when the view leaves room. The zoom never changes.
+ * moves up off it, else sideways, else down from under what stands at the head, when the view leaves
+ * room. The zoom never changes.
  *
  * @param {object} parent The parent node's box, in flow coordinates.
  * @param {Array} children Its children's boxes (and its "load more" node's), in flow coordinates.
@@ -681,10 +682,13 @@ export const branchTarget = (
         }
         const left = obstacle.x - (moved.x + moved.width);
         const right = obstacle.x + obstacle.width - moved.x;
+        const down = obstacle.y + obstacle.height - moved.y;
         if (moved.x + left >= margin) {
             dx += left;
         } else if (moved.x + moved.width + right <= view.width - margin) {
             dx += right;
+        } else if (moved.y + moved.height + down <= floor) {
+            dy += down;
         }
     });
     if (dx === 0 && dy === 0) {

@@ -533,6 +533,21 @@ describe('when the map moves after a branch opens on it', () => {
         expect(child.y + size.height).toBeLessThanOrEqual(minimap.y);
     });
 
+    it('brings a box down from under what stands at the head, where neither side has room for it', () => {
+        const origin = {x: 0, y: 0, zoom: 1};
+        const told = (width: number) => ({x: 12, y: 12, width, height: 40});
+        const target = branchTarget(at(300, 20), [], origin, view, [told(776)]) as {x: number, y: number};
+        expect(target).not.toBeNull();
+        expect(landed({x: 300, y: 20}, target)).toEqual({x: 300, y: 52});
+        // Beside it there is room: it goes there, and no further down.
+        expect(landed({x: 300, y: 20}, branchTarget(at(300, 20), [], origin, view, [told(500)]) as {x: number, y: number}))
+            .toEqual({x: 512, y: 20});
+        // Nor down where the map ends before the box would.
+        const low = {width: 800, height: 52 + 76 + 15};
+        expect(branchTarget(at(300, 20), [], origin, low, [told(776)])).toBeNull();
+        expect(branchTarget(at(300, 20), [], origin, {...low, height: low.height + 1}, [told(776)])).not.toBeNull();
+    });
+
     it('puts nothing under the column headings, a strip across the top', () => {
         const strip = {x: 0, y: 0, width: 800, height: 32};
         const viewport = {x: 0, y: 0, zoom: 1};

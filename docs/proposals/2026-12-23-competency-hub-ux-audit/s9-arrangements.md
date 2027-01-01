@@ -312,7 +312,7 @@ the headings keep the real levels; on the board its children are the columns, or
   it (V16). The same as the network is left for another arrangement.
 - **What stands on the map has a line of its own** (`underLine()` in `keynav.ts`): a first view begins under the capsule, or under what is told after it, with the branch's card at its
   head, for as long as the least that has to be seen fits over the foot; on a lower map it goes round it. Where the whole was seen before, its view is exact, and what is told keeps off
-  the current card and off the branch's, and may lie over others. On a map too low for it under a mode's capsule it is its icon and its cross beside the tools.
+  the current card and off the branch's, and may lie over others. Who is led to a view kept so comes down from under it where no side has room (`branchTarget()`). On a map too low for it under a mode's capsule it is its icon and its cross beside the tools.
 - **On a phone** its words have their line, and what can be done is under them beside the cross: 99 px with the reason at 320, of a map of 355.
 - **What is said of an arrangement counts the branch** once it is read. The legend and the lists of a lens count the structure, whatever the map shows of it.
 - **Its view is its own** (`shapeOf()`), so that both ways go back to exactly where the map was. A redraw of the tab carries the branch with its path and its name.
@@ -351,8 +351,8 @@ name in two lines and the domain in one; at `blocks` the current one and those r
 then a number, and its group, in place of a level that is not drawn. *Relations on the map* is named as the way through all of one card's lines. The lines
 that are not the current one's at 0.35.
 
-**First view**: the whole from 50 %, else 75 % over the current one; with none, over the centre, or over who is related to most. A relation made there has its new card in sight: the
-whole is framed again where all of it was seen. Where less than 22 rem of the map is in sight the note is an icon that unfolds, so that two cards are not under it. Nobody related: words and, for who manages, *Relate competencies*. While the relations are read or lost it
+**First view**: the whole from 50 %, else 75 % over the current one; with none, over the centre, or over who is related to most. A relation made there has its new card in sight, or the
+current one where it made one group of two, and so has its undoing: the whole is framed again where all of it was seen. Where less than 22 rem of the map is in sight the note is an icon that unfolds, so that two cards are not under it. Nobody related: words and, for who manages, *Relate competencies*. While the relations are read or lost it
 says that, and never "none".
 
 **Reading it**: `local_dimensions_get_structure_nodes(frameworkid, competencyids[])`, at most 120, one row for each id asked, in the order asked, each what

@@ -612,7 +612,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   `reachCurrent()` in `Hub.tsx`), or the one in the panel has no card and nothing says where it is.
 - **What stands on the map has a line of its own where a view begins** (`underLine()`), and what gets the focus where a view is put back moves nothing while it is whole
   and clear (`stillAim()`): the view is the one that was left.
-- **The focus a pane gives on as a card leaves is not the person's** (`Roving.handed`): `mayLand()` is told of it, or a walk that changed the map finds its own card's heir and stops. Gates of these seven: `mutations/hub_branch.conf`.
+- **The least move has a way out of everything that stands on the map** (`branchTarget()`): up, to a side, then down. Without the last a card that was led to a kept view stood under
+  what told of it, all of it on a phone: `leadAim()` looks for the middle then, and `viewBack()`, which comes after it with the new shape, does not.
+- **The focus a pane gives on as a card leaves is not the person's** (`Roving.handed`): `mayLand()` is told of it, or a walk that changed the map finds its own card's heir and stops. Gates of these: `mutations/hub_branch.conf` and `hub_network.conf`.
 - **The network of relations is shown and never arranged** (`arranged.show()`, in `arrangeMap()` alone): `arrange()` would write it, and it lasts for the visit. What it
   goes back to is `arranged.kept`.
 - **Whom the network is drawn round is `view.centre`, fixed as somebody enters it**, and never the selection: past `NETWORK_MAX` each press would draw another network under

@@ -525,6 +525,12 @@ describe('who gets the focus where the map was put back', () => {
     it('has it brought in where it is covered or out of sight', () => {
         expect(aim({x: 100, y: 60, width: 232, height: 72})).not.toBeNull();
         expect(aim({x: 500, y: 200, width: 232, height: 72})).not.toBeNull();
+        // By the least there is no way round this on a map so low, neither beside it nor under it: it goes to the best place left.
+        const low: MapMeasure = {view: {...view, from: 0, to: 180}, obstacles: [{...over, width: 576}],
+            sight: {top: 0, bottom: 180}};
+        const card = {x: 100, y: 60, width: 232, height: 72};
+        expect(cardAim(() => ({...card, y: 28, height: 104}), card, 'least')({x: 0, y: 0, zoom: 1}, low)).toBeNull();
+        expect(aimOf(card)({x: 0, y: 0, zoom: 1}, low)).not.toBeNull();
     });
 });
 

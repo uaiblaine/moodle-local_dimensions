@@ -77,6 +77,20 @@ describe('a card that comes', () => {
         rerender({drawing: drawn(1, 2, 4), made: [[1, 2]]});
         expect(join).toHaveBeenCalledTimes(1);
     });
+
+    it('is nobody where a relation made here joins two that had theirs: who is current is, then and as it is undone', () => {
+        const join = jest.fn();
+        const {rerender} = renderHook(({drawing, made}: Given) => useNewcomer(drawing, made, join),
+            {initialProps: {drawing: drawn(1, 2, 3, 4), made: [[1, 2]]} as Given});
+        // Read again, with a relation somebody else made between them.
+        rerender({drawing: drawn(1, 2, 3, 4), made: [[1, 2]]});
+        expect(join).not.toHaveBeenCalled();
+        const all = [box(1, 0), box(2, 0), box(3, 0), box(4, 0)];
+        rerender({drawing: drawn(1, 2, 3, 4), made: [[2, 3], [1, 2]]});
+        expect(join.mock.calls).toEqual([[null, all]]);
+        rerender({drawing: drawn(1, 2, 3, 4), made: [[1, 2]]});
+        expect(join.mock.calls).toEqual([[null, all], [null, all]]);
+    });
 });
 
 describe('a competency the tree has not read', () => {

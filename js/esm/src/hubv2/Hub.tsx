@@ -5610,7 +5610,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             panTo(mapStop.activeRef.current, 'still');
         }
     }, [coversmap]);
-    useNewcomer(drawing, made.map(({pair}) => pair), (key, before) => {
+    useNewcomer(drawing, made.map(({pair}) => pair), (came, before) => {
+        const key = came ?? nearest(selected)('map');
         const bare = bareBox(key);
         framing.join(before, cardAim((zoom) => boxOf(key, zoom), bare, 'least'));
     });

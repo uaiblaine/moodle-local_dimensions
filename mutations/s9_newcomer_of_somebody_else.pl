@@ -1,1 +1,1 @@
-s/\s*&& latest\.current\.made\.some\(\(pair\) => pair\.map\(competencyKey\)\.includes\(key\)\)//;
+s/ && has\.some\(\(pair\) => pair\.map\(competencyKey\)\.includes\(key\)\)//;
