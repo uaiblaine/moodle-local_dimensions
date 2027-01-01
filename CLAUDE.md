@@ -375,7 +375,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   lists who does not), or what changes at its foot on the way, as the message about a move or the peek of the one just selected, ends the way
   there: a landing in *Change parent* swung and stopped at thirty-four places in forty runs. A way is over when React Flow says so and never by a
   clock, which a slow page outlasts; it leaves once the first view is there; and an aim is asked of where the map will stand, not of where it
-  passes. A landing while a press links two goes by the least, elsewhere to the middle (`cardAim()`, `centreAim()`). Whoever is centred on has the
+  passes. A landing while a press links two goes by the least, elsewhere a card that is in sight leaves the map as it is (`leadAim()`). Whoever is centred on has the
   map from a branch opened before (`settleReveal()`). How it goes is the door's to say (`viewMotion()`, straight on a large map): a `move` takes
   what it is given and names no time of its own. Gates: the last section of `mutations/hub_relate.conf`. What is known of its view is
   asked by `useViewValue()`: taken whole it draws all at each frame of a pan.
@@ -589,6 +589,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   Behat step that reads places waits for the cards to rest and not for the view alone (`wait_for_map_to_rest()`).
 - **A press that will move cards is told to the clock** (`glide.press()`, with what says that it is there), or its card slides from under the pointer; one
   that brings nothing is taken back (`forget()`), or the next change would hold it.
+- **A gesture is never lost to the glide, and never refused for it**: what begins on the map (a line, a rectangle, a press on a line) calls `glide.land()`, which has the cards at
+  their places at once with the one it begins on still under the pointer. A hand is on `.react-flow` or the overview map alone: what else stands over the map is in the same box.
+- **A view is kept only where the map rests** (`rests()` of `useframing.ts`: on no way, owed nothing, not being put back), or an arrangement goes back to a place the map only
+  passed. It comes back to the last bit, and with whether it was the whole tree's (`MapBack.whole`), or the first press of *Fit everything* does nothing there.
+- **What a branch lost is noted before the ledger lets go of it** (`orNote()` in `usebranches.ts`) and stays until it comes, or the board asks for it once more by itself.
 - **What gives way in a low window is decided once** (`toolgroups.isTight()`, `useLowMap()`, `LOW_PAGE`): two toolbars in two lines left no row of the map
   in sight at 643 by 290.
 - **A dry run does not show a gate that still matches and breaks another line**: after code is moved, what each pattern changes is compared with what it

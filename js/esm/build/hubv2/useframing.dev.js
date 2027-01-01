@@ -278,6 +278,21 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     const [seen, all] = [seenFrom(from), Object.values(latest.current.boxes?.() ?? {})];
     return seen !== null && all.length > 0 && !all.some(({ x, y, width, height }) => x < seen.x + seen.width && x + width > seen.x && y < seen.y + seen.height && y + height > seen.y);
   }, [seenFrom]);
+  const nearest = useCallback((from) => {
+    const { canvas, boxes, restores } = latest.current;
+    const taken = placing.current !== null || framing.current !== null || held.current() || restores?.();
+    if (taken || waited.current && sameView(early.current, from) || !isEmpty(from)) {
+      return null;
+    }
+    const [seen, measure] = [seenFrom(from), measureMap(canvas.current)];
+    const away = /* @__PURE__ */ __name((box) => seen ? Math.hypot(
+      Math.max(0, seen.x - box.x - box.width, box.x - seen.x - seen.width),
+      Math.max(0, seen.y - box.y - box.height, box.y - seen.y - seen.height)
+    ) : 0, "away");
+    const card = Object.values(boxes?.() ?? {}).reduce((best, box) => away(box) < away(best) ? box : best);
+    const target = measure && branchTarget(card, [], from, measure.view, measure.obstacles);
+    return target && measure ? { to: viewOf(target, from.zoom, measure.view), again: null, time: 0 } : null;
+  }, [isEmpty, seenFrom]);
   const viewBack = useCallback((back) => {
     const { canvas, current } = latest.current;
     const measure = measureMap(canvas.current);
@@ -285,12 +300,18 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     const target = card && measure ? branchTarget(card, [], back.view, measure.view, measure.obstacles) : null;
     return target && measure ? viewOf(target, back.view.zoom, measure.view) : back.view;
   }, [seenBefore]);
+  const noteWhole = useCallback((back) => {
+    if (back.whole) {
+      [whole.current, over.current] = [back.view, coveredFoot(latest.current.canvas.current)];
+    }
+  }, []);
   const frame = useCallback(() => {
     const { flow, first } = latest.current;
     const back = first?.() ?? null;
     if (back) {
       flow.setViewport(viewBack(back)).then(() => {
         putback.current = flow.getViewport();
+        noteWhole(back);
         return latest.current.onView(putback.current);
       }).catch(() => null);
       return;
@@ -305,7 +326,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       framing.current = null;
       begun.end();
     });
-  }, [show, reframe, viewBack]);
+  }, [show, reframe, viewBack, noteWhole]);
   const owed = useRef(false);
   const retake = useRef(() => void 0);
   const held = useRef(() => false);
@@ -421,7 +442,41 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       take(true);
     }
   };
-  held.current = useHand(options.canvas, foot > 0, () => retake.current());
+  const sendTo = useCallback((way, aim) => travel(PLACING[way], () => {
+    const { flow, canvas, glide: clock } = latest.current;
+    const measure = measureMap(canvas.current);
+    const from = clock?.runs() ? clock.ends() : placing.current?.to ?? flow.getViewport();
+    const point = measure && aim(from, measure);
+    if (!measure || !point) {
+      return null;
+    }
+    const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
+    return {
+      to,
+      /**
+       * Take it there.
+       *
+       * @param {object} motion How it goes.
+       * @returns {Promise} Resolves then.
+       */
+      move: /* @__PURE__ */ __name((motion) => move({ to, again: null }, motion, () => flow.setViewport(to, motion)), "move")
+    };
+  }), [travel, move]);
+  const unseen = useRef(false);
+  const seek = useCallback(() => {
+    if (!unseen.current || held.current()) {
+      return;
+    }
+    unseen.current = false;
+    const to = rests() ? nearest(latest.current.flow.getViewport())?.to : null;
+    if (to) {
+      sendTo("card", (from, { view }) => ({ x: (view.width / 2 - to.x) / to.zoom, y: (view.height / 2 - to.y) / to.zoom })).catch(() => null);
+    }
+  }, [rests, nearest, sendTo]);
+  held.current = useHand(options.canvas, foot > 0, () => {
+    retake.current();
+    seek();
+  });
   useEffect(() => {
     late.current = latest.current.canvas.current === null;
   }, []);
@@ -449,7 +504,16 @@ const useFraming = /* @__PURE__ */ __name((options) => {
         const framed = putback.current ?? early.current;
         return (latest.current.restores?.() ?? false) && (framed === null || sameView(framed, latest.current.flow.getViewport()));
       }, "still"),
-      rested: tellRest,
+      /**
+       * Take that nothing is on its way any more.
+       *
+       * @returns {void}
+       */
+      rested: /* @__PURE__ */ __name(() => {
+        unseen.current = true;
+        seek();
+        tellRest();
+      }, "rested"),
       /**
        * The current card.
        *
@@ -461,10 +525,11 @@ const useFraming = /* @__PURE__ */ __name((options) => {
        *
        * @returns {object|null} The box, in the map's coordinates.
        */
-      sight: /* @__PURE__ */ __name(() => seenFrom(latest.current.flow.getViewport()), "sight")
+      sight: /* @__PURE__ */ __name(() => seenFrom(latest.current.flow.getViewport()), "sight"),
+      nearest
     });
     return () => glide?.follow(null);
-  }, [glide, standsAt, tellRest, seenFrom]);
+  }, [glide, standsAt, tellRest, seenFrom, nearest, seek]);
   useEffect(() => {
     if (shaped.current === shape) {
       return;
@@ -482,6 +547,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
         const to = again();
         await move({ to, again }, motion, () => flow.setViewport(to, motion));
         stood.current = back.follow ? stood.current : measureMap(latest.current.canvas.current) ?? stood.current;
+        noteWhole(back);
         latest.current.onView(flow.getViewport());
         return;
       }
@@ -491,7 +557,7 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       early.current = flow.getViewport();
     }, "go");
     travel(PLACING.way, () => ({ to: null, move: go })).then(() => take(true)).catch(() => null);
-  }, [shape, show, take, travel, viewBack, move, isEmpty]);
+  }, [shape, show, take, travel, viewBack, move, isEmpty, noteWhole]);
   useEffect(() => take(typeof ResizeObserver === "undefined"), [foot, dock, shows, cardsread, take]);
   const drawn = foot > 0;
   useEffect(() => {
@@ -514,26 +580,6 @@ const useFraming = /* @__PURE__ */ __name((options) => {
       }
     };
   }, [drawn, take]);
-  const sendTo = useCallback((way, aim) => travel(PLACING[way], () => {
-    const { flow, canvas, glide: clock } = latest.current;
-    const measure = measureMap(canvas.current);
-    const from = clock?.runs() ? clock.ends() : placing.current?.to ?? flow.getViewport();
-    const point = measure && aim(from, measure);
-    if (!measure || !point) {
-      return null;
-    }
-    const to = viewOf(point, point.zoom ?? from.zoom, measure.view);
-    return {
-      to,
-      /**
-       * Take it there.
-       *
-       * @param {object} motion How it goes.
-       * @returns {Promise} Resolves then.
-       */
-      move: /* @__PURE__ */ __name((motion) => move({ to, again: null }, motion, () => flow.setViewport(to, motion)), "move")
-    };
-  }), [travel, move]);
   return useMemo(() => ({
     /**
      * Over the whole tree, or back from there where the first view is another: on a narrow workspace, or in a low window.

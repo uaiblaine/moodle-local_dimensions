@@ -1,1 +1,1 @@
-s/            if \(!cards \&\& !way\) \{\n                return;\n            \}\n            anchor = null;\n            endWay\(\);\n            const card/            end();\n            const card/;
+s/        anchor = null;\n        endWay\(\);\n        const card/        end();\n        const card/;

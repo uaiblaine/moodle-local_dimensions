@@ -45,6 +45,9 @@ const pointBetween = /* @__PURE__ */ __name((from, to, at) => ({ x: from.x + (to
 const between = /* @__PURE__ */ __name((from, to, at) => Object.fromEntries(Object.keys(from).map((key) => [key, pointBetween(from[key], to[key], at)])), "between");
 const heldView = /* @__PURE__ */ __name(({ x, y, zoom }, from, to) => ({ x: x - (to.x - from.x) * zoom, y: y - (to.y - from.y) * zoom, zoom }), "heldView");
 const viewBetween = /* @__PURE__ */ __name((from, to, at, held) => {
+  if (at === 1 && !held) {
+    return to;
+  }
   const end = held ? heldView(to, held.to, held.from) : to;
   const view = { ...pointBetween(from, end, at), zoom: from.zoom + (end.zoom - from.zoom) * at };
   return held ? heldView(view, held.from, held.now) : view;

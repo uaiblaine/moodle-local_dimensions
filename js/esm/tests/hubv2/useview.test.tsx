@@ -309,6 +309,15 @@ describe('a map that is drawn again', () => {
         expect(result.current.back()).toEqual({view: here, stood: null, follow: false});
     });
 
+    it('comes with whether it stood over the whole tree, drawn again or arranged so again', () => {
+        const feed = viewportFeed();
+        const {result} = renderHook(() => useMapLeft({...facts(feed), isWhole: ({zoom}) => zoom < 0.5}));
+        for (const zoom of [0.2, 0.9]) {
+            act(() => goTo(feed, {x: 1, y: 1, zoom}));
+            expect([result.current()?.whole, shapeLeft(7, 'columns', 'c5')?.whole]).toEqual([zoom < 0.5, zoom < 0.5]);
+        }
+    });
+
     it('is another map in another structure', () => {
         maps({});
         expect([mapLeft(7) === null, mapLeft(8)]).toEqual([false, null]);

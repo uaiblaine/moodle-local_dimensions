@@ -100,6 +100,8 @@ export type GlideHost = {
     // The current card, and what is seen of the map, in its coordinates; null while it is not drawn.
     current: () => string | null,
     sight: () => Rect | null,
+    // The way to the nearest card from a view that will have none in sight; null where it has one, or the map is somebody else's.
+    nearest: (view: Viewport) => GlideWay | null,
 };
 
 /** The clock. */
@@ -340,6 +342,18 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
     };
 
     /**
+     * The way of a map that a change leaves with no card in sight, to the nearest one.
+     *
+     * @param {number} time How long it takes, in ms.
+     * @returns {object|null} It, null where there is one.
+     */
+    const wayToCard = (time: number): typeof way => {
+        // One that is held for a change nobody pressed a card for is in sight.
+        const to = anchor ? null : framer?.nearest(ends()) ?? null;
+        return to && wayOf({...to, time});
+    };
+
+    /**
      * Take a hand on the map.
      *
      * @param {string|null} key The card it is on, null for the ground or for a hand that moves the map.
@@ -416,6 +430,7 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
                 way.time = cards ? time : way.time;
                 way.to = way.again?.() ?? (held ? heldView(way.to, held.base, held.end) : way.to);
             }
+            way ??= arrangement ? null : wayToCard(cards ? time : 0);
             if (!cards && held) {
                 // Before the cards are painted at their places.
                 flow.setViewport(heldView(flow.getViewport(), held.base, held.end)).catch(() => null);

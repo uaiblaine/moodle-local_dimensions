@@ -303,7 +303,7 @@ export const keepView = (view: KeptView | null): void => {
  * Where the map was left: of which structure, how it stood, the item that was current then, by its key, and how it was arranged, in
  * Columns when not said.
  */
-export type MapLeft = {frameworkid: number, view: Viewport, current: string, shape?: string};
+export type MapLeft = {frameworkid: number, view: Viewport, current: string, shape?: string, whole?: boolean};
 
 /** The shape of a map of which none is said. */
 const UNSAID = 'columns';

@@ -149,6 +149,10 @@ const glideClock = /* @__PURE__ */ __name((flow) => {
     });
     return { ...next, began: null, over, end: arrive };
   }, "wayOf");
+  const wayToCard = /* @__PURE__ */ __name((time) => {
+    const to = anchor ? null : framer?.nearest(ends()) ?? null;
+    return to && wayOf({ ...to, time });
+  }, "wayToCard");
   const hand = /* @__PURE__ */ __name((key) => {
     if (!cards && !way) {
       return;
@@ -211,6 +215,7 @@ const glideClock = /* @__PURE__ */ __name((flow) => {
         way.time = cards ? time : way.time;
         way.to = way.again?.() ?? (held ? heldView(way.to, held.base, held.end) : way.to);
       }
+      way ??= arrangement ? null : wayToCard(cards ? time : 0);
       if (!cards && held) {
         flow.setViewport(heldView(flow.getViewport(), held.base, held.end)).catch(() => null);
         anchor = anchor && { ...anchor, left: flow.getViewport() };

@@ -5092,6 +5092,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          */
         rests: () => framing.rests(),
         /**
+         * Whether a view is that of the whole tree.
+         *
+         * @param {object} view The view.
+         * @returns {boolean} Whether it is.
+         */
+        isWhole: (view) => framing.isWhole(view),
+        /**
          * The card that is the map's Tab stop.
          *
          * @returns {string} Its key.

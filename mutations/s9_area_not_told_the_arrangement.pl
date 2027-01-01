@@ -1,0 +1,1 @@
+s/        laid: arrangement,\n//;

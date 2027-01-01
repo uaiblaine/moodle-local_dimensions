@@ -135,17 +135,19 @@ menu of that, which has **Expand all** and **Collapse all** too. Ctrl (Cmd) with
 End go to the ends. A card the keyboard reaches is never left under them.
 
 **The map is arranged in one of two ways**, by that button, by the commands or, on a narrow page, by **Arrangement** in the view options. The way
-chosen is kept for the next visit, and in a visit each goes back to where it was left.
+chosen is kept for the next visit, and in a visit each goes back to exactly where it was left; only a competency selected since is brought into sight.
 
 - **Columns**: a column per level, with what is open in the outline. It answers where a competency is and what is under it.
 - **Board by domain**: a column for each first-level competency, in a frame of its colour, with all that is below it as rows. It answers what there is
   in all, and which domain has little under it. It shows what the outline has closed, so nothing opens or closes there, and it leaves the outline as it
   is; selecting a competency opens the way to it in the outline. Up to 500 competencies are read by themselves, a level at a time and never
   half of one; of a larger structure the map says how many are there, and the button at a row's end brings what is below it. A structure with one
-  domain has its competencies as columns. Only the selected competency's relations have lines, and its tools stand at the map's foot.
+  domain has its competencies as columns. Only the selected competency's relations have lines, and its tools stand at the map's foot. A board too
+  large for the smallest zoom is seen from its beginning by **Fit everything**, and the map says that it does not fit.
 
 The cards glide to their new places, and the one that was pressed stays under the pointer; with more than 200 of them, or for who asked for less
-motion, they are there at once. **Page Down** and **Page Up** go to the next and the previous first-level competency, in both ways.
+motion, they are there at once. No change leaves the map without a card in sight. Who is led to a competency, by the search, the panel or the check, finds
+the map as it was where that is in sight already. **Page Down** and **Page Up** go to the next and the previous first-level competency, in both ways.
 
 As the map is zoomed out a card shows what can be read of it. From 62 % up that is all of it; under that its name, in letters as large on the
 screen at any zoom, beside its band and the button that opens it; under 34 % its colour, and the first level alone keeps its names. The whole

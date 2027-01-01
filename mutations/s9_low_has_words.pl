@@ -1,1 +1,1 @@
-s/setWorded\(!low \&\& box/setWorded(box/;
+s/return !low \&\& fits;/return fits;/;

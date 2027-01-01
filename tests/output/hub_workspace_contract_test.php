@@ -832,6 +832,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'a rectangle over it is given up as it comes' => '/useArea\([^;]*?\blaid: arrangement\b/',
             'and begun only where the person may pick' => '/useArea\([^;]*?\bmay: [^\n]*\bpicksNow\b/',
             'a view of it is kept only where somebody has the map' => '/useMapLeft\(\{[^;]*?\brests: [^\n]*\bframing\.rests\b/',
+            'and with whether that is the whole of it' => '/useMapLeft\(\{[^;]*?\bisWhole: [^\n]*\bframing\.isWhole\b/',
             'it is left for a competency made current since' => '/shapeLeft\([^;)]*, mapStop\.activeRef\.current\)/',
             'it is still being put back while it is read' => '/restores\.current = [^;]*\breads\.reading\b/',
             'so is a line that is drawn' => '/laid: \x60[^\x60]*\$\{arrangement\}\x60/',

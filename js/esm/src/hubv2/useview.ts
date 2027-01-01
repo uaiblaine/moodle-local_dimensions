@@ -202,9 +202,10 @@ export const useView = (options: ViewOptions): View => {
 
 /**
  * Where the map is drawn when it is drawn again: where it stood, how large it was and what stood on it then, null when that is not
- * known, and whether what is current now has to come into sight.
+ * known, whether what is current now has to come into sight, and whether that is the view of the whole tree, from which a narrow
+ * map has its way back.
  */
-export type MapBack = {view: Viewport, stood: MapMeasure | null, follow: boolean};
+export type MapBack = {view: Viewport, stood: MapMeasure | null, follow: boolean, whole?: boolean};
 
 /** What the map tells of itself, for the one drawn after it. */
 export type MapLeftFacts = {
@@ -216,6 +217,8 @@ export type MapLeftFacts = {
     subscribe: (listener: (view: Viewport) => void) => () => void,
     // Whether that is where somebody has it: at rest, and owed no view (useframing.ts).
     rests: () => boolean,
+    // Whether a view is that of the whole tree, as it was framed.
+    isWhole?: (view: Viewport) => boolean,
     // The key of the item that is current on it.
     current: () => string,
     // Whether a map drawn now stands where the last one was left.
@@ -234,9 +237,9 @@ export const useMapLeft = (facts: MapLeftFacts): (() => MapBack | null) => {
     const latest = useRef(facts);
     latest.current = facts;
     const keep = useCallback((view: Viewport): void => {
-        const {rests, current, shape} = latest.current;
+        const {rests, isWhole, current, shape} = latest.current;
         if (rests()) {
-            keepMapLeft({frameworkid, view, current: current(), shape});
+            keepMapLeft({frameworkid, view, current: current(), shape, whole: isWhole?.(view)});
         }
     }, [frameworkid]);
     useEffect(() => subscribe(keep), [subscribe, keep]);
@@ -244,7 +247,7 @@ export const useMapLeft = (facts: MapLeftFacts): (() => MapBack | null) => {
     useEffect(() => keep(latest.current.read()));
     return useCallback(() => {
         const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
-        return was && {view: was.view, stood: mapStood(), follow: was.current !== latest.current.current()};
+        return was && {view: was.view, stood: mapStood(), follow: was.current !== latest.current.current(), whole: was.whole};
     }, [frameworkid]);
 };
 
@@ -259,5 +262,5 @@ export const useMapLeft = (facts: MapLeftFacts): (() => MapBack | null) => {
  */
 export const shapeLeft = (frameworkid: number, shape: string, current: string): MapBack | null => {
     const was = mapLeft(frameworkid, shape);
-    return was && {view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID};
+    return was && {view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID, whole: was.whole};
 };

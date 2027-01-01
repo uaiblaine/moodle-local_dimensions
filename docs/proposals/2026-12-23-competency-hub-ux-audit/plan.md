@@ -492,13 +492,15 @@ clock with the view. Measured in headless Chrome over the page without a site, w
 - Settled where the design says nothing: the note folds beside the current one's toolbar on a narrow or a low map, where V15 would have it whole; a dark frame
   keeps its domain's colour with a line round it; changing the arrangement lets go of the first competency of a line that was let go of on nothing, and
   not of one chosen by a press; the bar's number is never less than what the tree has seen.
+- Two reviews of the whole part, of its use and of its state, were mended before it went out: where a map by columns that comes late is first seen, a branch opened on
+  the board, who is led to a card, a press in the glide, and a view kept in passing (`s9-arrangements.md`, 6 and 8).
 - For part 3: `viewFor()` and `mapOrder()` take a branch alone already, and `lead()` asks them for whoever is led somewhere; `graph.ts` and the layouts draw from the
   structure's card still. `MapView.only` is carried over a redraw. What a third arrangement needs: a row in `ARRANGE_ACTIONS` and in `ARRANGE_LABELS`, its
   `shape`, and a word that `hub_map::ARRANGEMENTS` does not keep.
 - For S10: on the board there is no line of the hierarchy to paint, and a row has room for one sign at its end.
 - Weak, the worst first: in a low window the note's few words lie over a domain's ID number, and the folded sheet cuts the name to three or four letters;
   the grey frame drawn before the workspace still has a bar of two rows there, so the panes rise by 52 px; at 20 % on a phone "Fit everything" shows the
-  middle of a board of 2,001 with no name in it; the column headings are at their last places from the first frame of a glide; back to columns from a board of 2,001
+  beginning of a board of 2,001 with no name in it; at 320 px the card of an only domain is out of sight as the board opens; the column headings are at their last places from the first frame of a glide; back to columns from a board of 2,001
   the longest task is 18 to 24 ms, 5 more than without the glide; right to left, the dots of a cut Latin name fall at its other end.
 - Not looked at: Safari, a real phone or finger, a screen reader, the low window right to left or in the dark, the site itself. The write of the choice was
   not proven in a real request. `hub-board` is in `shots.json`, to be taken on the demo site with the others: taken alone it leaves the board chosen for

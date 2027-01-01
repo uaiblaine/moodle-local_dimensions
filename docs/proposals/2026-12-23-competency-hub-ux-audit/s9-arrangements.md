@@ -115,7 +115,8 @@ arrangement: Columns", one stop of the toolbar's walk. `ArrangeButton.tsx` over 
 `menuitemradio`: *Columns* (`fa-bars-staggered`), *Board by domain* (`fa-table`), in part 3 *Network of relations* (`fa-circle-nodes`); then *Expand all*
 and *Collapse all*, which leave the map's toolbar for it and are hidden where they would show nothing. The tree's own toolbar keeps its two.
 
-- The words of the arrangement and of *Relate* go together, from a map of 580 px on (`WORDED`). Under 330 px the per cent goes too (`CRAMPED`), or a
+- The words of the arrangement and of *Relate* go together, when the toolbar with them has no room, which is measured and by the size of the text
+  (`usewords.ts`). Under 330 px the per cent goes too (`CRAMPED`), or a
   manager's toolbar would leave the map.
 - By key: the menu, and a command for each that is not in force. On a narrow page, "Arrangement" in View options, on a page with "Back"; *Expand all*
   stays under *Display options* there.
@@ -140,12 +141,14 @@ tree without opening it there; one that was lost has its words and "Try again".
 
 **Reading it** (`boardreads.ts`, `useboardreads.ts`): a level at a time, each when all of it fits under 500 competencies, which the nodes' `childcount`
 tells beforehand; else nothing of it, and a note at the map's foot (`MapNote.tsx`): "103 of 2000 competencies here. Open the others one at a time." A thin
-domain has to be thin. On a narrow or a low map the note folds to "103 of 2000", a button, as soon as the current one's toolbar stands beside it.
+domain has to be thin. Where the rows have no button of their own the note says "Press another, and the button that opens it comes here.", and of a board that not even
+the least zoom holds that it does not fit. On a narrow or a low map the note folds to "103 of 2000", a button, as soon as the current one's toolbar stands beside it.
 
 - One request of up to 25 calls, one at a time. Each call settles alone: what came is used, what never ran is asked once more.
 - **One ledger of what is being read, by parent, for every reader** (a press, the next page, the board, a path): who asks for a branch on its way waits
   for that answer, and a first page never prunes a longer branch unless it was a reload.
-- What the board lost is kept by the board, never as an open branch of the tree (`strand()`).
+- What the board lost is kept by the board, never as an open branch of the tree (`strand()`). It is noted as the reading ends, before the ledger lets go, and stays
+  until what was lost comes: a press asks once, and the loss is told once.
 - The number of competencies is never less than the tree tells of (`tree.knownCount()`): others add some while a page is open.
 - A page that brings nothing new ends the branch for that walk: it is read once more from its start, then left with "Load more".
 
@@ -179,7 +182,10 @@ it; 14 and 5 at `blocks`.
 has none, and a `line` round it that keeps a dark colour apart from a dark page, as a band has; the ground a `::before` of `surface` at 0.55. No headings and no lines of the hierarchy.
 
 **First view** (`firstview.ts`): the whole from **55 %** up, else 75 % over the current one's domain, with *Fit everything* one press away. It is owed until
-the reading ends, or until a hand or a key moves the map.
+the reading ends, or until a hand or a key moves the map. The card of an only domain is in sight with the first column. *Fit everything* shows a board that the least
+zoom (20 %) does not hold from its beginning (`toolgroups.beginningView()`).
+
+**A branch opened on it** stays where it is, and goes up alone, by the least, where its first three children would be out of sight (`keynav.underTarget()`).
 
 **What the rest does on it**: an item's toolbar stands at the map's foot at every zoom, beside the map's own on a wide page, and the hover brings none.
 Only the current one's and the first chosen's relations have lines, and the legend says so. A mode, the rectangle, the lens and the check work as ever.
@@ -203,6 +209,19 @@ the opposite key goes back to where one came from.
 
 `useFraming` gains `shape`, a key of the view; each shape keeps its last view for the visit.
 
+| Left, and come back to | Where it stands |
+|---|---|
+| at rest, nothing owed | exactly there; *Fit everything* knows whether that is the whole |
+| half read, or on its way | where it rested before that; where it never did, its first view |
+| moved by a hand, though half read | exactly there |
+| another competency made current since | there, moved by the least that shows it |
+| no card in sight there any more | the same for the current card |
+| a redraw of the tab, narrow page | there, with nothing held, until the board is read on or a hand moves it |
+
+**Columns that come later than the page**, after the board or the outline, open as a board does: whole from 55 %, else at 75 % over the current card
+(`firstview.lateView()`). **Who is led to a card** in sight finds the map as it was; else it comes in by the least, and only from under 34 % is the map
+made larger (`leadAim()`).
+
 **The glide** (`glide.ts`, `useglide.ts`): for every change of places, eased, 320 ms for an arrangement and 200 for the rest. A new card starts where the
 nearest above it that was drawn stood, under the others until it is in place; one that goes, goes at once. The hierarchy's lines are on their cards at
 each frame; relations' lines and frames wait for the end.
@@ -213,7 +232,11 @@ each frame; relations' lines and frames wait for the end.
   all*, *Collapse all*, a branch opened in the tree, a page read) the current one is held if it is in sight, else the card nearest to the middle; chosen once
   and kept until somebody moves the map. If it goes away its nearest ancestor takes its place.
 - In Columns the view moves with a branch only when what opened would be out of sight: a second press at the same point can miss the card then.
-- **A hand has the view at once, and never the cards**: a press holds the card it comes down on; a wheel, a drag or a press on the ground hold none.
+- **A hand has the view at once, and never the cards**: a press holds the card it comes down on; a wheel, a drag or a press on the ground hold none. It is one on the map itself,
+  or one that moves the overview map; the toolbar, the legend and the capsule are not the map.
+- **A gesture is not lost to it**: a line, a rectangle or a press on a line has the cards at their places at once (`glide.land()`), its own under the pointer.
+- **No change leaves the map without a card in sight**: where none is, as after a hand stopped the view over empty ground, the nearest comes in by the least, by the
+  same clock; after a hand, once it is off the map. Not on a way, while a view is owed, or for a pan alone.
 - None under reduced motion, on the first drawing, while a redrawn workspace is put back, or past `MANY`; a hidden page ends it at once.
   `track('glide')` has Behat wait.
 
@@ -229,6 +252,7 @@ the first key that goes to a card. Not as the page opens.
 | `hubv2_arrange_columns`, `hubv2_arrange_board` | Columns; Board by domain | Colunas; Quadro por domínio |
 | `hubv2_cmd_arrangecolumns`, `hubv2_cmd_arrangeboard` | Arrangement: columns; Arrangement: board by domain | Arranjo: colunas; Arranjo: quadro por domínio |
 | `hubv2_board_reading`, `hubv2_board_held` | Reading the board…; Open the others one at a time. | Lendo o quadro…; Abra as demais uma de cada vez. |
+| `hubv2_board_held_small`, `hubv2_board_cut` | Press another, and the button that opens it comes here.; The board does not fit the map whole. | Pressione outra, e o botão que a abre aparece aqui.; O quadro não cabe inteiro no mapa. |
 | `hubv2_board_onedomain` | This structure has one domain, so the columns are its competencies. | Esta estrutura tem um domínio só, então as colunas são as competências dele. |
 | `hubv2_board_lines` | On the board only the lines of the current one are drawn. | No quadro, só as linhas da atual são desenhadas. |
 | `hubv2_board_some` | {$a->shown} of {$a->total} competencies here. | {$a->shown} de {$a->total} competências aqui. |

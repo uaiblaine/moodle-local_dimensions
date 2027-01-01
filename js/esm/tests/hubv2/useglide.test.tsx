@@ -158,7 +158,7 @@ beforeEach(() => {
     pending.length = 0;
     flow.setViewport.mockClear();
     host = {way: () => null, owes: () => false, still: () => false, rested: jest.fn(), current: () => null,
-        sight: () => null};
+        sight: () => null, nearest: () => null};
     glide = glideClock(flow);
     glide.follow(host);
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((one) => frames.push(one));
@@ -479,6 +479,41 @@ describe('a change nobody pressed a card for', () => {
         toEnd();
         expect(screenOf('c1')).toEqual(place);
         expect(place).not.toEqual(own);
+    });
+
+    it('goes to the nearest card where it would leave none in sight, in the time of the cards, or at once with them', () => {
+        const to = {x: -40, y: -60, zoom: 0.5};
+        host.nearest = jest.fn(() => ({to, again: null, time: 0}));
+        for (const calm of [false, true]) {
+            [reduced, view] = [calm, {x: 900, y: 900, zoom: 0.5}];
+            host.sight = () => null;
+            mount();
+            show(OPEN);
+            const time = toEnd();
+            expect([view, host.nearest, Math.abs(time - (calm ? 16 : GLIDE.branch)) <= 16]).toEqual([to, host.nearest, true]);
+            expect(host.nearest).toHaveBeenLastCalledWith({x: 900, y: 900, zoom: 0.5});
+            unmount();
+        }
+        reduced = false;
+        (host.nearest as jest.Mock).mockClear();
+        // Nobody asks where one that is in sight is held, nor as the map is arranged in another way, which has a view of its own.
+        host.sight = jest.fn(seen);
+        view = {x: 0, y: 0, zoom: 0.5};
+        mount();
+        show(OPEN);
+        toEnd();
+        show(BOARD);
+        toEnd();
+        expect(host.nearest).not.toHaveBeenCalled();
+    });
+
+    it('goes there from where a card that was pressed out of sight leaves the map', () => {
+        host.nearest = jest.fn(() => null);
+        mount();
+        press('c1');
+        show(OPEN);
+        // The first is 150 lower, and the view goes up by half of that.
+        expect(host.nearest).toHaveBeenLastCalledWith({x: 0, y: -75, zoom: 0.5});
     });
 
     it('holds none where nothing was in sight, while a first view is owed, or as the map is put back', () => {

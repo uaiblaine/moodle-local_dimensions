@@ -1,1 +1,1 @@
-s/\[whole\.current, early\.current, waited\.current\] = \[null, null, false\];//;
+s/\[whole\.current, waited\.current\] = \[null, false\];//;

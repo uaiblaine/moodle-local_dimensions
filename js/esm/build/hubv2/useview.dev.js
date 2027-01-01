@@ -99,21 +99,21 @@ const useMapLeft = /* @__PURE__ */ __name((facts) => {
   const latest = useRef(facts);
   latest.current = facts;
   const keep = useCallback((view) => {
-    const { rests, current, shape } = latest.current;
+    const { rests, isWhole, current, shape } = latest.current;
     if (rests()) {
-      keepMapLeft({ frameworkid, view, current: current(), shape });
+      keepMapLeft({ frameworkid, view, current: current(), shape, whole: isWhole?.(view) });
     }
   }, [frameworkid]);
   useEffect(() => subscribe(keep), [subscribe, keep]);
   useEffect(() => keep(latest.current.read()));
   return useCallback(() => {
     const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
-    return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current() };
+    return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current(), whole: was.whole };
   }, [frameworkid]);
 }, "useMapLeft");
 const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape, current) => {
   const was = mapLeft(frameworkid, shape);
-  return was && { view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID };
+  return was && { view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID, whole: was.whole };
 }, "shapeLeft");
 export {
   drawnLayout,

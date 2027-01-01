@@ -1,0 +1,1 @@
+s/\(\) => orNote\(\{parent: id, had: null\}, \(\) =>\n            ask\(id, false\)\.then\(\(page\) => commit\(\(current\) => asWanted\(joinPage\(current, id, page, 0\)\)\)\)\)\)\)/() =>\n            ask(id, false).then((page) => commit((current) => asWanted(joinPage(current, id, page, 0))))))/;

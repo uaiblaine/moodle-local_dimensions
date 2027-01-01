@@ -40,6 +40,12 @@ Version `2026100585`.
 - ***Expand all* and *Collapse all* are in the menu of the arrangement** when the map stands alone, and no longer buttons of its toolbar. The
   outline's own two buttons stay.
 - After *Load more* on the map the first competency it brought has the focus, also for a mouse.
+- **Who is led to a competency that is in sight finds the map as it was.** One out of sight comes in by the least, at the zoom there was. The map used to go to
+  80 % with the competency in the middle each time; now it is made larger only where its cards have no name.
+- **The map opens over the current competency where the whole would be too small to read** when it is shown after the outline: at 75 %, where it opened at 28 %
+  with three branches open.
+- On the map, and as a description in the outline, a screen reader says the level a competency's column names: "level 1" for a first-level one, where it said
+  "level 2".
 
 ### Fixed
 
@@ -49,6 +55,8 @@ Version `2026100585`.
   pressing *Map* brings the page to it. Of a window of 643 by 290 the map has 80 to 88 % free; it had 62 to 72.
 - By keyboard, going to a card of a map that was below the window's end left the page where it was, with the focus out of sight. Opening
   a relation's line from the panel did as well on a page that had not been scrolled.
+- The words of the map's tools go when they have no room, at any text size, and no more past the map's edge.
+- On a narrow page, after an action that draws the tab again over the whole tree, *Fit everything* did nothing at the first press. It leads back to the current one.
 - On a phone, the bar shown while competencies are related took three lines once a pair was made; it takes two.
 - The number of competencies in the bar counts those that others added since the page was opened, once they are seen.
 

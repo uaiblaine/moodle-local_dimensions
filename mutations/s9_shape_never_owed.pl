@@ -1,1 +1,1 @@
-s/            waited\.current = !latest\.current\.settled;\n            await show\(motion\);/            await show(motion);/;
+s/            waited\.current = !latest\.current\.settled;\n            late\.current/            late.current/;
