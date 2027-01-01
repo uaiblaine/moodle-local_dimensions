@@ -34,10 +34,11 @@ let area: Area;
 let may: boolean;
 let fine: boolean;
 const pick = jest.fn();
+const lands = jest.fn();
 /** What the map hears: the press it pans by, and the click it selects by. */
 const [pans, clicks] = [jest.fn(), jest.fn()];
 const host: AreaHost = {may: () => may, boxes: () => boxesAt({c1: {x: 0, y: 0}, c2: {x: 0, y: 100}}),
-    viewport: () => ({x: 0, y: 0, zoom: 1}), pick};
+    viewport: () => ({x: 0, y: 0, zoom: 1}), pick, lands};
 
 /**
  * The map with a card, its button, and the pane.
@@ -53,7 +54,7 @@ const Map = ({drawn = true, laid = 'columns'}: {drawn?: boolean, laid?: string})
             <div className="react-flow">
                 <div className="react-flow__renderer" onMouseDown={pans} onClick={clicks}>
                     <div data-testid="pane">pane</div>
-                    <div className="react-flow__node" tabIndex={-1}>card<button type="button">open</button></div>
+                    <div className="react-flow__node" data-id="c1" tabIndex={-1}>card<button type="button">open</button></div>
                 </div>
             </div>
             {area.touched === null ? null : <AreaLayer layerRef={area.layer} place={area.place} count={area.touched.length} />}
@@ -99,7 +100,7 @@ const send = async(
 
 beforeEach(() => {
     [may, fine] = [true, true];
-    [pick, pans, clicks].forEach((mock) => mock.mockClear());
+    [pick, pans, clicks, lands].forEach((mock) => mock.mockClear());
     // The map's box: 600 by 400 at the window's top left corner.
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
         .mockReturnValue({left: 0, top: 0, right: 600, bottom: 400, width: 600, height: 400} as DOMRect);
@@ -140,6 +141,20 @@ describe('with the tool on', () => {
         await send('up', 101, 30, {}, '.react-flow__node');
         expect(clicks).toHaveBeenCalledTimes(1);
         expect(pick).not.toHaveBeenCalled();
+    });
+
+    it('a rectangle has the cards at their places as it begins, by the one it begins on, and a mere press does not', async() => {
+        await send('down', 300, 60);
+        await send('up', 302, 61);
+        expect(lands).not.toHaveBeenCalled();
+        await send('down', 300, 60);
+        await send('move', 200, 110);
+        await send('move', 190, 110);
+        await send('up', 190, 110);
+        await send('down', 100, 30, {}, '.react-flow__node');
+        await send('move', 130, 30);
+        await send('up', 130, 30);
+        expect(lands.mock.calls).toEqual([[null], ['c1']]);
     });
 
     it('a press on the empty map takes the focus from nobody, and one on a card gives it to the card', async() => {

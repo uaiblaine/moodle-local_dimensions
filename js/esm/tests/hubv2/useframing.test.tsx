@@ -22,7 +22,7 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {useRef} from 'react';
+import {useLayoutEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {BoardFraming} from '../../src/hubv2/firstview';
@@ -46,6 +46,10 @@ let frames: (() => void)[];
 let refit: () => void;
 let zoomed: Framing['zoom'];
 let isWhole: (view: Viewport) => boolean;
+let rests: Framing['rests'];
+// Whether it rested as each drawing came, before anything was done about that; and whether what was open is on its way back.
+let asdrawn: boolean[];
+let restoring: boolean;
 let go: Framing['go'];
 // The map's own size and where the page has it, where a first view of its own stands, and what hears the size.
 let map = {width: 600, height: 500, top: 0};
@@ -98,12 +102,16 @@ const at = (left: number, top: number, width: number, height: number): DOMRect =
 const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}:
     {room: number, dock?: number, shows?: unknown, settled?: boolean, drawn?: boolean}): ReactNode => {
     const canvas = useRef<HTMLDivElement>(null);
-    ({fit: refit, zoom: zoomed, go, isWhole} = useFraming({
+    ({fit: refit, zoom: zoomed, go, isWhole, rests} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
         onView, onStands, cards, shape, board, was: () => was, glide, boxes: () => boxes, stop: () => 'c1',
+        restores: () => restoring,
     }));
+    useLayoutEffect(() => {
+        asdrawn.push(rests());
+    });
     return !drawn ? null : (
         <div ref={canvas} data-testid="canvas">
             <div className="react-flow" />
@@ -186,6 +194,7 @@ beforeEach(() => {
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
     [shape, board, was, glide, boxes] = [undefined, null, null, undefined, {}];
+    [asdrawn, restoring] = [[], false];
     window.ResizeObserver = class {
         /**
          * Keep what is told of a new size.
@@ -415,6 +424,127 @@ describe('a map arranged in another way', () => {
         // Sixteen pixels from the start edge.
         expect(view).toEqual({x: 16 - 40, y: 0, zoom: 1});
     });
+
+    it('stands exactly there where nothing else was made current, though what stands on that shape covers the card', async() => {
+        const left = {x: 0, y: 0, zoom: 1};
+        // The same card was in sight on the other shape, over a lower foot; one made current since is brought out from under it.
+        for (const [follow, moves] of [[false, 0], [true, 1]] as [boolean, number][]) {
+            [foot, board, was] = [40, null, null];
+            const {rerender, unmount} = await reshaped(null);
+            view = left;
+            rerender(<Canvas room={40} dock={1} />);
+            flow.setCenter.mockClear();
+            [shape, was] = ['columns', {view: left, stood: null, follow}];
+            rerender(<Canvas room={40} dock={1} />);
+            foot = 140;
+            rerender(<Canvas room={140} dock={1} />);
+            await settle();
+            await settle();
+            expect([view, flow.setCenter.mock.calls.length]).toEqual([left, moves]);
+            unmount();
+        }
+    });
+});
+
+it('of another arrangement shows the current card where nothing else is in sight any more where that was left', async() => {
+    atOnce();
+    card = {x: 40, y: 40, width: 200, height: 72};
+    // Near what it was left over, and as far from it as where a branch was closed since.
+    for (const [x, end] of [[620, -600], [40, 16 - 40]]) {
+        [shape, board, was, boxes] = ['board', null, null, {c1: card, c2: {x, y: 40, width: 200, height: 72}}];
+        const {rerender, unmount} = render(<Canvas room={40} />);
+        await settle();
+        [shape, was] = ['columns', {view: {x: -600, y: 0, zoom: 1}, stood: null, follow: false}];
+        rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual({x: end, y: 0, zoom: 1});
+        unmount();
+    }
+});
+
+describe('where somebody has the map', () => {
+    beforeEach(atOnce);
+    // The views it was told of while it was at rest: those that are kept.
+    const kept: Viewport[] = [];
+    beforeEach(() => {
+        kept.length = 0;
+        onView.mockImplementation((now: Viewport) => rests() && kept.push(now));
+    });
+    afterEach(() => onView.mockReset());
+    const levels = (count: number, x: number): BoardFraming => ({view: () => ({x, y: 0, zoom: 0.75}), narrow: false, cards: count});
+
+    it('is no first view that is still owed, but that one once all is read', async() => {
+        // Another one once the page is laid out, a frame later.
+        let turn = 10;
+        const moving = (count: number): BoardFraming => ({...levels(count, 0), view: () => ({x: turn++, y: 0, zoom: 0.75})});
+        board = moving(6);
+        const {rerender} = render(<Canvas room={40} settled={false} />);
+        await settle();
+        board = moving(22);
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        expect([turn > 12, rests(), kept]).toEqual([true, false, []]);
+        board = levels(44, 3);
+        rerender(<Canvas room={40} settled={true} />);
+        await settle();
+        expect([rests(), new Set(kept.map(({x}) => x))]).toEqual([true, new Set([3])]);
+    });
+
+    it('is where a hand left it, though more is still to come', async() => {
+        board = levels(6, 1);
+        render(<Canvas room={40} settled={false} />);
+        await settle();
+        expect(rests()).toBe(false);
+        view = {x: 77, y: 0, zoom: 0.75};
+        expect(rests()).toBe(true);
+    });
+
+    it('is none while the cards glide, and is told once they are there', async() => {
+        glide = glideClock(flow);
+        render(<Canvas room={40} />);
+        await settle();
+        kept.length = 0;
+        const [from, to] = [{c1: {x: 0, y: 0}}, {c1: {x: 0, y: 300, width: 200, height: 72}}];
+        act(() => glide?.start({from, to, before: () => ({c1: {...to.c1, y: 0}}), parentOf: () => null, arrangement: false,
+            glides: true, draw: () => undefined}));
+        expect(rests()).toBe(false);
+        act(() => glide?.finish());
+        expect([rests(), kept.length]).toEqual([true, 1]);
+    });
+
+    it('is none of a shape that is drawn and was not framed yet, nor while it is put back, nor of a map that is gone', async() => {
+        shape = 'columns';
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        rerender(<Canvas room={40} />);
+        expect(asdrawn).toEqual([false, true]);
+        shape = 'board';
+        rerender(<Canvas room={40} />);
+        expect(asdrawn.at(-1)).toBe(false);
+        await settle();
+        expect(rests()).toBe(true);
+        restoring = true;
+        expect(rests()).toBe(false);
+        restoring = false;
+        rerender(<Canvas room={40} drawn={false} />);
+        expect([rests(), asdrawn.at(-1)]).toEqual([false, false]);
+    });
+
+    it('is being put back until somebody moves it', async() => {
+        // Where it was left, or at a first view of its own.
+        for (const left of [{view: {x: -120, y: 30, zoom: 0.9}, stood: null, follow: false}, null]) {
+            [glide, restoring, back] = [glideClock(flow), true, left];
+            const {unmount} = render(<Canvas room={40} />);
+            await settle();
+            const framed = view;
+            expect(glide.still()).toBe(true);
+            view = {...framed, x: -200};
+            expect(glide.still()).toBe(false);
+            [view, restoring] = [framed, false];
+            expect(glide.still()).toBe(false);
+            unmount();
+        }
+    });
 });
 
 describe('a foot that grows', () => {
@@ -577,6 +707,21 @@ describe('a map on its way to a view', () => {
         await pass(1);
         expect(been.at(-1)).toEqual({...FRAMED, x: 0});
         expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    it('stands where somebody has it only once it is there', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        const kept: Viewport[] = [];
+        onView.mockImplementation((now: Viewport) => rests() && kept.push(now));
+        const end = {x: -300, y: 0, zoom: 1};
+        act(() => place(end));
+        await pass(100);
+        expect([been.length > 3, rests(), kept]).toEqual([true, false, []]);
+        await pass(300);
+        expect([rests(), kept]).toEqual([true, [end]]);
+        onView.mockReset();
     });
 
     it('is there when React Flow says so, however long a slow page takes, and not when the time for it is over', async() => {
@@ -1323,6 +1468,24 @@ describe('a map whose cards glide', () => {
         expect(flow.setViewport.mock.calls.every((call) => (call as unknown[])[1] === undefined)).toBe(true);
         expect(onView).toHaveBeenLastCalledWith(WHOLE);
         expect(isWhole(WHOLE)).toBe(true);
+    });
+
+    it('goes back to where the arrangement was left, or to the current card where they are closed on the way there', async() => {
+        for (const [closes, end] of [[false, {x: -2000, y: 0, zoom: 1}], [true, {x: 16 - 40, y: 0, zoom: 1}]] as const) {
+            const all = {c1: {x: 40, y: 40, width: 200, height: 72}, c2: {x: 2100, y: 40, width: 200, height: 72}};
+            [card, shape, was, boxes] = [all.c1, 'board', null, all];
+            const {rerender, unmount} = render(<Canvas room={40} />);
+            await settle();
+            [shape, was] = ['columns', {view: {x: -2000, y: 0, zoom: 1}, stood: null, follow: false}];
+            setOut();
+            rerender(<Canvas room={40} />);
+            await next();
+            boxes = closes ? {c1: all.c1} : all;
+            setOut(false);
+            await toEnd();
+            expect(view).toEqual(end);
+            unmount();
+        }
     });
 
     it('goes on by their clock with a way it was on already', async() => {

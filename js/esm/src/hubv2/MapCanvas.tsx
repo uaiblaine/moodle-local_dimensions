@@ -29,7 +29,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {memo, useCallback, useMemo, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useState} from 'react';
 import type {ReactNode, RefObject} from 'react';
 import {Background, BackgroundVariant, ReactFlow} from '../../vendor/xyflow/xyflow.js';
 import type {AriaLabelConfig, NodeChangeset, NodeProps} from '../../vendor/xyflow/xyflow.js';
@@ -126,6 +126,11 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
     const {hears} = lines;
     const may = useCallback((): boolean => !glide.runs() && hears(), [glide, hears]);
     const edges = useMemo(() => [...graph.edges, ...lines.edges], [graph, lines.edges]);
+    // The library takes the cards only once it is drawn. Told of few before it has let go of many, it would make every one of those
+    // for that one drawing.
+    const many = isMany(graph.nodes.length);
+    const [had, setHad] = useState(many);
+    useEffect(() => setHad(many), [many]);
 
     /**
      * Take what the library reports: the sizes it measured stay here.
@@ -154,7 +159,7 @@ const MapCanvas = (props: MapCanvasProps): ReactNode => {
             edgeTypes={EDGE_TYPES}
             onNodesChange={onChange}
             onMove={onMove}
-            onlyRenderVisibleElements={isMany(graph.nodes.length)}
+            onlyRenderVisibleElements={many || had}
             // The workspace's own keyboard (walk) replaces the library's: no tabindex 0 on
             // every node, no Enter, Space or Escape of its own, no pan on focus.
             nodesFocusable={false}

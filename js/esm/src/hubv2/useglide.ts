@@ -23,7 +23,8 @@
  * cards as a map has all in the page.
  *
  * A change that comes in the middle goes on from where the cards are. A hand on the map ends what the view was on its way to, and
- * never the cards' way: a press on a card holds that one from then on, and a hand that moves the map holds none.
+ * never the cards' way: a press on a card holds that one from then on, and a hand that moves the map holds none. What a hand begins
+ * there that goes by where the cards end, a line, a rectangle or a press on a line, is never refused for them: it ends all of it.
  *
  * The page counts as busy meanwhile (pending.ts), until all of it is at its end, the page is hidden or the map is gone.
  *
@@ -51,6 +52,10 @@ import {track} from './pending';
 
 /** What the first frame has behind it already, in ms: the cards stood where they start in the one before. */
 const FRAME = 16;
+
+/** The map itself, and all by which a hand moves it: the overview map stands over it, with the rest of its foot. */
+const MAP = '.react-flow';
+const MOVERS = `${MAP}, .react-flow__minimap`;
 
 /** Where the view goes: where that is, what says it again once the cards have other places to go to, null for a view of its own. */
 export type GlideWay = {to: Viewport, again: (() => Viewport) | null, time: number};
@@ -90,6 +95,8 @@ export type GlideHost = {
     // Whether the map is being put back as it was before it was drawn again: its view is of the cards as they will be then, so
     // they are there at once and nothing is held.
     still: () => boolean,
+    // Told once nothing is on its way any more.
+    rested: () => void,
     // The current card, and what is seen of the map, in its coordinates; null while it is not drawn.
     current: () => string | null,
     sight: () => Rect | null,
@@ -115,8 +122,10 @@ export type Glide = {
     forget: (key: string) => void,
     // A hand is on the map: on a card, or with null on the ground or moving it.
     hand: (key: string | null) => void,
-    // Be at the end now; and end with the map gone.
+    // Be at the end now; the same for what begins on the map and goes by where the cards end, with the card it begins on left under
+    // the pointer, null for none; and end with the map gone.
     finish: () => void,
+    land: (key: string | null) => void,
     leave: () => void,
 };
 
@@ -196,15 +205,19 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
     /**
      * Stop, with nothing more on its way.
      *
+     * @param {boolean} gone Whether the map is gone, which rests nowhere.
      * @returns {void}
      */
-    const end = (): void => {
+    const end = (gone: boolean = false): void => {
         window.cancelAnimationFrame(frame);
         endWay();
         anchor = anchor && held ? {...anchor, left: flow.getViewport()} : anchor;
         [frame, cards, held, drawn, from, along] = [0, null, null, null, null, 0];
         settle?.();
         settle = null;
+        if (!gone) {
+            framer?.rested();
+        }
     };
 
     /**
@@ -326,6 +339,42 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
         return {...next, began: null, over, end: arrive};
     };
 
+    /**
+     * Take a hand on the map.
+     *
+     * @param {string|null} key The card it is on, null for the ground or for a hand that moves the map.
+     * @returns {void}
+     */
+    const hand = (key: string | null): void => {
+        if (!cards && !way) {
+            return;
+        }
+        anchor = null;
+        endWay();
+        const card = key !== null && cards && cards.to[key] ? key : null;
+        held = card && cards ? {key: card, start: cards.from[card], base: cards.from[card], end: cards.to[card]} : null;
+        setOut();
+    };
+
+    /**
+     * Be at the end.
+     *
+     * @returns {void}
+     */
+    const finish = (): void => {
+        if (!cards && !way) {
+            return;
+        }
+        const [draw, view] = [cards?.draw, way || held ? ends() : null];
+        flushSync(() => {
+            draw?.(null);
+            if (view) {
+                flow.setViewport(view).catch(() => null);
+            }
+        });
+        end();
+    };
+
     return {
         /**
          * Whether anything is on its way.
@@ -427,39 +476,16 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
         forget: (key) => {
             pressed = pressed?.key === key ? null : pressed;
         },
+        hand, finish,
         /**
-         * Take a hand on the map.
+         * Be at the end for what begins on the map: the hand's own card stays under it, and with none the map does.
          *
-         * @param {string|null} key The card it is on, null for the ground or for a hand that moves the map.
+         * @param {string|null} key The card it begins on, null for none.
          * @returns {void}
          */
-        hand: (key) => {
-            if (!cards && !way) {
-                return;
-            }
-            anchor = null;
-            endWay();
-            const card = key !== null && cards && cards.to[key] ? key : null;
-            held = card && cards ? {key: card, start: cards.from[card], base: cards.from[card], end: cards.to[card]} : null;
-            setOut();
-        },
-        /**
-         * Be at the end.
-         *
-         * @returns {void}
-         */
-        finish: () => {
-            if (!cards && !way) {
-                return;
-            }
-            const [draw, view] = [cards?.draw, way || held ? ends() : null];
-            flushSync(() => {
-                draw?.(null);
-                if (view) {
-                    flow.setViewport(view).catch(() => null);
-                }
-            });
-            end();
+        land: (key) => {
+            hand(key);
+            finish();
         },
         /**
          * End, with the map gone.
@@ -468,7 +494,7 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
          */
         leave: () => {
             [pressed, anchor] = [null, null];
-            end();
+            end(true);
         },
     };
 };
@@ -563,14 +589,24 @@ export const useGlide = (glide: Glide, {graph, canvas}: GlideFacts): Gliding | n
         const box = canvas.current;
         let press: Point | null = null;
         /**
-         * Take a press on the map.
+         * Whether an event is on something: what stands over the map is in its box as well, and is not it.
+         *
+         * @param {object} event The event.
+         * @param {string} what The selector.
+         * @returns {boolean} Whether it is.
+         */
+        const isOn = (event: Event, what: string): boolean => (event.target as Element).closest(what) !== null;
+        /**
+         * Take a press on the map, or one on the overview map, which is a hand on it only as it moves.
          *
          * @param {object} event The pointer event.
          * @returns {void}
          */
         const onDown = (event: PointerEvent): void => {
-            press = {x: event.clientX, y: event.clientY};
-            glide.hand((event.target as Element).closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null);
+            press = isOn(event, MOVERS) ? {x: event.clientX, y: event.clientY} : null;
+            if (isOn(event, MAP)) {
+                glide.hand((event.target as Element).closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null);
+            }
         };
         /**
          * Take a pointer that moves the map.
@@ -587,9 +623,10 @@ export const useGlide = (glide: Glide, {graph, canvas}: GlideFacts): Gliding | n
         /**
          * Take a turn of the wheel.
          *
+         * @param {object} event The wheel event.
          * @returns {void}
          */
-        const onWheel = (): void => glide.hand(null);
+        const onWheel = (event: WheelEvent): void => (isOn(event, MOVERS) ? glide.hand(null) : undefined);
         /**
          * Take a page that is hidden, where no frame comes any more.
          *

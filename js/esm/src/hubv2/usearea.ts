@@ -55,6 +55,8 @@ export type AreaHost = {
     laid?: string,
     boxes: () => Record<string, Rect>,
     viewport: () => Viewport,
+    // Have the cards at their places, by which it picks: a rectangle begins, on a card, by its key, or on none.
+    lands?: (key: string | null) => void,
     // The rectangle was let go of over these.
     pick: (ids: number[]) => void,
 };
@@ -202,9 +204,13 @@ export const useArea = (map: RefObject<HTMLElement | null>, drawn: boolean, host
             /**
              * Draw one that touches nothing yet.
              *
+             * @param {object} press The press.
              * @returns {void}
              */
-            begins: () => setTouched([]),
+            begins: ({item}) => {
+                latest.current.lands?.(item?.dataset.id ?? null);
+                setTouched([]);
+            },
             follows: aim,
             /**
              * Pick what it touches. Nothing else hears of it, nor of a press on the empty map with the tool on.

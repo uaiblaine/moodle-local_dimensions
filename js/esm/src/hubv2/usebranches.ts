@@ -22,7 +22,8 @@
  * panes: a wait once it has lasted (useslowly.ts), a loss at once.
  *
  * What the board lost is noted here and not in the tree, which would open the branch for it, and go on asking for one that
- * somebody closed: `adrift`, until that page is asked for again or has come.
+ * somebody closed: `adrift`, until that page has come. Whatever a press lost there is noted so before anybody else may read the
+ * branch, or the board, which waits for its turn, would take it for one that nobody asked for yet.
  *
  * Whoever reads a branch, these and what reads the way to a competency (load()), goes by one ledger (readledger.ts).
  *
@@ -84,9 +85,11 @@ export type Branches = {
     read: (id: number) => Promise<void>,
     // What somebody is led to needs a page: the first one, or the next. It rejects as the reading does.
     load: (parent: number, append: boolean) => Promise<void>,
-    // What the board lost, for it to note, told once for all of them; and the parents of those that are lost still.
+    // What the board lost, for it to note, told once for all of them; and the parents of those that are lost still, as they were
+    // drawn and as of this moment.
     strand: (lost: Asked[]) => void,
     adrift: ReadonlySet<number>,
+    adriftNow: () => ReadonlySet<number>,
     // Who reads what, for the board's own reading.
     ledger: ReadLedger,
 };
@@ -123,6 +126,16 @@ const isAdrift = (tree: Tree, asked: Asked): boolean =>
     (asked.parent === ROOT || tree.nodes[asked.parent] !== undefined) && !cameAnyway(tree, asked);
 
 /**
+ * The parents of what the board lost and is lost still.
+ *
+ * @param {object} tree The tree as it is.
+ * @param {Array} lost What it lost.
+ * @returns {Set} The parents.
+ */
+const adriftIn = (tree: Tree, lost: Asked[]): ReadonlySet<number> =>
+    new Set(lost.filter((one) => isAdrift(tree, one)).map(({parent}) => parent));
+
+/**
  * The branches.
  *
  * @param {object} host What it needs.
@@ -137,6 +150,8 @@ export const useBranches = (host: BranchesHost): Branches => {
     // What was asked for by a press or a key: one that is held asks once, before React has drawn anything.
     const out = useRef(new Set<number>());
     const [ledger] = useState(readLedger);
+    // What the board lost, as of this moment and as it was drawn.
+    const strandedRef = useRef<Asked[]>([]);
     const [stranded, setStranded] = useState<Asked[]>([]);
     const {words: lost, announce: alarm} = useAnnouncer();
 
@@ -184,6 +199,33 @@ export const useBranches = (host: BranchesHost): Branches => {
     }, [tellLost]);
 
     /**
+     * Note what the board lost, each in the place of what was lost of the same branch before.
+     *
+     * @param {Array} lost What was asked for.
+     * @returns {void}
+     */
+    const note = useCallback((lost: Asked[]): void => {
+        const {current: tree} = latest.current.treeRef;
+        strandedRef.current = [...strandedRef.current.filter((one) => isAdrift(tree, one)
+            && !lost.some(({parent}) => parent === one.parent)), ...lost];
+        setStranded(strandedRef.current);
+    }, []);
+
+    /**
+     * Read what a press asked for, noted as lost on a board as it is, and not once whoever pressed hears of it.
+     *
+     * @param {object} asked What is asked for.
+     * @param {Function} read Reads it.
+     * @returns {Promise} Ends as the reading does.
+     */
+    const orNote = useCallback((asked: Asked, read: () => Promise<void>): Promise<void> => read().catch((error: unknown) => {
+        if (latest.current.onboard?.()) {
+            note([asked]);
+        }
+        throw error;
+    }), [note]);
+
+    /**
      * Take what the board lost: noted for it alone, and told once.
      *
      * @param {Array} asked What was asked for.
@@ -192,18 +234,9 @@ export const useBranches = (host: BranchesHost): Branches => {
     const strand = useCallback((asked: Asked[]): void => {
         const {current: tree} = latest.current.treeRef;
         const lost = asked.filter((one) => isAdrift(tree, one));
-        setStranded((before) => [...before.filter(({parent}) => !lost.some((one) => one.parent === parent)), ...lost]);
+        note(lost);
         tellLost(lost.map(({parent}) => parent));
-    }, [tellLost]);
-
-    /**
-     * Forget that the board lost something, as it is asked for again.
-     *
-     * @param {number} parent Whose children.
-     * @returns {void}
-     */
-    const refloat = useCallback((parent: number): void => setStranded((before) =>
-        (before.some((one) => one.parent === parent) ? before.filter((one) => one.parent !== parent) : before)), []);
+    }, [note, tellLost]);
 
     /**
      * Take what a request ended in: a refusal is whoever asked's to report, and what was closed meanwhile is wanted no more, but on
@@ -246,16 +279,15 @@ export const useBranches = (host: BranchesHost): Branches => {
         out.current.add(id);
         setOpening((current) => [...current, id]);
         alarm('');
-        refloat(id);
-        return track('children', ledger.ask(id, () => hasBranch(tree.current, id), () => ask(id, false)
-            .then((page) => commit((current) => asWanted(joinPage(current, id, page, 0))))))
+        return track('children', ledger.ask(id, () => hasBranch(tree.current, id), () => orNote({parent: id, had: null}, () =>
+            ask(id, false).then((page) => commit((current) => asWanted(joinPage(current, id, page, 0)))))))
             .then(() => commit(asWanted))
             .catch((error: unknown) => lose({parent: id, had: null}, opens, error))
             .finally(() => {
                 out.current.delete(id);
                 setOpening((current) => current.filter((other) => other !== id));
             });
-    }, [alarm, ledger, lose, refloat]);
+    }, [alarm, ledger, lose, orNote]);
 
     const open = useCallback((id: number): Promise<void> => {
         const {commit, treeRef: tree} = latest.current;
@@ -299,13 +331,12 @@ export const useBranches = (host: BranchesHost): Branches => {
         out.current.add(parent);
         setPaging((current) => [...current, parent]);
         alarm('');
-        refloat(parent);
         return track('children', ledger.ask(parent, () => (readOf(tree.current, parent) ?? -1) > (had ?? -1),
-            async() => {
+            () => orNote({parent, had}, async() => {
                 const page = await ask(parent, true);
                 stayed = stays();
                 commit((current) => insertChildren(current, parent, page, true));
-            })).then(() => {
+            }))).then(() => {
             // Another one may have read it meanwhile, whose answer was waited for.
             const first = tree.current.branches[parent]?.ids.find((id) => !before.has(id)) ?? null;
             return stayed ?? stays() ? first : null;
@@ -316,7 +347,7 @@ export const useBranches = (host: BranchesHost): Branches => {
             out.current.delete(parent);
             setPaging((current) => current.filter((other) => other !== parent));
         });
-    }, [alarm, ledger, lose, refloat]);
+    }, [alarm, ledger, lose, orNote]);
 
     /**
      * What is said of what is waited for: the branch asked for last.
@@ -335,10 +366,10 @@ export const useBranches = (host: BranchesHost): Branches => {
         const remaining = hasBranch(treeRef.current, parent) ? 1 : 0;
         return moreWords(labels, {remaining, failed: false, of: nameOf(parent)}, true, 1).line;
     };
-    const adrift = useMemo(() => new Set(stranded.filter((one) => isAdrift(host.tree, one)).map(({parent}) => parent)),
-        [stranded, host.tree]);
+    const adrift = useMemo(() => adriftIn(host.tree, stranded), [stranded, host.tree]);
+    const adriftNow = useCallback((): ReadonlySet<number> => adriftIn(latest.current.treeRef.current, strandedRef.current), []);
     return {
-        opening, paging, said: useSlowly(waiting()), asked, open, next, miss, read, load, strand, adrift, ledger,
+        opening, paging, said: useSlowly(waiting()), asked, open, next, miss, read, load, strand, adrift, adriftNow, ledger,
         // What was lost may be read or closed since, by other ways than these.
         lost: host.tree.failed.length > 0 || adrift.size > 0 ? lost : '',
     };

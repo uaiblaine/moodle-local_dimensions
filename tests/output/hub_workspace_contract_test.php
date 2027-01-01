@@ -829,7 +829,11 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'it is read while it is drawn alone' => '/useBoardReads\(\{\s*active: board,/',
             'what a press opens there is read' => '/\(under \? readUnder : openRead\)\(id\)/',
             'nothing is done to a tree that nothing shows' => '/arrangement: onboard\(\) \?/',
-            'a rectangle over it is given up as it comes' => '/may: picksNow, laid: arrangement,/',
+            'a rectangle over it is given up as it comes' => '/useArea\([^;]*?\blaid: arrangement\b/',
+            'and begun only where the person may pick' => '/useArea\([^;]*?\bmay: [^\n]*\bpicksNow\b/',
+            'a view of it is kept only where somebody has the map' => '/useMapLeft\(\{[^;]*?\brests: [^\n]*\bframing\.rests\b/',
+            'it is left for a competency made current since' => '/shapeLeft\([^;)]*, mapStop\.activeRef\.current\)/',
+            'it is still being put back while it is read' => '/restores\.current = [^;]*\breads\.reading\b/',
             'so is a line that is drawn' => '/laid: \x60[^\x60]*\$\{arrangement\}\x60/',
             'it is said once it is chosen' => '/useArrangeSaid\(labels, \{\s*chosen: arranged\.chosen\.arrangement,/',
             'a low window goes to it' => '/useShownMap\(canvasRef, arranged\.drawn, low,/',
@@ -839,6 +843,28 @@ final class hub_workspace_contract_test extends \basic_testcase {
         foreach ($told as $what => $token) {
             $this->assertMatchesRegularExpression($token, $hub, $what);
         }
+    }
+
+    /**
+     * Nothing a hand begins on the map is refused for the cards that are on their way: a rectangle, a line drawn from a card and a
+     * press on a line end that, and go on. What each does with it is held by usearea.test.tsx, uselinkpress.test.tsx and
+     * usemaplines.test.tsx, and where the cards and the map are then by useglide.test.tsx.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: take 'lands' from any of the three, or ask glide.runs().
+     *
+     * @return void
+     */
+    public function test_no_gesture_is_lost_to_the_cards_on_their_way(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $ends = [
+            'a rectangle' => '/\buseArea\([^;]*?\blands: [^\n]*\bglide\.land\b/',
+            'a line that is drawn' => '/\buseLinkPress\(canvasRef,(?:(?!\n    \}\);).)*?\blands: [^\n]*\bglide\.land\(/s',
+            'a press on a line' => '/\bmaplinesHost\.current = \{(?:(?!\n    \};).)*?\blands: [^\n]*\bglide\.land\(/s',
+        ];
+        foreach ($ends as $what => $pattern) {
+            $this->assertMatchesRegularExpression($pattern, $hub, $what);
+        }
+        $this->assertStringNotContainsString('glide.runs(', $hub);
     }
 
     /**

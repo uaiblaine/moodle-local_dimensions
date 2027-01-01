@@ -54,8 +54,10 @@ export type BoardReadsHost = {
     commit: (update: (current: Tree) => Tree) => void,
     pagesize: number,
     ledger: ReadLedger,
-    // The parents a page was lost of; and what notes those the board lost, and tells them.
+    // The parents a page was lost of, as they were drawn and as of this moment; and what notes those the board lost, and tells
+    // them.
     lost: ReadonlySet<number>,
+    lostNow: () => ReadonlySet<number>,
     strand: (lost: Asked[]) => void,
     // Ask for several pages in one request, each with what became of it; and read a branch from its start, as far as its total.
     browse: (pages: Page[]) => Promise<PromiseSettledResult<NodePage>[]>,
@@ -140,7 +142,7 @@ export const useBoardReads = (host: BoardReadsHost): BoardReads => {
      * @returns {object} The step.
      */
     const stepOf = useCallback((of: Tree) => boardStep(of, EXPAND_ALL_BOUND, latest.current.pagesize,
-        new Set([...latest.current.lost, ...of.failed, ...shortRef.current])), []);
+        new Set([...latest.current.lostNow(), ...of.failed, ...shortRef.current])), []);
 
     /**
      * Read a level, and look at what each of its branches has then.
@@ -176,8 +178,6 @@ export const useBoardReads = (host: BoardReadsHost): BoardReads => {
             }
         });
         if (missed.length > 0) {
-            // At once, for the round that follows: what is noted is drawn later.
-            latest.current = {...latest.current, lost: new Set([...latest.current.lost, ...missed.map(({parent}) => parent)])};
             strand(missed);
         }
     }, []);
