@@ -462,6 +462,12 @@ const canvasClass = (crowded: boolean, quiet: boolean): string => ['local-dimens
 /** How wide a card's toolbar is at the least, in pixels: a card far away is narrower. */
 const TOOLBAR_LEAST = 232;
 
+/** What is told over the map of a branch that ended (BranchCapsule.tsx). */
+const BRANCH_LEFT = '[data-region="branch-left"]';
+
+/** How far a card's ring goes round it, in pixels: what is told over the map stands clear of that as well. */
+const RING = 4;
+
 /** The class of each layout's root, written whole so the stylesheet test finds it. */
 const LAYOUT_CLASSES: Record<Layout, string> = {
     outline: 'local-dimensions-hubv2-layout-outline',
@@ -1635,6 +1641,19 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             mapStop.focusKey(key, false);
         }
         return frame !== undefined;
+    };
+
+    /**
+     * Where something stands over the map.
+     *
+     * @param {string} selector What finds it.
+     * @param {number} more How much further down it counts, in pixels.
+     * @returns {object|null} The box, in pixels from the map's top left corner; null where it is not there.
+     */
+    const overMap = (selector: string, more: number = 0): Rect | null => {
+        const [box, over] = ['.react-flow', selector].map((one) => canvasRef.current?.querySelector(one)?.getBoundingClientRect());
+        return box && over
+            ? {x: over.left - box.left, y: over.top - box.top, width: over.width, height: over.height + more} : null;
     };
 
     const order = useMemo(() => navOrder(tree), [tree]);
@@ -5649,6 +5668,16 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {object|null} The view, null for none.
          */
         was: () => shapeLeft(framework.id, mapshape, mapStop.activeRef.current, mapOf()),
+        /**
+         * What clears the current card of what is told of a branch that ended, and the map's first cards.
+         *
+         * @returns {Function|null} The aim, null while nothing is told.
+         */
+        clears: () => {
+            const [key, over] = [mapStop.activeRef.current, overMap(BRANCH_LEFT, RING)];
+            const bare = bareBox(key);
+            return over && bare ? clearAim((zoom) => boxOf(key, zoom), bare, Object.values(graph.boxes), over) : null;
+        },
         reserve: comingTools, head: Math.max(linkview.head, headroom),
         /**
          * The column the map opens on.
@@ -5712,16 +5741,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          * @returns {void}
          */
         bring: (first) => {
-            const [key, box, over] = [mapStop.activeRef.current, canvasRef.current?.querySelector('.react-flow')
-                ?.getBoundingClientRect(), canvasRef.current?.querySelector(OVER_MAP)?.getBoundingClientRect()];
+            const [key, over] = [mapStop.activeRef.current, overMap(OVER_MAP)];
             const bare = bareBox(key);
-            if (!first || !bare || !box || !over) {
+            if (!first || !bare || !over) {
                 panTo(key, 'still');
                 return;
             }
-            framing.go(clearAim((zoom) => boxOf(key, zoom), bare, Object.values(graph.boxes), {
-                x: over.left - box.left, y: over.top - box.top, width: over.width, height: over.height,
-            })).catch(() => null);
+            framing.go(clearAim((zoom) => boxOf(key, zoom), bare, Object.values(graph.boxes), over)).catch(() => null);
         },
         /**
          * Whether what came lies on that card, or on any of the map's.

@@ -31,7 +31,7 @@ import {ZOOM} from '../../src/hubv2/toolgroups';
 import {
     OVERLAYS, ZOOM_STEP, cardAim, clearAim, coveredFoot, leadAim, measureMap, showMap, stillAim, useFraming,
 } from '../../src/hubv2/useframing';
-import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
+import type {Aim, Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import {glideClock} from '../../src/hubv2/useglide';
 import type {Glide} from '../../src/hubv2/useglide';
@@ -67,6 +67,8 @@ let resized: () => void;
 let shape: string | null | undefined;
 let board: BoardFraming | null;
 let was: MapBack | null;
+// What clears the current card of what is told over a map that goes back to that.
+let clears: (() => Aim | null) | undefined;
 // The first view of a map by columns that comes later than the page did.
 let later: Viewport | null;
 // The clock the cards glide by, and where they are going to.
@@ -116,7 +118,7 @@ const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
         onView, onStands, cards, shape, board, later: () => later, was: () => was, glide, boxes: () => boxes, stop: () => stopkey,
-        restores: () => restoring,
+        restores: () => restoring, clears,
     }));
     useLayoutEffect(() => {
         asdrawn.push(rests());
@@ -222,6 +224,7 @@ beforeEach(() => {
     frames = [];
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
+    clears = undefined;
     [shape, board, was, later, glide, boxes, stopkey] = [undefined, null, null, null, undefined, {}, 'c1'];
     [asdrawn, restoring, ondraw] = [[], false, null];
     window.ResizeObserver = class {
@@ -570,6 +573,26 @@ describe('a map that something comes over', () => {
         expect(ever).not.toBeNull();
         expect(clearAim(() => covered, covered, [covered, at(50, -200)], over)({x: 0, y: 0, zoom: 1}, map)).toEqual(ever);
     });
+
+    it('has its current card come from under that with its toolbar, and not for what was there before', () => {
+        // As wide as a phone's map: there is no way round it.
+        const [width, wide] = [364, {...over, width: 340}];
+        const away = (top: number, others: Rect[], came: Rect | null): number | null => {
+            const bare = at(50, top);
+            const to = clearAim(() => ({...bare, y: top - 48, height: 88}), bare, [bare, ...others], came)({x: 0, y: 0, zoom: 1}, {
+                view: {width, height: 500}, obstacles: [wide, foot], sight: {top: 0, bottom: 500}});
+            return to && 250 - to.y;
+        };
+        // The card is clear of it at 90 and its toolbar, from 42, is not: 38 more.
+        expect(away(90, [at(50, -200)], wide)).toBe(38);
+        // And further where that is to have more room than it takes.
+        expect(away(90, [at(50, -200)], {...wide, height: 44})).toBe(42);
+        // With the first card of the map under it as well, both come.
+        expect(away(90, [at(50, 30)], wide)).toBe(82);
+        // The controls: one that is clear with its toolbar; and the same card under what is not new.
+        expect(away(128, [], wide)).toBeNull();
+        expect(away(90, [], null)).toBeNull();
+    });
 });
 
 describe('a card that comes to the map', () => {
@@ -712,6 +735,25 @@ describe('a map arranged in another way', () => {
             expect([view, flow.setCenter.mock.calls.length]).toEqual([left, moves]);
             unmount();
         }
+    });
+
+    it('goes there in one way with the current card clear of what is told over it, and stays as that goes', async() => {
+        const aim = jest.fn<ReturnType<Aim>, Parameters<Aim>>(({x, y, zoom}) =>
+            ({x: (map.width / 2 - x) / zoom, y: (map.height / 2 - y - 60) / zoom}));
+        clears = () => aim;
+        const left = {x: -30, y: 12, zoom: 0.5};
+        const {rerender} = await reshaped({view: left, stood: null, follow: false});
+        expect([view, flow.setViewport.mock.calls.length]).toEqual([{...left, y: 72}, 1]);
+        expect(aim.mock.lastCall?.[0]).toEqual(left);
+        clears = () => null;
+        rerender(<Canvas room={40} dock={1} />);
+        await settle();
+        expect([view.y, flow.setViewport.mock.calls.length]).toEqual([72, 1]);
+        // The control: with nothing told it is exactly as it was left.
+        [shape, was, board] = ['columns', {view: left, stood: null, follow: false}, null];
+        rerender(<Canvas room={40} dock={1} />);
+        await settle();
+        expect(view).toEqual(left);
     });
 });
 

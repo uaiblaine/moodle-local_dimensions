@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the hub on a phone
+
+Version `2026100588`.
+
+- What is told once *Show only this branch* ended no longer lies over the buttons of the current card: as the map goes back to where it was left, the
+  current card comes from under the message with its toolbar, in one move. Elsewhere the map stands exactly where it was left, and nothing moves as the
+  message closes.
+- A phone's browser no longer zooms the page into the points of a rule's table, nor into what a link to a course or an activity does: their text is 16 pixels on
+  a touch screen, as that of the hub's other fields.
+
 ### Added: simulating a rule
 
 Version `2026100587`.
