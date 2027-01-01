@@ -20,13 +20,16 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EDGE_A11Y, FRAMEWORK_ID, buildGraph, cardCount, competencyOf, itemOf, withEnter} from '../../src/hubv2/graph';
+import {boardLayout} from '../../src/hubv2/boardlayout';
+import {EDGE_A11Y, FRAMEWORK_ID, boardItems, buildGraph, cardCount, competencyOf, itemOf, withEnter} from '../../src/hubv2/graph';
 import type {Graph} from '../../src/hubv2/graph';
 import type {NameInfo} from '../../src/hubv2/keynav';
 import type {LinkLook} from '../../src/hubv2/linkmode';
+import {mapItems} from '../../src/hubv2/mapview';
 import type {MoreWords} from '../../src/hubv2/morewords';
 import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
+import {treeOf} from './trees';
 
 /**
  * A node with the fields the graph reads.
@@ -184,10 +187,10 @@ describe('the map\'s nodes for the keyboard and assistive technology', () => {
         const graph = buildGraph({tree: ruled(), framework: FRAMEWORK, selected: 11, related: [13], labels});
         expect(graph.nodes[0].ariaLabel).toBe('DigCompEdu, 5');
         expect(graph.nodes.find((n) => n.id === 'c12')?.ariaLabel).toBe('name of C12');
-        // The framework is level 1, as in the outline: a root competency is level 2.
-        expect(names[1]).toEqual({name: 'C1', level: 2, position: 1, total: 2, expandable: true, expanded: true, children: 3,
+        // As their columns are headed (columns.ts): the first level under the framework is level 1.
+        expect(names[1]).toEqual({name: 'C1', level: 1, position: 1, total: 2, expandable: true, expanded: true, children: 3,
             rule: 'Points', relatedto: null});
-        expect(names[13]).toEqual({name: 'C13', level: 3, position: 3, total: 3, expandable: false, expanded: false,
+        expect(names[13]).toEqual({name: 'C13', level: 2, position: 3, total: 3, expandable: false, expanded: false,
             children: null, rule: '', relatedto: 'C11'});
         expect(names[12]).toMatchObject({relatedto: null});
     });
@@ -308,5 +311,43 @@ describe('the graph for assistive technology and right to left', () => {
             // As large as its box, which every other part of the map goes by.
             expect(rtl.boxes[n.id]).toEqual({...n.position, width: n.width, height: n.height});
         });
+    });
+});
+
+describe('the graph of a board', () => {
+    const ALL = {'0': [1, 2], '1': [11, 12], '11': [111], '12': [121]};
+    const tree = treeOf(ALL, [1, 11]);
+    tree.nodes[1] = {...tree.nodes[1], bgcolor: '#0b5cad'};
+    const {items} = mapItems(tree, {arrangement: 'board', only: null});
+    const board = boardLayout(FRAMEWORK_ID, boardItems(tree, items));
+    const said: Record<string, NameInfo> = {};
+    const input = {tree, framework: FRAMEWORK, selected: null, related: [], labels: {...LABELS, name: (info: NameInfo) => {
+        said[info.name] = info;
+        return info.name;
+    }}};
+    const graph = buildGraph({...input, items, board});
+    const dataOf = (id: string) => graph.nodes.find((one) => one.id === id)?.data as unknown as Record<string, unknown>;
+
+    it('has a card for all that was read, where the board has it and as large, and no line of the hierarchy', () => {
+        expect(graph.nodes.map(({id}) => id)).toEqual(['f', 'c1', 'c11', 'c111', 'c12', 'c2']);
+        expect(graph.nodes.map(({id, position, width, height}) => ({...position, width, height, id})))
+            .toEqual(graph.nodes.map(({id}) => ({...board.boxes[id], id})));
+        expect(graph.edges).toEqual([]);
+        // The control: in Columns, by the same tree, the one level that is open and its two lines.
+        expect(buildGraph(input).edges).toHaveLength(2);
+        expect(buildGraph(input).frames).toBeUndefined();
+    });
+
+    it('says open of what is read there, though the tree has it closed, and of the rest that it is not', () => {
+        buildGraph({...input, items, board});
+        expect([said.C1.expanded, said.C11.expanded, said.C12.expanded]).toEqual([true, true, false]);
+        expect([tree.expanded, dataOf('c11').unread, dataOf('c12').unread]).toEqual([[], false, true]);
+    });
+
+    it('tells each card what it is, and each frame the colour of its domain', () => {
+        expect(graph.nodes.map(({data}) => (data as {place?: string}).place)).toEqual(['card', 'head', 'row', 'row', 'row',
+            'head']);
+        expect(graph.frames?.map(({key, colour}) => [key, colour])).toEqual([['c1', '#0b5cad'], ['c2', '']]);
+        expect(buildGraph(input).nodes.some(({data}) => 'place' in data || 'unread' in data)).toBe(false);
     });
 });

@@ -25,10 +25,11 @@
  */
 
 import {
-    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, contextOf, iconClass, lensAction, menuActionsFor, opensSomething,
-    shortcutAction, shortcutCaps, spokenShortcut, waitsForMoves,
+    ACTIONS, LENS_ACTIONS, actionState, actionsFor, ariaShortcut, arrangeAction, arrangementOf, contextOf, iconClass, lensAction,
+    menuActionsFor, opensSomething, shortcutAction, shortcutCaps, spokenShortcut, waitsForMoves,
 } from '../../src/hubv2/commands';
 import type {ActionContext, ActionId} from '../../src/hubv2/commands';
+import {ARRANGEMENTS} from '../../src/hubv2/mapview';
 import {ROOT} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -90,7 +91,7 @@ describe('a reader', () => {
         expect(actionState('addtop', reader)).toBe('hidden');
         expect(actionState('addtop', context({node: null}))).toBe('enabled');
         expect(offered(['workspace'], reader)).toEqual([
-            'viewoutline', 'viewmap', 'expandview', 'expandall', 'collapseall', 'summary', 'refresh',
+            'viewoutline', 'viewmap', 'expandview', 'arrangeboard', 'expandall', 'collapseall', 'summary', 'refresh',
             // Usage waits for what the answer tells a reader.
             'lensrules', 'lensrelations', 'check', 'nextfinding', 'prevfinding', 'shortcuts',
         ]);
@@ -256,6 +257,12 @@ describe('the workspace\'s commands', () => {
         expect(actionState('collapseall', context({empty: true}))).toBe('hidden');
         expect(actionState('expandall', context({expanding: true}))).toBe('disabled');
         expect(actionState('expandall', context())).toBe('enabled');
+        // A board draws what the tree has closed: with no tree beside it nothing on the page would change.
+        const whole = (extra: Partial<ActionContext>): string[] => (['expandall', 'collapseall'] as const)
+            .map((id) => actionState(id, context(extra)));
+        expect(whole({layout: 'map', arrangement: 'board'})).toEqual(['hidden', 'hidden']);
+        expect([whole({layout: 'both', arrangement: 'board'}), whole({layout: 'map', arrangement: 'columns'}),
+            whole({layout: 'outline', arrangement: 'board'})]).toEqual(Array(3).fill(['enabled', 'enabled']));
     });
 });
 
@@ -409,9 +416,11 @@ describe('the key of the list of the keys', () => {
 describe('an action\'s icon', () => {
     it('turns with the page when it points to a side, and only then', () => {
         // Undoing is a clock turned back, which has no side.
-        const sided = (/^fa-(arrow-(left|right)|indent|outdent|turn-(up|down)|(angles?|chevron|caret)-(left|right)|reply|share)$/);
+        const pointed = (/^fa-(arrow|angles?|chevron|caret)-(left|right)$/);
+        const sided = {test: (icon: string): boolean => pointed.test(icon)
+            || (/^fa-(indent|outdent|turn-(up|down)|reply|share|bars-staggered)$/).test(icon)};
         const turning = ACTIONS.filter((spec) => sided.test(spec.icon)).map((spec) => spec.id);
-        expect(turning).toEqual(['quicksibling', 'quickchild', 'moveroot', 'backfindings']);
+        expect(turning).toEqual(['quicksibling', 'quickchild', 'moveroot', 'arrangecolumns', 'backfindings']);
         expect(ACTIONS.filter((spec) => spec.turns).map((spec) => spec.id)).toEqual(turning);
         expect(iconClass({icon: 'fa-indent', turns: true})).toBe('fa fa-indent local-dimensions-hubv2-chevron');
         expect(iconClass({icon: 'fa-pen'})).toBe('fa fa-pen');
@@ -569,5 +578,24 @@ describe('the lines of a competency\'s relations', () => {
         // In the item's menu, which begins with its details there (viewmenu.withDetails()).
         const menu = (stacked: boolean): string[] => menuActionsFor(context({layout: 'outline', stacked})).map(({spec}) => spec.id);
         expect([menu(true).includes('lines'), menu(false).includes('lines')]).toEqual([true, false]);
+    });
+});
+
+describe('the ways the map is arranged in', () => {
+    const ways = (extra: Partial<ActionContext>): string[] => (['arrangecolumns', 'arrangeboard'] as const)
+        .map((id) => actionState(id, context(extra)));
+
+    it('are offered but for the one in force, while a map with a competency is drawn, to a reader too', () => {
+        expect(ways({})).toEqual(['hidden', 'enabled']);
+        expect(ways({arrangement: 'board', layout: 'map', frameworkcanmanage: false})).toEqual(['enabled', 'hidden']);
+        expect(ways({layout: 'outline'})).toEqual(['hidden', 'hidden']);
+        expect(ways({empty: true})).toEqual(['hidden', 'hidden']);
+        // A press that links two changes nothing of it: the first chosen stays so.
+        expect(ways({linking: LINKS})).toEqual(['hidden', 'enabled']);
+    });
+
+    it('are every arrangement that is kept, each by one action', () => {
+        expect(ARRANGEMENTS.map((one) => arrangementOf(arrangeAction(one)))).toEqual([...ARRANGEMENTS]);
+        expect(arrangementOf('expandall')).toBeUndefined();
     });
 });

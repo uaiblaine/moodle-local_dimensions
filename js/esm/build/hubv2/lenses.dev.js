@@ -152,12 +152,12 @@ const relatedElsewhere = /* @__PURE__ */ __name((pairs, drawn) => {
   });
   return elsewhere;
 }, "relatedElsewhere");
-const leadsAway = /* @__PURE__ */ __name((index, drawn) => index !== null && index.pairs.some((pair) => pair.some((id) => !drawn.has(id))), "leadsAway");
+const leadsAway = /* @__PURE__ */ __name((index, drawn, board = false, current = null) => index !== null && index.pairs.some((pair) => (!board || pair.some((id) => id === current)) && pair.some((id) => !drawn.has(id))), "leadsAway");
 const relationsLegend = /* @__PURE__ */ __name((index) => {
   const related = [...index.relations.values()].filter((count) => count > 0).length;
   return { related, unrelated: Math.max(0, index.answer.summary.competencies - related) };
 }, "relationsLegend");
-const drawnSet = /* @__PURE__ */ __name((tree) => new Set(visibleItems(tree).flatMap((item) => item.kind === "competency" ? [item.id] : [])), "drawnSet");
+const drawnSet = /* @__PURE__ */ __name((tree, items = visibleItems(tree)) => new Set(items.flatMap((item) => item.kind === "competency" ? [item.id] : [])), "drawnSet");
 const marksRule = /* @__PURE__ */ __name((mark) => mark !== null && (mark.className === MARK_CLASSES.ruled || mark.className === MARK_CLASSES.cannotfire), "marksRule");
 const rowMark = /* @__PURE__ */ __name((meta) => {
   const text = meta?.text ?? "";

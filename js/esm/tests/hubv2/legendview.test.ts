@@ -158,3 +158,12 @@ describe('what is announced', () => {
         expect(legendSaid(labels, 'none', null)).toBe('No lens');
     });
 });
+
+it('says of a board that the current one\'s lines alone are drawn, and has no line of the hierarchy to explain', () => {
+    const on = (lens: 'relations' | 'rules', board: boolean): LegendView =>
+        lensLegend(labels, lens, ready(), 'courses', false, board) as LegendView;
+    expect([on('relations', false).notice, on('relations', true).notice]).toEqual(['', labels.hubv2_board_lines]);
+    expect([on('rules', false), on('rules', true)].map(({entries}) => entries.find(({key}) =>
+        key === 'counted')?.line)).toEqual(['solid', null]);
+    expect(on('relations', true).entries).toEqual(on('relations', false).entries);
+});

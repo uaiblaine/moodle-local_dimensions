@@ -1,0 +1,1 @@
+s/\(settled \|\| more\)/settled/;

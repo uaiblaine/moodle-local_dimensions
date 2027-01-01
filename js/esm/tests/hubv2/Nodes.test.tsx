@@ -543,3 +543,85 @@ describe('the box of a card', () => {
         expect([box({}), box({inside: 2}), box({inside: 2, picked: true})]).toEqual([[false, false], [true, false], [false, true]]);
     });
 });
+
+describe('a row of a board', () => {
+    const LENS: ItemMark = {className: 'local-dimensions-hubv2-lens-high', line: '6 courses', full: '6 courses', said: '6 courses',
+        meta: {text: '6', icon: '', dashed: false}, icon: '', reach: 3};
+    const row = (extra: Partial<CompetencyData> = {}, node: Partial<StructureNode> = {},
+        context: Partial<CanvasActions> = {}): HTMLElement =>
+        draw(CompetencyNode, competency(node, {place: 'row', depth: 2, unread: true, ...extra}), {onrow: true, ...context});
+    const button = (card: HTMLElement): Element | null => card.querySelector(`${P}open`);
+
+    it('is its name alone at rest, with no line under it', () => {
+        const card = row({relations: 3}, {ruletype: 'all', rulelabel: 'All'});
+        expect(card).toHaveClass('local-dimensions-hubv2-card-row');
+        expect([card.textContent, card.querySelector(LINE)]).toEqual(['Domain A', null]);
+        // The control: what heads a frame has both, in larger letters.
+        const head = draw(CompetencyNode, competency({}, {place: 'head'}));
+        expect([head.textContent, head.classList.contains('local-dimensions-hubv2-card-lead')]).toEqual(['Domain ADA', true]);
+        expect(draw(CompetencyNode, competency()).className).not.toMatch(/card-(row|lead)/);
+    });
+
+    it('has at its end what a lens and the checker say of it, for the eye alone', () => {
+        const card = row({mark: LENS, findings: 2});
+        const sign = card.querySelector(`${P}card-sign`);
+        expect([sign?.textContent, sign?.getAttribute('aria-hidden'), sign?.nextElementSibling?.textContent]).toEqual(['6',
+            'true', '2']);
+        expect(row({mark: {...LENS, meta: {text: '', icon: 'fa-diagram-project',
+            dashed: false}}}).querySelector(`${P}card-sign > .fa`))
+            .toHaveClass('fa-diagram-project');
+        expect(row({mark: {...LENS, meta: {text: '', icon: '', dashed: true}}}).querySelector(`${P}ometa-unused`)).not.toBeNull();
+        // From far the strip and the triangle have their place; and its name has one line sooner under a lens.
+        const far = row({mark: LENS, findings: 2}, {}, {step: 'names'});
+        expect([far.querySelector(`${P}card-sign`), far.querySelectorAll(`${P}card-reach`).length,
+            far.textContent]).toEqual([null, 1, 'Domain A']);
+        expect([far, row({}, {}, {step: 'names'})].map((one) =>
+            one.classList.contains('local-dimensions-hubv2-card-lensed'))).toEqual([true, false]);
+    });
+
+    it('has a button only for children nobody read, which points down, and none that closes', () => {
+        const parent = {haschildren: true};
+        const card = row({childcount: 20}, parent);
+        expect([button(card)?.textContent, button(card)?.querySelector('.fa')?.className]).toEqual(['20', 'fa fa-chevron-down']);
+        expect([row({unread: false, expanded: true}, parent), row({expanded: true}, parent), row({unread: false}, parent),
+            row()].map(button))
+            .toEqual([null, null, null, null]);
+        expect(button(draw(CompetencyNode, competency(parent, {expanded: true, childcount: 2})))).not.toBeNull();
+    });
+
+    it('has it by the zoom its height asks for, and keeps it under a finger that was on it', () => {
+        const parent = {haschildren: true};
+        expect([button(row({}, parent, {onrow: false})), button(row({}, parent, {step: 'names'})) !== null]).toEqual([null, true]);
+        const Drawn = CompetencyNode as unknown as (props: {data: unknown, selected: boolean}) => ReactNode;
+        const at = (onrow: boolean, held?: 'whole') => (
+            <CanvasContext.Provider value={{...actions, onrow, coarse: true}}>
+                <Drawn data={competency(parent, {place: 'row', depth: 2, unread: true, held})} selected={false} />
+            </CanvasContext.Provider>
+        );
+        const {container, rerender} = render(at(true));
+        const first = button(container as HTMLElement);
+        rerender(at(true, 'whole'));
+        rerender(at(false, 'whole'));
+        expect([first !== null, button(container as HTMLElement)]).toEqual([true, first]);
+        rerender(at(false));
+        expect(button(container as HTMLElement)).toBeNull();
+    });
+});
+
+describe('what heads a frame of a board from furthest off', () => {
+    it('has its name over the frame\'s head, whatever its level, and the only domain over its own card', () => {
+        const far = (extra: Partial<CompetencyData>): string[] => [...draw(CompetencyNode, competency({}, extra),
+            {step: 'blocks'}).classList]
+            .filter((name) => (/card-far/).test(name)).map((name) => name.replace('local-dimensions-hubv2-', ''));
+        expect([far({place: 'head', depth: 1}), far({place: 'head', depth: 2}), far({place: 'card', depth: 1}), far({place: 'row',
+            depth: 2}), far({depth: 1})])
+            .toEqual([['card-far', 'card-far-head'], ['card-far', 'card-far-head'], ['card-far'], [], ['card-far']]);
+    });
+});
+
+it('draws what is not read of a frame as a row, and of the first level as a card', () => {
+    const more = (place?: 'row' | 'card'): string => draw(MoreNode, {kind: 'more', parent: 7, place,
+        words: {state: 'more', line: '', action: 'Load 5 more', name: ''}}).className;
+    expect([more('row').includes('card-row'), more('card').includes('card-row'), more().includes('card-row')]).toEqual([true,
+        false, false]);
+});

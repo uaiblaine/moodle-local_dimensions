@@ -30,6 +30,17 @@ import {createTree, removeNode} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
+// How many things the page is busy with.
+let mockBusy = 0;
+jest.mock('../../src/hubv2/pending', () => ({
+    track: (name: string, work: Promise<unknown>) => {
+        mockBusy++;
+        return work.finally(() => {
+            mockBusy--;
+        });
+    },
+}));
+
 const tree = createTree({items: [{id: 1, parentid: 0} as StructureNode, {id: 2, parentid: 0} as StructureNode], total: 2});
 const order = navOrder(tree);
 const onEnter = jest.fn();
@@ -134,6 +145,22 @@ describe('an item that is not drawn yet', () => {
         const now = document.activeElement as HTMLElement;
         return now.dataset.id ?? now.textContent;
     };
+
+    it('keeps the page busy until it comes, and no longer once another is asked for or the pane is gone', async() => {
+        mockBusy = 0;
+        const {unmount} = render(<Pane />);
+        act(() => stop.focusKey('c3'));
+        expect(mockBusy).toBe(1);
+        // One that is there has the focus at once, in the place of the one that was waited for.
+        act(() => stop.focusKey('c1'));
+        await act(async() => undefined);
+        expect([mockBusy, document.activeElement?.getAttribute('data-id')]).toEqual([0, 'c1']);
+        act(() => stop.focusKey('c3'));
+        expect(mockBusy).toBe(1);
+        unmount();
+        await act(async() => undefined);
+        expect(mockBusy).toBe(0);
+    });
 
     it('has the focus as it comes, and not from what took it meanwhile', () => {
         expect(asked(null)).toBe('c3');

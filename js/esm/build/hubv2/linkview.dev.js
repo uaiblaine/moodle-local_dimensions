@@ -43,7 +43,7 @@ const linkView = /* @__PURE__ */ __name((linking, stacked, panes, room) => {
   };
 }, "linkView");
 const pairsRead = /* @__PURE__ */ __name((index) => index?.pairs ?? null, "pairsRead");
-const linkNote = /* @__PURE__ */ __name(({ relates, status, known, waits, many }) => {
+const linkNote = /* @__PURE__ */ __name(({ relates, status, known, waits, many, board = false }) => {
   if (relates && status === "failed") {
     return "unread";
   }
@@ -53,7 +53,8 @@ const linkNote = /* @__PURE__ */ __name(({ relates, status, known, waits, many }
   if (relates && !known) {
     return "reading";
   }
-  return relates && many ? "many" : null;
+  const some = board ? "board" : "many";
+  return relates && many ? some : null;
 }, "linkNote");
 export {
   linkNote,

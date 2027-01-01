@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The button that opens or closes a card's children: what it is called, which way it points, and where it stands.
+ * The button that opens or closes a card's children: what it is called, which way it points, and where it stands. On a board
+ * nothing closes, so one is there only for children that are not read, which come under it.
  *
  * It is on the card for as long as it can be pressed there (cardstep.opensOnCard()), and the current card's is in the toolbar at
  * the map's foot from then on.
@@ -44,6 +45,18 @@ import type {ToolOpens} from './Toolbar';
 export const chevron = (expanded: boolean, rtl: boolean): string =>
     (expanded !== rtl ? 'fa-chevron-left' : 'fa-chevron-right');
 
+/** The same on a board. */
+export const CHEVRON_UNDER = 'fa-chevron-down';
+
+/**
+ * Whether there is anything the button would do.
+ *
+ * @param {object} data The node's data.
+ * @returns {boolean} Whether there is.
+ */
+export const isOpenable = ({node, place, unread, expanded}: CompetencyData): boolean =>
+    node.haschildren && (place === undefined || (unread === true && !expanded));
+
 /**
  * What the button is called: what it does to whom, and how many there are.
  *
@@ -62,6 +75,8 @@ export type OpensFacts = {
     step: CardStep,
     coarse: boolean,
     rtl: boolean,
+    // Whether a row of a board has the button at this zoom (cardstep.opensOnRow()); not when not said.
+    onrow?: boolean,
     // Whether what stands at the foot leaves the cards to something else: a press that picks or that links.
     busy: boolean,
 };
@@ -77,13 +92,13 @@ export type OpensFacts = {
  */
 export const farOpens = (labels: Labels, data: CompetencyData | undefined, facts: OpensFacts, toggle: (id: number) => void):
     ToolOpens | null => {
-    const {step, coarse, rtl, busy} = facts;
-    if (!data || !data.node.haschildren || busy || opensOnCard(step, coarse)) {
+    const {step, coarse, rtl, onrow = false, busy} = facts;
+    if (!data || !isOpenable(data) || busy || (data.place === 'row' ? onrow : opensOnCard(step, coarse))) {
         return null;
     }
     return {
         label: opensLabel(labels, data), count: cardCount(data.node, data.childcount), expanded: data.expanded,
-        icon: chevron(data.expanded, rtl),
+        icon: data.place === undefined ? chevron(data.expanded, rtl) : CHEVRON_UNDER,
         /**
          * Open or close them.
          *

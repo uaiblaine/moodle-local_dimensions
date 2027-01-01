@@ -10,7 +10,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * is folded, and it and the overview map are not both open: opening one closes the other. On a narrow workspace there is no
  * overview map, the legend is folded whatever the map's width, and over the map's toolbar stands the current card's while the cards
  * are too small to carry it (toolgroups.toolsAway()); on a wide one it stands beside that toolbar, and over it only where both do
- * not fit one line.
+ * not fit one line. In a low window they always share one, for which both give up what they can do without (toolgroups.isTight()).
  *
  * The room it takes is told as it changes, since the map is framed over it and no card may keep the focus under it.
  *
@@ -21,16 +21,20 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useLayoutEffect, useRef, useState } from "react";
 import { MiniMap } from "../../vendor/xyflow/xyflow.js";
 import Legend from "./Legend";
+import MapNote from "./MapNote";
 import MapTools from "./MapTools";
+import { fewTools } from "./itemtools";
 import { Toolbar } from "./Toolbar";
+import { CRAMPED, isTight } from "./toolgroups";
 import { useRoom } from "./useroom";
+import { useWords } from "./usewords";
 const MINIMAP = { width: 140, height: 96 };
 const NARROW = 400;
-const WORDED = 480;
 const NO_TOOLS = { actions: [], primary: null, replaces: false };
-const useNarrow = /* @__PURE__ */ __name((foot) => {
+const useNarrow = /* @__PURE__ */ __name((foot, low) => {
   const [narrow, setNarrow] = useState(false);
-  const [worded, setWorded] = useState(false);
+  const [tight, setTight] = useState(false);
+  const [cramped, setCramped] = useState(false);
   useLayoutEffect(() => {
     const box = foot.current?.parentElement;
     if (!box) {
@@ -38,23 +42,42 @@ const useNarrow = /* @__PURE__ */ __name((foot) => {
     }
     const measure = /* @__PURE__ */ __name(() => {
       setNarrow(box.clientWidth < NARROW);
-      setWorded(box.clientWidth >= WORDED);
+      setTight(isTight(low, box.clientWidth));
+      setCramped(box.clientWidth < CRAMPED);
     }, "measure");
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [foot]);
-  return { narrow, worded };
+  }, [foot, low]);
+  return { narrow, tight, cramped };
 }, "useNarrow");
 const MapFoot = /* @__PURE__ */ __name((props) => {
-  const { labels, rtl, facts, read, subscribe, isWhole, onRun, onMinimap, far = null, line = null, legend, onRoom } = props;
+  const {
+    labels,
+    rtl,
+    facts,
+    read,
+    subscribe,
+    isWhole,
+    onRun,
+    arrange,
+    onMinimap,
+    far = null,
+    line = null,
+    note = null,
+    legend,
+    onRoom,
+    low = false
+  } = props;
   const { stacked = false } = facts;
-  const minimap = props.minimap && !stacked;
   const box = useRef(null);
-  const room = useNarrow(box);
+  const { cramped, ...room } = useNarrow(box, low);
+  const worded = useWords(box, low, facts.arrange?.now ?? "");
   const narrow = room.narrow || stacked;
-  const relate = facts.relate ? { ...facts.relate, worded: room.worded } : null;
+  const { tight } = room;
+  const minimap = props.minimap && !stacked && !tight;
+  const tools = far?.tools ?? NO_TOOLS;
   const [opened, setOpened] = useState(false);
   useRoom(box, onRoom);
   const folded = !opened;
@@ -78,27 +101,28 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       {
         labels,
         rtl,
-        facts: { ...facts, minimap, relate },
+        facts: { ...facts, minimap, worded, tight, cramped },
         read,
         subscribe,
         isWhole,
-        onRun: run
+        onRun: run,
+        arrange
       },
       void 0,
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 152,
+        lineNumber: 165,
         columnNumber: 13
       }
     ),
     line,
-    far && !line ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-fartools", children: /* @__PURE__ */ jsxDEV(
+    far && !line ? /* @__PURE__ */ jsxDEV("div", { className: tight ? "local-dimensions-hubv2-fartools local-dimensions-hubv2-fartools--tight" : "local-dimensions-hubv2-fartools", children: /* @__PURE__ */ jsxDEV(
       Toolbar,
       {
         labels,
         name: far.name,
-        tools: far.tools ?? NO_TOOLS,
+        tools: tight ? fewTools(tools, !!far.opens) : tools,
         row: false,
         menuopen: far.menuopen,
         rtl,
@@ -110,40 +134,44 @@ const MapFoot = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 158,
+        lineNumber: 172,
         columnNumber: 21
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 157,
+      lineNumber: 170,
       columnNumber: 17
+    }) : null,
+    note ? /* @__PURE__ */ jsxDEV(MapNote, { note, gives: (room.narrow || low) && (far !== null || !!line) }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
+      lineNumber: 176,
+      columnNumber: 21
     }) : null,
     minimap || legend ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-mapend", children: [
       minimap ? /* @__PURE__ */ jsxDEV(MiniMap, { pannable: true, zoomable: true, ariaLabel: labels.hubv2_minimap, style: MINIMAP }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 164,
+        lineNumber: 179,
         columnNumber: 32
       }) : null,
       legend ? /* @__PURE__ */ jsxDEV(Legend, { ...legend, place: "map", fold: narrow ? { folded, toggle } : null }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-        lineNumber: 165,
+        lineNumber: 180,
         columnNumber: 31
       }) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-      lineNumber: 163,
+      lineNumber: 178,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/MapFoot.tsx",
-    lineNumber: 151,
+    lineNumber: 164,
     columnNumber: 9
   });
 }, "MapFoot");
 var MapFoot_default = MapFoot;
 export {
   NARROW,
-  WORDED,
   MapFoot_default as default
 };
 //# sourceMappingURL=MapFoot.dev.js.map

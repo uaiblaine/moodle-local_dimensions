@@ -16,12 +16,12 @@
 /**
  * What the workspace keeps across a reload of its pane: the branches the viewer opened, the selection and the picks.
  *
- * An edit of the framework (its name, its taxonomies, its scale) and "Refresh" reload the Competencies tab's pane, so the
- * bar, the root node and every competency's taxonomy are the server's again; the workspace is mounted afresh. Before the
- * reload the workspace holds what the viewer had opened, and the new mount takes it back when it shows the same framework,
- * opening the same branches (as many children loaded as before), selecting the same item, picking the same ones, in closed
- * branches too (pickreturn.ts), and giving the focus back to the item acted on, which the reload took away. Another framework
- * takes nothing.
+ * An edit of the framework (its name, its taxonomies, its scale) and "Refresh" reload the Competencies tab's pane, so the bar,
+ * the root node and every competency's taxonomy are the server's again; the workspace is mounted afresh. Before the reload the
+ * workspace holds what the viewer had opened, and the new mount takes it back when it shows the same framework, opening the same
+ * branches (as many children loaded as before), selecting the same item, picking the same ones, in closed branches too
+ * (pickreturn.ts), with the map showing what it did, whatever is saved, and giving the focus back to the item acted on, which the
+ * reload took away. Another framework takes nothing.
  *
  * Node-local by nature: it lives in this page's module, for one reload. The tree is pure (tree.ts), so Jest pins
  * what is held without a DOM, and that only a mount takes it with a component that is drawn again.
@@ -33,6 +33,7 @@
 
 import {useState} from 'react';
 import type {Pane} from './focusreturn';
+import type {MapView} from './mapview';
 import {keptOf} from './pickreturn';
 import type {Kept} from './pickreturn';
 import {ROOT, ancestors} from './tree';
@@ -56,6 +57,8 @@ export type Carry = {
     picked: Kept,
     // Whether a press picks.
     several: boolean,
+    // What the map shows (mapview.ts); absent from a workspace that says nothing of it.
+    view?: MapView,
 };
 
 /** The one held, until the next mount takes it. */
@@ -70,11 +73,12 @@ let held: Carry | null = null;
  * @param {string|null} pane The pane last acted in, or null.
  * @param {Array} picked The picked competencies.
  * @param {boolean} several Whether a press picks.
+ * @param {object} view What the map shows.
  * @returns {object} The carry.
  */
 export const carryOf = (
     frameworkid: number, tree: Tree, selected: number | null, pane: Pane | null = null, picked: number[] = [],
-    several: boolean = false,
+    several: boolean = false, view?: MapView,
 ): Carry => {
     const expanded = tree.expanded
         .filter((id) => tree.nodes[id] !== undefined)
@@ -94,6 +98,7 @@ export const carryOf = (
         pane,
         picked: keptOf(tree, picked),
         several,
+        ...view ? {view} : {},
     };
 };
 

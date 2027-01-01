@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {FAR_WIDTH, comingRoom, footHeight, wholeZoom} from '../../src/hubv2/footroom';
+import {FAR_TIGHT, FAR_WIDTH, comingRoom, footHeight, isPastMap, peekRoom, wholeZoom} from '../../src/hubv2/footroom';
 import type {FarFacts} from '../../src/hubv2/footroom';
 import {boxesAt} from './boxes';
 
@@ -52,6 +52,20 @@ const mapOf = (width: number, parts: number[], tall = 40): HTMLElement => {
 /** A column so tall that all of it is seen at 40 per cent of the map above, and one that is at 80. */
 const TALL = boxesAt({f: {x: 0, y: 0}, c1: {x: 300, y: 1000}});
 const LOW = boxesAt({f: {x: 0, y: 0}, c1: {x: 300, y: 400}});
+
+it('is taken by the folded sheet, but of a map in a low window, whose tools it stands beside', () => {
+    expect([peekRoom(70, false, true), peekRoom(70, true, false), peekRoom(70, true, true)]).toEqual([70, 70, 0]);
+});
+
+it('is past the map what the least zoom does not hold, told once the map stands at that', () => {
+    const map = {width: 1000, height: 540, foot: 40};
+    const tall = (height: number): {x: number, y: number, width: number, height: number}[] => [{x: 0, y: 0, width: 232, height}];
+    // 436 px between the margins, and a board has no headings.
+    const [holds, over] = [tall(436 / 0.2), tall(436 / 0.2 + 10)];
+    expect([isPastMap(0.2, over, map), isPastMap(0.2, holds, map)]).toEqual([true, false]);
+    // Nearer it is a part of the board that is looked at, which nobody takes for all of it.
+    expect(isPastMap(0.21, over, map)).toBe(false);
+});
 
 describe('the zoom at which all is seen', () => {
     it('is the lesser of what the two sides give, and 1 at the most', () => {
@@ -90,6 +104,14 @@ describe('the room of the toolbar that comes to the foot', () => {
             .toEqual([0, 60, 0]);
     });
 
+    it('is none in a low window where both toolbars give way to one line, and as elsewhere where they do not', () => {
+        // The map of a phone lying down beside the panel, whose own toolbar gave way: a finger's.
+        const low = (width: number, own: number, facts: Partial<FarFacts> = {}): number =>
+            comingRoom(mapOf(width, [own], 52), TALL, {...FACTS, coarse: true, low: true, opens: true, ...facts});
+        expect([low(450, 246), low(450, 246, {low: false})]).toEqual([0, 60]);
+        expect(FAR_TIGHT.coarse).toBeLessThan(FAR_WIDTH.coarse.bare);
+    });
+
     it('is told alike by a second framing, once the toolbar stands there', () => {
         // The map of a page of 1366 pixels beside its tree, with the words in Portuguese; then with the toolbar that came.
         expect(comingRoom(mapOf(604, [343]), TALL, FACTS)).toBe(comingRoom(mapOf(604, [343, 200]), TALL, {...FACTS, away: true}));
@@ -112,4 +134,11 @@ describe('the room of the toolbar that comes to the foot', () => {
         expect([comingRoom(null, LOW, narrow), comingRoom(null, LOW, {...narrow, low: true})]).toEqual([60, 0]);
         expect(comingRoom(null, TALL, FACTS)).toBe(0);
     });
+});
+
+it('has the whole of a board nearer, which has no headings, and by what else is said of its map', () => {
+    const boxes = [{x: 0, y: 0, width: 400, height: 900}];
+    const zoom = (more: object): number => wholeZoom(boxes, {width: 1000, height: 540, foot: 40, ...more});
+    expect([zoom({}), zoom({heads: false}), zoom({heads: false, margin: 16, head: 50})])
+        .toEqual([(540 - 40 - 64 - 24) / 900, (540 - 40 - 64) / 900, (540 - 40 - 32 - 50) / 900]);
 });

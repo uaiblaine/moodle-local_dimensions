@@ -21,7 +21,8 @@
  * rather than nested groups: the tree is lazy, so a parent's set is never whole in the DOM and the
  * three attributes are needed on every item anyway, and a flat list keeps the rows in exactly the
  * walk's order, one to one, which is what the shared key map moves through. The framework is the
- * root item at level 1; a competency's level is its depth plus one; a parent's set size is its total
+ * root item at level 1; a competency's aria-level is its depth plus one, and the level its row says the one its column of the
+ * map is headed with (Outline.tsx); a parent's set size is its total
  * from the server, not what is loaded. A "load more" item stands at the level of the children it
  * loads, after them, at the position the next child will take; so does the row of a branch that could not be read.
  *

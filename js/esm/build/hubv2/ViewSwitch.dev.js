@@ -17,7 +17,7 @@ const CELLS = [
   { view: "map", label: "managecompetencies_view_map", icon: "fa-sitemap" },
   { view: "both", label: "managecompetencies_view_both", icon: "fa-table-columns" }
 ];
-const ViewSwitch = /* @__PURE__ */ __name(({ labels, layout, stacked = false, onView }) => /* @__PURE__ */ jsxDEV(
+const ViewSwitch = /* @__PURE__ */ __name(({ labels, layout, stacked = false, onView, onAgain }) => /* @__PURE__ */ jsxDEV(
   "div",
   {
     className: "local-dimensions-central-viewswitch local-dimensions-hubv2-bar-views",
@@ -32,21 +32,21 @@ const ViewSwitch = /* @__PURE__ */ __name(({ labels, layout, stacked = false, on
         "data-dim-tip": stacked ? void 0 : labels[label],
         "aria-label": labels[label],
         "aria-pressed": view === layout,
-        onClick: () => view === layout ? void 0 : onView(view),
+        onClick: () => view === layout ? onAgain?.(view) : onView(view),
         children: stacked ? labels[label] : /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV("i", { className: `fa ${icon}`, "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ViewSwitch.tsx",
-            lineNumber: 70,
+            lineNumber: 72,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-bar-viewword", children: labels[label] }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ViewSwitch.tsx",
-            lineNumber: 71,
+            lineNumber: 73,
             columnNumber: 25
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ViewSwitch.tsx",
-          lineNumber: 69,
+          lineNumber: 71,
           columnNumber: 21
         })
       },
@@ -54,7 +54,7 @@ const ViewSwitch = /* @__PURE__ */ __name(({ labels, layout, stacked = false, on
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ViewSwitch.tsx",
-        lineNumber: 58,
+        lineNumber: 60,
         columnNumber: 13
       }
     ))
@@ -63,7 +63,7 @@ const ViewSwitch = /* @__PURE__ */ __name(({ labels, layout, stacked = false, on
   false,
   {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ViewSwitch.tsx",
-    lineNumber: 55,
+    lineNumber: 57,
     columnNumber: 5
   }
 ), "ViewSwitch");

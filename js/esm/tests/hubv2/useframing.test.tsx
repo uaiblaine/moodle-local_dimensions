@@ -22,14 +22,17 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {useRef} from 'react';
+import {useLayoutEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
+import type {BoardFraming} from '../../src/hubv2/firstview';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {ZOOM} from '../../src/hubv2/toolgroups';
-import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
+import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, leadAim, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
 import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
+import {glideClock} from '../../src/hubv2/useglide';
+import type {Glide} from '../../src/hubv2/useglide';
 import type {MapBack} from '../../src/hubv2/useview';
 
 const FRAMED: Viewport = {x: 10, y: 20, zoom: 1};
@@ -43,6 +46,12 @@ let frames: (() => void)[];
 let refit: () => void;
 let zoomed: Framing['zoom'];
 let isWhole: (view: Viewport) => boolean;
+let rests: Framing['rests'];
+// Whether it rested as each drawing came, before anything was done about that; and whether what was open is on its way back.
+let asdrawn: boolean[];
+// What else is done as the map is drawn.
+let ondraw: (() => void) | null;
+let restoring: boolean;
 let go: Framing['go'];
 // The map's own size and where the page has it, where a first view of its own stands, and what hears the size.
 let map = {width: 600, height: 500, top: 0};
@@ -51,6 +60,15 @@ let opening: Opening | null;
 let reserve: number;
 let cards: number;
 let resized: () => void;
+// How the map is arranged, the board it is, and where the shape it has was left.
+let shape: string | undefined;
+let board: BoardFraming | null;
+let was: MapBack | null;
+// The first view of a map by columns that comes later than the page did.
+let later: Viewport | null;
+// The clock the cards glide by, and where they are going to.
+let glide: Glide | undefined;
+let boxes: Record<string, Rect>;
 const flow = {
     fitView: jest.fn(async() => {
         view = {...FRAMED};
@@ -88,12 +106,17 @@ const at = (left: number, top: number, width: number, height: number): DOMRect =
 const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}:
     {room: number, dock?: number, shows?: unknown, settled?: boolean, drawn?: boolean}): ReactNode => {
     const canvas = useRef<HTMLDivElement>(null);
-    ({fit: refit, zoom: zoomed, go, isWhole} = useFraming({
+    ({fit: refit, zoom: zoomed, go, isWhole, rests} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
-        onView, onStands, cards,
+        onView, onStands, cards, shape, board, later: () => later, was: () => was, glide, boxes: () => boxes, stop: () => 'c1',
+        restores: () => restoring,
     }));
+    useLayoutEffect(() => {
+        asdrawn.push(rests());
+        ondraw?.();
+    });
     return !drawn ? null : (
         <div ref={canvas} data-testid="canvas">
             <div className="react-flow" />
@@ -167,6 +190,25 @@ const settle = async(): Promise<void> => {
 const bottoms = (): unknown[] => flow.fitView.mock.calls.map((call) =>
     (call as unknown as [{padding: {bottom: string}}])[0].padding.bottom);
 
+/**
+ * Have the map be at once where it is sent. Before every test: what glides() has it do outlives the test that asked for it, and the
+ * next one to send the map somewhere would leave an interval of the real clock behind, which moves the map of the tests after it.
+ *
+ * @returns {void}
+ */
+const atOnce = (): void => {
+    [flow.fitView, flow.setCenter, flow.setViewport].forEach((move) => move.mockReset());
+    flow.fitView.mockImplementation(async() => {
+        view = {...FRAMED};
+        return true;
+    });
+    flow.setCenter.mockImplementation(async() => true);
+    flow.setViewport.mockImplementation(async(next: Viewport) => {
+        view = next;
+        return true;
+    });
+};
+
 beforeEach(() => {
     foot = 40;
     view = {x: 0, y: 0, zoom: 1};
@@ -175,6 +217,8 @@ beforeEach(() => {
     frames = [];
     map = {width: 600, height: 500, top: 0};
     [back, opening, reserve, bare, cards] = [null, null, 0, null, 0];
+    [shape, board, was, later, glide, boxes] = [undefined, null, null, null, undefined, {}];
+    [asdrawn, restoring, ondraw] = [[], false, null];
     window.ResizeObserver = class {
         /**
          * Keep what is told of a new size.
@@ -190,6 +234,7 @@ beforeEach(() => {
         disconnect = jest.fn();
     } as unknown as typeof ResizeObserver;
     jest.clearAllMocks();
+    atOnce();
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(0)));
     const rects: Record<string, () => DOMRect> = {
         'local-dimensions-hubv2-mapfoot': () => at(16, map.top + map.height - 16 - foot, 568, foot),
@@ -252,6 +297,389 @@ describe('the first view', () => {
         flow.fitView.mockClear();
         rerender(<Canvas room={40} />);
         expect(flow.fitView).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a board', () => {
+    const OVER: Viewport = {x: -30, y: 12, zoom: 0.75};
+    const tops = (): unknown[] => flow.fitView.mock.calls.map((call) =>
+        (call as unknown as [{padding: {top: string}}])[0].padding.top);
+    const boardOf = (view: Viewport | null, more: Partial<BoardFraming> = {}): BoardFraming =>
+        ({view: jest.fn(() => view), narrow: false, cards: 6, ...more});
+
+    it('opens where it says, over the map as it stands and what is covered of it, or whole with no room for headings', async() => {
+        [board, reserve] = [boardOf(OVER), 20];
+        render(<Canvas room={40} />);
+        await settle();
+        expect([view, flow.fitView.mock.calls.length]).toEqual([OVER, 0]);
+        expect((board as unknown as {view: jest.Mock}).view.mock.calls[0][0]).toMatchObject({view: {width: 600, height: 500},
+            foot: 60, head: 0});
+        document.body.replaceChildren();
+        board = boardOf(null);
+        render(<Canvas room={40} />);
+        await settle();
+        expect(tops()[0]).toBe('32px');
+    });
+
+    it('owes its first view until it is read, framed again as each level comes, and once more at the end', async() => {
+        board = boardOf(null, {cards: 6});
+        const {rerender} = render(<Canvas room={40} settled={false} />);
+        await settle();
+        flow.fitView.mockClear();
+        // Drawn again with nothing new it stays.
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        expect(flow.fitView).not.toHaveBeenCalled();
+        board = boardOf(null, {cards: 22});
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        expect(flow.fitView).toHaveBeenCalled();
+        flow.fitView.mockClear();
+        board = boardOf(null, {cards: 44});
+        rerender(<Canvas room={40} settled={true} />);
+        await settle();
+        expect(flow.fitView).toHaveBeenCalled();
+        flow.fitView.mockClear();
+        // Nothing is owed any more: a branch somebody reads later moves nobody.
+        board = boardOf(null, {cards: 64});
+        rerender(<Canvas room={40} settled={true} />);
+        await settle();
+        expect(flow.fitView).not.toHaveBeenCalled();
+    });
+
+    it('owes nothing to who moved the map meanwhile', async() => {
+        board = boardOf(null, {cards: 6});
+        const {rerender} = render(<Canvas room={40} settled={false} />);
+        await settle();
+        flow.fitView.mockClear();
+        view = {...FRAMED, x: FRAMED.x - 90};
+        board = boardOf(null, {cards: 22});
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        rerender(<Canvas room={40} settled={true} />);
+        await settle();
+        expect(flow.fitView).not.toHaveBeenCalled();
+    });
+
+    it('goes to the whole and back on a narrow page, and on a wide one to the whole alone', async() => {
+        board = boardOf(OVER, {narrow: true});
+        const {unmount} = render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        const [{padding: {left}}] = flow.fitView.mock.calls.at(-1) as unknown as [{padding: {left: string}}];
+        expect([isWhole(view), left]).toEqual([true, '16px']);
+        await act(async() => refit());
+        expect(view).toEqual(OVER);
+        unmount();
+        board = boardOf(OVER);
+        render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        await act(async() => refit());
+        expect(view).toEqual(FRAMED);
+    });
+});
+
+describe('a map by columns', () => {
+    beforeEach(atOnce);
+    const OVER: Viewport = {x: -30, y: 12, zoom: 0.75};
+
+    it('opens whole with the page, and over the current card when it comes later: arranged so, or after the tree', async() => {
+        later = OVER;
+        const all = render(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(FRAMED);
+        // A map that goes and is drawn once more is of what was opened meanwhile.
+        all.rerender(<Canvas room={0} />);
+        all.rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        all.unmount();
+        // The page opened on the tree.
+        view = {x: 0, y: 0, zoom: 1};
+        const tree = render(<Canvas room={0} />);
+        tree.rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        tree.unmount();
+        // The page opened on a board.
+        [shape, board] = ['board', {view: () => ({...OVER, x: 7}), narrow: false, cards: 6}];
+        const turned = render(<Canvas room={40} />);
+        await settle();
+        expect(view.x).toBe(7);
+        [shape, board] = ['columns', null];
+        turned.rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        // "Fit everything" is the whole all the same.
+        await act(async() => refit());
+        expect(view).toEqual(FRAMED);
+    });
+
+    it('is over the current card once more when the lens has its answer', async() => {
+        [shape, board, later] = ['board', {view: () => null, narrow: false, cards: 6}, OVER];
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        [shape, board] = ['columns', null];
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        later = {...OVER, y: 30};
+        rerender(<Canvas room={40} shows="answered" />);
+        await settle();
+        expect(view).toEqual({...OVER, y: 30});
+    });
+});
+
+describe('a board that the least zoom cannot hold', () => {
+    beforeEach(atOnce);
+    it('is seen from its beginning by "Fit everything", which is the whole of it as far as that goes', async() => {
+        boxes = {f: {x: 0, y: -100, width: 232, height: 72}, c1: {x: 0, y: 5000, width: 232, height: 72}};
+        board = {view: () => ({x: 0, y: 0, zoom: 1}), narrow: false, cards: 2};
+        const {unmount} = render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        expect([view, flow.fitView.mock.calls.length, isWhole(view)])
+            .toEqual([{x: 300 - 116 * 0.2, y: 32 + 100 * 0.2, zoom: 0.2}, 0, true]);
+        unmount();
+        // Controls: one that it holds, and columns, whose root is in the middle: React Flow frames both.
+        boxes = {f: boxes.f, c1: {...boxes.c1, y: 300}};
+        const small = render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        expect(view).toEqual(FRAMED);
+        small.unmount();
+        flow.fitView.mockClear();
+        [board, boxes] = [null, {f: boxes.f, c1: {...boxes.c1, y: 5000}}];
+        render(<Canvas room={40} />);
+        await settle();
+        await act(async() => refit());
+        expect(flow.fitView).toHaveBeenCalled();
+    });
+});
+
+describe('who is led to a card', () => {
+    const room: MapMeasure = {view: {width: 600, height: 500}, obstacles: [{x: 16, y: 444, width: 300, height: 40}],
+        sight: {top: 0, bottom: 500}};
+    const box = {x: 100, y: 100, width: 232, height: 72};
+    const goes = (at: Viewport, to: Rect = box, given: MapMeasure = room, alone: Rect | null = null): Viewport => {
+        const aim = leadAim(() => to, alone)(at, given);
+        const zoom = aim?.zoom ?? at.zoom;
+        return aim ? {x: 300 - aim.x * zoom, y: 250 - aim.y * zoom, zoom} : at;
+    };
+
+    it('finds the map as it was where the card is in sight and has its name, however small', () => {
+        [{x: 0, y: 0, zoom: 1}, {x: 0, y: 0, zoom: 0.6}, {x: 0, y: 0, zoom: 0.34}].forEach((at) => expect(goes(at)).toBe(at));
+    });
+
+    it('has it brought in by the least, at the zoom there was, from out of sight and from under what stands there', () => {
+        expect(goes({x: 0, y: -300, zoom: 0.6})).toEqual({x: 0, y: 16 - 60, zoom: 0.6});
+        // Its lower edge at 463 of 500, over the tools that begin at 444.
+        expect(goes({x: 0, y: 360, zoom: 0.6}).y).toBeCloseTo(444 - 172 * 0.6, 9);
+        expect(goes({x: 400, y: 0, zoom: 0.6}).x).toBeCloseTo(600 - 16 - 332 * 0.6, 9);
+    });
+
+    it('has the map larger only where cards of that size have no name, round the card', () => {
+        const at = {x: 200, y: 200, zoom: 0.3};
+        const to = goes(at);
+        expect(to.zoom).toBe(0.8);
+        // Its middle is where it was.
+        expect(216 * 0.8 + to.x).toBeCloseTo(216 * 0.3 + at.x, 9);
+        expect(136 * 0.8 + to.y).toBeCloseTo(136 * 0.3 + at.y, 9);
+        // One that was at the edge, or out of sight, is whole.
+        const edge = goes({x: -20, y: 420, zoom: 0.3});
+        expect(100 * 0.8 + edge.x).toBeCloseTo(16, 9);
+        expect(172 * 0.8 + edge.y).toBeLessThanOrEqual(444);
+    });
+
+    it('has the card alone where the map is too low for its toolbar as well, and stays for one that is not placed', () => {
+        const low: MapMeasure = {...room, view: {width: 600, height: 500, from: 0, to: 110}, obstacles: []};
+        const [both, alone] = [{x: 100, y: 300, width: 232, height: 120}, {x: 100, y: 348, width: 232, height: 72}];
+        const to = goes({x: 0, y: 0, zoom: 1}, both, low, alone);
+        expect(348 + to.y).toBeGreaterThanOrEqual(8);
+        expect(348 + 72 + to.y).toBeLessThanOrEqual(110 - 8);
+        expect(leadAim(() => null, null)({x: 0, y: 0, zoom: 1}, room)).toBeNull();
+    });
+});
+
+describe('a map arranged in another way', () => {
+    const OVER: Viewport = {x: -30, y: 12, zoom: 0.75};
+
+    /**
+     * A map in one shape that is given another.
+     *
+     * @param {object|null} left Where that was left, null for a shape it had not yet.
+     * @returns {Promise} Resolves with what draws it again.
+     */
+    const reshaped = async(left: MapBack | null): Promise<ReturnType<typeof render>> => {
+        shape = 'columns';
+        const all = render(<Canvas room={40} />);
+        await settle();
+        expect(isWhole(view)).toBe(true);
+        flow.fitView.mockClear();
+        [shape, was] = ['board', left];
+        board = {view: () => OVER, narrow: false, cards: 6};
+        all.rerender(<Canvas room={40} />);
+        await settle();
+        return all;
+    };
+
+    it('goes to its first view there, and takes nothing for the whole that was one of the other shape', async() => {
+        await reshaped(null);
+        expect([view, flow.fitView.mock.calls.length, isWhole(FRAMED)]).toEqual([OVER, 0, false]);
+    });
+
+    it('owes that view as well while what is there is still read', async() => {
+        const {rerender} = await reshaped(null);
+        board = {view: () => ({...OVER, x: 5}), narrow: false, cards: 22};
+        // Read by then: nothing was owed as it came.
+        rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual(OVER);
+        shape = 'columns';
+        board = null;
+        rerender(<Canvas room={40} />);
+        await settle();
+        [shape, board] = ['board', {view: () => OVER, narrow: false, cards: 6}];
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        board = {view: () => ({...OVER, x: 5}), narrow: false, cards: 22};
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        expect(view.x).toBe(5);
+    });
+
+    it('stands where that shape was left, moved by the least that shows the current card', async() => {
+        card = {x: 40, y: 40, width: 200, height: 72};
+        await reshaped({view: {x: 0, y: 0, zoom: 1}, stood: null, follow: true});
+        expect(view).toEqual({x: 0, y: 0, zoom: 1});
+    });
+
+    it('goes no further from there than it takes', async() => {
+        card = {x: 40, y: 40, width: 200, height: 72};
+        await reshaped({view: {x: -600, y: 0, zoom: 1}, stood: null, follow: true});
+        // Sixteen pixels from the start edge.
+        expect(view).toEqual({x: 16 - 40, y: 0, zoom: 1});
+    });
+
+    it('stands exactly there where nothing else was made current, though what stands on that shape covers the card', async() => {
+        const left = {x: 0, y: 0, zoom: 1};
+        // The same card was in sight on the other shape, over a lower foot; one made current since is brought out from under it.
+        for (const [follow, moves] of [[false, 0], [true, 1]] as [boolean, number][]) {
+            [foot, board, was] = [40, null, null];
+            const {rerender, unmount} = await reshaped(null);
+            view = left;
+            rerender(<Canvas room={40} dock={1} />);
+            flow.setCenter.mockClear();
+            [shape, was] = ['columns', {view: left, stood: null, follow}];
+            rerender(<Canvas room={40} dock={1} />);
+            foot = 140;
+            rerender(<Canvas room={140} dock={1} />);
+            await settle();
+            await settle();
+            expect([view, flow.setCenter.mock.calls.length]).toEqual([left, moves]);
+            unmount();
+        }
+    });
+});
+
+it('of another arrangement shows the current card where nothing else is in sight any more where that was left', async() => {
+    atOnce();
+    card = {x: 40, y: 40, width: 200, height: 72};
+    // Near what it was left over, and as far from it as where a branch was closed since.
+    for (const [x, end] of [[620, -600], [40, 16 - 40]]) {
+        [shape, board, was, boxes] = ['board', null, null, {c1: card, c2: {x, y: 40, width: 200, height: 72}}];
+        const {rerender, unmount} = render(<Canvas room={40} />);
+        await settle();
+        [shape, was] = ['columns', {view: {x: -600, y: 0, zoom: 1}, stood: null, follow: false}];
+        rerender(<Canvas room={40} />);
+        await settle();
+        expect(view).toEqual({x: end, y: 0, zoom: 1});
+        unmount();
+    }
+});
+
+describe('where somebody has the map', () => {
+    beforeEach(atOnce);
+    // The views it was told of while it was at rest: those that are kept.
+    const kept: Viewport[] = [];
+    beforeEach(() => {
+        kept.length = 0;
+        onView.mockImplementation((now: Viewport) => rests() && kept.push(now));
+    });
+    afterEach(() => onView.mockReset());
+    const levels = (count: number, x: number): BoardFraming => ({view: () => ({x, y: 0, zoom: 0.75}), narrow: false, cards: count});
+
+    it('is no first view that is still owed, but that one once all is read', async() => {
+        // Another one once the page is laid out, a frame later.
+        let turn = 10;
+        const moving = (count: number): BoardFraming => ({...levels(count, 0), view: () => ({x: turn++, y: 0, zoom: 0.75})});
+        board = moving(6);
+        const {rerender} = render(<Canvas room={40} settled={false} />);
+        await settle();
+        board = moving(22);
+        rerender(<Canvas room={40} settled={false} />);
+        await settle();
+        expect([turn > 12, rests(), kept]).toEqual([true, false, []]);
+        board = levels(44, 3);
+        rerender(<Canvas room={40} settled={true} />);
+        await settle();
+        expect([rests(), new Set(kept.map(({x}) => x))]).toEqual([true, new Set([3])]);
+    });
+
+    it('is where a hand left it, though more is still to come', async() => {
+        board = levels(6, 1);
+        render(<Canvas room={40} settled={false} />);
+        await settle();
+        expect(rests()).toBe(false);
+        view = {x: 77, y: 0, zoom: 0.75};
+        expect(rests()).toBe(true);
+    });
+
+    it('is none while the cards glide, and is told once they are there', async() => {
+        glide = glideClock(flow);
+        render(<Canvas room={40} />);
+        await settle();
+        kept.length = 0;
+        const [from, to] = [{c1: {x: 0, y: 0}}, {c1: {x: 0, y: 300, width: 200, height: 72}}];
+        act(() => glide?.start({from, to, before: () => ({c1: {...to.c1, y: 0}}), parentOf: () => null, arrangement: false,
+            glides: true, draw: () => undefined}));
+        expect(rests()).toBe(false);
+        act(() => glide?.finish());
+        expect([rests(), kept.length]).toEqual([true, 1]);
+    });
+
+    it('is none of a shape that is drawn and was not framed yet, nor while it is put back, nor of a map that is gone', async() => {
+        shape = 'columns';
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        rerender(<Canvas room={40} />);
+        expect(asdrawn).toEqual([false, true]);
+        shape = 'board';
+        rerender(<Canvas room={40} />);
+        expect(asdrawn.at(-1)).toBe(false);
+        await settle();
+        expect(rests()).toBe(true);
+        restoring = true;
+        expect(rests()).toBe(false);
+        restoring = false;
+        rerender(<Canvas room={40} drawn={false} />);
+        expect([rests(), asdrawn.at(-1)]).toEqual([false, false]);
+    });
+
+    it('is being put back until somebody moves it', async() => {
+        // Where it was left, or at a first view of its own.
+        for (const left of [{view: {x: -120, y: 30, zoom: 0.9}, stood: null, follow: false}, null]) {
+            [glide, restoring, back] = [glideClock(flow), true, left];
+            const {unmount} = render(<Canvas room={40} />);
+            await settle();
+            const framed = view;
+            expect(glide.still()).toBe(true);
+            view = {...framed, x: -200};
+            expect(glide.still()).toBe(false);
+            [view, restoring] = [framed, false];
+            expect(glide.still()).toBe(false);
+            unmount();
+        }
     });
 });
 
@@ -376,20 +804,7 @@ describe('a foot that grows while somebody has the map in their hand', () => {
 
 describe('a map on its way to a view', () => {
     beforeEach(() => jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'queueMicrotask', 'nextTick']}));
-    afterEach(() => {
-        jest.useRealTimers();
-        [flow.setCenter, flow.setViewport].forEach((move) => move.mockReset());
-        flow.fitView.mockReset();
-        flow.fitView.mockImplementation(async() => {
-            view = {...FRAMED};
-            return true;
-        });
-        flow.setCenter.mockImplementation(async() => true);
-        flow.setViewport.mockImplementation(async(next: Viewport) => {
-            view = next;
-            return true;
-        });
-    });
+    afterEach(() => jest.useRealTimers());
     const pass = (ms: number): Promise<void> => act(async() => {
         await jest.advanceTimersByTimeAsync(ms);
     });
@@ -415,6 +830,21 @@ describe('a map on its way to a view', () => {
         await pass(1);
         expect(been.at(-1)).toEqual({...FRAMED, x: 0});
         expect(flow.setCenter).toHaveBeenCalledTimes(1);
+    });
+
+    it('stands where somebody has it only once it is there', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        const kept: Viewport[] = [];
+        onView.mockImplementation((now: Viewport) => rests() && kept.push(now));
+        const end = {x: -300, y: 0, zoom: 1};
+        act(() => place(end));
+        await pass(100);
+        expect([been.length > 3, rests(), kept]).toEqual([true, false, []]);
+        await pass(300);
+        expect([rests(), kept]).toEqual([true, [end]]);
+        onView.mockReset();
     });
 
     it('is there when React Flow says so, however long a slow page takes, and not when the time for it is over', async() => {
@@ -948,6 +1378,26 @@ describe('the map of a narrow workspace', () => {
         expect([flow.fitView.mock.calls.length, onView.mock.lastCall]).toEqual([0, [over]]);
     });
 
+    it('knows that it came back to the whole, in another arrangement or drawn again, unless it was moved for a card', async() => {
+        const left = {view: {...over, x: -10, zoom: 0.4}, stood: null, follow: false, whole: true};
+        [shape, back] = ['columns', left];
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        expect([view, isWhole(view)]).toEqual([left.view, true]);
+        // The same button leads from there to the column at the first press.
+        refit();
+        await pass(350);
+        expect([view, flow.fitView.mock.calls.length]).toEqual([over, 0]);
+        for (const [next, whole] of [[{...left, whole: false}, false], [left, true], [{...left, follow: true}, false]] as const) {
+            [shape, was, card] = [shape === 'board' ? 'columns' : 'board', next, {x: 3000, y: 340, width: 200, height: 72}];
+            rerender(<Canvas room={40} />);
+            await pass(350);
+            expect(isWhole(view)).toBe(whole);
+        }
+        // Nor is it framed anew for the foot of another arrangement.
+        expect(flow.fitView).not.toHaveBeenCalled();
+    });
+
     it('is not taken from under a hand by that frame', async() => {
         render(<Canvas room={40} />);
         await act(async() => undefined);
@@ -1039,7 +1489,7 @@ describe('what covers the map\'s foot', () => {
     it('is looked for where a component writes it', () => {
         expect(OVERLAYS.split(', ')).toEqual(
             ['.local-dimensions-hubv2-colheads', '.local-dimensions-hubv2-capsule--map', '.local-dimensions-hubv2-fartools',
-                '.local-dimensions-hubv2-maptools',
+                '.local-dimensions-hubv2-maptools', '.local-dimensions-hubv2-mapnote',
                 '.local-dimensions-hubv2-legend', '.react-flow__minimap',
                 '.local-dimensions-hubv2-mapslot > .local-dimensions-hubv2-movetoast', '.local-dimensions-hubv2-linetools']);
     });
@@ -1075,18 +1525,24 @@ describe('what the page shows of the map', () => {
 });
 
 describe('showing the map for what is asked by a key', () => {
+    afterEach(() => {
+        window.innerHeight = 768;
+    });
+
     /**
      * How far the page scrolls for a map of 500 pixels in a window of 768.
      *
      * @param {number} top Where the map begins.
      * @param {boolean} narrow Whether the panes stand one under the other.
+     * @param {HTMLElement} inside What it stands in.
      * @returns {number} The distance.
      */
-    const scrolled = (top: number, narrow: boolean): number => {
+    const scrolled = (top: number, narrow: boolean, inside?: HTMLElement): number => {
         const scrollBy = jest.fn();
         window.scrollBy = scrollBy;
         const canvas = document.createElement('div');
         canvas.getBoundingClientRect = () => at(0, top, 600, 500);
+        inside?.append(canvas);
         showMap(canvas, narrow);
         return scrollBy.mock.calls.reduce((sum, [{top: by}]) => sum + by, 0);
     };
@@ -1094,6 +1550,20 @@ describe('showing the map for what is asked by a key', () => {
     it('scrolls to one under the window\'s end, and to a part of one where nothing stands beside it', () => {
         expect([scrolled(800, true), scrolled(400, true), scrolled(200, true)]).toEqual([532, 132, 0]);
     });
+
+    it.each([['stays at the page\'s head', 'sticky', 350], ['goes with the page, as in a low window', 'static', 393]])(
+        'scrolls to one right under a bar that %s', (says, position, far) => {
+            window.innerHeight = 500;
+            const workspace = document.createElement('div');
+            workspace.className = 'local-dimensions-hubv2-layout';
+            workspace.innerHTML = `<div class="local-dimensions-hubv2-bar-stacked" style="position: ${position}; top: -50px">
+                </div>`;
+            const bar = workspace.firstElementChild as HTMLElement;
+            Object.defineProperty(bar, 'offsetHeight', {value: 93});
+            // In its place still, over the map: by that the map would begin where the page can be seen already.
+            bar.getBoundingClientRect = () => at(0, 300, 390, 93);
+            expect(scrolled(393, true, workspace)).toBe(far);
+        });
 
     it('leaves one beside the tree alone, unless the page hardly shows it', () => {
         expect([scrolled(400, false), scrolled(700, false)]).toEqual([0, 432]);
@@ -1116,4 +1586,221 @@ it('goes straight to where it is led on a large map, whose every card a flight w
     flow.fitView.mockClear();
     act(() => refit());
     expect((flow.fitView.mock.calls as unknown as [{interpolate?: string}][])[0][0].interpolate).toBe('linear');
+});
+
+describe('a map whose cards glide', () => {
+    let time = 0;
+    /** Have the cards go to other places, as the map does once it is drawn with them (useglide.ts). */
+    const setOut = (arrangement = true): void => glide?.start({
+        from: {c1: {x: 0, y: 0}}, before: () => ({c1: {x: 0, y: 0, width: 232, height: 72}}), to: {c1: {x: 0, y: 400}},
+        parentOf: () => null, arrangement, glides: true, draw: () => undefined,
+    });
+    /** Let frames go by until all of it is over. */
+    const next = (): Promise<void> => {
+        time += 16;
+        return act(async() => frames.splice(0).forEach((frame) => frame()));
+    };
+    const toEnd = async(): Promise<void> => {
+        for (let count = 0; count < 60 && frames.length > 0; count++) {
+            await next();
+        }
+    };
+    const WHOLE = {x: 32, y: 56, zoom: 1};
+
+    beforeEach(() => {
+        time = 1000;
+        window.matchMedia = (() => ({matches: false})) as unknown as typeof window.matchMedia;
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(() => frame(time)));
+        glide = glideClock(flow as unknown as ReactFlowInstance);
+        // As wide as the map between its margins, and as tall.
+        boxes = {c1: {x: 0, y: 0, width: 536, height: 72}, c2: {x: 0, y: 300, width: 536, height: 72}};
+        shape = 'columns';
+    });
+
+    it('goes to the first view of another arrangement with them, over the places they are going to', async() => {
+        const {rerender} = render(<Canvas room={40} />);
+        await settle();
+        flow.fitView.mockClear();
+        shape = 'board';
+        setOut();
+        rerender(<Canvas room={40} />);
+        // React Flow would frame them where they are, and by another clock.
+        await toEnd();
+        expect([flow.fitView.mock.calls.length, view]).toEqual([0, WHOLE]);
+        expect(flow.setViewport.mock.calls.every((call) => (call as unknown[])[1] === undefined)).toBe(true);
+        expect(onView).toHaveBeenLastCalledWith(WHOLE);
+        expect(isWhole(WHOLE)).toBe(true);
+    });
+
+    it('goes back to where the arrangement was left, or to the current card where they are closed on the way there', async() => {
+        for (const [closes, end] of [[false, {x: -2000, y: 0, zoom: 1}], [true, {x: 16 - 40, y: 0, zoom: 1}]] as const) {
+            const all = {c1: {x: 40, y: 40, width: 200, height: 72}, c2: {x: 2100, y: 40, width: 200, height: 72}};
+            [card, shape, was, boxes] = [all.c1, 'board', null, all];
+            const {rerender, unmount} = render(<Canvas room={40} />);
+            await settle();
+            [shape, was] = ['columns', {view: {x: -2000, y: 0, zoom: 1}, stood: null, follow: false}];
+            setOut();
+            rerender(<Canvas room={40} />);
+            await next();
+            boxes = closes ? {c1: all.c1} : all;
+            setOut(false);
+            await toEnd();
+            expect(view).toEqual(end);
+            unmount();
+        }
+    });
+
+    it('goes on by their clock with a way it was on already', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        const {been} = glides();
+        jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'queueMicrotask', 'nextTick']});
+        place({x: -300, y: -200, zoom: 1});
+        await act(async() => jest.advanceTimersByTime(100));
+        expect(been.at(-1)?.x).toBeGreaterThan(-300);
+        jest.useRealTimers();
+        setOut();
+        await toEnd();
+        expect(view).toEqual({x: -300, y: -200, zoom: 1});
+    });
+
+    describe('once a hand has left it over empty ground', () => {
+        const FAR = {x: -5000, y: 0, zoom: 1};
+        // The second is the nearest from there, 2,000 beyond the first.
+        const two = {c1: {x: 0, y: 40, width: 200, height: 72}, c2: {x: 2000, y: 40, width: 200, height: 72}};
+        const change = async(at: Viewport): Promise<Viewport> => {
+            view = at;
+            setOut(false);
+            await toEnd();
+            return view;
+        };
+        beforeEach(() => {
+            boxes = two;
+        });
+
+        it('has the nearest card in sight after the next change, by the least, and stays where there is one', async() => {
+            render(<Canvas room={40} />);
+            await settle();
+            expect(await change(FAR)).toEqual({x: 16 - 2000, y: 0, zoom: 1});
+            expect(await change({...FAR, x: 700})).toEqual({x: 600 - 16 - 200, y: 0, zoom: 1});
+            expect(await change({x: 0, y: 900, zoom: 1})).toEqual({x: 16, y: 500 - 16 - 112, zoom: 1});
+            // Enough of one to be found.
+            expect(await change({...FAR, x: -2150})).toEqual({...FAR, x: -2150});
+        });
+
+        it('stays there under that hand, while it is put back, or while it is owed a view', async() => {
+            const {unmount} = render(<Canvas room={40} />);
+            await settle();
+            restoring = true;
+            expect(await change({...FAR, x: -6000})).toEqual({...FAR, x: -6000});
+            restoring = false;
+            fireEvent.pointerDown(document.querySelector('.react-flow') as Element, {buttons: 1});
+            expect(await change(FAR)).toEqual(FAR);
+            fireEvent.pointerUp(window);
+            unmount();
+            // A view of its own over nothing, as of a board whose cards are on their way.
+            board = {view: () => FAR, narrow: false, cards: 1};
+            const owed = render(<Canvas room={40} settled={false} />);
+            await settle();
+            expect(await change(FAR)).toEqual(FAR);
+            board = {...board, view: () => ({...FAR, x: -4000}), cards: 2};
+            owed.rerender(<Canvas room={40} settled={true} />);
+            await settle();
+            expect(await change(FAR)).not.toEqual(FAR);
+        });
+
+        it('leaves a first view that is to be framed once more, a frame later, to that', async() => {
+            const opens = jest.fn(() => FAR);
+            board = {view: opens, narrow: false, cards: 1};
+            render(<Canvas room={40} />);
+            await act(async() => undefined);
+            setOut(false);
+            await toEnd();
+            expect(opens).toHaveBeenCalledTimes(2);
+        });
+
+        it('has it once the hand that stopped the view on the way is off the map, and not for a pan alone', async() => {
+            render(<Canvas room={40} />);
+            await settle();
+            jest.useFakeTimers({doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'queueMicrotask', 'nextTick']});
+            const letGo = (): Promise<void> => act(async() => {
+                jest.advanceTimersByTime(200);
+            });
+            const map = document.querySelector('.react-flow') as Element;
+            setOut(true);
+            glide?.take({to: {x: 0, y: 0, zoom: 1}, again: null, time: 300}).catch(() => null);
+            await next();
+            fireEvent.wheel(map);
+            glide?.hand(null);
+            view = FAR;
+            await toEnd();
+            expect(view).toEqual(FAR);
+            await letGo();
+            expect(view).toEqual({x: 16 - 2000, y: 0, zoom: 1});
+            fireEvent.wheel(map);
+            view = FAR;
+            await letGo();
+            expect(view).toEqual(FAR);
+            jest.useRealTimers();
+        });
+
+        it('takes no other arrangement anywhere before its own view, where the cards are there at once', async() => {
+            const {rerender} = render(<Canvas room={40} />);
+            await settle();
+            [shape, view] = ['board', FAR];
+            flow.setViewport.mockClear();
+            // As the map is drawn with them, before it is framed (useglide.ts).
+            ondraw = () => glide?.start({from: {}, before: () => ({}), to: {}, parentOf: () => null, arrangement: true,
+                glides: false, draw: () => undefined});
+            rerender(<Canvas room={40} />);
+            await settle();
+            expect([flow.setViewport.mock.calls.length, view]).toEqual([0, FRAMED]);
+        });
+
+        it('is somebody\'s who is on a way', async() => {
+            render(<Canvas room={40} />);
+            await settle();
+            flow.setViewport.mockImplementation(() => new Promise(() => undefined));
+            place({x: 0, y: -50, zoom: 1});
+            await act(async() => undefined);
+            flow.setViewport.mockClear();
+            view = FAR;
+            // By no clock of the cards: where they do not glide nobody asks for the way.
+            glide?.start({from: {}, before: () => ({}), to: {}, parentOf: () => null, arrangement: false, glides: false,
+                draw: () => undefined});
+            await toEnd();
+            expect(flow.setViewport).not.toHaveBeenCalled();
+        });
+    });
+
+    it('is asked from where it will stand then, for a step of the zoom', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        setOut();
+        glide?.take({to: {x: -100, y: -50, zoom: 0.5}, again: null, time: 300}).catch(() => null);
+        zoomed((zoom) => zoom * 2);
+        await toEnd();
+        expect(view).toEqual({x: -500, y: -350, zoom: 1});
+    });
+
+    it('holds nothing while its first view is owed, and says what is seen of it over its foot', async() => {
+        const {rerender} = render(<Canvas room={40} settled={false} />);
+        await settle();
+        const held = jest.fn();
+        glide?.follow(null);
+        const follow = jest.spyOn(glide as Glide, 'follow').mockImplementation(held);
+        document.body.replaceChildren();
+        const second = render(<Canvas room={40} settled={false} />);
+        await settle();
+        const host = held.mock.calls.at(-1)?.[0];
+        expect([host.owes(), host.still(), host.current()]).toEqual([true, false, 'c1']);
+        second.rerender(<Canvas room={40} settled={true} shows="ready" />);
+        await settle();
+        expect(host.owes()).toBe(false);
+        view = {x: -100, y: 50, zoom: 0.5};
+        // 500 of the screen, less the foot of 40 and how far it stands off the edge.
+        expect(host.sight()).toEqual({x: 200, y: -100, width: 1200, height: 888});
+        follow.mockRestore();
+        rerender(<Canvas room={0} />);
+    });
 });

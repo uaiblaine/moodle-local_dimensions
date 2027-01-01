@@ -17,9 +17,9 @@
  * Which relations the map draws, between which cards, and the one a press is on.
  *
  * At rest they are the current card's; under the lens, and while a press relates two, all of the structure's, but for a structure
- * with so many that the map would be slow (drawsAll()): then those of the current card and of the one chosen. A relation whose end
- * is not drawn leads to the nearest card above it that is, so a closed branch hides none: those that then join the same two cards
- * are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
+ * with so many that the map would be slow, and on a board (drawsAll()): then those of the current card and of the one chosen. A
+ * relation whose end is not drawn leads to the nearest card above it that is, so a closed branch hides none: those that then join
+ * the same two cards are one line, which knows how many it stands for. A pair with both ends drawn is always a line of its own.
  *
  * What is drawn of a line depends on the cards' places too, so that comes after (placeLines()). A crowd of lines is drawn thin and
  * without dashes, which is what a browser takes long for, and as one path (crowdOf()): an element for each is what it takes longest
@@ -120,10 +120,11 @@ export const pairsShown = ({all, lens, first = null, current, related}: ShownFac
  * @param {Array|null} all Every pair, null while nobody read them.
  * @param {boolean} lens Whether the lens of the relations is on, which is asked for by its name.
  * @param {boolean} linking Whether a press relates two.
+ * @param {boolean} board Whether the map is a board, whose every column they would cross.
  * @returns {boolean} Whether they are.
  */
-export const drawsAll = (all: Pair[] | null, lens: boolean, linking: boolean): boolean =>
-    lens || (linking && (all?.length ?? 0) <= LINKS_MAX);
+export const drawsAll = (all: Pair[] | null, lens: boolean, linking: boolean, board: boolean = false): boolean =>
+    !board && (lens || (linking && (all?.length ?? 0) <= LINKS_MAX));
 
 /**
  * Whom a competency is related to, as far as the page knows: what its lines are drawn from.

@@ -16,7 +16,8 @@
 /**
  * From the tree to what React Flow draws: one node per visible competency, the framework at the
  * left, a "load more" node after a partly loaded branch, and the parent-child edges. The lines of the relations are
- * relationlines.ts's.
+ * relationlines.ts's. On a board (boardlayout.ts) a card stands in a frame or is a row in one, which says who is under whom, and
+ * there is no line of the hierarchy.
  *
  * Every edge is drawing only: what an edge says (a parent, a rule, a relation) the nodes and the panel
  * say in words, so each edge is left out of the accessibility tree ({@see EDGE_A11Y}). Every node is a
@@ -36,12 +37,13 @@ import type {CardStep} from './cardstep';
 import type {NameInfo, Rect} from './keynav';
 import type {ItemMark} from './lenses';
 import type {LinkLook} from './linkmode';
+import type {BoardFrame, BoardItem, BoardPlan} from './boardlayout';
 import {CARD, layoutTree, mirrorLayout} from './layout';
 import type {LayoutInput, Point} from './layout';
 import {LAYERS} from './maplayers';
 import type {MoreWords} from './morewords';
-import {ROOT, childrenOf, openParents, visibleItems} from './tree';
-import type {Tree} from './tree';
+import {ROOT, childrenOf, hasBranch, openParents, visibleItems} from './tree';
+import type {Tree, VisibleItem} from './tree';
 import type {Framework, StructureNode} from './types';
 
 export {CARD};
@@ -68,15 +70,20 @@ const TREE_EDGE = {...EDGE, zIndex: LAYERS.tree} as const;
 /** What a card goes on showing while a finger is on it, at whatever zoom that has brought the map to since (usefingers.ts). */
 export type Held = {held?: CardStep};
 
+/** What a card is on a board: what heads a frame, a row in one, or a card with no frame. Not said in Columns. */
+export type BoardPlace = {place?: 'head' | 'row' | 'card'};
+
 /** Data of the framework node: with its findings while the checker is open, and whether a change touches it. */
-export type FrameworkData = Held & {kind: 'framework', framework: Framework, count: number, findings: number, impact: boolean,
-    link: LinkLook | null, standing?: boolean};
+export type FrameworkData = Held & BoardPlace & {kind: 'framework', framework: Framework, count: number, findings: number,
+    impact: boolean, link: LinkLook | null, standing?: boolean};
 
 /** Data of a competency node. */
-export type CompetencyData = Held & {
+export type CompetencyData = Held & BoardPlace & {
     kind: 'competency',
     node: StructureNode,
     expanded: boolean,
+    // On a board, whether its children are not read yet: there is nothing else to open there.
+    unread?: boolean,
     // Whether its children are on their way.
     opening: boolean,
     childcount: number | null,
@@ -99,16 +106,16 @@ export type CompetencyData = Held & {
 };
 
 /**
- * Whether a card keeps its name where the others are a colour alone: one of the first level.
+ * Whether a card keeps its name where the others are a colour alone: one of the first level, or that heads a frame.
  *
  * @param {object} data The node's data.
  * @returns {boolean} Whether it does.
  */
 export const isNamedFar = (data: FrameworkData | CompetencyData | MoreData): boolean =>
-    data.kind === 'competency' && data.depth === 1;
+    data.kind === 'competency' && (data.depth === 1 || data.place === 'head');
 
 /** Data of a node in the place of children that are not read: a page to load, on its way, or lost. */
-export type MoreData = Held & {kind: 'more', parent: number, words: MoreWords};
+export type MoreData = Held & BoardPlace & {kind: 'more', parent: number, words: MoreWords};
 
 /** A node of the canvas. */
 export type CanvasNode = Node<FrameworkData | CompetencyData | MoreData>;
@@ -178,6 +185,9 @@ export const itemOf = (key: string): number | null => (key === FRAMEWORK_ID ? RO
 /** What the graph is built from. */
 export type GraphInput = {
     tree: Tree,
+    /** What the map shows, in the order of its walk; what the tree has open when absent. And the board it stands on, if it does. */
+    items?: VisibleItem[],
+    board?: BoardPlan | null,
     framework: Framework,
     selected: number | null,
     related: number[],
@@ -318,8 +328,57 @@ export const withEnter = (node: CanvasNode): CanvasNode => {
     return enter ? {...node, ariaLabel: `${node.ariaLabel}, ${enter}`} : node;
 };
 
-/** The graph: nodes, edges, and every card's box by node id. */
-export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], boxes: Record<string, Rect>};
+/** The graph: nodes, edges, every card's box by node id, and on a board its frames. */
+export type Graph = {nodes: CanvasNode[], edges: CanvasEdge[], boxes: Record<string, Rect>, frames?: ColouredFrame[]};
+
+/** A frame of the board, with the colour somebody chose for its competency, '' for none. */
+export type ColouredFrame = BoardFrame & {colour: string};
+
+/**
+ * The items as the board takes them.
+ *
+ * @param {object} tree The tree.
+ * @param {Array} items What the map shows.
+ * @returns {Array} The items.
+ */
+export const boardItems = (tree: Tree, items: VisibleItem[]): BoardItem[] => items.map((item) => (item.kind === 'more'
+    ? {key: moreKey(item.parent), parent: parentKey(item.parent), kind: 'more', depth: item.depth, haschildren: false}
+    : {key: competencyKey(item.id), parent: parentKey(item.parent), kind: 'competency', depth: item.depth,
+        haschildren: tree.nodes[item.id].haschildren}));
+
+/**
+ * Where the cards of the columns are.
+ *
+ * @param {Array} items What the map shows.
+ * @param {boolean} rtl Whether the tree grows right to left.
+ * @returns {object} The boxes.
+ */
+const columnBoxes = (items: VisibleItem[], rtl: boolean): Record<string, Rect> => {
+    const layoutinput: LayoutInput[] = [{key: FRAMEWORK_ID, parent: null}];
+    items.forEach((item) => {
+        layoutinput.push({
+            key: item.kind === 'competency' ? competencyKey(item.id) : moreKey(item.parent),
+            parent: parentKey(item.parent),
+        });
+    });
+    const placed = layoutTree(layoutinput);
+    return rtl ? mirrorLayout(placed) : placed;
+};
+
+/**
+ * What a card is on the board.
+ *
+ * @param {object|null} board The board, null in Columns.
+ * @param {string} key The card's key.
+ * @returns {object} It, for the card's data; nothing in Columns.
+ */
+const placeOn = (board: BoardPlan | null, key: string): BoardPlace => {
+    if (!board) {
+        return {};
+    }
+    const inframe = board.rows.has(key) ? 'row' : 'card';
+    return {place: board.heads.has(key) ? 'head' : inframe};
+};
 
 /**
  * What React Flow is told of where a card is and how large.
@@ -353,16 +412,8 @@ export const buildGraph = (input: GraphInput): Graph => {
      * @returns {string} The words.
      */
     const said = (count: number): string => (count > 0 && decor.findingwords ? decor.findingwords(count) : '');
-    const items = visibleItems(tree);
-    const layoutinput: LayoutInput[] = [{key: FRAMEWORK_ID, parent: null}];
-    items.forEach((item) => {
-        layoutinput.push({
-            key: item.kind === 'competency' ? competencyKey(item.id) : moreKey(item.parent),
-            parent: parentKey(item.parent),
-        });
-    });
-    const placed = layoutTree(layoutinput);
-    const boxes = input.rtl ? mirrorLayout(placed) : placed;
+    const {items = visibleItems(tree), board = null} = input;
+    const boxes = board ? board.boxes : columnBoxes(items, !!input.rtl);
     // A card is open by what is drawn of it here.
     const open = openParents(items);
     const drawn = new Set(items.flatMap((item) => (item.kind === 'competency' ? [item.id] : [])));
@@ -375,7 +426,7 @@ export const buildGraph = (input: GraphInput): Graph => {
         type: 'framework',
         ...placedAt(boxes[FRAMEWORK_ID]),
         data: {kind: 'framework', framework, count: framework.competencycount, findings: findingsOf(ROOT),
-            impact: !!decor.impact?.has(ROOT), link: linkOf(input, ROOT)},
+            impact: !!decor.impact?.has(ROOT), link: linkOf(input, ROOT), ...placeOn(board, FRAMEWORK_ID)},
         selected: selected === null,
         ariaLabel: frameworkLabel(input, said(findingsOf(ROOT))),
         ariaRole: 'group',
@@ -393,7 +444,7 @@ export const buildGraph = (input: GraphInput): Graph => {
                 id: key,
                 type: 'more',
                 ...placedAt(boxes[key]),
-                data: {kind: 'more', parent: item.parent, words},
+                data: {kind: 'more', parent: item.parent, words, ...placeOn(board, key)},
                 selectable: false,
                 ariaLabel: words.name,
                 ariaRole: 'group',
@@ -409,8 +460,7 @@ export const buildGraph = (input: GraphInput): Graph => {
         const siblings = tree.branches[item.parent];
         const info: NameInfo = {
             name: node.shortname,
-            // The framework is level 1 in both panes, so a competency is its depth plus one.
-            level: item.depth + 1,
+            level: item.depth,
             position: (siblings ? siblings.ids.indexOf(item.id) : 0) + 1,
             total: siblings ? siblings.total : 1,
             expandable: node.haschildren,
@@ -441,6 +491,8 @@ export const buildGraph = (input: GraphInput): Graph => {
                 kind: 'competency',
                 node,
                 expanded: open.has(item.id),
+                ...board ? {unread: !hasBranch(tree, item.id)} : {},
+                ...placeOn(board, key),
                 opening: !!input.opening?.includes(item.id),
                 childcount,
                 depth: item.depth,
@@ -471,5 +523,7 @@ export const buildGraph = (input: GraphInput): Graph => {
     });
     edges.push(...counted);
 
-    return {nodes, edges, boxes};
+    // The frames say who is under whom.
+    return board ? {nodes, edges: [], boxes, frames: board.frames.map((frame) =>
+        ({...frame, colour: tree.nodes[competencyOf(frame.key) ?? ROOT]?.bgcolor ?? ''}))} : {nodes, edges, boxes};
 };

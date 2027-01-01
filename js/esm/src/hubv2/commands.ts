@@ -37,6 +37,7 @@ import {lensOffered} from './insights';
 import type {Lens} from './insights';
 import type {KeyPress} from './keynav';
 import type {LinkKind} from './linkmode';
+import type {Arrangement} from './mapview';
 import type {Layout} from './selection';
 import {ROOT} from './tree';
 import type {StructureItem, StructureNode, UsageLevel} from './types';
@@ -50,7 +51,8 @@ export type ActionId =
     | 'moveroot' | 'relatedone' | 'reparentdone'
     | 'undomove'
     | 'viewoutline' | 'viewmap' | 'viewboth' | 'expandview' | 'restoreview'
-    | 'expandall' | 'collapseall' | 'addtop' | 'pickagain' | 'relatemode' | 'reparentmode' | 'summary' | 'refresh'
+    | 'arrangecolumns' | 'arrangeboard' | 'expandall' | 'collapseall'
+    | 'addtop' | 'pickagain' | 'relatemode' | 'reparentmode' | 'summary' | 'refresh'
     | 'lensnone' | 'lensusage' | 'lensrules' | 'lensrelations' | 'check' | 'nextfinding' | 'prevfinding' | 'backfindings'
     | 'fwedit' | 'fwlevels' | 'fwscale' | 'fwhide' | 'fwshow' | 'fwduplicate' | 'fwexport' | 'fwdelete'
     | 'fwnew' | 'fwimport' | 'shortcuts'
@@ -123,6 +125,8 @@ export type ActionContext = {
     elsewhere?: boolean,
     // Whether the viewer may create or import a framework in the tab's context.
     cancreate?: boolean,
+    // How the map is arranged; in Columns when not said.
+    arrangement?: Arrangement,
     // The lens shown; none when not said.
     lens?: Lens,
     // How much usage the insights tell the viewer, null before they are read.
@@ -200,6 +204,9 @@ export const ACTIONS: ActionSpec[] = [
     {id: 'viewboth', scope: 'workspace', group: 1, label: 'hubv2_cmd_viewboth', icon: 'fa-table-columns'},
     {id: 'expandview', scope: 'workspace', group: 1, label: 'hubv2_expandview', icon: 'fa-expand'},
     {id: 'restoreview', scope: 'workspace', group: 1, label: 'hubv2_restoreview', icon: 'fa-compress'},
+    {id: 'arrangecolumns', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangecolumns', icon: 'fa-bars-staggered',
+        turns: true},
+    {id: 'arrangeboard', scope: 'workspace', group: 2, label: 'hubv2_cmd_arrangeboard', icon: 'fa-table'},
     {id: 'expandall', scope: 'workspace', group: 2, label: 'managecompetencies_expandall', icon: 'fa-angles-down'},
     {id: 'collapseall', scope: 'workspace', group: 2, label: 'managecompetencies_collapseall', icon: 'fa-angles-up'},
     {id: 'addtop', scope: 'workspace', group: 3, label: 'managecompetencies_addcompetency', icon: 'fa-plus', changes: true},
@@ -253,6 +260,31 @@ export const LENS_ACTIONS: Partial<Record<ActionId, Lens>> = {
  */
 export const lensAction = (lens: Lens): ActionId =>
     (Object.keys(LENS_ACTIONS) as ActionId[]).find((id) => LENS_ACTIONS[id] === lens) as ActionId;
+
+/** The ways the map is arranged in, by the action that arranges it so. */
+export const ARRANGE_ACTIONS = {arrangecolumns: 'columns', arrangeboard: 'board'} as const satisfies Partial<Record<ActionId,
+    Arrangement>>;
+
+/** One of those actions. */
+export type ArrangeAction = keyof typeof ARRANGE_ACTIONS;
+
+/**
+ * The way an action arranges the map in.
+ *
+ * @param {string} id The action.
+ * @returns {string|undefined} The arrangement, undefined for an action that does something else.
+ */
+export const arrangementOf = (id: ActionId): Arrangement | undefined =>
+    (ARRANGE_ACTIONS as Partial<Record<ActionId, Arrangement>>)[id];
+
+/**
+ * The action that arranges the map in a way.
+ *
+ * @param {string} arrangement The arrangement.
+ * @returns {string} The action.
+ */
+export const arrangeAction = (arrangement: Arrangement): ArrangeAction =>
+    (Object.keys(ARRANGE_ACTIONS) as ArrangeAction[]).find((id) => ARRANGE_ACTIONS[id] === arrangement) as ArrangeAction;
 
 /**
  * An action's specification.
@@ -330,6 +362,32 @@ const lensState = (lens: Lens, context: ActionContext): ActionState => {
 };
 
 /**
+ * Whether arranging the map in another way is offered: while a map is drawn, that has more than the structure's card, and not in
+ * the way it is in.
+ *
+ * @param {string} arrangement The arrangement.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const arrangeState = (arrangement: Arrangement, {layout, empty, arrangement: current = 'columns'}: ActionContext): ActionState =>
+    (layout === 'outline' || empty || arrangement === current ? 'hidden' : 'enabled');
+
+/**
+ * Whether opening every branch of the tree is offered, or closing them: while there is one, and what it does shows. A board draws
+ * what the tree has closed, so without the tree beside it a press would change what is nowhere on the page.
+ *
+ * @param {string} id Which of the two.
+ * @param {object} context What the decision reads.
+ * @returns {string} The state.
+ */
+const wholeState = (id: 'expandall' | 'collapseall', {empty, expanding, layout, arrangement}: ActionContext): ActionState => {
+    if (empty || (layout === 'map' && arrangement === 'board')) {
+        return 'hidden';
+    }
+    return id === 'expandall' && expanding ? 'disabled' : 'enabled';
+};
+
+/**
  * Whether covering the page is offered, or giving it back. One pane under the other gains nothing by the whole window, and one
  * that has it still has the way back.
  *
@@ -397,16 +455,19 @@ const linkState = (id: ActionId, {frameworkcanmanage, linking}: ActionContext): 
     return frameworkcanmanage && offered ? 'enabled' : 'hidden';
 };
 
-/** What is one of two, and is offered while the other is not. */
+/** What decides on those of the workspace's actions that come by twos. */
 const OF_TWO: Partial<Record<ActionId, (context: ActionContext) => ActionState>> = {
     expandview: coverState.bind(null, 'expandview'), restoreview: coverState.bind(null, 'restoreview'),
+    arrangecolumns: arrangeState.bind(null, 'columns'), arrangeboard: arrangeState.bind(null, 'board'),
+    expandall: wholeState.bind(null, 'expandall'), collapseall: wholeState.bind(null, 'collapseall'),
     relatemode: beginsState.bind(null, 'relate'), reparentmode: beginsState.bind(null, 'parent'),
 };
 
 /**
  * Whether an action of the workspace is offered: a view other than the current one, a lens other than the
- * current one (usage only when the viewer is told usage), the whole page or its return, the tree's own commands when
- * there is a tree, adding at the top level for a manager whose press selects, the walk of the findings.
+ * current one (usage only when the viewer is told usage), the whole page or its return, the map arranged in another way, the
+ * tree's own commands where what they do shows, adding at the top level for a manager whose press selects, the walk of the
+ * findings.
  *
  * @param {object} spec The action.
  * @param {object} context What the decision reads.
@@ -429,13 +490,6 @@ const workspaceState = (spec: ActionSpec, context: ActionContext): ActionState =
     switch (spec.id) {
         case 'undomove':
             return context.undoable ? 'enabled' : 'hidden';
-        case 'expandall':
-            if (context.empty) {
-                return 'hidden';
-            }
-            return context.expanding ? 'disabled' : 'enabled';
-        case 'collapseall':
-            return context.empty ? 'hidden' : 'enabled';
         case 'addtop':
         case 'pickagain':
             return managersState(spec.id, context);

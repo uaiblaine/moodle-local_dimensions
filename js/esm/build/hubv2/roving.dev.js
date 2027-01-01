@@ -36,6 +36,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
   const latest = useRef(options);
   latest.current = options;
   const frame = useRef(0);
+  const settle = useRef(null);
   const entry = useRef(null);
   const makeActive = useCallback((key) => {
     if (activeRef.current !== key) {
@@ -49,9 +50,14 @@ const useRoving = /* @__PURE__ */ __name((options) => {
       makeActive(key);
     }
   }, [makeActive]);
+  const giveUp = useCallback(() => {
+    window.cancelAnimationFrame(frame.current);
+    settle.current?.();
+    settle.current = null;
+  }, []);
   const focusKey = useCallback((key, flag = true) => {
     makeActive(key);
-    window.cancelAnimationFrame(frame.current);
+    giveUp();
     let brought = false;
     const attempt = /* @__PURE__ */ __name(() => {
       if (activeRef.current !== key) {
@@ -72,6 +78,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     }
     const had = document.activeElement;
     track("focus", new Promise((resolve) => {
+      settle.current = resolve;
       let frames = 0;
       const retry = /* @__PURE__ */ __name(() => {
         if (!stayedPut(had, document.activeElement) || attempt() || ++frames >= FRAMES) {
@@ -82,7 +89,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
       }, "retry");
       frame.current = window.requestAnimationFrame(retry);
     })).catch(notifyError);
-  }, [makeActive]);
+  }, [makeActive, giveUp]);
   useEffect(() => {
     entry.current = null;
   }, [selected]);
@@ -104,7 +111,7 @@ const useRoving = /* @__PURE__ */ __name((options) => {
     }
     makeActive(stop.key);
   }, [order, tree, selected, focusKey, makeActive]);
-  useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
+  useEffect(() => giveUp, [giveUp]);
   const onFocus = useCallback((event) => {
     const element = event.target.closest(latest.current.item);
     if (!element || !event.currentTarget.contains(element)) {

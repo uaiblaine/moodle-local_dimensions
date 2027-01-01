@@ -38,18 +38,22 @@ const pageSight = /* @__PURE__ */ __name((inside) => {
   };
 }, "pageSight");
 const siteBarHeight = /* @__PURE__ */ __name(() => document.querySelector(SITE_BAR)?.offsetHeight ?? 0, "siteBarHeight");
+const pageHead = /* @__PURE__ */ __name((pane) => {
+  const workspace = pane.closest(".local-dimensions-hubv2-layout");
+  const own = workspace?.querySelector(`${BAR}, ${STRIP}`);
+  const { position, top } = own ? window.getComputedStyle(own) : { position: "static", top: "" };
+  if (own && position === "sticky") {
+    return own.offsetHeight + (parseFloat(top) || 0);
+  }
+  return workspace?.classList.contains("local-dimensions-hubv2-expanded") ? 0 : siteBarHeight();
+}, "pageHead");
 const ENOUGH = 240;
 const showPane = /* @__PURE__ */ __name((pane) => {
   const [sight, box] = [pageSight(pane), pane.getBoundingClientRect()];
   if (Math.min(box.bottom, sight.bottom) - Math.max(box.top, sight.top) >= Math.min(ENOUGH, box.height)) {
     return;
   }
-  const workspace = pane.closest(".local-dimensions-hubv2-layout");
-  const bar = workspace?.querySelector(BAR);
-  const over = workspace?.classList.contains("local-dimensions-hubv2-expanded") ? 0 : siteBarHeight();
-  const { position, top } = bar ? window.getComputedStyle(bar) : { position: "static", top: "" };
-  const stuck = bar && position === "sticky" ? bar.offsetHeight + (parseFloat(top) || 0) : over;
-  scrollerOf(pane).scrollBy({ top: box.top - stuck, behavior: "instant" });
+  scrollerOf(pane).scrollBy({ top: box.top - pageHead(pane), behavior: "instant" });
 }, "showPane");
 const SIGHT_MARGIN = 4;
 const intoWindow = /* @__PURE__ */ __name((list, row, covered, page) => {
@@ -120,6 +124,7 @@ const showInPart = /* @__PURE__ */ __name((element) => {
 export {
   bringIntoSight,
   overKeyboard,
+  pageHead,
   pageScroller,
   pageSight,
   scrollerOf,

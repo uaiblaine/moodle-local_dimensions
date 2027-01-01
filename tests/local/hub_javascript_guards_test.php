@@ -210,7 +210,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
     public function test_a_write_carries_only_what_was_chosen_since(): void {
         $source = $this->code($this->source('preferences'));
         $this->assertStringContainsString(
-            "const CHOSEN_ONLY = ['lens', 'outlinewidth', 'panelwidth', 'panelhidden'];",
+            "const CHOSEN_ONLY = ['lens', 'arrangement', 'outlinewidth', 'panelwidth', 'panelhidden'];",
             $source
         );
         $this->assert_in_order($this->body($source, 'displayPayload'), [
@@ -1327,7 +1327,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString('inTime(', $line);
             }
         }
-        $this->assertSame(array_fill(0, 3, 'repository.ts'), $calls);
+        $this->assertSame(array_fill(0, 4, 'repository.ts'), $calls);
 
         $question = $this->source('question');
         $this->assertMatchesRegularExpression(
@@ -1397,7 +1397,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
         foreach ($files as $file) {
             $name = basename($file);
             $code = $this->workspace_source($name);
-            if ($name !== 'useframing.ts' && preg_match_all($moves, $code, $calls)) {
+            // The clock of the glide is the framing's own hand: it moves the view in the frame that moves the cards.
+            if (!in_array($name, ['useframing.ts', 'useglide.ts'], true) && preg_match_all($moves, $code, $calls)) {
                 $found[$name] = $calls[0];
             }
         }

@@ -259,6 +259,9 @@ describe('the relations on the map', () => {
         expect(leadsAway(index, new Set([11, 12, 30]))).toBe(true);
         expect(leadsAway(index, new Set([11, 12]))).toBe(true);
         expect(leadsAway(null, new Set())).toBe(false);
+        // On a board by the lines of the current one alone.
+        const of = (current: number | null): boolean => leadsAway(index, new Set([11, 12, 30]), true, current);
+        expect([of(30), of(11), of(null)]).toEqual([true, false, false]);
     });
 
     it('counts the legend from the relation counts', () => {
@@ -401,9 +404,9 @@ describe('the words of a lens in a name', () => {
             labels: {roledescription: 'competency', more: () => '', name: (info) => nodeName(LABELS, info)},
             decor: {marks, findings: new Map([[12, 1]]), findingwords}});
         const named = (key: string): string | undefined => graph.nodes.find((item) => item.id === key)?.ariaLabel;
-        expect(named('c13')).toBe('C13, level 3, 3 of 3, 3 courses');
-        expect(named('c12')).toBe('C12, level 3, 2 of 3, 2 courses, 1 finding');
-        expect(named('c1')).toBe('C1, level 2, 1 of 2, expanded, 3 children, rule: Points, not used');
+        expect(named('c13')).toBe('C13, level 2, 3 of 3, 3 courses');
+        expect(named('c12')).toBe('C12, level 2, 2 of 3, 2 courses, 1 finding');
+        expect(named('c1')).toBe('C1, level 1, 1 of 2, expanded, 3 children, rule: Points, not used');
     });
 
     it('keep on a row an icon, a number or the shortest words, and let the rest go', () => {

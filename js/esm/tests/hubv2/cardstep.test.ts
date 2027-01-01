@@ -21,7 +21,8 @@
  */
 
 import {CARD} from '../../src/hubv2/layout';
-import {WHOLE_FROM, opensOnCard, stepAt, stepOf} from '../../src/hubv2/cardstep';
+import {BOARD} from '../../src/hubv2/boardlayout';
+import {ROW_OPENS_FROM, WHOLE_FROM, opensOnCard, opensOnRow, stepAt, stepOf} from '../../src/hubv2/cardstep';
 
 describe('what a zoom leaves of a card', () => {
     it('is all of it from 62 per cent, its name from 34, and then its colour', () => {
@@ -43,4 +44,11 @@ describe('the button that opens a card', () => {
         expect(CARD.height * WHOLE_FROM).toBeGreaterThanOrEqual(44);
         expect(CARD.height * 0.34).toBeGreaterThanOrEqual(24);
     });
+});
+
+it('has the button of a row, 48 pixels tall, for as long as it is 24 of the screen, and 44 for a finger', () => {
+    expect([[0.5, false], [0.499, false], [0.92, true], [0.919, true]].map(([zoom, coarse]) => opensOnRow(zoom as number,
+        coarse as boolean)))
+        .toEqual([true, false, true, false]);
+    expect([BOARD.row * ROW_OPENS_FROM.fine, BOARD.row * ROW_OPENS_FROM.coarse >= 44]).toEqual([24, true]);
 });

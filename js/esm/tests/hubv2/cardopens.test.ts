@@ -59,3 +59,24 @@ describe('at the map\'s foot', () => {
             .toEqual([null, null, null, null]);
     });
 });
+
+describe('on a board, where nothing closes', () => {
+    const row = (extra: Partial<CompetencyData>): CompetencyData => data({place: 'row', unread: true, ...extra});
+    const at = (given: CompetencyData, facts: Partial<OpensFacts> = {}) =>
+        farOpens(labels, given, {...FACTS, step: 'whole', onrow: false, ...facts}, jest.fn());
+
+    it('is there only for children nobody read, which come under it', () => {
+        expect(at(row({}))).toMatchObject({label: 'Expand Domain A, 4 children', icon: 'fa-chevron-down'});
+        expect([at(row({unread: false, expanded: true})), at(row({expanded: true})), at(row({unread: false}))]).toEqual([null,
+            null, null]);
+        // The control: in Columns the one that is open closes there.
+        expect(farOpens(labels, data({expanded: true}), FACTS, jest.fn())).toMatchObject({expanded: true});
+    });
+
+    it('stands at the foot from where a row has it no more, and for a card as in Columns', () => {
+        // At one step of the card, by the row's own height alone.
+        expect([at(row({}), {onrow: true}), at(row({}), {onrow: false}) === null]).toEqual([null, false]);
+        expect([at(row({place: 'head'}), {step: 'names'}), at(row({place: 'head'}), {step: 'blocks'}) === null]).toEqual([null,
+            false]);
+    });
+});

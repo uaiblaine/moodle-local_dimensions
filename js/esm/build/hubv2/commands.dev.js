@@ -139,6 +139,15 @@ const ACTIONS = [
   { id: "viewboth", scope: "workspace", group: 1, label: "hubv2_cmd_viewboth", icon: "fa-table-columns" },
   { id: "expandview", scope: "workspace", group: 1, label: "hubv2_expandview", icon: "fa-expand" },
   { id: "restoreview", scope: "workspace", group: 1, label: "hubv2_restoreview", icon: "fa-compress" },
+  {
+    id: "arrangecolumns",
+    scope: "workspace",
+    group: 2,
+    label: "hubv2_cmd_arrangecolumns",
+    icon: "fa-bars-staggered",
+    turns: true
+  },
+  { id: "arrangeboard", scope: "workspace", group: 2, label: "hubv2_cmd_arrangeboard", icon: "fa-table" },
   { id: "expandall", scope: "workspace", group: 2, label: "managecompetencies_expandall", icon: "fa-angles-down" },
   { id: "collapseall", scope: "workspace", group: 2, label: "managecompetencies_collapseall", icon: "fa-angles-up" },
   { id: "addtop", scope: "workspace", group: 3, label: "managecompetencies_addcompetency", icon: "fa-plus", changes: true },
@@ -199,6 +208,9 @@ const LENS_ACTIONS = {
   lensrelations: "relations"
 };
 const lensAction = /* @__PURE__ */ __name((lens) => Object.keys(LENS_ACTIONS).find((id) => LENS_ACTIONS[id] === lens), "lensAction");
+const ARRANGE_ACTIONS = { arrangecolumns: "columns", arrangeboard: "board" };
+const arrangementOf = /* @__PURE__ */ __name((id) => ARRANGE_ACTIONS[id], "arrangementOf");
+const arrangeAction = /* @__PURE__ */ __name((arrangement) => Object.keys(ARRANGE_ACTIONS).find((id) => ARRANGE_ACTIONS[id] === arrangement), "arrangeAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
 const isTaken = /* @__PURE__ */ __name(({ linking }) => linking !== null, "isTaken");
 const isElsewhere = /* @__PURE__ */ __name(({ outlineonly, maponly, drawsmap }, { layout, stacked }) => outlineonly && layout === "map" || maponly && layout === "outline" && !(drawsmap && stacked) || false, "isElsewhere");
@@ -227,6 +239,13 @@ const lensState = /* @__PURE__ */ __name((lens, context) => {
   const offered = lensOffered(lens, { current, usagelevel: context.usagelevel ?? null, canmanage: context.frameworkcanmanage });
   return lens !== current && offered ? "enabled" : "hidden";
 }, "lensState");
+const arrangeState = /* @__PURE__ */ __name((arrangement, { layout, empty, arrangement: current = "columns" }) => layout === "outline" || empty || arrangement === current ? "hidden" : "enabled", "arrangeState");
+const wholeState = /* @__PURE__ */ __name((id, { empty, expanding, layout, arrangement }) => {
+  if (empty || layout === "map" && arrangement === "board") {
+    return "hidden";
+  }
+  return id === "expandall" && expanding ? "disabled" : "enabled";
+}, "wholeState");
 const coverState = /* @__PURE__ */ __name((id, context) => {
   const offered = id === "restoreview" ? context.expanded : !context.expanded && !context.stacked;
   return offered ? "enabled" : "hidden";
@@ -250,6 +269,10 @@ const linkState = /* @__PURE__ */ __name((id, { frameworkcanmanage, linking }) =
 const OF_TWO = {
   expandview: coverState.bind(null, "expandview"),
   restoreview: coverState.bind(null, "restoreview"),
+  arrangecolumns: arrangeState.bind(null, "columns"),
+  arrangeboard: arrangeState.bind(null, "board"),
+  expandall: wholeState.bind(null, "expandall"),
+  collapseall: wholeState.bind(null, "collapseall"),
   relatemode: beginsState.bind(null, "relate"),
   reparentmode: beginsState.bind(null, "parent")
 };
@@ -269,13 +292,6 @@ const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   switch (spec.id) {
     case "undomove":
       return context.undoable ? "enabled" : "hidden";
-    case "expandall":
-      if (context.empty) {
-        return "hidden";
-      }
-      return context.expanding ? "disabled" : "enabled";
-    case "collapseall":
-      return context.empty ? "hidden" : "enabled";
     case "addtop":
     case "pickagain":
       return managersState(spec.id, context);
@@ -419,12 +435,15 @@ const PALETTE_SHORTCUT = { key: "K", mod: true };
 const isMac = /* @__PURE__ */ __name(() => /Mac|iPhone|iPad/.test(window.navigator.platform || window.navigator.userAgent), "isMac");
 export {
   ACTIONS,
+  ARRANGE_ACTIONS,
   LENS_ACTIONS,
   PALETTE_SHORTCUT,
   VIEW_ACTIONS,
   actionState,
   actionsFor,
   ariaShortcut,
+  arrangeAction,
+  arrangementOf,
   contextOf,
   iconClass,
   isMac,

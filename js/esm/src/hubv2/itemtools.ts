@@ -162,3 +162,14 @@ export const itemTools = (context: ActionContext, ask: ToolbarAsk): ItemTools | 
     }
     return {actions, primary: wide ? primaryOf(actions, context, ask.pane) : null, replaces: shown};
 };
+
+/**
+ * A toolbar that shares a low window's one line with the map's own: its first two actions, or the first beside what opens the
+ * item's children. The others are in its menu, as all of them are.
+ *
+ * @param {object} tools The toolbar.
+ * @param {boolean} opens Whether what opens the children is in it.
+ * @returns {object} The toolbar.
+ */
+export const fewTools = (tools: ItemTools, opens: boolean): ItemTools =>
+    ({...tools, actions: tools.actions.slice(0, opens ? 1 : 2)});

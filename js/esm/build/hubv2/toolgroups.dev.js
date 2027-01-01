@@ -3,11 +3,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 /**
  * What the map's toolbar holds, in groups, and how the map is framed over what stands at its foot.
  *
- * A group with nothing to offer is left out, and nobody draws a separator for it. What acts on the tree is here only while the
- * tree, whose head has the same buttons, is not drawn.
+ * A group with nothing to offer is left out, and nobody draws a separator for it. How the map is arranged is a menu's
+ * (ArrangeButton.tsx), which has what is done to the whole tree too.
  *
  * On a narrow workspace it is three buttons a finger can press, and the area's where there is a mouse: a pinch alone would shut out
- * who has one finger. What else a wide one has is in the view options, or has no room there.
+ * who has one finger. What else a wide one has is in the view options, or has no room there. In a low window that is not much wider
+ * than high it is one line with the current item's toolbar, and goes without the per cent and the overview map for it.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -15,11 +16,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { arrangeAction, specOf } from "./commands";
 import { fill } from "./strings";
 const ZOOM = { min: 0.2, max: 1.5 };
 const TOOLS_ZOOM = 0.75;
 const TOOLS_ZOOM_WIDE = 0.5;
 const LOW_PAGE = "(max-height: 30rem)";
+const TIGHT = 750;
+const isTight = /* @__PURE__ */ __name((low, width) => low && width < TIGHT, "isTight");
+const CRAMPED = 330;
+const hasFarTools = /* @__PURE__ */ __name((structure, stacked, board) => !(structure && stacked && board), "hasFarTools");
 const FAR_ROOM = { coarse: 60, fine: 42 };
 const farRoom = /* @__PURE__ */ __name((comes, beside, coarse = true) => {
   if (!comes || beside) {
@@ -28,14 +34,19 @@ const farRoom = /* @__PURE__ */ __name((comes, beside, coarse = true) => {
   return coarse ? FAR_ROOM.coarse : FAR_ROOM.fine;
 }, "farRoom");
 const toolsZoom = /* @__PURE__ */ __name((stacked, coarse) => stacked || coarse ? TOOLS_ZOOM : TOOLS_ZOOM_WIDE, "toolsZoom");
-const toolsAway = /* @__PURE__ */ __name((zoom, stacked, coarse) => zoom < toolsZoom(stacked, coarse), "toolsAway");
-const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse) => toolsAway(zoom, stacked, coarse) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
+const toolsAway = /* @__PURE__ */ __name((zoom, stacked, coarse, board = false) => board || zoom < toolsZoom(stacked, coarse), "toolsAway");
+const toolbarRoom = /* @__PURE__ */ __name((zoom, stacked, coarse, board = false) => toolsAway(zoom, stacked, coarse, board) ? 0 : (coarse ? 48 : 32) / zoom, "toolbarRoom");
+const ARRANGE_LABELS = {
+  columns: "hubv2_arrange_columns",
+  board: "hubv2_arrange_board"
+};
+const arrangeTool = /* @__PURE__ */ __name((labels, { now, usable }, worded) => {
+  const [{ icon, turns }, word] = [specOf(arrangeAction(now)), labels[ARRANGE_LABELS[now]]];
+  const name = fill(labels.hubv2_arrange_now, word);
+  return { id: "arrange", icon, turns, name, tip: name, word: worded ? word : void 0, disabled: !usable, opens: "menu" };
+}, "arrangeTool");
 const mapTools = /* @__PURE__ */ __name((labels, facts) => {
-  const { percent, minimap, area, relate, alone, stacked, whole: framed, expand, collapse } = facts;
-  const whole = [
-    { id: "expandall", icon: "fa-angles-down", name: labels.managecompetencies_expandall, state: expand },
-    { id: "collapseall", icon: "fa-angles-up", name: labels.managecompetencies_collapseall, state: collapse }
-  ].filter(({ state }) => alone && state !== "hidden").map(({ state, ...tool }) => ({ ...tool, tip: tool.name, disabled: state === "disabled" }));
+  const { percent, minimap, area, arrange, relate, worded = false, tight = false, cramped = false, stacked, whole: framed } = facts;
   const zoom = [
     {
       id: "zoomout",
@@ -72,7 +83,7 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
     icon: "fa-share-nodes",
     name: labels.hubv2_relate,
     tip: labels.hubv2_relate,
-    word: relate.worded && !stacked ? labels.hubv2_relate_short : void 0,
+    word: worded && !stacked ? labels.hubv2_relate_short : void 0,
     disabled: !relate.usable,
     pressed: relate.on
   }] : [];
@@ -85,6 +96,7 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
       ...links
     ]];
   }
+  const ways = arrange ? [arrangeTool(labels, arrange, worded)] : [];
   const view = [
     { id: "fit", icon: "fa-maximize", name: labels.hubv2_fitview, tip: labels.hubv2_fitview, disabled: false },
     {
@@ -97,19 +109,20 @@ const mapTools = /* @__PURE__ */ __name((labels, facts) => {
     },
     ...picks
   ];
-  return [zoom, view, whole, links].filter((group) => group.length > 0);
+  const gone = [...tight || cramped ? ["percent"] : [], ...tight ? ["minimap"] : []];
+  return [zoom, view, [...ways, ...links]].map((group) => group.filter(({ id }) => !gone.includes(id))).filter((group) => group.length > 0);
 }, "mapTools");
 const SIDE = 32;
 const LINE_SIDE = 8;
 const HEADS = 24;
-const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, head = 0) => {
+const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, head = 0, heads = true) => {
   const { width, cards, over, rtl } = beside ?? { width: 0, cards: 0, over: 0, rtl: false };
   const zoom = Math.max(0, Math.min(1, (width - margin - LINE_SIDE) / Math.max(1, cards + over)));
   const end = `${Math.max(margin, Math.ceil(over * zoom) + LINE_SIDE)}px`;
   const start = `${margin}px`;
   return {
     padding: {
-      top: `${margin + HEADS + head}px`,
+      top: `${margin + (heads ? HEADS : 0) + head}px`,
       right: rtl ? start : end,
       bottom: `${foot + margin}px`,
       left: rtl ? end : start
@@ -117,16 +130,59 @@ const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, h
     maxZoom: 1
   };
 }, "fitOptions");
+const boundsOf = /* @__PURE__ */ __name((boxes) => boxes.reduce((sum, box) => ({
+  // One by one: a map may have thousands, and a call takes only so many arguments.
+  left: Math.min(sum.left, box.x),
+  top: Math.min(sum.top, box.y),
+  right: Math.max(sum.right, box.x + box.width),
+  bottom: Math.max(sum.bottom, box.y + box.height)
+}), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }), "boundsOf");
+const roomRound = /* @__PURE__ */ __name((options) => Object.fromEntries(Object.entries(options.padding).map(([side, value]) => [side, Math.floor(parseFloat(value))])), "roomRound");
+const wholeView = /* @__PURE__ */ __name((boxes, map, options) => {
+  const [width, height] = [Math.round(map.width), Math.round(map.height)];
+  const [all, pad] = [boundsOf(boxes), roomRound(options)];
+  const zoom = Math.min(options.maxZoom ?? ZOOM.max, Math.max(ZOOM.min, Math.min(
+    (width - pad.left - pad.right) / (all.right - all.left),
+    (height - pad.top - pad.bottom) / (all.bottom - all.top)
+  )));
+  const x = width / 2 - (all.left + all.right) / 2 * zoom;
+  const y = height / 2 - (all.top + all.bottom) / 2 * zoom;
+  const near = {
+    left: Math.min(0, Math.floor(all.left * zoom + x) - pad.left),
+    top: Math.min(0, Math.floor(all.top * zoom + y) - pad.top),
+    right: Math.min(0, Math.floor(width - all.right * zoom - x) - pad.right),
+    bottom: Math.min(0, Math.floor(height - all.bottom * zoom - y) - pad.bottom)
+  };
+  return { x: x - near.left + near.right, y: y - near.top + near.bottom, zoom };
+}, "wholeView");
+const beginningView = /* @__PURE__ */ __name((boxes, map, options, rtl) => {
+  const view = wholeView(boxes, map, options);
+  const [all, pad] = [boundsOf(boxes), roomRound(options)];
+  const wide = (all.right - all.left) * view.zoom > map.width - pad.left - pad.right + 1;
+  const tall = (all.bottom - all.top) * view.zoom > map.height - pad.top - pad.bottom + 1;
+  if (!wide && !tall) {
+    return null;
+  }
+  const start = rtl ? map.width - pad.right - all.right * view.zoom : pad.left - all.left * view.zoom;
+  return { x: wide ? start : view.x, y: tall ? pad.top - all.top * view.zoom : view.y, zoom: view.zoom };
+}, "beginningView");
 export {
+  ARRANGE_LABELS,
+  CRAMPED,
   LOW_PAGE,
+  TIGHT,
   TOOLS_ZOOM,
   TOOLS_ZOOM_WIDE,
   ZOOM,
+  beginningView,
   farRoom,
   fitOptions,
+  hasFarTools,
+  isTight,
   mapTools,
   toolbarRoom,
   toolsAway,
-  toolsZoom
+  toolsZoom,
+  wholeView
 };
 //# sourceMappingURL=toolgroups.dev.js.map
