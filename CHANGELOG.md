@@ -64,6 +64,11 @@ No database changes.
 
 ### Fixed: data that misled or was lost
 
+- **A scale's default and proficient values are no longer lost when it is configured again.** The hub's scale window and
+  the structure import wrote the scale's id as a number, where Moodle's own dialogue looks for text: *Configure scale* in
+  a competency, or in Moodle's own page of the structure, opened with nothing ticked, and saving there stored a scale
+  with no default or proficient value. Both write text now. What was stored before opens with its values ticked in
+  the hub, and saving it there once mends it for Moodle's own page too.
 - **A new outcome for an activity no longer turns off *Override existing grade***, which is ticked in the activity's own
   settings and is not shown in the hub.
 - **Colours are no longer lost on a page written right to left.** Core reads the whole stylesheet for such a page and drops a
