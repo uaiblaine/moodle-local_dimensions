@@ -231,6 +231,8 @@ each frame; relations' lines and frames wait for the end.
 - **The card one pressed stays under the pointer**, glide or not, until what it was pressed for is there. For a change nobody pressed a card for (*Expand
   all*, *Collapse all*, a branch opened in the tree, a page read) the current one is held if it is in sight, else the card nearest to the middle; chosen once
   and kept until somebody moves the map. If it goes away its nearest ancestor takes its place.
+- **What is moved in the tree is never what is held**, nor what is under it (`movedBetween()`), though it is the current one: held, it took the whole map along, and the
+  next one to move was out of sight. The map stays, and goes by the least where the moved card would be out of sight.
 - In Columns the view moves with a branch only when what opened would be out of sight: a second press at the same point can miss the card then.
 - **A hand has the view at once, and never the cards**: a press holds the card it comes down on; a wheel, a drag or a press on the ground hold none. It is one on the map itself,
   or one that moves the overview map; the toolbar, the legend and the capsule are not the map.

@@ -641,8 +641,8 @@ describe('where somebody has the map', () => {
         await settle();
         kept.length = 0;
         const [from, to] = [{c1: {x: 0, y: 0}}, {c1: {x: 0, y: 300, width: 200, height: 72}}];
-        act(() => glide?.start({from, to, before: () => ({c1: {...to.c1, y: 0}}), parentOf: () => null, arrangement: false,
-            glides: true, draw: () => undefined}));
+        act(() => glide?.start({from, to, before: () => ({c1: {...to.c1, y: 0}}), parentOf: () => null, moves: () => () => false,
+            arrangement: false, glides: true, draw: () => undefined}));
         expect(rests()).toBe(false);
         act(() => glide?.finish());
         expect([rests(), kept.length]).toEqual([true, 1]);
@@ -1593,7 +1593,7 @@ describe('a map whose cards glide', () => {
     /** Have the cards go to other places, as the map does once it is drawn with them (useglide.ts). */
     const setOut = (arrangement = true): void => glide?.start({
         from: {c1: {x: 0, y: 0}}, before: () => ({c1: {x: 0, y: 0, width: 232, height: 72}}), to: {c1: {x: 0, y: 400}},
-        parentOf: () => null, arrangement, glides: true, draw: () => undefined,
+        parentOf: () => null, moves: () => () => false, arrangement, glides: true, draw: () => undefined,
     });
     /** Let frames go by until all of it is over. */
     const next = (): Promise<void> => {
@@ -1750,8 +1750,8 @@ describe('a map whose cards glide', () => {
             [shape, view] = ['board', FAR];
             flow.setViewport.mockClear();
             // As the map is drawn with them, before it is framed (useglide.ts).
-            ondraw = () => glide?.start({from: {}, before: () => ({}), to: {}, parentOf: () => null, arrangement: true,
-                glides: false, draw: () => undefined});
+            ondraw = () => glide?.start({from: {}, before: () => ({}), to: {}, parentOf: () => null, moves: () => () => false,
+                arrangement: true, glides: false, draw: () => undefined});
             rerender(<Canvas room={40} />);
             await settle();
             expect([flow.setViewport.mock.calls.length, view]).toEqual([0, FRAMED]);
@@ -1766,8 +1766,8 @@ describe('a map whose cards glide', () => {
             flow.setViewport.mockClear();
             view = FAR;
             // By no clock of the cards: where they do not glide nobody asks for the way.
-            glide?.start({from: {}, before: () => ({}), to: {}, parentOf: () => null, arrangement: false, glides: false,
-                draw: () => undefined});
+            glide?.start({from: {}, before: () => ({}), to: {}, parentOf: () => null, moves: () => () => false,
+                arrangement: false, glides: false, draw: () => undefined});
             await toEnd();
             expect(flow.setViewport).not.toHaveBeenCalled();
         });

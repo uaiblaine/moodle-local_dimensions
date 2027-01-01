@@ -588,7 +588,8 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **`graph.boxes` has where the cards will be, and not where they are on their way**: what is drawn there waits at `opacity: 0` (`map--glides`), and a
   Behat step that reads places waits for the cards to rest and not for the view alone (`wait_for_map_to_rest()`).
 - **A press that will move cards is told to the clock** (`glide.press()`, with what says that it is there), or its card slides from under the pointer; one
-  that brings nothing is taken back (`forget()`), or the next change would hold it.
+  that brings nothing is taken back (`forget()`), or the next change would hold it. What is moved in the tree is never held (`movedBetween()`): the whole
+  map went along with it, and the next one to move was out of sight.
 - **A gesture is never lost to the glide, and never refused for it**: what begins on the map (a line, a rectangle, a press on a line) calls `glide.land()`, which has the cards at
   their places at once with the one it begins on still under the pointer. A hand is on `.react-flow` or the overview map alone: what else stands over the map is in the same box.
 - **A view is kept only where the map rests** (`rests()` of `useframing.ts`: on no way, owed nothing, not being put back), or an arrangement goes back to a place the map only

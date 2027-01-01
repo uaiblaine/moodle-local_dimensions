@@ -167,17 +167,58 @@ export const isSeen = (box: Rect, sight: Rect): boolean => {
     return x >= sight.x && x <= sight.x + sight.width && y >= sight.y && y <= sight.y + sight.height;
 };
 
+/** What each card of a drawing hangs from, by its key and in the order they are drawn; null for the first. */
+export type Hung = ReadonlyMap<string, string | null>;
+
+/**
+ * Whose place in the tree a change moves: another parent, or another place among those that were and are beside it. What is under
+ * a card goes along with it.
+ *
+ * @param {Map} was What each card hung from.
+ * @param {Map} is What each hangs from after the change.
+ * @returns {Function} Whether that of a card is; not of one that goes.
+ */
+export const movedBetween = (was: Hung, is: Hung): (key: string) => boolean => {
+    /**
+     * The place of each card beside those that hang from the same one in both.
+     *
+     * @param {Map} one The drawing.
+     * @param {Map} other The other one.
+     * @returns {Map} The places, by key.
+     */
+    const placesIn = (one: Hung, other: Hung): Map<string, number> => {
+        const [places, counts] = [new Map<string, number>(), new Map<string | null, number>()];
+        one.forEach((over, key) => {
+            if (other.get(key) === over) {
+                places.set(key, counts.get(over) ?? 0);
+                counts.set(over, (counts.get(over) ?? 0) + 1);
+            }
+        });
+        return places;
+    };
+    const [before, after] = [placesIn(was, is), placesIn(is, was)];
+    return (key) => {
+        for (let over: string | null = key; over !== null; over = was.get(over) ?? null) {
+            if (is.has(over) && (!after.has(over) || before.get(over) !== after.get(over))) {
+                return true;
+            }
+        }
+        return false;
+    };
+};
+
 /**
  * The card that is held through a change nobody pressed a card for: the current one where it is in sight, else the nearest to the
- * middle of what is seen.
+ * middle of what is seen. One that is moved in the tree is not it: held, it would take all the others along instead.
  *
  * @param {object} boxes The cards as they are now.
  * @param {object} sight What is seen of the map, in its coordinates.
  * @param {string|null} current The current card.
+ * @param {Function} moved Whether the change moves a card in the tree.
  * @returns {string|null} Its key, null where none is in sight.
  */
-export const anchorOf = (boxes: Boxes, sight: Rect, current: string | null): string | null => {
-    if (current !== null && boxes[current] && isSeen(boxes[current], sight)) {
+export const anchorOf = (boxes: Boxes, sight: Rect, current: string | null, moved: (key: string) => boolean): string | null => {
+    if (current !== null && !moved(current) && boxes[current] && isSeen(boxes[current], sight)) {
         return current;
     }
     const middle = middleOf(sight);
@@ -185,7 +226,7 @@ export const anchorOf = (boxes: Boxes, sight: Rect, current: string | null): str
     for (const key in boxes) {
         const box = boxes[key];
         const touches = box.x < sight.x + sight.width && box.x + box.width > sight.x
-            && box.y < sight.y + sight.height && box.y + box.height > sight.y;
+            && box.y < sight.y + sight.height && box.y + box.height > sight.y && !moved(key);
         const {x, y} = middleOf(box);
         const far = touches ? Math.hypot(x - middle.x, y - middle.y) : Infinity;
         if (far < least) {
