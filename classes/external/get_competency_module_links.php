@@ -30,6 +30,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 use local_dimensions\local\plaintext;
 use moodle_url;
 
@@ -62,6 +63,7 @@ class get_competency_module_links extends external_api {
      * @param int $competencyid The competency id.
      * @param int $courseid The course id.
      * @return array Keys: linked (list), available (list), canmanage (bool).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(int $competencyid, int $courseid): array {
         global $CFG, $DB;
@@ -71,6 +73,7 @@ class get_competency_module_links extends external_api {
             'competencyid' => $competencyid,
             'courseid' => $courseid,
         ]);
+        helper::require_no_guest();
         $competencyid = $params['competencyid'];
         $courseid = $params['courseid'];
 
