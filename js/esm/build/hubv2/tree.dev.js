@@ -74,6 +74,17 @@ const failBranch = /* @__PURE__ */ __name((tree, id) => {
 }, "failBranch");
 const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
 const knownCount = /* @__PURE__ */ __name((tree) => [ROOT, ...Object.keys(tree.nodes).map(Number)].reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0), "knownCount");
+const branchCount = /* @__PURE__ */ __name((tree, id) => {
+  const branch = tree.branches[id];
+  if (!tree.nodes[id] || (branch ? branch.ids.length < branch.total : tree.nodes[id].haschildren)) {
+    return null;
+  }
+  return (branch?.ids ?? []).reduce((sum, child) => {
+    const below = sum === null ? null : branchCount(tree, child);
+    return sum === null || below === null ? null : sum + below;
+  }, 1);
+}, "branchCount");
+const countOn = /* @__PURE__ */ __name((tree, only, count) => only === null ? count : branchCount(tree, only), "countOn");
 const setExpanded = /* @__PURE__ */ __name((tree, id, open) => {
   if (id === ROOT || isExpanded(tree, id) === open) {
     return tree;
@@ -191,8 +202,10 @@ const openParents = /* @__PURE__ */ __name((items) => new Set(items.map(({ paren
 export {
   ROOT,
   ancestors,
+  branchCount,
   branchHas,
   childrenOf,
+  countOn,
   createTree,
   expandPath,
   failBranch,

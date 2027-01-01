@@ -20,7 +20,8 @@
  * opens its children. The band at its start is the colour somebody chose for it, and is not there without one.
  *
  * On a board (boardlayout.ts) a card heads a frame, or is a row in one: its name, and at its end only what a lens or the checker
- * says of it and the button that reads children nobody read. Nothing closes there.
+ * says of it and the button that reads children nobody read. Nothing closes there. On the network it says its domain under its
+ * name, and opens nothing.
  *
  * As the map goes far a card is its name alone, and then its colour, but for the first level, which keeps its name over its card
  * (cardstep.ts). What is not shown at a step is not in the page, or a map of hundreds would be drawn for nobody to read. Its name
@@ -62,7 +63,7 @@ import {createContext, useCallback, useContext, useEffect, useRef, useState} fro
 import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
 import {Handle, NodeToolbar, Position} from '../../vendor/xyflow/xyflow.js';
 import type {NodeProps} from '../../vendor/xyflow/xyflow.js';
-import {MARK_ICONS, cardLine} from './cardline';
+import {MARK_ICONS, cardLine, networkLine} from './cardline';
 import {CHEVRON_UNDER, chevron, isOpenable, opensLabel} from './cardopens';
 import {opensOnCard} from './cardstep';
 import type {CardStep} from './cardstep';
@@ -101,11 +102,7 @@ export type CanvasActions = {
     onrow?: boolean,
     toggle: (id: number) => void,
     loadMore: (parent: number) => void,
-    // A card's toolbar (ROOT for the framework's), given whether the pointer is on the card; the card whose menu is
-    // open here; a press on a toolbar's button; and the pointer coming to a card or leaving it.
-    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
-    menuOpen: number | null,
-    press: (id: number, ...pressed: Parameters<ToolPress>) => void,
+    // The pointer coming to a card or leaving it.
     hover: (id: number, on: boolean) => void,
     // Whether the viewer may pick competencies for the bulk dock (a manager), and picking or releasing one.
     multiselect: boolean,
@@ -123,6 +120,19 @@ export type CanvasActions = {
 
 /** The canvas's actions, provided by Hub. */
 export const CanvasContext = createContext<CanvasActions | null>(null);
+
+/**
+ * What the cards' toolbars need: a card's toolbar (ROOT for the framework's), given whether the pointer is on the card; the card
+ * whose menu is open here; and a press on a toolbar's button.
+ */
+export type CardToolsActions = {
+    toolsFor: (id: number, hovered: boolean) => ItemTools | null,
+    menuOpen: number | null,
+    press: (id: number, ...pressed: Parameters<ToolPress>) => void,
+};
+
+/** That, apart from the rest: it changes with every press, and only what draws a toolbar is drawn again for it. */
+export const ToolsContext = createContext<CardToolsActions | null>(null);
 
 /**
  * The canvas's actions.
@@ -209,7 +219,11 @@ const PLACE_CLASSES: Record<NonNullable<BoardPlace['place']>, string[]> = {
     row: ['local-dimensions-hubv2-card-row'],
     head: ['local-dimensions-hubv2-card-lead'],
     card: ['local-dimensions-hubv2-card-lead'],
+    network: ['local-dimensions-hubv2-card-net'],
 };
+
+/** That of one of the network that is not of the branch that stands alone. */
+const OUTSIDE = 'local-dimensions-hubv2-card-outside';
 const FAR_HEAD = 'local-dimensions-hubv2-card-far-head';
 
 /**
@@ -218,15 +232,17 @@ const FAR_HEAD = 'local-dimensions-hubv2-card-far-head';
  * @param {object} data The node's data.
  * @returns {Array} The classes, none in Columns.
  */
-const placeClasses = ({place}: BoardPlace): string[] => (place ? PLACE_CLASSES[place] : []);
+const placeClasses = ({place, outside}: BoardPlace & {outside?: boolean}): string[] =>
+    [...place ? PLACE_CLASSES[place] : [], ...outside ? [OUTSIDE] : []];
 
 /**
- * That of a row a lens speaks of.
+ * That of a row, or of a card of the network, a lens speaks of.
  *
  * @param {object} data The node's data.
  * @returns {Array} The class, none for any other card.
  */
-const lensClasses = ({place, mark}: CompetencyData): string[] => (place === 'row' && mark ? [LENSED] : []);
+const lensClasses = ({place, mark}: CompetencyData): string[] =>
+    ((place === 'row' || place === 'network') && mark ? [LENSED] : []);
 
 /**
  * The classes of a card for what a step leaves of it.
@@ -244,7 +260,7 @@ const COLOURED = 'local-dimensions-hubv2-card-coloured';
 /** The class of a card that has a lens's strip at its foot, which the rest of it stands over. */
 const REACHED = 'local-dimensions-hubv2-card-reached';
 
-/** The class of a row a lens speaks of, whose name has one line sooner. */
+/** The class of a row, or of a card of the network, a lens speaks of, whose name has one line sooner. */
 const LENSED = 'local-dimensions-hubv2-card-lensed';
 
 /**
@@ -327,14 +343,15 @@ const useHover = (id: number): {hovered: boolean, turn: (on: boolean) => void} =
  * @returns {ReactNode} The toolbar, or nothing.
  */
 const CardTools = ({id, name, hovered}: {id: number, name: string, hovered: boolean}): ReactNode => {
-    const {labels, rtl, toolsFor, menuOpen, press} = useCanvas();
-    const tools = toolsFor(id, hovered);
-    return tools ? (
+    const {labels, rtl} = useCanvas();
+    const given = useContext(ToolsContext);
+    const tools = given?.toolsFor(id, hovered);
+    return given && tools ? (
         <NodeToolbar isVisible position={Position.Top} align={rtl ? 'end' : 'start'} offset={-TOOLBAR_OVERLAP}
             className={id === ROOT ? 'local-dimensions-hubv2-cardtools local-dimensions-hubv2-cardtools-root nodrag nopan'
                 : 'local-dimensions-hubv2-cardtools nodrag nopan'} style={TOOLBAR_LAYER}>
-            <Toolbar labels={labels} name={name} tools={tools} row={false} menuopen={menuOpen === id} rtl={rtl}
-                onPress={(action, event) => press(id, action, event)} />
+            <Toolbar labels={labels} name={name} tools={tools} row={false} menuopen={given.menuOpen === id} rtl={rtl}
+                onPress={(action, event) => given.press(id, action, event)} />
         </NodeToolbar>
     ) : null;
 };
@@ -566,7 +583,10 @@ const cardClasses = (selected: boolean, mark: ItemMark | null, impact: boolean, 
  * @returns {ReactNode} The line, or nothing when it would be empty, and the name then stands in the card's middle.
  */
 const CardSub = ({data}: {data: CompetencyData}): ReactNode => {
-    const line = cardLine(data.node, data.mark, data.relations, data.findings);
+    // On the network the domain is beside the ID number, and all of them are related.
+    const network = data.place === 'network';
+    const node = network ? {...data.node, idnumber: networkLine(data.node, data.domain ?? '', true)} : data.node;
+    const line = cardLine(node, data.mark, network ? 0 : data.relations, data.findings);
     return line ? (
         <div className="local-dimensions-hubv2-card-sub">
             {line.icon ? <i className={`fa ${line.icon}`} aria-hidden="true" /> : null}
@@ -587,7 +607,12 @@ const OpenButton = ({data}: {data: CompetencyData}): ReactNode => {
     const {labels, rtl, toggle} = useCanvas();
     const {node, expanded, opening, childcount, place} = data;
     if (!isOpenable(data)) {
-        return null;
+        // What stands alone is not opened or closed, and says on its card all the same that its children are on their way.
+        return data.top && opening ? (
+            <span className="local-dimensions-hubv2-open" aria-hidden="true">
+                <span className="spinner-border spinner-border-sm" />
+            </span>
+        ) : null;
     }
     const count = cardCount(node, childcount);
     /**
@@ -661,16 +686,20 @@ const RowSigns = ({data}: {data: CompetencyData}): ReactNode => {
 
 /**
  * What a competency's card says of it at each step: its name with the line under it, the name alone, or, but for one of the first
- * level, nothing.
+ * level, nothing. On the network the name has its domain at each step that has words.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The words, or nothing.
  */
 const CardWhat = ({data}: {data: CompetencyData}): ReactNode => {
     const step = useStep(data);
+    // Where the line under the name is the lens's, or is not there.
+    const line = data.place === 'network' && (step !== 'whole' || data.mark?.line)
+        ? networkLine(data.node, data.domain ?? '', step === 'whole') : '';
     return step === 'blocks' && !isNamedFar(data) ? null : (
         <div className="local-dimensions-hubv2-card-text">
             <div className="local-dimensions-hubv2-card-title" title={data.node.shortname}>{data.node.shortname}</div>
+            {line === '' ? null : <div className="local-dimensions-hubv2-card-domain" title={line}>{line}</div>}
             {step === 'whole' && data.place !== 'row' ? <CardSub data={data} /> : null}
         </div>
     );

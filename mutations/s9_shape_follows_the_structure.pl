@@ -1,1 +1,1 @@
-s/return was && \{view: was\.view, stood: null, follow: current !== was\.current && current !== FRAMEWORK_ID,/return was && {view: was.view, stood: null, follow: current !== was.current,/;
+s/follow: current !== FRAMEWORK_ID \&\& isElsewhere/follow: isElsewhere/;

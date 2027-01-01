@@ -65,18 +65,28 @@ export type Relations = {
     again: (ask: RelationAsk) => Promise<void>,
 };
 
-/** What asks the server. */
-const DEPS: RelationDeps = {write: writeRelation, list: relatedTo, nodes: getNodes};
-
 /**
  * The relations of a workspace.
  *
  * @param {object} labels The labels.
+ * @param {number} frameworkid The framework.
  * @param {object} moves The moves, whose lane and message they share.
  * @param {object} host What they need of the workspace; set before anything is pressed.
  * @returns {object} The relations.
  */
-export const useRelations = (labels: Labels, moves: Moves, host: RefObject<RelationsHost | null>): Relations => {
+export const useRelations = (labels: Labels, frameworkid: number, moves: Moves, host: RefObject<RelationsHost | null>):
+Relations => {
+    // What asks the server.
+    const deps = useMemo((): RelationDeps => ({
+        write: writeRelation, list: relatedTo,
+        /**
+         * Read the two again.
+         *
+         * @param {Array} ids The competencies.
+         * @returns {Promise} Resolves with the answers in the same order.
+         */
+        nodes: (ids) => getNodes(frameworkid, ids),
+    }), [frameworkid]);
     // By the pair, what is said of each while it is out, in the order they were asked for.
     const [waits, setWaits] = useState<ReadonlyMap<string, string>>(new Map());
     const held = useRef(waits);
@@ -145,7 +155,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
         hold(pair, null);
         if (told === null && writes) {
             // The page was left and brought back: nobody waits for that answer any more, and it may have been written.
-            await carry(ask, () => readRelation(ask, DEPS), false);
+            await carry(ask, () => readRelation(ask, deps), false);
         }
     };
 
@@ -160,7 +170,7 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
         write: (ask) => {
             // As it is asked for: who is named by the current competency's list alone has no name once another is current.
             const named = withNames(ask, (host.current as RelationsHost).nameOf);
-            return carry(named, () => runRelation(named, DEPS), true);
+            return carry(named, () => runRelation(named, deps), true);
         },
         /**
          * Read again what nobody answered.
@@ -168,6 +178,6 @@ export const useRelations = (labels: Labels, moves: Moves, host: RefObject<Relat
          * @param {object} ask What was asked.
          * @returns {Promise} Resolves once it is told.
          */
-        again: (ask) => carry(ask, () => readRelation(ask, DEPS), false),
+        again: (ask) => carry(ask, () => readRelation(ask, deps), false),
     };
 };

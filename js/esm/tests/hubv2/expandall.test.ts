@@ -21,7 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {EXPAND_ALL_BOUND, collapseAll, expandStep, visibleCount} from '../../src/hubv2/expandall';
+import {treeOf} from './trees';
+import {EXPAND_ALL_BOUND, collapseAll, expandStep, visibleCount, rootOpened} from '../../src/hubv2/expandall';
 import {ROOT, createTree, failBranch, insertChildren, setExpanded} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
@@ -117,5 +118,23 @@ describe('"Collapse all"', () => {
     it('returns the same tree when nothing is open', () => {
         const tree = createTree({items: [node(1)], total: 1});
         expect(collapseAll(tree)).toBe(tree);
+    });
+});
+
+describe('in one branch alone', () => {
+    it('opens and counts what is below it, though the tree has it closed, and nothing beside it', () => {
+        const all = {'0': [1, 2], '1': [11, 12], '11': [111], '12': [121], '2': [21]};
+        const tree = treeOf(all, [1, 11, 2]);
+        expect(visibleCount(tree, 1)).toBe(2);
+        expect(expandStep(tree, 500, 25, new Set(), 1)).toEqual({open: [11], load: [12], capped: false});
+        // The bound is of the branch: two are there and one comes.
+        expect(expandStep(tree, 3, 25, new Set(), 1)).toEqual({open: [11], load: [], capped: true});
+        expect(expandStep(tree, 500, 25)).toEqual({open: [1, 2], load: [], capped: false});
+    });
+
+    it('begins with that one open in the tree beside, where it was read', () => {
+        const tree = treeOf({'0': [1, 2], '1': [11, 12], '2': [21]}, [1]);
+        expect(rootOpened(tree, 1).expanded).toEqual([1]);
+        expect([rootOpened(tree, 2), rootOpened(tree, ROOT)]).toEqual([tree, tree]);
     });
 });

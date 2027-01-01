@@ -19,6 +19,7 @@ import { arrangeGroups } from "./viewmenu";
 const ArrangeButton = /* @__PURE__ */ __name(({ labels, rtl, tool, menu, stop, keep, onFocus }) => {
   const { items, asked, mac, onRun } = menu;
   const [open, setOpen] = useState(false);
+  const [back, setBack] = useState(false);
   const button = useRef(null);
   const { disabled } = tool;
   useEffect(() => {
@@ -35,6 +36,7 @@ const ArrangeButton = /* @__PURE__ */ __name(({ labels, rtl, tool, menu, stop, k
   const close = /* @__PURE__ */ __name((outside) => {
     setOpen(false);
     if (!outside) {
+      setBack(true);
       button.current?.focus();
     }
   }, "close");
@@ -54,24 +56,26 @@ const ArrangeButton = /* @__PURE__ */ __name(({ labels, rtl, tool, menu, stop, k
         "aria-haspopup": "menu",
         "aria-expanded": open,
         "aria-disabled": disabled ? true : void 0,
+        "data-back": back ? true : void 0,
         tabIndex: stop ? 0 : -1,
         onFocus,
+        onBlur: () => setBack(false),
         onClick: () => open ? close(false) : setOpen(!disabled),
         onKeyDown,
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: iconClass(tool), "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ArrangeButton.tsx",
-            lineNumber: 126,
+            lineNumber: 131,
             columnNumber: 17
           }),
           tool.word === void 0 ? null : /* @__PURE__ */ jsxDEV("span", { children: tool.word }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ArrangeButton.tsx",
-            lineNumber: 127,
+            lineNumber: 132,
             columnNumber: 51
           }),
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ArrangeButton.tsx",
-            lineNumber: 128,
+            lineNumber: 133,
             columnNumber: 17
           })
         ]
@@ -80,7 +84,7 @@ const ArrangeButton = /* @__PURE__ */ __name(({ labels, rtl, tool, menu, stop, k
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ArrangeButton.tsx",
-        lineNumber: 106,
+        lineNumber: 109,
         columnNumber: 13
       }
     ),
@@ -105,13 +109,13 @@ const ArrangeButton = /* @__PURE__ */ __name(({ labels, rtl, tool, menu, stop, k
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ArrangeButton.tsx",
-        lineNumber: 131,
+        lineNumber: 136,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ArrangeButton.tsx",
-    lineNumber: 105,
+    lineNumber: 108,
     columnNumber: 9
   });
 }, "ArrangeButton");

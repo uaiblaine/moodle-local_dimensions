@@ -152,7 +152,7 @@ const relatedElsewhere = /* @__PURE__ */ __name((pairs, drawn) => {
   });
   return elsewhere;
 }, "relatedElsewhere");
-const leadsAway = /* @__PURE__ */ __name((index, drawn, board = false, current = null) => index !== null && index.pairs.some((pair) => (!board || pair.some((id) => id === current)) && pair.some((id) => !drawn.has(id))), "leadsAway");
+const leadsAway = /* @__PURE__ */ __name((index, drawn, way = "columns", current = null, within = () => true) => index !== null && way !== "network" && index.pairs.some((pair) => pair.every(within) && (way !== "board" || pair.some((id) => id === current)) && pair.some((id) => !drawn.has(id))), "leadsAway");
 const relationsLegend = /* @__PURE__ */ __name((index) => {
   const related = [...index.relations.values()].filter((count) => count > 0).length;
   return { related, unrelated: Math.max(0, index.answer.summary.competencies - related) };

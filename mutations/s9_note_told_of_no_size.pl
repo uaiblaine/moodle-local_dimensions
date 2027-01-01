@@ -1,1 +1,1 @@
-s/, small: !onrow, cut: iscut//;
+s/small: !onrow, cut: iscut//;

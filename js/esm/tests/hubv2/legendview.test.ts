@@ -24,6 +24,7 @@ import {IDLE, indexInsights} from '../../src/hubv2/insights';
 import type {InsightsState, Lens, Measure} from '../../src/hubv2/insights';
 import {legendSaid, lensLegend, listsNothing} from '../../src/hubv2/legendview';
 import type {LegendView} from '../../src/hubv2/legendview';
+import type {Drawn} from '../../src/hubv2/mapview';
 import type {Labels} from '../../src/hubv2/strings';
 import type {Insights} from '../../src/hubv2/types';
 
@@ -160,10 +161,10 @@ describe('what is announced', () => {
 });
 
 it('says of a board that the current one\'s lines alone are drawn, and has no line of the hierarchy to explain', () => {
-    const on = (lens: 'relations' | 'rules', board: boolean): LegendView =>
-        lensLegend(labels, lens, ready(), 'courses', false, board) as LegendView;
-    expect([on('relations', false).notice, on('relations', true).notice]).toEqual(['', labels.hubv2_board_lines]);
-    expect([on('rules', false), on('rules', true)].map(({entries}) => entries.find(({key}) =>
-        key === 'counted')?.line)).toEqual(['solid', null]);
-    expect(on('relations', true).entries).toEqual(on('relations', false).entries);
+    const on = (lens: 'relations' | 'rules', drawn: Drawn): LegendView =>
+        lensLegend(labels, lens, ready(), 'courses', false, drawn) as LegendView;
+    const ways: Drawn[] = ['columns', 'board', 'network'];
+    expect(ways.map((drawn) => on('relations', drawn).notice)).toEqual(['', labels.hubv2_board_lines, '']);
+    expect(ways.map((drawn) => on('rules', drawn).entries.find(({key}) => key === 'counted')?.line)).toEqual(['solid', null, null]);
+    expect(on('relations', 'board').entries).toEqual(on('relations', 'columns').entries);
 });

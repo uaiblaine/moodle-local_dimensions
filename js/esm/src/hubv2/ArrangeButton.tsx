@@ -66,6 +66,8 @@ export type ArrangeButtonProps = {
 const ArrangeButton = ({labels, rtl, tool, menu, stop, keep, onFocus}: ArrangeButtonProps): ReactNode => {
     const {items, asked, mac, onRun} = menu;
     const [open, setOpen] = useState(false);
+    // Whether the focus came back to it from its menu: its tooltip would lie over what the map says of what was chosen.
+    const [back, setBack] = useState(false);
     const button = useRef<HTMLButtonElement | null>(null);
     const {disabled} = tool;
 
@@ -97,6 +99,7 @@ const ArrangeButton = ({labels, rtl, tool, menu, stop, keep, onFocus}: ArrangeBu
     const close = (outside: boolean): void => {
         setOpen(false);
         if (!outside) {
+            setBack(true);
             button.current?.focus();
         }
     };
@@ -118,8 +121,10 @@ const ArrangeButton = ({labels, rtl, tool, menu, stop, keep, onFocus}: ArrangeBu
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-disabled={disabled ? true : undefined}
+                data-back={back ? true : undefined}
                 tabIndex={stop ? 0 : -1}
                 onFocus={onFocus}
+                onBlur={() => setBack(false)}
                 onClick={() => (open ? close(false) : setOpen(!disabled))}
                 onKeyDown={onKeyDown}
             >

@@ -1,4 +1,4 @@
-import{useCallback as E,useEffect as F,useRef as f,useState as s}from"react";import{notifyError as L}from"./amd";import{readEnds as M}from"./lineends";import{track as R}from"./pending";import{getNodes as v}from"./repository";/**
+import{useCallback as F,useEffect as L,useRef as f,useState as o}from"react";import{notifyError as M}from"./amd";import{readEnds as R}from"./lineends";import{track as v}from"./pending";import{getNodes as G}from"./repository";/**
  * What the ends of a line that is open are called.
  *
  * The structure's answer has the relations' ids alone, and a line to a closed branch may end at a competency the tree has not read.
@@ -8,4 +8,4 @@ import{useCallback as E,useEffect as F,useRef as f,useState as s}from"react";imp
  * @module     local_dimensions/hubv2/uselinenames
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const q=(p,o)=>{const[t,d]=s(new Map),[b,a]=s(!1),[w,k]=s(0),r=f({facts:o,read:t});r.current={facts:o,read:t};const u=f(0),m=p.join();return F(()=>{const e=++u.current;a(!1);const{facts:{known:h,witness:y},read:N}=r.current,i=[...new Set(m.split(",").filter(n=>n!=="").map(Number))].filter(n=>h(n)===null&&!N.has(n));i.length!==0&&R("names",M(i,y(),v)).then(({found:n,gone:l,unread:g})=>(d(K=>new Map([...K,...[...n].map(([x,{node:c}])=>[x,{name:c?.shortname??"",idnumber:c?.idnumber??""}])])),e!==u.current||(l.length>0?r.current.facts.onGone(l):a(g)),null)).catch(L)},[m,w]),{of:E(e=>r.current.facts.known(e)??t.get(e)??null,[t]),failed:b,retry:()=>k(e=>e+1)}};export{q as useLineNames};
+ */const z=(d,s)=>{const[r,p]=o(new Map),[b,a]=o(!1),[w,k]=o(0),t=f({facts:s,read:r});t.current={facts:s,read:r};const m=f(0),u=d.join();return L(()=>{const n=++m.current;a(!1);const{facts:{frameworkid:h,known:y,witness:N},read:g}=t.current,i=[...new Set(u.split(",").filter(e=>e!=="").map(Number))].filter(e=>y(e)===null&&!g.has(e));i.length!==0&&v("names",R(i,N(),e=>G(h,e))).then(({found:e,gone:l,unread:K})=>(p(x=>new Map([...x,...[...e].map(([E,{node:c}])=>[E,{name:c?.shortname??"",idnumber:c?.idnumber??""}])])),n!==m.current||(l.length>0?t.current.facts.onGone(l):a(K)),null)).catch(M)},[u,w]),{of:F(n=>t.current.facts.known(n)??r.get(n)??null,[r]),failed:b,retry:()=>k(n=>n+1)}};export{z as useLineNames};

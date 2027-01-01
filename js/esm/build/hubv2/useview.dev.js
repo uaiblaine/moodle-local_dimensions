@@ -94,26 +94,33 @@ const useView = /* @__PURE__ */ __name((options) => {
   const returns = useCallback(() => latest.current.stacked || turned.current, []);
   return { chosen, layout, switchTo, returns };
 }, "useView");
+const isElsewhere = /* @__PURE__ */ __name((was, current, of) => was.current !== current || (was.of ?? "") !== of, "isElsewhere");
 const useMapLeft = /* @__PURE__ */ __name((facts) => {
   const { frameworkid, subscribe } = facts;
   const latest = useRef(facts);
   latest.current = facts;
   const keep = useCallback((view) => {
-    const { rests, isWhole, current, shape } = latest.current;
-    if (rests()) {
-      keepMapLeft({ frameworkid, view, current: current(), shape, whole: isWhole?.(view) });
+    const { rests, isWhole, current, shape, of } = latest.current;
+    if (shape !== null && rests()) {
+      keepMapLeft({ frameworkid, view, current: current(), shape, whole: isWhole?.(view), of: of?.() });
     }
   }, [frameworkid]);
   useEffect(() => subscribe(keep), [subscribe, keep]);
   useEffect(() => keep(latest.current.read()));
   return useCallback(() => {
-    const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
-    return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current(), whole: was.whole };
+    const { returns, shape, current, of } = latest.current;
+    const was = returns() ? mapLeft(frameworkid, shape) : null;
+    return was && { view: was.view, stood: mapStood(), follow: isElsewhere(was, current(), of?.() ?? ""), whole: was.whole };
   }, [frameworkid]);
 }, "useMapLeft");
-const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape, current) => {
+const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape, current, of = "") => {
   const was = mapLeft(frameworkid, shape);
-  return was && { view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID, whole: was.whole };
+  return was && {
+    view: was.view,
+    stood: null,
+    follow: current !== FRAMEWORK_ID && isElsewhere(was, current, of),
+    whole: was.whole
+  };
 }, "shapeLeft");
 export {
   drawnLayout,

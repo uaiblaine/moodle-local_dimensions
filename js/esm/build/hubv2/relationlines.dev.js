@@ -33,7 +33,7 @@ const pairsShown = /* @__PURE__ */ __name(({ all, lens, first = null, current, r
   const others = current !== null && related !== null ? all.filter(([a, b]) => a !== current && b !== current) : all;
   return [...lens ? others : others.filter((pair) => pair.includes(first)), ...own];
 }, "pairsShown");
-const drawsAll = /* @__PURE__ */ __name((all, lens, linking, board = false) => !board && (lens || linking && (all?.length ?? 0) <= LINKS_MAX), "drawsAll");
+const drawsAll = /* @__PURE__ */ __name((all, lens, linking, way = "columns") => way === "network" || way === "columns" && (lens || linking && (all?.length ?? 0) <= LINKS_MAX), "drawsAll");
 const relatedOf = /* @__PURE__ */ __name((id, facts) => id === null ? /* @__PURE__ */ new Set() : new Set(pairsShown({ ...facts, lens: true }).filter((pair) => pair.includes(id)).map(([a, b]) => a === id ? b : a)), "relatedOf");
 const endOf = /* @__PURE__ */ __name((id, { drawn, above }) => {
   if (drawn.has(id)) {

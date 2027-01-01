@@ -1,5 +1,6 @@
-import{isRefusal as w}from"./moves";import{ROOT as s}from"./tree";/**
- * The branches a reload left behind, opened again, and the way to the competency that was selected (carry.ts says what is kept).
+import{isRefusal as v}from"./moves";import{ROOT as u}from"./tree";/**
+ * The branches a reload left behind, opened again, and the way to the competency that was selected and to the one whose branch
+ * stood alone on the map (carry.ts says what is kept).
  *
  * Each branch is read by itself. One that is lost has its row again in its own place, as when it is opened by hand, and all the
  * others come back all the same: whoever has a branch that failed is who presses "Refresh". What could only be reached through a
@@ -11,4 +12,4 @@ import{isRefusal as w}from"./moves";import{ROOT as s}from"./tree";/**
  * @module     local_dimensions/hubv2/openagain
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const P=async({expanded:k,loaded:d,selected:u},r)=>{const i=new Map,l=new Map;let p=null;const c=async(n,e)=>{try{return await n(),null}catch(a){const o=e(),t=w(a);return p??=t?a:null,i.set(o.parent,t?null:o),o.parent}},b=async(n,e)=>{const a=()=>[s,...e].find((t,y)=>!r.has(e[y]??n)),o=a();return o!==void 0&&i.has(o)?o:c(()=>r.path(n,e),()=>{const t=a()??e.at(-1)??s;return{parent:t,had:r.read(t)}})},f=n=>{const e={parent:n,had:r.read(n)};return c(()=>r.reload(n,d[n]??1),()=>e)},m=n=>{const e=n===null?null:i.get(n);e&&l.set(e.parent,e)};(d[s]??0)>(r.read(s)??0)&&m(await f(s));for(const{id:n,pathids:e}of k){if(await b(n,e)!==null||!r.has(n))continue;const a=await f(n);m(a),a===null&&r.open([n])}if(u){const n=await b(u.id,u.pathids);m(n),n===null&&r.open(u.pathids)}return l.size>0&&r.miss([...l.values()]),p};export{P as openAgain};
+ */const h=async({expanded:b,loaded:d,selected:o,only:i},r)=>{const l=new Map,p=new Map;let w=null;const k=async(n,e)=>{try{return await n(),null}catch(a){const t=e(),s=v(a);return w??=s?a:null,l.set(t.parent,s?null:t),t.parent}},c=async(n,e)=>{const a=()=>[u,...e].find((s,A)=>!r.has(e[A]??n)),t=a();return t!==void 0&&l.has(t)?t:k(()=>r.path(n,e),()=>{const s=a()??e.at(-1)??u;return{parent:s,had:r.read(s)}})},f=n=>{const e={parent:n,had:r.read(n)};return k(()=>r.reload(n,d[n]??1),()=>e)},m=n=>{const e=n===null?null:l.get(n);e&&p.set(e.parent,e)};(d[u]??0)>(r.read(u)??0)&&m(await f(u));for(const{id:n,pathids:e}of b){if(await c(n,e)!==null||!r.has(n))continue;const a=await f(n);m(a),a===null&&r.open([n])}if(i&&!b.some(({id:n})=>n===i.id)&&await c(i.id,i.pathids)===null&&r.has(i.id)&&d[i.id]!==void 0&&m(await f(i.id)),o){const n=await c(o.id,o.pathids);m(n),n===null&&r.open(o.pathids)}return p.size>0&&r.miss([...p.values()]),w};export{h as openAgain};

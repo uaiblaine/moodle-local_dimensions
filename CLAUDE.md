@@ -599,6 +599,41 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   in sight at 643 by 290.
 - **A dry run does not show a gate that still matches and breaks another line**: after code is moved, what each pattern changes is compared with what it
   changed before. Gates of all these since "What the map draws is its own list": `mutations/hub_board.conf`.
+- **Whoever is led to a competency asks `lead()` first** (`usemapview.ts`, over the pure `viewFor()` of `mapview.ts`), before `centreOn` is set: a request for a card
+  the map has not stays pending for ever. A press on a row of the tree is not being led, and where the map may lack a card without leading, `has()` tells.
+  A new way of drawing the map adds its line to the candidates of `viewFor()`, the nearest view first, and its words to `branchwords.ts`.
+- **A tree that lacks a competency is no proof that it is gone**: a move takes it out and puts it back. One branch alone ends by `alone.gone()`, called before
+  each `removeNode()`, or once the server was asked (`usebranchalone.ts`), and meanwhile the map holds what it showed: what it draws is of `maptree`, not of `tree`.
+- **What became of a branch is told over the map, and not in the message of the moves** (`BranchCapsule.tsx`): that has one Undo at a time, and `notify()` ends it, Ctrl+Z
+  included. A competency moved out of the branch kept no Undo with the way back there.
+- **What keeps a view of the map is its shape, and the branch that stands alone is part of it** (`shapeOf()`): whoever passes `arrangement` where a view is kept, or
+  where something goes by where the cards are, passes `mapshape`.
+- **One branch alone and the network draw whom the tree has closed**: whatever ends either opens the way to the current one first (`reach()` of `AloneHost`,
+  `reachCurrent()` in `Hub.tsx`), or the one in the panel has no card and nothing says where it is.
+- **What stands on the map has a line of its own where a view begins** (`underLine()`), and what gets the focus where a view is put back moves nothing while it is whole
+  and clear (`stillAim()`): the view is the one that was left.
+- **The least move has a way out of everything that stands on the map** (`branchTarget()`): up, to a side, then down. Without the last a card that was led to a kept view stood under
+  what told of it, all of it on a phone: `leadAim()` looks for the middle then, and `viewBack()`, which comes after it with the new shape, does not.
+- **The focus a pane gives on as a card leaves is not the person's** (`Roving.handed`): `mayLand()` is told of it, or a walk that changed the map finds its own card's heir and stops. Gates of these: `mutations/hub_branch.conf` and `hub_network.conf`.
+- **The network of relations is shown and never arranged** (`arranged.show()`, in `arrangeMap()` alone): `arrange()` would write it, and it lasts for the visit. What it
+  goes back to is `arranged.kept`.
+- **Whom the network is drawn round is `view.centre`, fixed as somebody enters it**, and never the selection: past `NETWORK_MAX` each press would draw another network under
+  the pointer. `viewFor()` changes it for who is led to a related one that is not there, and `centreAfter()` when it loses its last relation.
+- **What the network read is not the tree's** (`usenetwork.ts`): `maptree` has those nodes for the cards' names, and its `ancestors()` stop short for them. Whatever is done to a
+  card goes by `onceThere()` while `isUnread()` says that the tree lacks it, or its menu, its form and its panel find nothing.
+- **"None" is said of an answer** (`NetworkMap.stage`): the relations unread, lost, or a competency that could not be read are each another stage.
+- **A map with no card is no view**: it has no shape until there is one (`useFramedShape()`), so that no drag of it is kept as the last arrangement's, and the next one goes to its own.
+- **A view is known by what it was drawn of** (`mapOf()` in `Hub.tsx`, `MapLeft.of`): whom a network is round, who is on it and where the current card stands. Left over another, or with
+  that card elsewhere since, it is moved by the least that shows the current one. The shape alone took the last network's view for the next one's.
+- **Who is known to be gone is told to the branch and to the network at once** (`branchGone()`), and who is under them is asked of the network (`under()`), never of the tree alone.
+- **A focus that is owed is dropped for good as the person takes it elsewhere** (`useWentOn()`, for `useOwedFocus()` and for who is led while the network is read), and what opens over a card not read yet is for who is still on it
+  (`onceThere(..., 'here')`). A card that is not to come has another in its place, or the focus stays owed until it is stolen.
+- **A layout effect that runs at every drawing measures nothing** (`useBarFit()`, `useWords()`): each measure has the browser work out the whole page's styles, six or eight times a
+  press. It compares words first; sizes are the observer's. What changes with each press for the cards' toolbars is in `ToolsContext`, or every card is drawn again.
+- **Where cards have no room between them for a toolbar is `arranged.footed`**, the board and the network, and not `board`: the board's own things (reading, heads, frames) ask that.
+- **The network is not mirrored right to left, and its side keys are the screen's** (`useSides()`), unlike the tree's. Gates of these: `mutations/hub_network.conf`.
+- **The tree's three reading services admit a guest who was given the right, and the two that read the whole structure do not** (`guest_reads_test`): the hub's category page lets
+  that guest in, as core's own services do, and would stop at its first branch.
 - **A test's fake of the map that takes its time runs by a fake clock** (`glides()` in `useframing.test.tsx`), and what it was told to do is taken back before
   each test: an interval of the real clock went on under the tests after it, and moved their map on a loaded machine.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and

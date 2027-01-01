@@ -403,6 +403,31 @@
     "viewport": "1440x900"
   },
   {
+    "name": "hub-network",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "Network of relations: every competency that is related to another, each with its domain, and the lines of the selected one",
+    "actions": [
+      {
+        "click": "[data-tool=\"arrange\"]"
+      },
+      {
+        "wait-for": "[data-menu=\"arrange\"]"
+      },
+      {
+        "click": "[data-menu=\"arrange\"] button:has(> .fa-circle-nodes)"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-card-net"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "hub-search-none",
     "user": "admin",
     "theme": "boost",
@@ -432,6 +457,34 @@
         "wait": 800
       }
     ]
+  },
+  {
+    "name": "hub-branch",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=map&competencyid=86",
+    "caption": "One branch alone on the map: what says so, and the way back to the whole structure",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-cardtools"
+      },
+      {
+        "click": ".local-dimensions-hubv2-cardtools button:last-of-type"
+      },
+      {
+        "wait-for": "body > .local-dimensions-hubv2-menu"
+      },
+      {
+        "click": "body > .local-dimensions-hubv2-menu [role=\"menuitem\"]:has(.fa-code-branch)"
+      },
+      {
+        "wait-for": "[data-region=\"branch-capsule\"]"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x900"
   },
   {
     "name": "tracker",

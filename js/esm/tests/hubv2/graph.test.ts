@@ -21,7 +21,9 @@
  */
 
 import {boardLayout} from '../../src/hubv2/boardlayout';
-import {EDGE_A11Y, FRAMEWORK_ID, boardItems, buildGraph, cardCount, competencyOf, itemOf, withEnter} from '../../src/hubv2/graph';
+import {
+    EDGE_A11Y, FRAMEWORK_ID, boardItems, buildGraph, cardCount, competencyOf, isNamedFar, itemOf, withEnter,
+} from '../../src/hubv2/graph';
 import type {Graph} from '../../src/hubv2/graph';
 import type {NameInfo} from '../../src/hubv2/keynav';
 import type {LinkLook} from '../../src/hubv2/linkmode';
@@ -350,4 +352,69 @@ describe('the graph of a board', () => {
         expect(graph.frames?.map(({key, colour}) => [key, colour])).toEqual([['c1', '#0b5cad'], ['c2', '']]);
         expect(buildGraph(input).nodes.some(({data}) => 'place' in data || 'unread' in data)).toBe(false);
     });
+});
+
+describe('one branch alone', () => {
+    const ALL = {'0': [1, 2], '1': [11, 12], '11': [111], '111': [1111]};
+    const names: NameInfo[] = [];
+    const labels = {...LABELS, name: (info: NameInfo) => {
+        names.push(info);
+        return info.name;
+    }};
+    const drawn = (arrangement: 'columns' | 'board', only: number): Graph => {
+        const tree = treeOf(ALL);
+        const {root, items} = mapItems(tree, {arrangement, only});
+        const board = arrangement === 'board' ? boardLayout(root, boardItems(tree, items), false, {key: root, depth: 2}) : null;
+        names.length = 0;
+        return buildGraph({tree, items, board, only, framework: FRAMEWORK, selected: null, related: [], labels});
+    };
+
+    it('hangs from its own card in the structure\'s place, to which no line leads', () => {
+        const {nodes, edges, boxes} = drawn('columns', 1);
+        expect(nodes.map(({id}) => id)).toEqual(['c1', 'c11', 'c12']);
+        expect(edges.map(({source, target}) => `${source}>${target}`)).toEqual(['c1>c11', 'c1>c12']);
+        expect([boxes.c1.x, boxes.c11.x, boxes.c1.y]).toEqual([0, 300, (boxes.c11.y + boxes.c12.y) / 2]);
+        expect(boxes[FRAMEWORK_ID]).toBeUndefined();
+    });
+
+    it('is open though the tree has it closed, and says the level it is of', () => {
+        const {nodes} = drawn('columns', 11);
+        expect(names.map(({name, level, expanded}) => [name, level, expanded])).toEqual([['C11', 2, true], ['C111', 3, false]]);
+        expect(nodes.map(({data}) => 'top' in data && data.top === true)).toEqual([true, false]);
+    });
+
+    it('keeps the names of its first two levels from far away, as the whole structure does, but for the rows of a board', () => {
+        const far = (graph: Graph): string[] => graph.nodes.filter(({data}) => isNamedFar(data)).map(({id}) => id);
+        expect(far(drawn('columns', 11))).toEqual(['c11', 'c111']);
+        // On the board 111 heads a frame, and 1111 is a row in it.
+        expect(far(drawn('board', 11))).toEqual(['c11', 'c111']);
+        expect(far(drawn('board', 111))).toEqual(['c111']);
+    });
+});
+
+it('draws the network from its own places and words: no structure, no line of the hierarchy, nothing open', () => {
+    const tree = setExpanded(treeOf({'0': [1, 2], '1': [11, 12]}), 1, true);
+    const box = {x: 300, y: 7, width: 232, height: 88};
+    const card = {domain: 'C1', outside: false, where: '', related: 'related to C2', group: '1 of 1'};
+    const network = {
+        boxes: {c11: box, c1: {...box, x: 0}, c2: {...box, x: 600}},
+        cards: new Map([[11, card], [1, {...card, domain: ''}], [2, {...card, outside: true}]]),
+        beside: new Map([[11, [1]], [1, [11]], [2, []]]),
+    };
+    const items = [11, 1, 2].map((id) => ({kind: 'competency' as const, id, parent: ROOT, depth: 1}));
+    const names: NameInfo[] = [];
+    const graph = buildGraph({tree, items, network, only: 1, framework: FRAMEWORK, selected: 11, related: [1],
+        labels: {...LABELS, name: (info) => {
+            names.push(info);
+            return info.name;
+        }}});
+    expect([graph.nodes.map(({id}) => id), graph.edges, graph.frames, graph.network])
+        .toEqual([['c11', 'c1', 'c2'], [], undefined, true]);
+    expect([graph.boxes, graph.nodes[0]]).toMatchObject([network.boxes, {position: {x: 300, y: 7}, width: 232, height: 88}]);
+    expect(names.map((info) => info.network)).toEqual([...network.cards.values()]);
+    const data = graph.nodes.map((one) => one.data as {far?: boolean, outside?: boolean, place?: string, expanded: boolean});
+    // The current one and whom it is related to keep their names from furthest off; one of the first level is no domain here.
+    expect(graph.nodes.map((one) => isNamedFar(one.data))).toEqual([true, true, false]);
+    expect(data.map(({outside, place, expanded}) => [outside, place, expanded]))
+        .toEqual([[false, 'network', false], [false, 'network', false], [true, 'network', false]]);
 });

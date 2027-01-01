@@ -20,6 +20,26 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { isNamedFar, withEnter } from "./graph";
 import { isMany } from "./mapsize";
+const DEEP = 4;
+const isAlike = /* @__PURE__ */ __name((one, other, deep = DEEP) => {
+  if (Object.is(one, other)) {
+    return true;
+  }
+  if (deep === 0 || typeof one !== "object" || typeof other !== "object" || one === null || other === null) {
+    return false;
+  }
+  const [had, has] = [one, other];
+  const keys = Object.keys(had);
+  return keys.length === Object.keys(has).length && keys.every((key) => key in has && isAlike(had[key], has[key], deep - 1));
+}, "isAlike");
+const sameNodes = /* @__PURE__ */ __name((nodes, before) => {
+  const had = new Map(before.map((node) => [node.id, node]));
+  const now = nodes.map((node) => {
+    const was = had.get(node.id);
+    return was && isAlike(was, node) ? was : node;
+  });
+  return now.length === before.length && now.every((node, at) => node === before[at]) ? before : now;
+}, "sameNodes");
 const HANDLE = { size: 1, off: 0.5 };
 const handlesOf = /* @__PURE__ */ __name(({ width = 0, height = 0, data }, rtl) => {
   const at = { y: height / 2 - HANDLE.off, width: HANDLE.size, height: HANDLE.size };
@@ -45,6 +65,7 @@ const toldNodes = /* @__PURE__ */ __name((nodes, { stop, standing, kept, fingers
 }), "toldNodes");
 export {
   farNodes,
+  sameNodes,
   sizedNodes,
   toldNodes
 };

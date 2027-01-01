@@ -59,7 +59,19 @@ export type Carry = {
     several: boolean,
     // What the map shows (mapview.ts); absent from a workspace that says nothing of it.
     view?: MapView,
+    // The competency whose branch stands alone there, with its name, by which the map tells of it before it is read again; absent
+    // for the whole structure.
+    only?: Placed & {name: string},
 };
+
+/**
+ * The competency whose branch stood alone on the map.
+ *
+ * @param {object|null} carry What was carried over, null for nothing.
+ * @returns {object|null} It, with its name; null for none, and where the tree lacked it as the tab was drawn.
+ */
+export const carriedBranch = (carry: Carry | null): {id: number, name: string} | null => carry?.only
+    ?? (carry?.view?.only ? {id: carry.view.only, name: ''} : null);
 
 /** The one held, until the next mount takes it. */
 let held: Carry | null = null;
@@ -88,6 +100,7 @@ export const carryOf = (
     Object.entries(tree.branches).forEach(([parent, branch]) => {
         loaded[Number(parent)] = branch.ids.length;
     });
+    const alone = view?.only ?? null;
     return {
         frameworkid,
         expanded,
@@ -99,6 +112,8 @@ export const carryOf = (
         picked: keptOf(tree, picked),
         several,
         ...view ? {view} : {},
+        ...alone !== null && tree.nodes[alone]
+            ? {only: {id: alone, pathids: ancestors(tree, alone), name: tree.nodes[alone].shortname}} : {},
     };
 };
 

@@ -82,3 +82,22 @@ describe('the next thing a board reads', () => {
         expect(parentsOf(step(tree))).toEqual([3, 4]);
     });
 });
+
+describe('of one branch alone', () => {
+    const ALL: Structure = {'0': [1, 2], '1': [11, 12], '11': [111], '2': [21]};
+
+    it('is what is under it, and nothing of the rest', () => {
+        const tree = treeOf(ALL, []);
+        expect(parentsOf(step(tree))).toEqual([1, 2]);
+        expect(boardStep(tree, 500, 25, NONE, 1)).toEqual({pages: [{parent: 1, from: 0}], held: false});
+        expect(parentsOf(boardStep(treeOf(ALL, [1]), 500, 25, NONE, 1))).toEqual([11]);
+        // The bound is of the branch alone: it has room where the whole structure has none.
+        expect([boardStep(treeOf(ALL, [1]), 3, 25, NONE).held, boardStep(treeOf(ALL, [1]), 3, 25, NONE, 1).held])
+            .toEqual([true, false]);
+    });
+
+    it('is nothing of one with no child, and of one the tree lacks for a moment', () => {
+        expect([boardStep(treeOf(ALL, [1]), 500, 25, NONE, 12), boardStep(treeOf(ALL, []), 500, 25, NONE, 11)])
+            .toEqual([{pages: [], held: false}, {pages: [], held: false}]);
+    });
+});

@@ -1,1 +1,1 @@
-s/!board \&\& \(lens \|\|/(lens ||/;
+s/\(way === 'columns' \&\& \(lens/((lens/;

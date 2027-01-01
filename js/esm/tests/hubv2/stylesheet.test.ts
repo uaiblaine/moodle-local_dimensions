@@ -474,12 +474,17 @@ describe('a card from far away', () => {
 });
 
 describe('a menu where there are no keys', () => {
-    it('shows none, nor does the list of the commands, and the list of the keys goes on showing them', () => {
+    it('shows none, nor do the commands and their foot, and the list of the keys goes on showing them', () => {
         const block = css.slice(css.indexOf('@media (hover: none) and (pointer: coarse) {\n    .local-dimensions-hubv2-menu'));
         const [names, body] = block.slice(block.indexOf('{') + 1, block.indexOf('}')).split('{');
-        expect(names.split(',').map((name) => name.trim())).toEqual(['menu', 'palette-list'].map((list) =>
-            `.local-dimensions-hubv2-${list} .local-dimensions-hubv2-keys`));
+        // The foot of the commands is nothing but keys: it goes whole, by more weight than the rule further on that lays it out.
+        expect(names.split(',').map((name) => name.trim())).toEqual(['menu .local-dimensions-hubv2-keys',
+            'palette-list .local-dimensions-hubv2-keys', 'palette .local-dimensions-hubv2-palette-foot']
+            .map((rest) => `.local-dimensions-hubv2-${rest}`));
         expect(body.trim()).toBe('display: none;');
+        // What scrolls is the end of that window then: its shade is as round as the window.
+        expect(block.slice(0, block.indexOf('\n}\n'))).toMatch(
+            /-palette \.local-dimensions-hubv2-palette-list \{\s+border-radius: 0 0 calc\(var\(--local-dimensions-radius-lg\)/);
     });
 });
 
@@ -1331,4 +1336,43 @@ it('has what is drawn where the cards will be wait for them, and the lines that 
     ['boardframe', 'linecrowd', 'linemarks', 'edge-relation'].forEach((part) =>
         expect(says(`${glides} ${P}${part}`)).toContain('opacity: 0;'));
     expect(css).not.toContain(`${P}map--glides .react-flow__edge`);
+});
+
+describe('what tells of one branch alone', () => {
+    const P = '.local-dimensions-hubv2-';
+    const capsule = `${P}branchcapsule`;
+    const narrow = `${P}stacked ${capsule}`;
+
+    it('has the words alone on their line on a narrow page, and what can be done on one with the way out', () => {
+        expect(rule(`${narrow}--acts`)).toMatchObject({'flex-wrap': 'wrap', 'justify-content': 'flex-end'});
+        expect(rule(`${narrow}--acts > ${capsule}-words`)).toMatchObject({'flex': '1 1 calc(100% - 2rem)', 'max-width': 'none'});
+        // The name in the button is cut before the cross goes to a third line.
+        expect(rule(`${narrow} ${capsule}-back`)).toMatchObject({'flex': '1 1 8rem', 'min-width': '0'});
+    });
+
+    it('has each line read in its own direction', () => {
+        ['name', 'note', 'of'].forEach((part) => expect(rule(`${capsule}-${part}`)['unicode-bidi']).toBe('plaintext'));
+    });
+
+    it('is its icon and its cross where it stands beside the tools', () => {
+        expect(rule(`${capsule}[data-place="corner"]`)).toEqual({'inset-inline': 'auto 1rem'});
+        expect(rule(`${capsule}[data-place="corner"] > ${capsule}-words`)).toEqual({display: 'none'});
+    });
+});
+
+it('has a button\'s word give way before what a press links two by is cut, on a low map', () => {
+    const P = '.local-dimensions-hubv2-';
+    const low = `${P}capsule--low:not(${P}capsule--foot)`;
+    expect(rule(`${low} > ${P}capsule-acts`)).toEqual({display: 'contents'});
+    const [words, find] = [rule(`${low} > ${P}capsule-words`), rule(`${low} .btn${P}capsule-find`)];
+    const grows = ({flex}: Record<string, string>): number => Number(flex.split(' ')[0]);
+    expect(grows(words) / grows(find)).toBeGreaterThan(999);
+    // Its word goes to a line that is not seen: the button is as tall as one, and the next is further down than that.
+    expect(find).toMatchObject({'flex-wrap': 'wrap', 'overflow': 'hidden', 'height': '2.25rem', 'min-width': '2.75rem',
+        'gap': '1rem 0.375rem'});
+});
+
+it('has no tooltip over the map while the focus is back from the menu of its arrangements', () => {
+    const tip = '.local-dimensions-hubv2-mapfoot .local-dimensions-tip[data-back]:not(:hover)';
+    expect([`${tip}::after`, `${tip}::before`].map((part) => says(part).includes('opacity: 0'))).toEqual([true, true]);
 });

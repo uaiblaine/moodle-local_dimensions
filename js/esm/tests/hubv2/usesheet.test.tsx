@@ -278,6 +278,12 @@ describe('an answer that comes once the sheet is gone', () => {
         box.remove();
         // What had it is gone, which says nothing here: the control is a walk from the panes, whose layer took it.
         expect([mayLand({had, sheet: box}, field), mayLand({had, sheet: null}, field)]).toEqual([false, true]);
+        // One that began on a card that went, with the focus given on by the map; and a person's own way to that one, or from it.
+        const [card, heir] = [document.createElement('div'), document.createElement('div')];
+        document.body.append(card, heir);
+        const walk = {had: card, sheet: null};
+        expect([mayLand(walk, heir), mayLand(walk, heir, {from: card, to: heir}), mayLand(walk, heir, {from: box, to: heir}),
+            mayLand(walk, field, {from: card, to: heir})]).toEqual([false, true, false, false]);
     });
 });
 

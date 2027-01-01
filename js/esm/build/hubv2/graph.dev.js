@@ -4,7 +4,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * From the tree to what React Flow draws: one node per visible competency, the framework at the
  * left, a "load more" node after a partly loaded branch, and the parent-child edges. The lines of the relations are
  * relationlines.ts's. On a board (boardlayout.ts) a card stands in a frame or is a row in one, which says who is under whom, and
- * there is no line of the hierarchy.
+ * there is no line of the hierarchy. On the network of relations (networkview.ts) there is no structure's card either, and a card
+ * says its domain and whom it is related to.
  *
  * Every edge is drawing only: what an edge says (a parent, a rule, a relation) the nodes and the panel
  * say in words, so each edge is left out of the accessibility tree ({@see EDGE_A11Y}). Every node is a
@@ -20,12 +21,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { CARD, layoutTree, mirrorLayout } from "./layout";
 import { LAYERS } from "./maplayers";
-import { ROOT, childrenOf, hasBranch, openParents, visibleItems } from "./tree";
+import { ROOT, ancestors, childrenOf, hasBranch, openParents, visibleItems } from "./tree";
 const FRAMEWORK_ID = "f";
 const EDGE_A11Y = { ariaRole: "presentation", ariaLabel: null, domAttributes: { "aria-hidden": true } };
 const EDGE = { ...EDGE_A11Y, interactionWidth: 0 };
 const TREE_EDGE = { ...EDGE, zIndex: LAYERS.tree };
-const isNamedFar = /* @__PURE__ */ __name((data) => data.kind === "competency" && (data.depth === 1 || data.place === "head"), "isNamedFar");
+const isNamedFar = /* @__PURE__ */ __name((data) => data.kind === "competency" && (data.far === true || data.place === "head" || data.depth === 1 && data.place !== "network"), "isNamedFar");
 const cardCount = /* @__PURE__ */ __name((node, childcount) => node.haschildren ? childcount : null, "cardCount");
 const competencyKey = /* @__PURE__ */ __name((id) => `c${id}`, "competencyKey");
 const parentKey = /* @__PURE__ */ __name((id) => id === ROOT ? FRAMEWORK_ID : competencyKey(id), "parentKey");
@@ -69,8 +70,8 @@ const boardItems = /* @__PURE__ */ __name((tree, items) => items.map((item) => i
   depth: item.depth,
   haschildren: tree.nodes[item.id].haschildren
 }), "boardItems");
-const columnBoxes = /* @__PURE__ */ __name((items, rtl) => {
-  const layoutinput = [{ key: FRAMEWORK_ID, parent: null }];
+const columnBoxes = /* @__PURE__ */ __name((items, rtl, root) => {
+  const layoutinput = [{ key: root, parent: null }];
   items.forEach((item) => {
     layoutinput.push({
       key: item.kind === "competency" ? competencyKey(item.id) : moreKey(item.parent),
@@ -88,18 +89,42 @@ const placeOn = /* @__PURE__ */ __name((board, key) => {
   return { place: board.heads.has(key) ? "head" : inframe };
 }, "placeOn");
 const placedAt = /* @__PURE__ */ __name(({ x, y, width, height }) => ({ position: { x, y }, width, height }), "placedAt");
+const hungFrom = /* @__PURE__ */ __name((tree, items, only = null) => ({
+  only,
+  root: parentKey(only ?? ROOT),
+  open: openParents(items).add(only ?? ROOT),
+  cards: only === null ? items : [
+    { kind: "competency", id: only, parent: tree.nodes[only].parentid, depth: ancestors(tree, only).length + 1 },
+    ...items
+  ]
+}), "hungFrom");
+const aloneOn = /* @__PURE__ */ __name((only, board, { id, parent }) => {
+  if (only === null || id !== only && (board || parent !== only)) {
+    return {};
+  }
+  return id === only ? { top: true, far: true } : { far: true };
+}, "aloneOn");
+const networkOn = /* @__PURE__ */ __name((network, id, selected) => {
+  const card = network?.cards.get(id);
+  if (!network || !card) {
+    return {};
+  }
+  const near = id === selected || selected !== null && network.beside.get(selected)?.includes(id);
+  return { place: "network", domain: card.domain, outside: card.outside, expanded: false, ...near ? { far: true } : {} };
+}, "networkOn");
+const boxesOf = /* @__PURE__ */ __name(({ board, network, rtl }, items, root) => network?.boxes ?? board?.boxes ?? columnBoxes(items, !!rtl, root), "boxesOf");
 const buildGraph = /* @__PURE__ */ __name((input) => {
   const { tree, framework, selected, related, labels } = input;
   const decor = input.decor ?? {};
   const findingsOf = /* @__PURE__ */ __name((id) => decor.findings?.get(id) ?? 0, "findingsOf");
   const said = /* @__PURE__ */ __name((count) => count > 0 && decor.findingwords ? decor.findingwords(count) : "", "said");
-  const { items = visibleItems(tree), board = null } = input;
-  const boxes = board ? board.boxes : columnBoxes(items, !!input.rtl);
-  const open = openParents(items);
-  const drawn = new Set(items.flatMap((item) => item.kind === "competency" ? [item.id] : []));
+  const { items = visibleItems(tree), board = null, network = null } = input;
+  const { only, root, cards, open } = hungFrom(tree, items, network ? null : input.only);
+  const boxes = boxesOf(input, items, root);
+  const drawn = new Set(cards.flatMap((item) => item.kind === "competency" ? [item.id] : []));
   const relatedto = selected !== null && drawn.has(selected) ? tree.nodes[selected].shortname : null;
   const relatedset = new Set(relatedto !== null ? related.filter((id) => id !== selected) : []);
-  const nodes = [{
+  const nodes = [only, network].some((one) => one !== null) ? [] : [{
     id: FRAMEWORK_ID,
     type: "framework",
     ...placedAt(boxes[FRAMEWORK_ID]),
@@ -119,7 +144,7 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
   }];
   const edges = [];
   const counted = [];
-  items.forEach((item) => {
+  cards.forEach((item) => {
     if (item.kind === "more") {
       const key2 = moreKey(item.parent);
       const words = labels.more(item.parent, { remaining: item.remaining, failed: item.failed });
@@ -156,7 +181,8 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
       expanded: open.has(item.id),
       children: childcount,
       rule: node.ruletype ? node.rulelabel : "",
-      relatedto: relatedset.has(item.id) ? relatedto : null
+      relatedto: relatedset.has(item.id) ? relatedto : null,
+      network: network?.cards.get(item.id)
     };
     if (node.idnumber) {
       info.idnumber = node.idnumber;
@@ -185,13 +211,15 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
         expanded: open.has(item.id),
         ...board ? { unread: !hasBranch(tree, item.id) } : {},
         ...placeOn(board, key),
+        ...aloneOn(only, board, item),
         opening: !!input.opening?.includes(item.id),
         childcount,
         depth: item.depth,
         ...decorated,
         picked,
         inside,
-        link
+        link,
+        ...networkOn(network, item.id, selected)
       },
       selected: selected === item.id,
       ariaLabel: labels.name ? labels.name(info) : node.shortname,
@@ -214,7 +242,11 @@ const buildGraph = /* @__PURE__ */ __name((input) => {
     });
   });
   edges.push(...counted);
-  return board ? { nodes, edges: [], boxes, frames: board.frames.map((frame) => ({ ...frame, colour: tree.nodes[competencyOf(frame.key) ?? ROOT]?.bgcolor ?? "" })) } : { nodes, edges, boxes };
+  if (network) {
+    return { nodes, edges: [], boxes, network: true };
+  }
+  const led = edges.filter(({ target }) => target !== root);
+  return board ? { nodes, edges: [], boxes, frames: board.frames.map((frame) => ({ ...frame, colour: tree.nodes[competencyOf(frame.key) ?? ROOT]?.bgcolor ?? "" })) } : { nodes, edges: led, boxes };
 }, "buildGraph");
 export {
   CARD,

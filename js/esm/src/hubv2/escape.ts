@@ -27,7 +27,7 @@
  */
 
 /** The uses of an Escape, the first one first. */
-const USES = ['layer', 'field', 'line', 'first', 'mode', 'area', 'picks', 'expanded'] as const;
+const USES = ['layer', 'field', 'line', 'first', 'mode', 'area', 'picks', 'branch', 'expanded'] as const;
 
 /** One of them. */
 export type EscapeUse = typeof USES[number];
@@ -47,6 +47,8 @@ export type EscapeFacts = {
     area: boolean,
     // Competencies are picked for the dock, or a press picks.
     picks: boolean,
+    // One branch stands alone on the map that is drawn.
+    branch: boolean,
     // The workspace covers the page.
     expanded: boolean,
 };

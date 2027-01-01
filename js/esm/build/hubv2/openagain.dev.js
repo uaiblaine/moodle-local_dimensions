@@ -1,7 +1,8 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * The branches a reload left behind, opened again, and the way to the competency that was selected (carry.ts says what is kept).
+ * The branches a reload left behind, opened again, and the way to the competency that was selected and to the one whose branch
+ * stood alone on the map (carry.ts says what is kept).
  *
  * Each branch is read by itself. One that is lost has its row again in its own place, as when it is opened by hand, and all the
  * others come back all the same: whoever has a branch that failed is who presses "Refresh". What could only be reached through a
@@ -16,7 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { isRefusal } from "./moves";
 import { ROOT } from "./tree";
-const openAgain = /* @__PURE__ */ __name(async ({ expanded, loaded, selected }, host) => {
+const openAgain = /* @__PURE__ */ __name(async ({ expanded, loaded, selected, only }, host) => {
   const stopped = /* @__PURE__ */ new Map();
   const told = /* @__PURE__ */ new Map();
   let refused = null;
@@ -62,6 +63,9 @@ const openAgain = /* @__PURE__ */ __name(async ({ expanded, loaded, selected }, 
     if (lost === null) {
       host.open([id]);
     }
+  }
+  if (only && !expanded.some(({ id }) => id === only.id) && await reach(only.id, only.pathids) === null && host.has(only.id) && loaded[only.id] !== void 0) {
+    tell(await reload(only.id));
   }
   if (selected) {
     const lost = await reach(selected.id, selected.pathids);

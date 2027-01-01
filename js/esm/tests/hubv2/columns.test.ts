@@ -21,9 +21,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {treeOf} from './trees';
 import {columnHeads, deepestLevel, headWords, levelTerm} from '../../src/hubv2/columns';
 import {GRID} from '../../src/hubv2/layout';
-import {ROOT, createTree, insertChildren, setExpanded} from '../../src/hubv2/tree';
+import {ROOT, createTree, insertChildren, setExpanded, visibleItems} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 
 /**
@@ -99,5 +100,20 @@ describe('the headings', () => {
 
     it('are none when no competency is drawn', () => {
         expect(columnHeads(0, TERMS, 'Competency', false)).toEqual([]);
+    });
+});
+
+describe('over one branch alone', () => {
+    it('keep the level they are of, the first over the card the map hangs from', () => {
+        const at = (rtl: boolean) => columnHeads(3, TERMS, 'Competency', rtl, 300, 2);
+        expect(at(false)).toEqual([{level: 2, x: 0, term: 'Competency'}, {level: 3, x: 300, term: 'Indicator'}]);
+        expect(at(true)).toEqual([{level: 3, x: -300, term: 'Indicator'}, {level: 2, x: 0, term: 'Competency'}]);
+    });
+
+    it('go as deep as what the map draws, and not as the tree beside has open', () => {
+        const all = {'0': [1, 2], '1': [11], '11': [111], '2': [21]};
+        const open = setExpanded(setExpanded(treeOf(all), 1, true), 11, true);
+        expect(deepestLevel(open)).toBe(3);
+        expect(deepestLevel(open, visibleItems(open, {from: 2}))).toBe(2);
     });
 });

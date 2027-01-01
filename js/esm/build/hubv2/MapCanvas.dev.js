@@ -16,14 +16,14 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Background, BackgroundVariant, ReactFlow } from "../../vendor/xyflow/xyflow.js";
 import BoardFrames from "./BoardFrames";
 import { REACH } from "./gestures";
 import { keepDrawn } from "./keepdrawn";
 import LineCrowd from "./LineCrowd";
 import LineMarks from "./LineMarks";
-import { farNodes, sizedNodes, toldNodes } from "./mapnodes";
+import { farNodes, sameNodes, sizedNodes, toldNodes } from "./mapnodes";
 import { isMany } from "./mapsize";
 import { CompetencyNode, FrameworkNode, MoreNode } from "./Nodes";
 import RelationEdge from "./RelationEdge";
@@ -61,7 +61,9 @@ const MapCanvas = /* @__PURE__ */ __name((props) => {
     onNodesChange
   } = props;
   const [measured, setMeasured] = useState({});
-  const sized = useMemo(() => sizedNodes(graph.nodes, measured, rtl), [graph, measured, rtl]);
+  const were = useRef([]);
+  const sized = useMemo(() => sameNodes(sizedNodes(graph.nodes, measured, rtl), were.current), [graph, measured, rtl]);
+  were.current = sized;
   const fingers = useFingers(canvas, step);
   const last = useLastFocus(canvas);
   const kept = useMemo(
@@ -123,22 +125,22 @@ const MapCanvas = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV(Background, { variant: BackgroundVariant.Dots, gap: 18, size: 1, className: "local-dimensions-hubv2-dots" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 190,
+          lineNumber: 192,
           columnNumber: 13
         }),
         graph.frames ? /* @__PURE__ */ jsxDEV(BoardFrames, { frames: graph.frames }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 191,
+          lineNumber: 193,
           columnNumber: 29
         }) : null,
         lines.crowd ? /* @__PURE__ */ jsxDEV(LineCrowd, { ...lines.crowd }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 192,
+          lineNumber: 194,
           columnNumber: 28
         }) : null,
         /* @__PURE__ */ jsxDEV(LineMarks, { canvas, lines: lines.lines, boxes: graph.boxes, open: lines.open, read, may }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-          lineNumber: 193,
+          lineNumber: 195,
           columnNumber: 13
         })
       ]
@@ -147,7 +149,7 @@ const MapCanvas = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/MapCanvas.tsx",
-      lineNumber: 154,
+      lineNumber: 156,
       columnNumber: 9
     }
   );

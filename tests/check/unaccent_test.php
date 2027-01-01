@@ -165,14 +165,17 @@ final class unaccent_test extends advanced_testcase {
     }
 
     /**
-     * The plugin's callback hands core the check.
+     * The plugin's callback hands core the check. It is asked for as core does, which loads the file it is in: nothing else has,
+     * where this test runs without the ones before it.
      *
      * @return void
      */
     public function test_status_checks_callback_returns_the_check(): void {
         $this->resetAfterTest();
 
-        $checks = local_dimensions_status_checks();
+        $callbacks = get_plugins_with_function('status_checks', 'lib.php');
+        $this->assertArrayHasKey('dimensions', $callbacks['local'] ?? []);
+        $checks = $callbacks['local']['dimensions']();
 
         $this->assertCount(1, $checks);
         $this->assertInstanceOf(unaccent::class, $checks[0]);

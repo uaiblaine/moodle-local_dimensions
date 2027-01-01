@@ -1,4 +1,4 @@
-import{FRAMEWORK_ID as l,competencyKey as a,competencyOf as m}from"./graph";import{ROOT as p,visibleItems as i}from"./tree";/**
+import{FRAMEWORK_ID as p,competencyKey as u,competencyOf as c}from"./graph";import{ROOT as l,ancestors as i,visibleItems as y}from"./tree";/**
  * What the map shows: how it is arranged, and from which competency down; which items that is; and where somebody is taken who is
  * led to one that has no card there.
  *
@@ -11,4 +11,4 @@ import{FRAMEWORK_ID as l,competencyKey as a,competencyOf as m}from"./graph";impo
  * @module     local_dimensions/hubv2/mapview
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const s=["columns","board"],M=n=>s.includes(n),y=(n,{arrangement:o,only:e},t)=>({root:e===null?l:a(e),items:i(n,{from:e??p,...o==="board"?{all:!0,lost:t}:{}})}),b=({root:n,items:o},e)=>e===p?n===l:m(n)===e||o.some(t=>t.kind==="competency"&&t.id===e),u=[n=>n.only===null?null:{...n,only:null}],V=(n,o)=>{let e=n;for(;e!==null&&!o(e);){const t=e;e=u.map(r=>r(t)).find(r=>r!==null)??null}return e};export{s as ARRANGEMENTS,b as hasCard,M as isArrangement,y as mapItems,V as viewFor};
+ */const A=["columns","board"],h=e=>A.includes(e),f=(e,{arrangement:t,only:n},r)=>({root:n===null?p:u(n),items:y(e,{from:n??l,...t==="board"?{all:!0,lost:r}:{},...n!==null&&t!=="board"&&r?.has(n)?{lost:new Set([n])}:{}})}),O=({root:e,items:t},n)=>n===l?e===p:c(e)===n||t.some(r=>r.kind==="competency"&&r.id===n),V=({arrangement:e,only:t})=>t===null?e:`${e}:${t}`,g=(e,t)=>t===null?0:i(e,t).length+1,k=(e,t,{kept:n,shows:r})=>{const[o,s]=[e.arrangement==="network",e.only!==null],a=o&&e.centre!==void 0?{...e,centre:t}:e;return[[!0,{view:e,why:[]}],[a!==e,{view:a,why:[]}],[s,{view:{...a,only:null},why:["branch"]}],[o,{view:{arrangement:n,only:e.only},why:["network"]}],[o&&s,{view:{arrangement:n,only:null},why:["branch","network"]}]].find(([m,w])=>m&&r(w.view))?.[1]??null};export{A as ARRANGEMENTS,O as hasCard,h as isArrangement,f as mapItems,V as shapeOf,g as topLevel,k as viewFor};

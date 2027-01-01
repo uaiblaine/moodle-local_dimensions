@@ -21,6 +21,10 @@
  * drawn again in that moment comes with the one before it. It is written as the lens is, by the write that follows the choice and
  * by no other (amd/src/central/preferences.js).
  *
+ * The network of relations is a question somebody asks of the structure, and lasts for the visit: it is shown (`show`) and never
+ * arranged (`arrange`), so nothing writes it, and what was chosen before it is what there is to go back to. A tab that is drawn
+ * again brings it along with the view.
+ *
  * @module     local_dimensions/hubv2/usearrange
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -29,7 +33,7 @@
 import {useCallback, useMemo, useRef, useState} from 'react';
 import {load, notifyError} from './amd';
 import {isArrangement} from './mapview';
-import type {Arrangement, MapView} from './mapview';
+import type {Arrangement, Drawn, MapView} from './mapview';
 
 /** The arrangement chosen on this page, null while none was. */
 let chosen: Arrangement | null = null;
@@ -53,9 +57,16 @@ export type Arrange = {
     chosen: MapView,
     view: MapView,
     board: boolean,
-    // How the map that is drawn is arranged, null while none is.
-    drawn: Arrangement | null,
+    // What a network goes back to: the one chosen last of those that are kept.
+    kept: Arrangement,
+    // How the map that is drawn is arranged, null while none is; as of now too.
+    drawn: Drawn | null,
+    // The same with Columns for none; and whether its cards have no room between them for a toolbar, which is at the map's foot
+    // then.
+    way: Drawn,
+    footed: boolean,
     onboard: () => boolean,
+    drawnNow: () => Drawn | null,
     // Show something else for this visit; and arrange it in another way, which is kept for the next one.
     show: (view: MapView) => void,
     arrange: (arrangement: Arrangement) => void,
@@ -70,20 +81,25 @@ export type Arrange = {
  * @returns {object} It, and what changes it.
  */
 export const useArrange = (saved: unknown, carried: {view?: MapView} | null, {some, drawn}: ArrangeFacts): Arrange => {
-    const [wanted, setView] = useState<MapView>(() => carried?.view
-        ?? {arrangement: chosen ?? (isArrangement(saved) ? saved : 'columns'), only: null});
-    const view = useMemo((): MapView => (some ? wanted : {...wanted, arrangement: 'columns'}), [some, wanted]);
-    const board = drawn && view.arrangement === 'board';
-    const boardRef = useRef(board);
-    boardRef.current = board;
-    const onboard = useCallback((): boolean => boardRef.current, []);
+    const kept = chosen ?? (isArrangement(saved) ? saved : 'columns');
+    const [wanted, setView] = useState<MapView>(() => carried?.view ?? {arrangement: kept, only: null});
+    const view = useMemo((): MapView => (some ? wanted : {arrangement: 'columns', only: null}), [some, wanted]);
+    const now = drawn ? view.arrangement : null;
+    const nowRef = useRef(now);
+    nowRef.current = now;
+    const onboard = useCallback((): boolean => nowRef.current === 'board', []);
+    const drawnNow = useCallback((): Drawn | null => nowRef.current, []);
     const arrange = useCallback((next: Arrangement): void => {
         chosen = next;
-        setView((current) => ({...current, arrangement: next}));
+        setView(({only}) => ({arrangement: next, only}));
         load('local_dimensions/central/preferences').then((preferences) => {
             preferences.saveDisplay({structure: {arrangement: next}});
             return null;
         }).catch(notifyError);
     }, []);
-    return {chosen: wanted, view, board, drawn: drawn ? view.arrangement : null, onboard, show: setView, arrange};
+    const way = now ?? 'columns';
+    return {
+        chosen: wanted, view, board: way === 'board', kept, drawn: now, way, footed: way !== 'columns', onboard, drawnNow,
+        show: setView, arrange,
+    };
 };

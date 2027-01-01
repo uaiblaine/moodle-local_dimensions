@@ -1,1 +1,1 @@
-s/if \(isFull\(line\.pairs, at\(\)\.tree\(\)\)\) \{/if (false) {/;
+s/if \(isFull\(line\.pairs, shown\(\)\.size\)\) \{/if (false) {/;
