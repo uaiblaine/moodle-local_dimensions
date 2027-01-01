@@ -489,9 +489,10 @@ describe('while the cards glide', () => {
             getByType: () => [{id: 'c1', dimensions: {width: 232, height}}],
         } as never));
         measure(72);
-        const before = mockLast.nodes;
-        expect(before.find(({id}) => id === 'c1')?.measured).toEqual({width: 232, height: 72});
+        const before = mockLast;
+        expect(before.nodes.find(({id}) => id === 'c1')?.measured).toEqual({width: 232, height: 72});
+        // Not so much as drawn again for it: every card would be gone through for nothing each time it measures.
         measure(48);
-        expect(mockLast.nodes).toBe(before);
+        expect(mockLast).toBe(before);
     });
 });
