@@ -1,1 +1,1 @@
-s/latest\.current\.join\(came, Object\.values\(was\)\);//;
+s/latest\.current\.join\(came \?\? null, Object\.values\(was\)\);//;

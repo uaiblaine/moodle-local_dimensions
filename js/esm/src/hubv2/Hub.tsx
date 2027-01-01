@@ -5527,7 +5527,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         beside: () => ({...besideCards(lines.lines, graph.boxes, rtl), rtl}),
         onView: viewfeed.publish, onStands: keepMapStood,
     });
-    useNewcomer(drawing, made.map(({pair}) => pair), (key, before) => {
+    useNewcomer(drawing, made.map(({pair}) => pair), (came, before) => {
+        const key = came ?? nearest(selected)('map');
         const bare = bareBox(key);
         framing.join(before, cardAim((zoom) => boxOf(key, zoom), bare, 'least'));
     });

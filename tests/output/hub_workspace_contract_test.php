@@ -973,7 +973,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'a board of it opens over its card' => '/apartFraming\([^;]*?current: selected, only,/',
             'Expand all opens it in the tree too' => '/commit\(\(current\) => rootOpened\(current, from\)\);/',
             'who stands in for a card under a closed parent has the focus' =>
-                '/useOwedFocus\([^;]*;[^;]*mapview\.only === null \|\| [^;]* \? nearest\(competencyOf\(key\)\)/',
+                '/\bmapview\.only === null \|\| [^;?]* \? nearest\(competencyOf\(key\)\)/',
             'relations that all lead out of it lead out' => '/leadOut: \(ids\) =>/',
         ];
         foreach ($told as $what => $token) {
@@ -1032,6 +1032,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'selecting opens the way in the tree' => '/if \(id !== null && \(apart\(\) \|\|/',
             'who is current keeps a card as another is chosen in its place' => '/if \(network\.on\) \{\s*reachCurrent\(\);\s*\}/',
             'whoever is related there is brought into sight' => '/useNewcomer\(drawing, made\./',
+            'or who is current, where that made one group of two' => '/= came \?\? nearest\(selected\)/',
             'the button that leads there gives it the focus' =>
                 '/runAction\(\'arrangenetwork\', null\);\s*alone\.owed\.current = STOP;/',
             'what opens the ends of a line goes by what the map draws' => '/shown: \(\) => new Set\(stopsOf\(/',

@@ -280,10 +280,13 @@ const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, o
     }
     const left = obstacle.x - (moved.x + moved.width);
     const right = obstacle.x + obstacle.width - moved.x;
+    const down = obstacle.y + obstacle.height - moved.y;
     if (moved.x + left >= margin) {
       dx += left;
     } else if (moved.x + moved.width + right <= view.width - margin) {
       dx += right;
+    } else if (moved.y + moved.height + down <= floor) {
+      dy += down;
     }
   });
   if (dx === 0 && dy === 0) {

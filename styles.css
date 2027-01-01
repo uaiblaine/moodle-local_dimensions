@@ -12426,8 +12426,14 @@ button.local-dimensions-hubv2-fold-row:hover {
 /* A phone has no keys. */
 @media (hover: none) and (pointer: coarse) {
     .local-dimensions-hubv2-menu .local-dimensions-hubv2-keys,
-    .local-dimensions-hubv2-palette-list .local-dimensions-hubv2-keys {
+    .local-dimensions-hubv2-palette-list .local-dimensions-hubv2-keys,
+    .local-dimensions-hubv2-palette .local-dimensions-hubv2-palette-foot {
         display: none;
+    }
+
+    /* The list ends the window then, and its shade keeps to the window's corners. */
+    .local-dimensions-hubv2-palette .local-dimensions-hubv2-palette-list {
+        border-radius: 0 0 calc(var(--local-dimensions-radius-lg) - 1px) calc(var(--local-dimensions-radius-lg) - 1px);
     }
 }
 

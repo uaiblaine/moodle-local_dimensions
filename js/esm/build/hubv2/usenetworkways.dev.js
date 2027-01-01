@@ -86,16 +86,21 @@ const useOnceThere = /* @__PURE__ */ __name((host) => {
   }, [host]);
 }, "useOnceThere");
 const useNewcomer = /* @__PURE__ */ __name((drawing, made, join) => {
-  const before = useRef(null);
+  const before = useRef({ boxes: null, made: [] });
   const latest = useRef({ made, join });
   latest.current = { made, join };
   const boxes = drawing?.boxes ?? null;
   useEffect(() => {
-    const was = before.current;
-    before.current = boxes;
-    const came = was && boxes ? Object.keys(boxes).find((key) => !was[key] && latest.current.made.some((pair) => pair.map(competencyKey).includes(key))) : void 0;
-    if (was && came !== void 0) {
-      latest.current.join(came, Object.values(was));
+    const { boxes: was, made: had } = before.current;
+    const { made: has } = latest.current;
+    before.current = { boxes, made: has };
+    if (!was || !boxes) {
+      return;
+    }
+    const came = Object.keys(boxes).find((key) => !was[key] && has.some((pair) => pair.map(competencyKey).includes(key)));
+    const turned = [[has, had], [had, has]].some(([some, others]) => some.some((pair) => !others.some(([a, b]) => a === pair[0] && b === pair[1]) && pair.map(competencyKey).every((key) => was[key] && boxes[key])));
+    if (came !== void 0 || turned) {
+      latest.current.join(came ?? null, Object.values(was));
     }
   }, [boxes]);
 }, "useNewcomer");

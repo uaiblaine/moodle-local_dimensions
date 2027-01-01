@@ -128,9 +128,11 @@ describe('the view a map opens with', () => {
 
     it('begins under what has a line of its own at the map\'s head, and has the current card clear of it with its toolbar', () => {
         const capsule = {x: 12, y: 40, width: 340, height: 94};
-        const lined = (key: string): Viewport => openingView(openingColumn(PLACES, FRAMEWORK_ID, key) as Opening,
+        const lined = (key: string | null): Viewport => openingView(openingColumn(PLACES, FRAMEWORK_ID, key) as Opening,
             {view: {width: 364, height: 560}, obstacles: [strip(364), capsule, tools(560)], line: 134}, false);
         expect(shown(lined('c1'), PLACES.c1).top - 48).toBeGreaterThanOrEqual(134);
+        // With nobody current no card is brought clear of it by its own: the column begins there by itself.
+        expect(shown(lined(null), PLACES.c1).top).toBeGreaterThanOrEqual(134);
         const third = shown(lined('c3'), PLACES.c3);
         expect([third.top - 48 >= 134, third.bottom <= 560 - 68]).toEqual([true, true]);
     });

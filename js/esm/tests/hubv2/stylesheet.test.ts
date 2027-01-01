@@ -474,12 +474,17 @@ describe('a card from far away', () => {
 });
 
 describe('a menu where there are no keys', () => {
-    it('shows none, nor does the list of the commands, and the list of the keys goes on showing them', () => {
+    it('shows none, nor do the commands and their foot, and the list of the keys goes on showing them', () => {
         const block = css.slice(css.indexOf('@media (hover: none) and (pointer: coarse) {\n    .local-dimensions-hubv2-menu'));
         const [names, body] = block.slice(block.indexOf('{') + 1, block.indexOf('}')).split('{');
-        expect(names.split(',').map((name) => name.trim())).toEqual(['menu', 'palette-list'].map((list) =>
-            `.local-dimensions-hubv2-${list} .local-dimensions-hubv2-keys`));
+        // The foot of the commands is nothing but keys: it goes whole, by more weight than the rule further on that lays it out.
+        expect(names.split(',').map((name) => name.trim())).toEqual(['menu .local-dimensions-hubv2-keys',
+            'palette-list .local-dimensions-hubv2-keys', 'palette .local-dimensions-hubv2-palette-foot']
+            .map((rest) => `.local-dimensions-hubv2-${rest}`));
         expect(body.trim()).toBe('display: none;');
+        // What scrolls is the end of that window then: its shade is as round as the window.
+        expect(block.slice(0, block.indexOf('\n}\n'))).toMatch(
+            /-palette \.local-dimensions-hubv2-palette-list \{\s+border-radius: 0 0 calc\(var\(--local-dimensions-radius-lg\)/);
     });
 });
 
