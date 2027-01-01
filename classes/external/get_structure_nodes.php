@@ -78,6 +78,7 @@ class get_structure_nodes extends external_api {
             'frameworkid' => $frameworkid,
             'competencyids' => $competencyids,
         ]);
+        helper::require_no_guest();
         $ids = $params['competencyids'];
         if (count($ids) > self::MAX_COMPETENCIES) {
             throw new \invalid_parameter_exception('At most ' . self::MAX_COMPETENCIES . ' competencies may be asked for at once.');
@@ -88,9 +89,6 @@ class get_structure_nodes extends external_api {
         $framework = competency_framework::get_record(['id' => $params['frameworkid']]);
         $context = $framework ? $framework->get_context() : context_system::instance();
         self::validate_context($context);
-        if (isguestuser()) {
-            throw new \moodle_exception('noguest');
-        }
         api::require_enabled();
         if (!$framework || !competency_framework::can_read_context($context)) {
             return helper::structure_node_rows($ids, []);

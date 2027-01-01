@@ -110,12 +110,10 @@ class list_frameworks extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
 
         $context = helper::central_entry_context($params['contextid']) ?? throw new \moodle_exception('invalidcontext');
         self::validate_context($context);
-        if (isguestuser()) {
-            throw new \moodle_exception('noguest');
-        }
         api::require_enabled();
         if (
             (int) $context->contextlevel === CONTEXT_COURSECAT

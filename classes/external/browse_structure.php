@@ -71,6 +71,7 @@ class browse_structure extends external_api {
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @return array Keys: items (list of structure nodes), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $frameworkid,
@@ -84,6 +85,7 @@ class browse_structure extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
         $frameworkid = $params['frameworkid'];
         $parentid = max(0, $params['parentid']);
         $limitfrom = max(0, $params['limitfrom']);
