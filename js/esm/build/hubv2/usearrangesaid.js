@@ -1,4 +1,4 @@
-import{useEffect as l,useRef as A,useState as g}from"react";import{fillCount as d}from"./strings";import{ARRANGE_LABELS as w}from"./toolgroups";/**
+import{useEffect as c,useRef as l,useState as A}from"react";import{fillCount as d}from"./strings";import{ARRANGE_LABELS as w}from"./toolgroups";/**
  * Says how the map is arranged once somebody has chosen it, whatever they chose it by: the menu, a command, the view options.
  *
  * Its name and how many competencies there are go to the workspace's one live region, at once. What the board does not show, and
@@ -8,4 +8,4 @@ import{useEffect as l,useRef as A,useState as g}from"react";import{fillCount as 
  * @module     local_dimensions/hubv2/usearrangesaid
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const v=(o,{chosen:t,count:n,reading:s,note:r},a)=>{const i=A(t),m=A({labels:o,count:n,say:a});m.current={labels:o,count:n,say:a};const[f,p]=g(!1),[b,u]=g("");l(()=>{if(t===i.current)return;i.current=t;const e=m.current;e.say(`${e.labels[w[t]]}. ${d(e.labels,"hubv2_competencies",e.count)}.`),u(""),p(!0)},[t]);const c=r?.text??"";return l(()=>{f&&!s&&(p(!1),u(c))},[f,s,c]),r?.waits?r.text:b};export{v as useArrangeSaid};
+ */const v=(o,{chosen:t,count:n,reading:s,note:r},a)=>{const i=l(t),m=l({labels:o,count:n,say:a});m.current={labels:o,count:n,say:a};const[f,p]=A(!1),[g,b]=A("");c(()=>{if(t===i.current)return;i.current=t;const e=m.current;e.say(`${e.labels[w[t]]}. ${d(e.labels,"hubv2_competencies",e.count)}.`),p(!0)},[t]);const u=r?.text??"";return c(()=>{f&&!s&&(p(!1),b(u))},[f,s,u]),r?.waits?r.text:g};export{v as useArrangeSaid};

@@ -19,6 +19,11 @@ const showForKey = /* @__PURE__ */ __name((canvas, low, keys) => {
     showPane(canvas);
   }
 }, "showForKey");
+const showForPress = /* @__PURE__ */ __name((canvas, low, keys) => {
+  if (canvas && low && !keys) {
+    showPane(canvas);
+  }
+}, "showForPress");
 const useShownMap = /* @__PURE__ */ __name((canvas, shows, low, keys) => {
   const shown = useRef(shows);
   const latest = useRef({ low, keys });
@@ -33,6 +38,7 @@ const useShownMap = /* @__PURE__ */ __name((canvas, shows, low, keys) => {
 }, "useShownMap");
 export {
   showForKey,
+  showForPress,
   useShownMap
 };
 //# sourceMappingURL=useshownmap.dev.js.map

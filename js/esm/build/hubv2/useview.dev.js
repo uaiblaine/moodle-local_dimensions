@@ -15,6 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FRAMEWORK_ID } from "./graph";
 import { keepMapLeft, keepView, keptView, mapLeft, mapStood } from "./panelstate";
 import { siteBarHeight } from "./scroller";
 import { LAYOUT_EVENT, isLayout, panesOf } from "./selection";
@@ -93,23 +94,26 @@ const useView = /* @__PURE__ */ __name((options) => {
   const returns = useCallback(() => latest.current.stacked || turned.current, []);
   return { chosen, layout, switchTo, returns };
 }, "useView");
-const useMapLeft = /* @__PURE__ */ __name((frameworkid, subscribe, current, returns, shape = "columns") => {
-  const latest = useRef({ current, returns, shape });
-  latest.current = { current, returns, shape };
-  useEffect(() => subscribe((view) => keepMapLeft({
-    frameworkid,
-    view,
-    current: latest.current.current(),
-    shape: latest.current.shape
-  })), [frameworkid, subscribe]);
+const useMapLeft = /* @__PURE__ */ __name((facts) => {
+  const { frameworkid, subscribe } = facts;
+  const latest = useRef(facts);
+  latest.current = facts;
+  const keep = useCallback((view) => {
+    const { rests, current, shape } = latest.current;
+    if (rests()) {
+      keepMapLeft({ frameworkid, view, current: current(), shape });
+    }
+  }, [frameworkid]);
+  useEffect(() => subscribe(keep), [subscribe, keep]);
+  useEffect(() => keep(latest.current.read()));
   return useCallback(() => {
     const was = latest.current.returns() ? mapLeft(frameworkid, latest.current.shape) : null;
     return was && { view: was.view, stood: mapStood(), follow: was.current !== latest.current.current() };
   }, [frameworkid]);
 }, "useMapLeft");
-const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape) => {
+const shapeLeft = /* @__PURE__ */ __name((frameworkid, shape, current) => {
   const was = mapLeft(frameworkid, shape);
-  return was && { view: was.view, stood: null, follow: true };
+  return was && { view: was.view, stood: null, follow: current !== was.current && current !== FRAMEWORK_ID };
 }, "shapeLeft");
 export {
   drawnLayout,

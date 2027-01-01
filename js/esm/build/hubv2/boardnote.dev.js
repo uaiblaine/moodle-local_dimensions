@@ -2,7 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
  * What is written on the map of what a board does not show, and why its columns are what they are: a person who sees 104 of 2,001
- * has to be told so, and that the columns of a structure with one domain are no domains. And what a screen reader is told of the
+ * has to be told so, and how to have the rest from where the board is seen; that it goes on past the map; and that the columns of a
+ * structure with one domain are no domains. And what a screen reader is told of the
  * keys, which are not those of the tree where nothing closes.
  *
  * Pure: Jest pins it without a DOM.
@@ -12,18 +13,21 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { fillObject } from "./strings";
-const boardNote = /* @__PURE__ */ __name((labels, { plan, held, shown, total }) => {
-  if (plan === null || plan.onedomain === null && !held) {
+const briefOf = /* @__PURE__ */ __name((labels, some, cut) => some || (cut ? labels.hubv2_board_cut : labels.hubv2_board_onedomain_short), "briefOf");
+const boardNote = /* @__PURE__ */ __name((labels, { plan, held, shown, total, small = false, cut = false }) => {
+  if (plan === null || plan.onedomain === null && !held && !cut) {
     return null;
   }
   const some = { shown: String(shown), total: String(total) };
   return {
     text: [
       ...plan.onedomain === null ? [] : [labels.hubv2_board_onedomain],
-      ...held ? [fillObject(labels.hubv2_board_some, some), labels.hubv2_board_held] : []
+      ...held ? [fillObject(labels.hubv2_board_some, some)] : [],
+      // From where it is a crowd of blocks nobody opens one, and on a phone a third sentence would cover them.
+      ...held && !cut ? [small ? labels.hubv2_board_held_small : labels.hubv2_board_held] : [],
+      ...cut ? [labels.hubv2_board_cut] : []
     ].join(" "),
-    // What is not there is the first thing to know.
-    brief: held ? fillObject(labels.hubv2_board_some_short, some) : labels.hubv2_board_onedomain_short,
+    brief: briefOf(labels, held ? fillObject(labels.hubv2_board_some_short, some) : "", cut),
     waits: false
   };
 }, "boardNote");

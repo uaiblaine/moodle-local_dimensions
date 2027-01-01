@@ -1,4 +1,4 @@
-import{useEffect as m,useRef as c}from"react";import{showPane as u}from"./scroller";/**
+import{useEffect as i,useRef as c}from"react";import{showPane as n}from"./scroller";/**
  * Brings the page to the map in a low window, once somebody has pressed for it: the view of the map, or another arrangement.
  *
  * What stands over the workspace takes all of such a window, a phone's that lies down, and a finger on the map moves the map and
@@ -9,4 +9,4 @@ import{useEffect as m,useRef as c}from"react";import{showPane as u}from"./scroll
  * @module     local_dimensions/hubv2/useshownmap
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const b=(t,e,r)=>{t&&e&&r&&u(t)},a=(t,e,r,n)=>{const l=c(e),o=c({low:r,keys:n});o.current={low:r,keys:n},m(()=>{const f=l.current!==e;l.current=e,f&&e!==null&&t.current&&o.current.low&&!o.current.keys()&&u(t.current)},[t,e])};export{b as showForKey,a as useShownMap};
+ */const p=(e,o,t)=>{e&&o&&t&&n(e)},s=(e,o,t)=>{e&&o&&!t&&n(e)},E=(e,o,t,l)=>{const u=c(o),r=c({low:t,keys:l});r.current={low:t,keys:l},i(()=>{const f=u.current!==o;u.current=o,f&&o!==null&&e.current&&r.current.low&&!r.current.keys()&&n(e.current)},[e,o])};export{p as showForKey,s as showForPress,E as useShownMap};

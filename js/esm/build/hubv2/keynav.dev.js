@@ -14,9 +14,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * map by its layout (layout.ts mirrorLayout), so the key towards the children is the key that opens.
  *
  * Each pane walks what it draws, the framework first (navOrder() for the outline, mapOrder() for the map): in Columns that is the
- * same, and a competency's level is its depth plus one in both, so the outline's aria-level and the map's spoken level agree. On
- * the map alone Page Down and Page Up go from one first-level competency to the next, which is as many Downs away as it has rows
- * on a board. There nothing closes: Right reads what is not read yet, and Left goes to the parent.
+ * same. Both say a competency's level as the screen has it over its column (columns.ts), 1 for the first level; the outline's
+ * aria-level is one more, since the framework is the root of that tree. On the map alone Page Down and Page Up go from one
+ * first-level competency to the next, which is as many Downs away as it has rows on a board. There nothing closes: Right reads what
+ * is not read yet, and Left goes to the parent.
  *
  * Pure: the functions read the tree and return what to do; the workspace does it.
  *
@@ -212,6 +213,7 @@ const panTarget = /* @__PURE__ */ __name((node, viewport, view, obstacles, margi
   return isClear(box, { view, obstacles, margin }) ? null : middleTarget(node, zoom, view, obstacles, margin, bare);
 }, "panTarget");
 const shifted = /* @__PURE__ */ __name((rect, dx, dy) => ({ ...rect, x: rect.x + dx, y: rect.y + dy }), "shifted");
+const onCanvas = /* @__PURE__ */ __name((rect, { x, y, zoom }) => ({ x: rect.x * zoom + x, y: rect.y * zoom + y, width: rect.width * zoom, height: rect.height * zoom }), "onCanvas");
 const union = /* @__PURE__ */ __name((a, b) => {
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
@@ -277,8 +279,47 @@ const branchTarget = /* @__PURE__ */ __name((parent, children, viewport, view, o
   }
   return { x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
 }, "branchTarget");
+const FIRST = 3;
+const underTarget = /* @__PURE__ */ __name((parent, children, viewport, view, obstacles) => {
+  const { zoom } = viewport;
+  const margin = 16;
+  const box = onCanvas(parent, viewport);
+  const [from, to] = [view.from ?? 0, view.to ?? view.height];
+  const [roof, floor] = obstacles.filter(({ x, width }) => x < box.x + box.width && box.x < x + width).reduce(
+    ([high, low], { y, height }) => y + height / 2 < (from + to) / 2 ? [Math.max(high, y + height + margin / 2), low] : [high, Math.min(low, y - margin / 2)],
+    [roomTop(obstacles, view, margin), to - margin]
+  );
+  const under = children.filter(({ x, width }) => x < parent.x + parent.width && parent.x < x + width).slice(0, FIRST).map((child) => onCanvas(child, viewport));
+  let all = box;
+  let inside = true;
+  for (const child of under) {
+    const grown = union(all, child);
+    if (grown.height > floor - roof) {
+      break;
+    }
+    all = grown;
+    inside = inside && child.y >= roof && child.y + child.height <= floor;
+  }
+  if (inside) {
+    return null;
+  }
+  const dy = fitAxis(all.y, all.height, roof, floor, false);
+  return { x: (view.width / 2 - viewport.x) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
+}, "underTarget");
+const BLOCK_HEAD = 12;
+const blockTarget = /* @__PURE__ */ __name((block, viewport, view, obstacles, rtl = false) => {
+  const { zoom } = viewport;
+  const box = onCanvas(block, viewport);
+  if (isClear(box, { view, obstacles, margin: BLOCK_HEAD })) {
+    return null;
+  }
+  const dx = fitAxis(box.x, box.width, BLOCK_HEAD, view.width - BLOCK_HEAD, rtl);
+  const dy = roomTop(obstacles, view, BLOCK_HEAD) - box.y;
+  return dx === 0 && Math.abs(dy) < 1 ? null : { x: (view.width / 2 - viewport.x - dx) / zoom, y: (view.height / 2 - viewport.y - dy) / zoom };
+}, "blockTarget");
 const lostTarget = /* @__PURE__ */ __name((parent, cards, viewport, view, obstacles, rtl = false) => cards.length === 0 ? null : branchTarget(cards[0], [parent], viewport, view, obstacles, !rtl), "lostTarget");
 export {
+  blockTarget,
   branchTarget,
   entryKey,
   isTypeAheadKey,
@@ -291,6 +332,7 @@ export {
   panTarget,
   roomTop,
   survivorKey,
-  typeAhead
+  typeAhead,
+  underTarget
 };
 //# sourceMappingURL=keynav.dev.js.map

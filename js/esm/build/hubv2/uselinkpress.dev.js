@@ -54,6 +54,17 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
         return pointerType !== "touch" && button === 0 && !ctrlKey && !metaKey && item !== null && latest.current.idOf(item) !== null && !ownsPress(target);
       }, "takes"),
       /**
+       * Have the items at their places as the pointer sets out from one, or it would go from under it.
+       *
+       * @param {object} press The press.
+       * @returns {void}
+       */
+      begins: /* @__PURE__ */ __name(({ item }) => {
+        if (item) {
+          latest.current.lands?.(item);
+        }
+      }, "begins"),
+      /**
        * Draw a line once the pointer is off the item.
        *
        * @param {object} pointer The pointer.
@@ -61,11 +72,12 @@ const useLinkPress = /* @__PURE__ */ __name((pane, on, items) => {
        * @returns {void}
        */
       follows: /* @__PURE__ */ __name((pointer, { item }) => {
-        const { line, idOf } = latest.current;
+        const { line, idOf, lands } = latest.current;
         if (!line || item === null) {
           return;
         }
         if (!left && !isHome(pointer, item)) {
+          lands?.(item);
           const now = item.getBoundingClientRect();
           left = true;
           draws = line.begin(idOf(item), pointer, !withinReach(

@@ -27,7 +27,6 @@ const useArrangeSaid = /* @__PURE__ */ __name((labels, { chosen, count, reading,
     said.current = chosen;
     const now = latest.current;
     now.say(`${now.labels[ARRANGE_LABELS[chosen]]}. ${fillCount(now.labels, "hubv2_competencies", now.count)}.`);
-    setAfter("");
     setOwed(true);
   }, [chosen]);
   const text = note?.text ?? "";

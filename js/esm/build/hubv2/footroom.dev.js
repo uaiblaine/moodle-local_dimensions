@@ -13,8 +13,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { opensOnCard, stepOf } from "./cardstep";
-import { farRoom, fitOptions, isTight, toolsZoom } from "./toolgroups";
+import { ZOOM, farRoom, fitOptions, isTight, toolsZoom } from "./toolgroups";
 import { coveredFoot } from "./useframing";
+import { HAIR } from "./viewportfeed";
 const FAR_WIDTH = { fine: { bare: 216, opens: 280 }, coarse: { bare: 276, opens: 352 } };
 const FAR_TIGHT = { fine: 112, coarse: 164 };
 const GAP = 8;
@@ -47,6 +48,7 @@ const wholeZoom = /* @__PURE__ */ __name((boxes, map) => {
   );
 }, "wholeZoom");
 const peekRoom = /* @__PURE__ */ __name((height, low, onmap) => low && onmap ? 0 : height, "peekRoom");
+const isPastMap = /* @__PURE__ */ __name((zoom, boxes, map) => zoom <= ZOOM.min + HAIR && wholeZoom(boxes, { ...map, heads: false }) + HAIR < ZOOM.min, "isPastMap");
 const farWidth = /* @__PURE__ */ __name((tight, opens, coarse) => {
   const pointer = coarse ? "coarse" : "fine";
   return tight ? FAR_TIGHT[pointer] : FAR_WIDTH[pointer][opens ? "opens" : "bare"];
@@ -77,6 +79,7 @@ export {
   FAR_WIDTH,
   comingRoom,
   footHeight,
+  isPastMap,
   peekRoom,
   wholeZoom
 };

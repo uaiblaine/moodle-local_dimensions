@@ -130,15 +130,17 @@ const fitOptions = /* @__PURE__ */ __name((foot, beside = null, margin = SIDE, h
     maxZoom: 1
   };
 }, "fitOptions");
+const boundsOf = /* @__PURE__ */ __name((boxes) => boxes.reduce((sum, box) => ({
+  // One by one: a map may have thousands, and a call takes only so many arguments.
+  left: Math.min(sum.left, box.x),
+  top: Math.min(sum.top, box.y),
+  right: Math.max(sum.right, box.x + box.width),
+  bottom: Math.max(sum.bottom, box.y + box.height)
+}), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }), "boundsOf");
+const roomRound = /* @__PURE__ */ __name((options) => Object.fromEntries(Object.entries(options.padding).map(([side, value]) => [side, Math.floor(parseFloat(value))])), "roomRound");
 const wholeView = /* @__PURE__ */ __name((boxes, map, options) => {
   const [width, height] = [Math.round(map.width), Math.round(map.height)];
-  const all = boxes.reduce((sum, box) => ({
-    left: Math.min(sum.left, box.x),
-    top: Math.min(sum.top, box.y),
-    right: Math.max(sum.right, box.x + box.width),
-    bottom: Math.max(sum.bottom, box.y + box.height)
-  }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-  const pad = Object.fromEntries(Object.entries(options.padding).map(([side, value]) => [side, Math.floor(parseFloat(value))]));
+  const [all, pad] = [boundsOf(boxes), roomRound(options)];
   const zoom = Math.min(options.maxZoom ?? ZOOM.max, Math.max(ZOOM.min, Math.min(
     (width - pad.left - pad.right) / (all.right - all.left),
     (height - pad.top - pad.bottom) / (all.bottom - all.top)
@@ -153,6 +155,17 @@ const wholeView = /* @__PURE__ */ __name((boxes, map, options) => {
   };
   return { x: x - near.left + near.right, y: y - near.top + near.bottom, zoom };
 }, "wholeView");
+const beginningView = /* @__PURE__ */ __name((boxes, map, options, rtl) => {
+  const view = wholeView(boxes, map, options);
+  const [all, pad] = [boundsOf(boxes), roomRound(options)];
+  const wide = (all.right - all.left) * view.zoom > map.width - pad.left - pad.right + 1;
+  const tall = (all.bottom - all.top) * view.zoom > map.height - pad.top - pad.bottom + 1;
+  if (!wide && !tall) {
+    return null;
+  }
+  const start = rtl ? map.width - pad.right - all.right * view.zoom : pad.left - all.left * view.zoom;
+  return { x: wide ? start : view.x, y: tall ? pad.top - all.top * view.zoom : view.y, zoom: view.zoom };
+}, "beginningView");
 export {
   ARRANGE_LABELS,
   CRAMPED,
@@ -161,6 +174,7 @@ export {
   TOOLS_ZOOM,
   TOOLS_ZOOM_WIDE,
   ZOOM,
+  beginningView,
   farRoom,
   fitOptions,
   hasFarTools,

@@ -117,9 +117,13 @@ const useArea = /* @__PURE__ */ __name((map, drawn, host) => {
       /**
        * Draw one that touches nothing yet.
        *
+       * @param {object} press The press.
        * @returns {void}
        */
-      begins: /* @__PURE__ */ __name(() => setTouched([]), "begins"),
+      begins: /* @__PURE__ */ __name(({ item }) => {
+        latest.current.lands?.(item?.dataset.id ?? null);
+        setTouched([]);
+      }, "begins"),
       follows: aim,
       /**
        * Pick what it touches. Nothing else hears of it, nor of a press on the empty map with the tool on.
