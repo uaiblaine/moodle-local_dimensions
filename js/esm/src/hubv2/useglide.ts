@@ -18,9 +18,10 @@
  * it (useframing.ts). One frame draws both, or a card that is held would tremble under the pointer.
  *
  * What is held is the card somebody pressed; for a change that comes from elsewhere, as a branch opened in the tree or all of
- * them, the current card or that in the middle, chosen once for as long as nobody moves the map. The view takes back what that card
- * moves by, in every frame, and in one step where nothing glides: under reduced motion, on a page that is hidden, and past as many
- * cards as a map has all in the page.
+ * them, the current card or that in the middle, chosen once for as long as nobody moves the map. A card that is moved in the tree
+ * is not held for that: it goes to its place, and the map stays where the person has it, with the others. The view takes back what
+ * the held card moves by, in every frame, and in one step where nothing glides: under reduced motion, on a page that is hidden,
+ * and past as many cards as a map has all in the page.
  *
  * A change that comes in the middle goes on from where the cards are. A hand on the map ends what the view was on its way to, and
  * never the cards' way: a press on a card holds that one from then on, and a hand that moves the map holds none. What a hand begins
@@ -39,8 +40,10 @@ import {flushSync} from 'react-dom';
 import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {notifyError} from './amd';
 import {withinReach} from './gestures';
-import {GLIDE, anchorOf, between, eased, heirOf, heldView, pointBetween, samePlaces, startsOf, viewBetween} from './glide';
-import type {Boxes, Places} from './glide';
+import {
+    GLIDE, anchorOf, between, eased, heirOf, heldView, movedBetween, pointBetween, samePlaces, startsOf, viewBetween,
+} from './glide';
+import type {Boxes, Hung, Places} from './glide';
 import {parentKey} from './graph';
 import type {CanvasNode, Graph} from './graph';
 import type {Rect, Viewport} from './keynav';
@@ -79,6 +82,8 @@ export type GlideChange = {
     to: Places,
     // The key of the card one hung from as they were drawn last, null for the first.
     parentOf: Parents,
+    // Says of a card whether it is moved in the tree, itself or with one it is under.
+    moves: () => (key: string) => boolean,
     // Whether the map is arranged in another way, and whether they glide or are there at once.
     arrangement: boolean,
     glides: boolean,
@@ -286,20 +291,23 @@ export const glideClock = (flow: Pick<ReactFlowInstance, 'getViewport' | 'setVie
 
     /**
      * The card held through a change nobody pressed one for: the one that is held already, or that was and nobody moved the map
-     * since, else one of those in sight. One that goes leaves it to what it hung from.
+     * since, else one of those in sight. One that goes leaves it to what it hung from, and one that is
+     * moved to one that is not.
      *
      * @param {object} change The change.
      * @returns {object|null} It, null for none.
      */
-    const anchorThrough = ({before, to, parentOf}: GlideChange): {key: string, start: Point} | null => {
+    const anchorThrough = ({before, to, parentOf, moves}: GlideChange): {key: string, start: Point} | null => {
         const current = framer?.current() ?? null;
         const [view, left] = [flow.getViewport(), anchor?.left];
         const stays = left && left.x === view.x && left.y === view.y && left.zoom === view.zoom && anchor?.current === current;
-        const kept = held?.key ?? (stays ? anchor?.key : null) ?? null;
+        const moved = moves();
+        const last = held?.key ?? (stays ? anchor?.key : null) ?? null;
+        const kept = last !== null && moved(last) ? null : last;
         // Asked for only where it is needed: the map is measured for it.
         const sight = kept !== null && kept in to ? null : framer?.sight() ?? null;
         const boxes = before();
-        const key = kept ?? (sight && anchorOf(boxes, sight, current));
+        const key = kept ?? (sight && anchorOf(boxes, sight, current, moved));
         const heir = key === null ? null : heirOf(key, boxes, to, parentOf, sight);
         anchor = heir && {key: heir.key, current, left: null};
         return heir;
@@ -527,14 +535,22 @@ export type Gliding = {places: Places, comes: ReadonlySet<string>};
  * What each card hangs from.
  *
  * @param {Array} nodes The cards.
- * @returns {Function} What answers it.
+ * @returns {Map} The keys of those, by key.
+ */
+const hungOf = (nodes: CanvasNode[]): Hung => new Map(nodes.map(({id, data}) => {
+    const parent = data.kind === 'competency' ? data.node.parentid : null;
+    const key = data.kind === 'more' ? data.parent : parent;
+    return [id, key === null ? null : parentKey(key)];
+}));
+
+/**
+ * What answers what a card hangs from.
+ *
+ * @param {Array} nodes The cards.
+ * @returns {Function} It.
  */
 const parentsOf = (nodes: CanvasNode[]): Parents => {
-    const over = new Map(nodes.map(({id, data}) => {
-        const parent = data.kind === 'competency' ? data.node.parentid : null;
-        const key = data.kind === 'more' ? data.parent : parent;
-        return [id, key === null ? null : parentKey(key)];
-    }));
+    const over = hungOf(nodes);
     return (key) => over.get(key) ?? null;
 };
 
@@ -580,6 +596,12 @@ export const useGlide = (glide: Glide, {graph, canvas}: GlideFacts): Gliding | n
                  * @returns {string|null} The key, null for the first.
                  */
                 parentOf: (key) => parentsOf(was.nodes)(key),
+                /**
+                 * Which cards are moved in the tree.
+                 *
+                 * @returns {Function} What says it of one.
+                 */
+                moves: () => movedBetween(hungOf(was.nodes), hungOf(graph.nodes)),
                 /**
                  * The cards as they were drawn last: those on their way are where they were in the last frame.
                  *

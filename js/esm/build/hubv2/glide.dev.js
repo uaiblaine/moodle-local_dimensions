@@ -57,15 +57,36 @@ const isSeen = /* @__PURE__ */ __name((box, sight) => {
   const { x, y } = middleOf(box);
   return x >= sight.x && x <= sight.x + sight.width && y >= sight.y && y <= sight.y + sight.height;
 }, "isSeen");
-const anchorOf = /* @__PURE__ */ __name((boxes, sight, current) => {
-  if (current !== null && boxes[current] && isSeen(boxes[current], sight)) {
+const movedBetween = /* @__PURE__ */ __name((was, is) => {
+  const placesIn = /* @__PURE__ */ __name((one, other) => {
+    const [places, counts] = [/* @__PURE__ */ new Map(), /* @__PURE__ */ new Map()];
+    one.forEach((over, key) => {
+      if (other.get(key) === over) {
+        places.set(key, counts.get(over) ?? 0);
+        counts.set(over, (counts.get(over) ?? 0) + 1);
+      }
+    });
+    return places;
+  }, "placesIn");
+  const [before, after] = [placesIn(was, is), placesIn(is, was)];
+  return (key) => {
+    for (let over = key; over !== null; over = was.get(over) ?? null) {
+      if (is.has(over) && (!after.has(over) || before.get(over) !== after.get(over))) {
+        return true;
+      }
+    }
+    return false;
+  };
+}, "movedBetween");
+const anchorOf = /* @__PURE__ */ __name((boxes, sight, current, moved) => {
+  if (current !== null && !moved(current) && boxes[current] && isSeen(boxes[current], sight)) {
     return current;
   }
   const middle = middleOf(sight);
   let [nearest, least] = [null, Infinity];
   for (const key in boxes) {
     const box = boxes[key];
-    const touches = box.x < sight.x + sight.width && box.x + box.width > sight.x && box.y < sight.y + sight.height && box.y + box.height > sight.y;
+    const touches = box.x < sight.x + sight.width && box.x + box.width > sight.x && box.y < sight.y + sight.height && box.y + box.height > sight.y && !moved(key);
     const { x, y } = middleOf(box);
     const far = touches ? Math.hypot(x - middle.x, y - middle.y) : Infinity;
     if (far < least) {
@@ -95,6 +116,7 @@ export {
   heirOf,
   heldView,
   isSeen,
+  movedBetween,
   pointBetween,
   samePlaces,
   startsOf,

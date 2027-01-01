@@ -70,12 +70,13 @@ const PARENTS: Record<string, number> = {c1: 0, c2: 0, c3: 0, c11: 1, c12: 1, c1
  *
  * @param {object} places The places.
  * @param {boolean} board Whether it is a board.
+ * @param {object} parents What each card hangs from.
  * @returns {object} The graph.
  */
-const graphOf = (places: Record<string, Point & Partial<Rect>>, board: boolean = false): Graph => {
+const graphOf = (places: Record<string, Point & Partial<Rect>>, board: boolean = false, parents = PARENTS): Graph => {
     const boxes = boxesAt(places);
     return {boxes, edges: [], ...board ? {frames: []} : {}, nodes: Object.entries(boxes).map(([id, {x, y}]) => ({
-        id, position: {x, y}, data: id === 'f' ? {kind: 'framework'} : {kind: 'competency', node: {parentid: PARENTS[id] ?? 0}},
+        id, position: {x, y}, data: id === 'f' ? {kind: 'framework'} : {kind: 'competency', node: {parentid: parents[id] ?? 0}},
     }) as unknown as CanvasNode)};
 };
 
@@ -404,6 +405,49 @@ describe('a change nobody pressed a card for', () => {
         show(OPEN);
         toEnd();
         expect(screenOf('c2')).toEqual(from);
+    });
+
+    it('leaves the map where it is for a card that goes to another parent, though it is the current one', () => {
+        // The first domain goes under the second, which stays where it was, as the third does.
+        const joined = graphOf({f: {x: 0, y: 100}, c2: {x: 300, y: 100}, c1: {x: 600, y: 100}, c3: {x: 300, y: 200}}, false,
+            {...PARENTS, c1: 2});
+        host.current = () => 'c1';
+        for (const calm of [false, true]) {
+            reduced = calm;
+            view = {x: 0, y: 0, zoom: 0.5};
+            mount();
+            show(joined);
+            toEnd();
+            expect([view, screenOf('c1'), screenOf('c2')]).toEqual([{x: 0, y: 0, zoom: 0.5}, [300, 50], [150, 50]]);
+            // And back, as an undo has it.
+            show(CLOSED);
+            toEnd();
+            expect([view, screenOf('c1'), screenOf('c2')]).toEqual([{x: 0, y: 0, zoom: 0.5}, [150, 0], [150, 50]]);
+            unmount();
+        }
+    });
+
+    it('leaves the map where it is for the current one that changes places with the one beside it', () => {
+        mount();
+        host.current = () => 'c2';
+        view = {x: 0, y: 0, zoom: 0.5};
+        show(graphOf({f: {x: 0, y: 100}, c1: {x: 300, y: 0}, c3: {x: 300, y: 100}, c2: {x: 300, y: 200}}));
+        toEnd();
+        expect([view, screenOf('c2')]).toEqual([{x: 0, y: 0, zoom: 0.5}, [150, 100]]);
+    });
+
+    it('lets go of the card it held once that one is what goes to another parent', () => {
+        mount();
+        host.current = () => 'c1';
+        show(OPEN);
+        toEnd();
+        const from = view;
+        expect(from).toEqual({x: 0, y: -75, zoom: 0.5});
+        // Nobody moved the map since, by which it would be held once more.
+        show(graphOf({f: {x: 0, y: 250}, c2: {x: 300, y: 400}, c3: {x: 300, y: 500}, c1: {x: 600, y: 500}, c11: {x: 900, y: 400},
+            c12: {x: 900, y: 600}}, false, {...PARENTS, c1: 3}));
+        toEnd();
+        expect(view).toEqual(from);
     });
 
     it('chooses it once for the whole walk, and anew once somebody moved the map', () => {

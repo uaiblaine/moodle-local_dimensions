@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {anchorOf, between, eased, heirOf, heldView, samePlaces, startsOf, viewBetween} from '../../src/hubv2/glide';
+import {anchorOf, between, eased, heirOf, heldView, movedBetween, samePlaces, startsOf, viewBetween} from '../../src/hubv2/glide';
 import type {Viewport} from '../../src/hubv2/keynav';
 import {boxesAt} from './boxes';
 
@@ -103,13 +103,33 @@ describe('the card held where nobody pressed one', () => {
     const boxes = boxesAt({f: {x: 0, y: 0}, c1: {x: 300, y: 0}, c2: {x: 300, y: 300}, c12: {x: 300, y: 900}});
     const sight = {x: 200, y: 0, width: 500, height: 600};
 
+    const stays = () => false;
+
     it('is the current one in sight, and else the nearest to the middle of what is seen', () => {
-        expect(anchorOf(boxes, sight, 'c1')).toBe('c1');
-        expect(anchorOf(boxes, sight, 'c12')).toBe('c2');
+        expect(anchorOf(boxes, sight, 'c1', stays)).toBe('c1');
+        expect(anchorOf(boxes, sight, 'c12', stays)).toBe('c2');
         // Of the structure's card the end is seen, and not its middle.
-        expect(anchorOf(boxes, sight, 'f')).toBe('c2');
-        expect(anchorOf(boxes, sight, null)).toBe('c2');
-        expect(anchorOf(boxes, {...sight, y: 5000}, 'c1')).toBeNull();
+        expect(anchorOf(boxes, sight, 'f', stays)).toBe('c2');
+        expect(anchorOf(boxes, sight, null, stays)).toBe('c2');
+        expect(anchorOf(boxes, {...sight, y: 5000}, 'c1', stays)).toBeNull();
+    });
+
+    it('is none that is moved elsewhere: the nearest of the others, or nobody', () => {
+        expect(anchorOf(boxes, sight, 'c1', (key) => key === 'c1')).toBe('c2');
+        expect(anchorOf(boxes, sight, null, (key) => key === 'c2')).toBe('c1');
+        expect(anchorOf(boxes, sight, 'c1', () => true)).toBeNull();
+    });
+
+    it('is moved by another parent or another place beside the others, and with the one it is under', () => {
+        const was: [string, string | null][] = [['f', null], ['c1', 'f'], ['c12', 'c1'], ['c121', 'c12'], ['c2', 'f'], ['c3', 'f']];
+        const movedBy = (is: [string, string | null][]): string[] =>
+            was.map(([key]) => key).filter(movedBetween(new Map(was), new Map(is)));
+        const [f, c1, c12, c121, c2, c3] = was;
+        expect(movedBy([f, c1, c2, ['c12', 'c2'], c121, c3])).toEqual(['c12', 'c121']);
+        expect(movedBy([f, c2, c1, c12, c121, c3])).toEqual(['c1', 'c12', 'c121', 'c2']);
+        // Nobody is, where others only come or go.
+        expect(movedBy([f, c2, c3])).toEqual([]);
+        expect(movedBy([f, ['c9', 'f'], c1, ['c11', 'c1'], c12, c121, c2, c3])).toEqual([]);
     });
 
     it('leaves it to the nearest over it that is still drawn, in its place unless that is in sight itself', () => {
