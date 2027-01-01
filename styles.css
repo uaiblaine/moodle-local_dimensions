@@ -16316,14 +16316,15 @@ button.local-dimensions-hubv2-linkname:hover {
     font-weight: 600;
 }
 
-/* A name has up to half of the line, so that two of them and the words between are in the two lines there are. Its quotes are in
-   it. */
+/* A name has up to half of the line, so that two of them and the words between are in the two lines there are. Its weight tells it
+   from them: of a pair of quotes one would be gone with what is cut. */
 .local-dimensions-hubv2-capsule-name {
     --local-dimensions-hubv2-namewide: min(14rem, 50%);
 
     display: inline-block;
     max-width: var(--local-dimensions-hubv2-namewide);
     overflow: hidden;
+    font-weight: 600;
     text-align: left;
     text-overflow: ellipsis;
     unicode-bidi: plaintext;
@@ -16414,6 +16415,20 @@ button.local-dimensions-hubv2-linkname:hover {
     flex: none;
 }
 
+/* In few words the name comes last, with what stands before it, and is for where some letters of it have room: else both go to a
+   line that nobody sees. */
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence {
+    flex-wrap: wrap;
+}
+
+.local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low
+.local-dimensions-hubv2-capsule-sentence > .local-dimensions-hubv2-capsule-whose {
+    display: flex;
+    flex: 1 0 5.5rem;
+    min-width: 0;
+    max-width: max-content;
+}
+
 /* Once the names gave way as far as they do. */
 .local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-sentence > span,
 .local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-sentence > span:last-child {
@@ -16427,9 +16442,9 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-capsule--sim.local-dimensions-hubv2-capsule--low .local-dimensions-hubv2-capsule-name,
 .local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-name {
-    flex: 0 1 auto;
-    min-width: 3rem;
-    max-width: none;
+    flex: 1 0 3rem;
+    min-width: 0;
+    max-width: max-content;
 }
 
 /* With the tree alone one button gives up its word as the one beside it does. On a narrow page what it says has a line of its own

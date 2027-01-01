@@ -1,1 +1,1 @@
-s/return \[\{text: `\$\{open\}\$\{value\[0\]\.text\}\$\{close\}`, name: true\}\];/return [{text: open, name: false}, value[0], {text: close, name: false}];/;
+s/\{\.\.\.value\[0\], quotes: \[open, close\]\}/{text: `\$\{open\}\$\{value[0].text\}\$\{close\}`, name: true}/;

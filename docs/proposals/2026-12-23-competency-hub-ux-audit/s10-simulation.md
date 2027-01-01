@@ -31,7 +31,7 @@ nothing is not even judged, as core returns before it reads it; another plugin's
 same reading (`partOf()`), and not from the lens's index.
 
 **What somebody else changes meanwhile.** A competency read with another number of children than its branch is put together with them once they are read, and the insights that come meanwhile wait for that (`recount.ts`). Where
-they cannot be read the branch is stale (`tree.Branch`): its rule is told as one nobody could count for, and never as met. A mark whose competency is not in the tree any more is asked about (`useawaymarks.ts`): it goes
+they cannot be read the branch is stale (`tree.Branch`): its rule is told as one nobody could count for, and never as met. It is read from its start by whatever asks for anything of it next. A mark whose competency is not in the tree any more is asked about (`useawaymarks.ts`): it goes
 with one that is gone for good and stays with one that was moved. What is told is then of the last mark that is there. What the rule's window reads is judged at once.
 
 ## 3. What is shown
@@ -58,7 +58,7 @@ with one that is gone for good and stays with one that was moved. What is told i
 - **On a board read from far** the name of a row ends before the sign on its corner.
 - **A chain stops only where something is done**: a rule that does nothing stops it from the start, but there is no chain yet.
 
-**The capsule** has for whom it holds in its first line, which never gives way, then the result of the last press, each name cut by itself with its quotes. In one line a second sentence is dropped before a name of the first is cut. Where the map or the window is low the first line is shorter, and the
+**The capsule** has for whom it holds in its first line, which never gives way, then the result of the last press, each name cut by itself. It stands out by its weight there and has no quotes, one of which would go with what is cut; the tooltip and what is heard have them. In one line a second sentence is dropped before a name of the first is cut. Where the map or the window is low the first line is shorter, and the
 second has what came of the parent alone, with its name last. Then *What follows (n)*, *Start again* and the way out, which is not
 called *Done*: in Portuguese that is the word for completing a competency.
 
@@ -71,7 +71,8 @@ whoever manages that competency; the window gives the focus back to the list's b
 ## 4. What the map gives back
 
 What says what a press means lies over the map's head, or at the foot of a narrow page. As it comes the card with the Tab stop is brought clear of it, or a map that stood over the whole tree is put over that again in the
-room that is left (`useuncovered.ts`); in a low window the page goes to the map first. It is so for *Relate* and *Change parent* too, whose capsule lay over the current card. It is once for each
+room that is left (`useuncovered.ts`); in a low window the page goes to the map first. It is so for *Relate* and *Change parent* too, whose capsule lay over the current card. The map's first cards, as the domains of the board, come from under it too the first time it stands over the map, as far as the
+current card stays clear. It is once for each
 mode, wherever the capsule stands: as the view changes, only a card in sight that it comes to lie on is brought from under it. In a low window with the tree alone the page gives the outline the window before the list scrolls, or
 the row that the keys go to would be over the list's own head (`scroller.ts`). The structure, which has the focus as a mode begins with nobody chosen, is not drawn as refused for that (`usegivenfocus.ts`).
 

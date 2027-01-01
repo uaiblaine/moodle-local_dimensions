@@ -44,22 +44,22 @@ Feature: Simulate a rule in the Competency hub's workspace
     Then I should see "marks not saved" in the "[data-region='sim-about']" "css_element"
     And I should see "Lens: rules" in the ".local-dimensions-hubv2-lensbtn" "css_element"
     When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 1']" "xpath_element"
-    Then I should see "“Theme A1”: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Theme A1: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
     When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf 2,')]" "xpath_element"
-    Then I should see "Completes “Theme A1” (2 of 2 children). “Domain A”: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Completes Theme A1 (2 of 2 children). Domain A: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
     # A press marks and does not select: the panel still describes the parent, and tells what became of it.
     And I should see "Theme A1" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
     And I should see "Completed by its rule" in the "aside.local-dimensions-hubv2-panel [data-region='simulation']" "css_element"
     And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Theme A1,')]" "xpath_element" should contain "Completed by its rule, 2 of 2 children"
     And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf 2,')]" "xpath_element" should contain "Marked, counts for the rule of Theme A1"
     When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 3']" "xpath_element"
-    Then I should see "Stops at “Theme A2”: its rule asks for a review (1 of 1 child)." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Stops at Theme A2: its rule asks for a review (1 of 1 child)." in the "[data-region='sim-says']" "css_element"
     And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Theme A2,')]" "xpath_element" should contain "the chain stops here, Asks for a review"
     And I should see "1" in the ".local-dimensions-hubv2-canvas .local-dimensions-hubv2-legend [data-entry='stops']" "css_element"
     # What gets past it is in the list of what follows.
     When I click on "What follows (3)" "button" in the "[data-region='sim-capsule']" "css_element"
     And I click on "Mark as rated proficient" "button" in the "[data-region='sim-list']" "css_element"
-    Then I should see "Completes “Domain A” (2 of 2 children)." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Completes Domain A (2 of 2 children)." in the "[data-region='sim-says']" "css_element"
     # The same button takes it off again, and has the focus.
     And the focused element is "Take the mark off" "button" in the "[data-region='sim-list']" "css_element"
     And the "aria-label" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element" should contain "Completed by its rule"
@@ -81,14 +81,14 @@ Feature: Simulate a rule in the Competency hub's workspace
     And I type "Simulate a rule"
     And I press the enter key
     Then the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Theme A1']]" "xpath_element"
-    And I should see "Choose a child of “Theme A1” with the arrows; Enter marks it. Esc leaves." in the "[data-region='sim-says']" "css_element"
+    And I should see "Choose a child of Theme A1 with the arrows; Enter marks it. Esc leaves." in the "[data-region='sim-says']" "css_element"
     When I press the down key
     And I press the enter key
     And I press the down key
     And I press the space key
-    Then I should see "Completes “Theme A1” (2 of 2 children)." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Completes Theme A1 (2 of 2 children)." in the "[data-region='sim-says']" "css_element"
     When I press the space key
-    Then I should see "“Theme A1”: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Theme A1: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
     And the focused element is "//li[@role='treeitem'][.//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 2']]" "xpath_element"
     When I press the escape key
     Then "[data-region='sim-capsule']" "css_element" should not exist
@@ -109,14 +109,14 @@ Feature: Simulate a rule in the Competency hub's workspace
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 1']" "xpath_element"
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 2']" "xpath_element"
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 3']" "xpath_element"
-    Then I should see "Stops at “Theme A2”" in the "[data-region='sim-says']" "css_element"
+    Then I should see "Stops at Theme A2" in the "[data-region='sim-says']" "css_element"
     When I click on "What follows (3)" "button" in the "[data-region='sim-capsule']" "css_element"
     And I click on "Set the rule of “Theme A2”" "button" in the "[data-region='sim-list']" "css_element"
     Then "[data-region='sim-list']" "css_element" should not exist
     And I should see "This changes the rule for everybody." in the "Rule of “Theme A2”" "dialogue"
     When I set the field "When it is met" in the "Rule of “Theme A2”" "dialogue" to "Mark as complete"
     And I click on "Save changes" "button" in the "Rule of “Theme A2”" "dialogue"
-    Then I should see "Completes “Domain A” and 1 more below it." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Completes Domain A and 1 more below it." in the "[data-region='sim-says']" "css_element"
     And the focused element is "//button[@data-action='sim-list']" "xpath_element"
     And I should see "Rule of “Theme A2” saved." in the "[data-region='move-toast']" "css_element"
 
@@ -129,7 +129,7 @@ Feature: Simulate a rule in the Competency hub's workspace
     When I click on ".local-dimensions-hubv2-lensbtn" "css_element"
     And I click on "//*[@role='menu'][@aria-label='Lens']//button[@role='menuitemcheckbox'][normalize-space(.)='Simulate a rule']" "xpath_element"
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 3']" "xpath_element"
-    Then I should see "Stops at “Theme A2”" in the "[data-region='sim-says']" "css_element"
+    Then I should see "Stops at Theme A2" in the "[data-region='sim-says']" "css_element"
     When I click on "What follows (1)" "button" in the "[data-region='sim-capsule']" "css_element"
     Then "Mark as rated proficient" "button" should exist in the "[data-region='sim-list']" "css_element"
     And "Set the rule of" "button" should not exist in the "[data-region='sim-list']" "css_element"
@@ -144,7 +144,7 @@ Feature: Simulate a rule in the Competency hub's workspace
     And I click on "//button[@role='menuitemcheckbox'][normalize-space(.)='Simulate a rule']" "xpath_element"
     Then "[data-region='peek']" "css_element" should not exist
     When I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Domain A']" "xpath_element"
-    Then I should see "“Domain A” is at the top level: nothing follows." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Domain A is at the top level: nothing follows." in the "[data-region='sim-says']" "css_element"
     When I click on "Start again" "button" in the "[data-region='sim-capsule']" "css_element"
     Then the "aria-disabled" attribute of "[data-action='sim-clear']" "css_element" should contain "true"
     When I click on "Leave the simulation" "button" in the "[data-region='sim-capsule']" "css_element"
@@ -160,7 +160,7 @@ Feature: Simulate a rule in the Competency hub's workspace
     When I click on ".local-dimensions-hubv2-lensbtn" "css_element"
     And I click on "//*[@role='menu'][@aria-label='Lens']//button[@role='menuitemcheckbox'][normalize-space(.)='Simulate a rule']" "xpath_element"
     And I click on "//li[@role='treeitem']//span[contains(concat(' ', @class, ' '), ' local-dimensions-hubv2-oname ')][.='Leaf 1']" "xpath_element"
-    Then I should see "“Theme A1”: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
+    Then I should see "Theme A1: 1 of 2 children so far." in the "[data-region='sim-says']" "css_element"
     When I click on "Relate competencies" "button" in the ".local-dimensions-hubv2-maptools" "css_element"
     Then "[data-region='sim-capsule']" "css_element" should not exist
     And "[data-region='link-capsule']" "css_element" should exist

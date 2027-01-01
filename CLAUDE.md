@@ -750,12 +750,15 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   by `link.marking()`, and what belongs to two that are linked by `pairing`.
 - **Ask `standing.stops` before saying that a chain stops, and never the state**: whoever is marked goes on whatever the rule does. And it stops only where something is done
   (`touched`), or a rule that does nothing would be a stop before anything is pressed (`simmarks.ts`).
+- **A name in the capsule of a simulation has no quotes, which would go with what is cut, and its weight instead**; `plain()` has them, for what is heard and the tooltip.
 - **A look of a simulation is a sign first** (`SimSign.tsx`, one shape each), which a row, the legend, the list and the panel have too. *Done* is the one thing on a lens in
   the success tone: it is a state and no value of the lens.
 - **A competency read again with another number of children is put with them, at once** (`recount.ts`), and an answer that is judged with them goes through
-  `after()`. A branch that is `stale` tells nothing of a rule of every child. A mark that left the tree is asked about by `useawaymarks.ts`, whatever took it out.
+  `after()`. A branch that is `stale` tells nothing of a rule of every child, and whoever asks for anything of it reads it from its start (`isBranchOld()`, `usebranches.ts`).
+  An answer about a branch that was put anew since it was asked for is not put. A mark that left the tree is asked about by `useawaymarks.ts`, whatever took it out.
 - **Nothing is undone while a rule is simulated but that rule**: every way asks `moves.undoable()` or `offersUndo()`; a message of another kind says so by `may`.
-- **What comes over the map gives the cards back what it covers** (`useuncovered.ts`), once, for each of the modes, wherever it stands; what stands over a card's edge is part of its
+- **What comes over the map gives the cards back what it covers** (`useuncovered.ts`), once, for each of the modes, wherever it stands, and the map's first
+  cards the first time it stands over the map (`clearAim()`); what stands over a card's edge is part of its
   box then (`withOver()`), or the capsule lies on the sign. Gates of these: `mutations/hub_simulate.conf`.
 - **A lens paints in the information tone**, never the brand's, which is the selection's; amber only warns, and at rest no line
   has a colour. A band is a colour somebody chose (`bandOf()`), on the card and in the row alike, never one by depth.

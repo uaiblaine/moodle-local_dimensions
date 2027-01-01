@@ -1,1 +1,1 @@
-s/(            const reading = read\(fresh\.id\))/            commit((current) => putFresh(current, fresh));\n$1/;
+s/(            const reading = readFor\(fresh)/            commit((current) => putFresh(current, fresh));\n$1/;

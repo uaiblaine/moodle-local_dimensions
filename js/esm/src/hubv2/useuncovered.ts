@@ -21,8 +21,8 @@
  *
  * It is once for each thing that comes, and that is one for as long as its mode lasts, wherever it stands: in a strip over both
  * panes, over the map alone, at a narrow page's foot. What the person moves after that stays where they put it, however tall the
- * thing grows. Once it stands elsewhere by another view, a card in sight that it comes to lie on is brought from under it, and
- * nothing else moves.
+ * thing grows. Once it stands elsewhere by another view, the current card, or the first ones of the map the first time it comes
+ * over that, are brought from under it where it comes to lie on them, and nothing else moves.
  *
  * @module     local_dimensions/hubv2/useuncovered
  * @copyright  2026 Anderson Blaine
@@ -41,9 +41,10 @@ export type CoveredMap = {
     // Whether it stands over the whole tree, and puts it over that again.
     whole: () => boolean,
     fit: () => void,
-    // Bring the card that has the Tab stop into the room that is left, where it is not there; and whether what came lies on it.
-    bring: () => void,
-    covers: () => boolean,
+    // Bring the card that has the Tab stop into the room that is left, where it is not there, and by `first` the map's first
+    // cards too; and whether what came lies on it, or on those.
+    bring: (first: boolean) => void,
+    covers: (first: boolean) => boolean,
 };
 
 /**
@@ -57,12 +58,13 @@ export type CoveredMap = {
 export const useUncovered = (mode: Means | null, stands: Stands | null, map: CoveredMap): void => {
     const latest = useRef(map);
     latest.current = map;
-    // Of which mode something came already.
+    // Of which mode something came already, and of which it came over the map.
     const came = useRef<string | null>(null);
+    const over = useRef<string | null>(null);
     useEffect(() => {
         const {show, leaves, whole, fit, bring, covers} = latest.current;
         if (mode === null) {
-            came.current = null;
+            [came.current, over.current] = [null, null];
         }
         if (mode === null || stands === null) {
             return;
@@ -72,6 +74,8 @@ export const useUncovered = (mode: Means | null, stands: Stands | null, map: Cov
         if (stands !== 'map') {
             return;
         }
+        const firstover = over.current !== mode;
+        over.current = mode;
         if (first) {
             // Before the rest: how much of the map is in sight decides where a card can be.
             show();
@@ -81,8 +85,8 @@ export const useUncovered = (mode: Means | null, stands: Stands | null, map: Cov
         }
         if (whole()) {
             fit();
-        } else if (first || covers()) {
-            bring();
+        } else if (first || covers(firstover)) {
+            bring(firstover);
         }
     }, [mode, stands]);
 };

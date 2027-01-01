@@ -5,8 +5,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * is heard, which is also the drawn one's tooltip; the line of a card and the end of a row (simmarks.ts); and what the list
  * (SimList.tsx) and the panel (SimPanel.tsx) say of one rule.
  *
- * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, each with the
- * quotes round it, which the place cuts each by itself: nothing else of a sentence is ever what is cut first. Its sentences are
+ * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
+ * place cuts each by itself: nothing else of a sentence is ever what is cut first. They stand out by their weight there and have no
+ * quotes, one of which would go with what is cut; what is heard and the tooltip have them (plain()). Its sentences are
  * apart too, for a place that drops the second before it cuts a name of the first; and where there is not the room for one there
  * is the result alone, with its name last (briefOf()). What is heard goes up the whole chain, a
  * sentence for each parent. Both are made of the same sentences, so they cannot contradict each other.
@@ -32,14 +33,14 @@ const compose = /* @__PURE__ */ __name((template, values) => template.split(HOLD
   }
   const [value, open, close] = [values[piece] ?? "", all[at - 1], all[at + 1]];
   if (typeof value !== "string" && value.length === 1 && value[0].name) {
-    return [{ text: `${open}${value[0].text}${close}`, name: true }];
+    return [{ ...value[0], quotes: [open, close] }];
   }
   const words = typeof value === "string" ? [{ text: value, name: false }] : value;
   return [{ text: open, name: false }, ...words, { text: close, name: false }];
 }).filter(({ text }) => text !== ""), "compose");
 const saidOf = /* @__PURE__ */ __name((sentences) => sentences.filter((words) => words !== null), "saidOf");
 const inTurn = /* @__PURE__ */ __name((sentences) => saidOf(sentences).flatMap((words, at) => at === 0 ? words : [{ text: " ", name: false }, ...words]), "inTurn");
-const plain = /* @__PURE__ */ __name((words) => words.map(({ text }) => text).join(""), "plain");
+const plain = /* @__PURE__ */ __name((words) => words.map(({ text, quotes: [open, close] = ["", ""], before = "" }) => `${before}${open}${text}${close}`).join(""), "plain");
 const plainAll = /* @__PURE__ */ __name((sentences) => plain(inTurn(sentences)), "plainAll");
 const COUNTS = { children: "hubv2_sim_children", points: "hubv2_sim_points" };
 const countOf = /* @__PURE__ */ __name((labels, { of, have, need }) => {
@@ -166,7 +167,7 @@ const briefOf = /* @__PURE__ */ __name((labels, { mark, steps }, nameOf) => {
   const { last, done, ends } = newsOf(steps);
   const told = ends || done.length === 0 ? last : done[done.length - 1];
   const words = told && told.kind !== "top" ? outcomeOf(labels, told) : labels.hubv2_sim_brief_top;
-  return [{ text: `${words} \xB7 `, name: false }, { text: `\u201C${nameOf(told?.id ?? mark.id)}\u201D`, name: true }];
+  return [{ text: words, name: false }, { text: nameOf(told?.id ?? mark.id), name: true, quotes: ["\u201C", "\u201D"], before: " \xB7 " }];
 }, "briefOf");
 const keptWords = /* @__PURE__ */ __name((labels, all, there) => inTurn([
   there > 0 ? [{ text: fillCount(labels, "hubv2_sim_kept", there), name: false }] : null,

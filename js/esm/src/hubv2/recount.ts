@@ -21,6 +21,9 @@
  * While they are read nothing is put, and an answer that is to be judged with them waits (after()). Where they cannot
  * be read the competency is put all the same, and its branch is stale from then on (tree.Branch).
  *
+ * An answer about a branch that somebody else has put meanwhile says nothing of it any more: which of the two is the newer one is
+ * not known. The competency is judged by what is there then, and its children are read once more where that is not all of them.
+ *
  * @module     local_dimensions/hubv2/recount
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -65,6 +68,29 @@ const putRead = (tree: Tree, fresh: StructureNode, page: NodePage | null): Tree 
 };
 
 /**
+ * Read a competency's children, and put both.
+ *
+ * @param {object} fresh The competency.
+ * @param {object} host What it needs of the workspace.
+ * @returns {Promise} Resolves once both are there; rejects when the children cannot be read, the competency put by itself.
+ */
+const readFor = async(fresh: StructureNode, host: RecountHost): Promise<void> => {
+    const {treeRef, commit, read} = host;
+    const before = treeRef.current.branches[fresh.id];
+    let page: NodePage | null = null;
+    try {
+        page = await read(fresh.id);
+    } finally {
+        const given = treeRef.current.branches[fresh.id] === before ? page : null;
+        commit((current) => putRead(current, fresh, given));
+    }
+    const known = treeRef.current.nodes[fresh.id];
+    if (known && treeRef.current.branches[fresh.id]?.stale) {
+        await readFor(known, host);
+    }
+};
+
+/**
  * What puts competencies, for as long as a workspace lives.
  *
  * @returns {object} It.
@@ -84,10 +110,7 @@ export const recounter = (): Recount => {
                 commit((current) => putFresh(current, fresh));
                 return null;
             }
-            const reading = read(fresh.id).then((page) => commit((current) => putRead(current, fresh, page)), (error: unknown) => {
-                commit((current) => putRead(current, fresh, null));
-                throw error;
-            });
+            const reading = readFor(fresh, {treeRef, commit, read});
             const over: Promise<unknown> = reading.catch(() => undefined).then(() => out.delete(over));
             out.add(over);
             return reading;

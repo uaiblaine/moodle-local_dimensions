@@ -134,9 +134,10 @@ describe('what is drawn', () => {
     it('has every name as a part of its own, markup and all', () => {
         const {result} = lead({'1': every(OUTCOME.recommend), '2': every()}, [3, 11, 12, 13]);
         const words = drawnOf(en, result, (id) => `<b>${id}</b> {$a->does}`);
-        // With its quotes, which stay with it where it is cut and where a line ends; and each sentence apart.
-        expect(words.map((sentence) => sentence.filter(({name}) => name).map(({text}) => text))).toEqual(
-            [['“<b>1</b> {$a->does}”'], ['“<b>2</b> {$a->does}”']]);
+        // Its quotes told apart, which a place that cuts it leaves out; the text has them. And each sentence apart.
+        expect(words.map((sentence) => sentence.filter(({name}) => name).map(({text, quotes}) => [text, quotes]))).toEqual(
+            [[['<b>1</b> {$a->does}', ['“', '”']]], [['<b>2</b> {$a->does}', ['“', '”']]]]);
+        expect(plainAll(words)).toContain('Completes “<b>2</b> {$a->does}” (3');
         expect(words.flat().filter(({name}) => !name).map(({text}) => text).join('|')).not.toMatch(/<b>|\{\$a|[“”]/);
     });
 });
@@ -162,6 +163,12 @@ describe('what is drawn where there is little room', () => {
         ['the top level', [{}, [1]], 'Top level: nothing follows · “G”'],
     ])('is the result first and whose it is last: %s', (what, given, words) => {
         expect(brief(...given)).toBe(words);
+    });
+
+    it('has what stands before the name go with it, where a place has no room for that', () => {
+        const {result, nameOf} = lead({'2': every()}, [11]);
+        expect(briefOf(en, result, nameOf)).toEqual([{text: '1 of 3 children so far', name: false},
+            {text: 'P', name: true, quotes: ['“', '”'], before: ' · '}]);
     });
 });
 

@@ -8,8 +8,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * It is once for each thing that comes, and that is one for as long as its mode lasts, wherever it stands: in a strip over both
  * panes, over the map alone, at a narrow page's foot. What the person moves after that stays where they put it, however tall the
- * thing grows. Once it stands elsewhere by another view, a card in sight that it comes to lie on is brought from under it, and
- * nothing else moves.
+ * thing grows. Once it stands elsewhere by another view, the current card, or the first ones of the map the first time it comes
+ * over that, are brought from under it where it comes to lie on them, and nothing else moves.
  *
  * @module     local_dimensions/hubv2/useuncovered
  * @copyright  2026 Anderson Blaine
@@ -20,10 +20,11 @@ const useUncovered = /* @__PURE__ */ __name((mode, stands, map) => {
   const latest = useRef(map);
   latest.current = map;
   const came = useRef(null);
+  const over = useRef(null);
   useEffect(() => {
     const { show, leaves, whole, fit, bring, covers } = latest.current;
     if (mode === null) {
-      came.current = null;
+      [came.current, over.current] = [null, null];
     }
     if (mode === null || stands === null) {
       return;
@@ -33,6 +34,8 @@ const useUncovered = /* @__PURE__ */ __name((mode, stands, map) => {
     if (stands !== "map") {
       return;
     }
+    const firstover = over.current !== mode;
+    over.current = mode;
     if (first) {
       show();
     }
@@ -41,8 +44,8 @@ const useUncovered = /* @__PURE__ */ __name((mode, stands, map) => {
     }
     if (whole()) {
       fit();
-    } else if (first || covers()) {
-      bring();
+    } else if (first || covers(firstover)) {
+      bring(firstover);
     }
   }, [mode, stands]);
 }, "useUncovered");

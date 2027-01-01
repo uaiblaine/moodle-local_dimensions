@@ -282,7 +282,7 @@ import {useTextRoom} from './usetextroom';
 import {useUncovered} from './useuncovered';
 import {flowsUp, simEntries, simMarks} from './simmarks';
 import type {Simulation} from './simulation';
-import {ZOOM_STEP, cardAim, leadAim, measureMap, stillAim, useFraming, useLowMap} from './useframing';
+import {OVER_MAP, ZOOM_STEP, cardAim, clearAim, leadAim, measureMap, stillAim, useFraming, useLowMap} from './useframing';
 import type {MapMeasure} from './useframing';
 import {glideClock} from './useglide';
 import {useLastInput} from './uselastinput';
@@ -899,18 +899,6 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         browse(framework.id, parent, append ? (treeRef.current.branches[parent]?.ids.length ?? 0) : 0, pagesize),
     [framework.id, pagesize]);
 
-    const branches = useBranches({
-        labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage,
-        /**
-         * Whether the map draws a parent's children though the tree has it closed.
-         *
-         * @param {number} parent The parent.
-         * @returns {boolean} Whether it does.
-         */
-        onboard: (parent) => onboard() || parent === aloneRef.current,
-    });
-    const {asked, open: openRead, read: readUnder, load: loadPage, next: readOn, miss} = branches;
-
     /**
      * Read a parent's children again, as many as were loaded (one page at least, and at least `atleast`, so a
      * competency moved or added past the loaded ones stays drawn), after a change among them.
@@ -933,6 +921,18 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         } while (items.length < Math.min(wanted, total));
         return {items: items.slice(0, Math.max(wanted, pagesize)), total};
     }, [framework.id, pagesize]);
+
+    const branches = useBranches({
+        labels, rootname: framework.shortname, tree, treeRef, commit, read: readPage, again: readBranch,
+        /**
+         * Whether the map draws a parent's children though the tree has it closed.
+         *
+         * @param {number} parent The parent.
+         * @returns {boolean} Whether it does.
+         */
+        onboard: (parent) => onboard() || parent === aloneRef.current,
+    });
+    const {asked, open: openRead, read: readUnder, load: loadPage, next: readOn, miss} = branches;
 
     /**
      * Read a parent's children again, and put them.
@@ -5706,18 +5706,34 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         whole: () => !footed && framing.isWhole(readViewport()),
         fit: framing.fit,
         /**
-         * Bring the card with the Tab stop from under it.
+         * Bring the card with the Tab stop from under it, and the map's first cards.
          *
+         * @param {boolean} first Whether those too.
          * @returns {void}
          */
-        bring: () => panTo(mapStop.activeRef.current, 'still'),
+        bring: (first) => {
+            const [key, box, over] = [mapStop.activeRef.current, canvasRef.current?.querySelector('.react-flow')
+                ?.getBoundingClientRect(), canvasRef.current?.querySelector(OVER_MAP)?.getBoundingClientRect()];
+            const bare = bareBox(key);
+            if (!first || !bare || !box || !over) {
+                panTo(key, 'still');
+                return;
+            }
+            framing.go(clearAim((zoom) => boxOf(key, zoom), bare, Object.values(graph.boxes), {
+                x: over.left - box.left, y: over.top - box.top, width: over.width, height: over.height,
+            })).catch(() => null);
+        },
         /**
-         * Whether what came lies on that card.
+         * Whether what came lies on that card, or on any of the map's.
          *
+         * @param {boolean} any Whether on any.
          * @returns {boolean} Whether it does.
          */
-        covers: () => liesOn(rootRef.current?.querySelector(CAPSULE)?.getBoundingClientRect(),
-            canvasRef.current?.querySelector(`${NODE_SELECTOR}[data-id="${mapStop.activeRef.current}"]`)?.getBoundingClientRect()),
+        covers: (any) => {
+            const what = rootRef.current?.querySelector(CAPSULE)?.getBoundingClientRect();
+            return [...canvasRef.current?.querySelectorAll<HTMLElement>(NODE_SELECTOR) ?? []].some((card) =>
+                (any || card.dataset.id === mapStop.activeRef.current) && liesOn(what, card.getBoundingClientRect()));
+        },
     });
     useNewcomer(drawing, made.map(({pair}) => pair), (came, before) => {
         const key = came ?? nearest(selected)('map');

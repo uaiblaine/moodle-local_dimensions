@@ -38,6 +38,7 @@ const pruneBelow = /* @__PURE__ */ __name((tree, id) => {
   delete tree.branches[id];
 }, "pruneBelow");
 const createTree = /* @__PURE__ */ __name((roots) => insertChildren({ nodes: {}, branches: {}, expanded: [], failed: [] }, ROOT, roots), "createTree");
+const newerOf = /* @__PURE__ */ __name((known, item) => known && known.parentid === item.parentid && (known.readat ?? 0) > (item.readat ?? 0) ? known : item, "newerOf");
 const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = false) => {
   const next = copy(tree);
   forgive(next, parentid);
@@ -54,7 +55,7 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
   const kept = append ? previous.filter((id) => !incoming.includes(id)) : [];
   next.branches[parentid] = { ids: [...kept, ...incoming], total: page.total, ...append && had?.stale ? { stale: true } : {} };
   page.items.forEach((item) => {
-    next.nodes[item.id] = item;
+    next.nodes[item.id] = newerOf(next.nodes[item.id], item);
   });
   return next;
 }, "insertChildren");
@@ -109,7 +110,7 @@ const replaceNode = /* @__PURE__ */ __name((tree, node) => {
 }, "replaceNode");
 const isBranchOld = /* @__PURE__ */ __name((tree, fresh) => {
   const branch = tree.branches[fresh.id];
-  return branch !== void 0 && fresh.childcount !== void 0 && fresh.childcount !== branch.total;
+  return branch !== void 0 && fresh.childcount !== void 0 && (branch.stale === true || fresh.childcount !== branch.total);
 }, "isBranchOld");
 const putFresh = /* @__PURE__ */ __name((tree, fresh) => {
   const next = replaceNode(tree, fresh);
@@ -209,8 +210,8 @@ const visibleItems = /* @__PURE__ */ __name((tree, { from = ROOT, all = false, l
       items.push({ kind: "competency", id, parent, depth });
       walk(id, depth + 1);
     });
-    if (branch.ids.length < branch.total) {
-      items.push({ kind: "more", parent, depth, remaining: branch.total - branch.ids.length, failed });
+    if (branch.ids.length < branch.total || failed && branch.stale) {
+      items.push({ kind: "more", parent, depth, remaining: Math.max(0, branch.total - branch.ids.length), failed });
     }
   }, "walk");
   walk(from, from === ROOT ? 1 : ancestors(tree, from).length + 2);

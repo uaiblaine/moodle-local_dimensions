@@ -8,6 +8,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * While they are read nothing is put, and an answer that is to be judged with them waits (after()). Where they cannot
  * be read the competency is put all the same, and its branch is stale from then on (tree.Branch).
  *
+ * An answer about a branch that somebody else has put meanwhile says nothing of it any more: which of the two is the newer one is
+ * not known. The competency is judged by what is there then, and its children are read once more where that is not all of them.
+ *
  * @module     local_dimensions/hubv2/recount
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -21,6 +24,21 @@ const putRead = /* @__PURE__ */ __name((tree, fresh, page) => {
   const put = (known.readat ?? 0) > (fresh.readat ?? 0) ? tree : putFresh(tree, fresh);
   return page ? insertChildren(put, fresh.id, page) : put;
 }, "putRead");
+const readFor = /* @__PURE__ */ __name(async (fresh, host) => {
+  const { treeRef, commit, read } = host;
+  const before = treeRef.current.branches[fresh.id];
+  let page = null;
+  try {
+    page = await read(fresh.id);
+  } finally {
+    const given = treeRef.current.branches[fresh.id] === before ? page : null;
+    commit((current) => putRead(current, fresh, given));
+  }
+  const known = treeRef.current.nodes[fresh.id];
+  if (known && treeRef.current.branches[fresh.id]?.stale) {
+    await readFor(known, host);
+  }
+}, "readFor");
 const recounter = /* @__PURE__ */ __name(() => {
   const out = /* @__PURE__ */ new Set();
   return {
@@ -36,10 +54,7 @@ const recounter = /* @__PURE__ */ __name(() => {
         commit((current) => putFresh(current, fresh));
         return null;
       }
-      const reading = read(fresh.id).then((page) => commit((current) => putRead(current, fresh, page)), (error) => {
-        commit((current) => putRead(current, fresh, null));
-        throw error;
-      });
+      const reading = readFor(fresh, { treeRef, commit, read });
       const over = reading.catch(() => void 0).then(() => out.delete(over));
       out.add(over);
       return reading;

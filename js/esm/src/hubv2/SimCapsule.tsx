@@ -20,9 +20,9 @@
  * Its first line is never cut: a rule does not do the same to somebody who is rated already, so without it every answer would be
  * wrong for them, and it says that the marks are not saved. Under it stands what follows, the result first and each name cut by
  * itself; all of it is in the tooltip, and was heard. On a low map and in a low window, where a line is short, the first says both
- * in fewer words, and the second what came of it alone, whose that is last. Why a press marked nobody takes that place until the
- * next one, or until that is not so any more, and so does that the page has something new to show, until something is marked
- * again.
+ * in fewer words, and the second what came of it alone, whose that is last, where there is room to read it. Why a press marked
+ * nobody takes that place until the next one, or until that is not so any more, and so does that the page has something new to
+ * show, until something is marked again.
  *
  * Its buttons are the list of what follows (SimList.tsx), what takes every mark off, and the way out.
  *
@@ -43,7 +43,7 @@ import type {Mark, Simulating} from './simmode';
 import {hintWords, plainAll} from './simwords';
 import SimList from './SimList';
 import type {SimListHost} from './SimList';
-import type {Words} from './simwords';
+import type {Part, Words} from './simwords';
 import type {Labels} from './strings';
 import {useKeysLast} from './uselastinput';
 import type {LastInput} from './uselastinput';
@@ -96,6 +96,24 @@ const useWaitTold = (waits: boolean, last: Mark | null): boolean => {
     return waits && since !== null && since.last === last;
 };
 
+/** The class of a name. */
+const NAME = 'local-dimensions-hubv2-capsule-name';
+
+/**
+ * A part of a sentence. A name that something stands before goes with that, where there is no room to read it in.
+ *
+ * @param {object} props The part.
+ * @returns {ReactNode} It.
+ */
+const Piece = ({text, name, before}: Part): ReactNode => {
+    if (!name) {
+        return <span>{text}</span>;
+    }
+    const called = <bdi className={NAME}>{text}</bdi>;
+    return before === undefined ? called
+        : <span className="local-dimensions-hubv2-capsule-whose"><span>{before}</span>{called}</span>;
+};
+
 /**
  * The sentences, each a part that is dropped whole, its names apart.
  *
@@ -106,8 +124,7 @@ const Sentences = ({all}: {all: Words[]}): ReactNode => all.map((words, which) =
     <Fragment key={which}>
         {which === 0 ? null : ' '}
         <span className="local-dimensions-hubv2-capsule-sentence">
-            {words.map(({text, name}, at) => (name
-                ? <bdi key={at} className="local-dimensions-hubv2-capsule-name">{text}</bdi> : <span key={at}>{text}</span>))}
+            {words.map((part, at) => <Piece key={at} {...part} />)}
         </span>
     </Fragment>
 ));

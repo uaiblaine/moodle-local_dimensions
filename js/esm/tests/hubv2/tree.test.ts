@@ -102,6 +102,15 @@ describe('the tree', () => {
         expect(setExpanded(tree, ROOT, false)).toBe(tree);
     });
 
+    it('has a child as it was last read, also where a page that was asked for before comes after that', () => {
+        const old = insertChildren(createTree({items: [node(1, ROOT, true)], total: 1}), 1,
+            {items: [{...node(11, 1), shortname: 'SAVED', readat: 5}, {...node(12, 1), readat: 2}], total: 2});
+        const page = (readat: number, parentid: number = 1) => insertChildren(old, 1, {items: [11, 12].map((id) =>
+            ({...node(id, parentid), shortname: 'PAGE', readat})), total: 2});
+        const names = (one: Tree): string[] => [11, 12].map((id) => one.nodes[id].shortname);
+        expect([page(4), page(6)].map(names)).toEqual([['SAVED', 'PAGE'], ['PAGE', 'PAGE']]);
+    });
+
     it('is stale from when its parent was read with another number of children until they are read again', () => {
         const old = insertChildren(createTree({items: [node(1, ROOT, true)], total: 1}), 1,
             {items: [node(11, 1), node(12, 1)], total: 3});
@@ -112,6 +121,10 @@ describe('the tree', () => {
         expect([insertChildren(stale, 1, {items: [node(13, 1)], total: 3}, true), removeNode(stale, 12)].map(is))
             .toEqual([true, true]);
         expect(is(insertChildren(stale, 1, {items: [node(11, 1)], total: 1}))).toBe(false);
+        // Read again with the same number, it is still to be read: who they are is what nobody knows.
+        const same = {...node(1, ROOT, true), childcount: 2};
+        const read = insertChildren(stale, 1, {items: [node(11, 1), node(12, 1)], total: 2});
+        expect([isBranchOld(stale, same), isBranchOld(read, same)]).toEqual([true, false]);
     });
 
     it('appends a further page after the loaded children, without duplicates', () => {

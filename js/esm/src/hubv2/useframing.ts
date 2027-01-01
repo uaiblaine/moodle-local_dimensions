@@ -387,6 +387,38 @@ export const stillAim = (card: CardAt, bare: Rect): Aim => (from, measure) =>
         // Where the least move has no way round what covers it, to the middle of what is seen.
         : cardAim(card, bare, 'least')(from, measure) ?? cardAim(card, bare, 'middle')(from, measure));
 
+/** How far under what came over the map's head its first card stands, in pixels: a margin, and a line that it may say later. */
+const UNDER = 12 + 20;
+
+/**
+ * What gives the map its cards back as something comes over its head: the current one by the least, and then the first one under
+ * what came, with all that follows it. That only where the first one was in sight, or over it by less than what came takes: with
+ * more of them there, others would be under it instead. And no further than the current card stays clear.
+ *
+ * @param {Function} card The current card's box at a zoom.
+ * @param {object} bare Its box alone.
+ * @param {Array} boxes Every card's box.
+ * @param {object|null} over What came, in pixels from the map's top left corner; null for what does not stand at its head.
+ * @returns {Function} The aim.
+ */
+export const clearAim = (card: CardAt, bare: Rect, boxes: Rect[], over: Rect | null): Aim => (from, measure) => {
+    const first = stillAim(card, bare)(from, measure);
+    const {view, obstacles} = measure;
+    const {zoom} = from;
+    const there = first ? {x: view.width / 2 - first.x * zoom, y: view.height / 2 - first.y * zoom, zoom} : from;
+    const tops = over === null ? [] : boxes.filter((box) => box.x * zoom + there.x < over.x + over.width
+        && (box.x + box.width) * zoom + there.x > over.x).map((box) => box.y * zoom + there.y);
+    const top = Math.min(...tops);
+    const foot = over === null ? 0 : over.y + over.height;
+    const down = foot + UNDER - top;
+    if (!Number.isFinite(top) || top < (view.from ?? 0) - foot || down <= UNDER) {
+        return first;
+    }
+    const lower = {...there, y: there.y + down};
+    return panTarget(bare, lower, view, obstacles, 1) === null
+        ? {x: (view.width / 2 - lower.x) / zoom, y: (view.height / 2 - lower.y) / zoom} : first;
+};
+
 /**
  * What leads somebody to a card. One that is in sight with its name, clear of what stands on the map, stays where it is, and the
  * map as the person had it; one that is not comes in by the least. The map is larger afterwards only where cards of that size have

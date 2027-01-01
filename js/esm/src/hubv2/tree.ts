@@ -110,6 +110,16 @@ export const createTree = (roots: NodePage): Tree =>
     insertChildren({nodes: {}, branches: {}, expanded: [], failed: []}, ROOT, roots);
 
 /**
+ * Which reading of a competency stands: a page may come after one of its children was read by itself, and was asked for before.
+ *
+ * @param {object|undefined} known What the tree has, undefined for none.
+ * @param {object} item What came.
+ * @returns {object} The newer one; what came where the other is of another place.
+ */
+const newerOf = (known: StructureNode | undefined, item: StructureNode): StructureNode =>
+    (known && known.parentid === item.parentid && (known.readat ?? 0) > (item.readat ?? 0) ? known : item);
+
+/**
  * Put a page of a parent's children into the tree.
  *
  * Appended after the loaded ones for a further page; otherwise the page replaces the branch, and a
@@ -138,7 +148,7 @@ export const insertChildren = (tree: Tree, parentid: number, page: NodePage, app
     // A further page says nothing of those before it.
     next.branches[parentid] = {ids: [...kept, ...incoming], total: page.total, ...(append && had?.stale ? {stale: true} : {})};
     page.items.forEach((item) => {
-        next.nodes[item.id] = item;
+        next.nodes[item.id] = newerOf(next.nodes[item.id], item);
     });
     return next;
 };
@@ -295,7 +305,8 @@ export const replaceNode = (tree: Tree, node: StructureNode): Tree => {
 
 /**
  * Whether a competency read again has another number of children than its loaded branch: somebody added one or took one away since,
- * and a rule of all children asks for as many as there are now.
+ * and a rule of all children asks for as many as there are now. One that is stale is old whatever the number: who they are could
+ * not be read then.
  *
  * @param {object} tree The tree.
  * @param {object} fresh The competency as it was just read.
@@ -303,7 +314,7 @@ export const replaceNode = (tree: Tree, node: StructureNode): Tree => {
  */
 export const isBranchOld = (tree: Tree, fresh: StructureNode): boolean => {
     const branch = tree.branches[fresh.id];
-    return branch !== undefined && fresh.childcount !== undefined && fresh.childcount !== branch.total;
+    return branch !== undefined && fresh.childcount !== undefined && (branch.stale === true || fresh.childcount !== branch.total);
 };
 
 /**
@@ -546,8 +557,9 @@ export const visibleItems = (tree: Tree, {from = ROOT, all = false, lost = NO_LO
             items.push({kind: 'competency', id, parent, depth});
             walk(id, depth + 1);
         });
-        if (branch.ids.length < branch.total) {
-            items.push({kind: 'more', parent, depth, remaining: branch.total - branch.ids.length, failed});
+        // One that is stale is asked for from its row too once that was lost, whatever number it has.
+        if (branch.ids.length < branch.total || (failed && branch.stale)) {
+            items.push({kind: 'more', parent, depth, remaining: Math.max(0, branch.total - branch.ids.length), failed});
         }
     };
     walk(from, from === ROOT ? 1 : ancestors(tree, from).length + 2);

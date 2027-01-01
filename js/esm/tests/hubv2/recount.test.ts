@@ -22,7 +22,7 @@
 
 import {recounter} from '../../src/hubv2/recount';
 import type {Recount} from '../../src/hubv2/recount';
-import {insertChildren} from '../../src/hubv2/tree';
+import {insertChildren, removeNode} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {NodePage, StructureNode} from '../../src/hubv2/types';
 import {planted} from './simplant';
@@ -47,6 +47,15 @@ const host = {
 const fresh = (more: Partial<StructureNode> = {}): StructureNode => ({...tree.nodes[2], ...more});
 const childrenIn = (one: Tree): [number[], number | undefined, boolean] =>
     [one.branches[2].ids, one.branches[2].total, one.branches[2].stale === true];
+
+/**
+ * Let what is answered be taken.
+ *
+ * @returns {Promise} Resolves after it.
+ */
+const idle = (): Promise<void> => new Promise((resolve) => {
+    window.setTimeout(resolve, 0);
+});
 
 beforeEach(() => {
     [tree, seen] = [planted(), []];
@@ -100,4 +109,39 @@ it('leaves a newer reading that came meanwhile, and nobody who is gone by then i
     answer.give({items: [], total: 0});
     await gone;
     expect(tree).toBe(left);
+});
+
+it('puts nobody back whom somebody else took out while the children were read, and reads them once more', async() => {
+    const put = recount.put(fresh({childcount: 2}), host);
+    const first = answer;
+    // One is deleted here meanwhile, by another reading: what is on its way was asked for before.
+    tree = removeNode(removeNode(tree, 11), 12);
+    first.give({items: [tree.nodes[13], planted().nodes[11]], total: 2});
+    await idle();
+    expect([childrenIn(tree), host.read.mock.calls.length]).toEqual([[[13], 2, true], 2]);
+    answer.give({items: [tree.nodes[13]], total: 1});
+    await put;
+    expect(childrenIn(tree)).toEqual([[13], 1, false]);
+});
+
+it('keeps the newer of two answers, whichever comes last, and waits for both', async() => {
+    const older = recount.put(fresh({childcount: 2, readat: 4}), host);
+    const first = answer;
+    const newer = recount.put(fresh({childcount: 4, readat: 5}), host);
+    const four = [11, 12, 13, 14].map((id) => ({...planted().nodes[11], id}));
+    answer.give({items: four, total: 4});
+    await newer;
+    first.give({items: four.slice(0, 2), total: 2});
+    await older;
+    expect([childrenIn(tree), host.read.mock.calls.length]).toEqual([[[11, 12, 13, 14], 4, false], 2]);
+});
+
+it('reads a branch again that could not be read, though its competency comes with the same number', async() => {
+    const put = recount.put(fresh({childcount: 2}), host);
+    answer.fail(new Error('Lost'));
+    await expect(put).rejects.toThrow('Lost');
+    const again = recount.put(fresh({childcount: 2}), host);
+    answer.give({items: [tree.nodes[11], tree.nodes[13]], total: 2});
+    await again;
+    expect(childrenIn(tree)).toEqual([[11, 13], 2, false]);
 });

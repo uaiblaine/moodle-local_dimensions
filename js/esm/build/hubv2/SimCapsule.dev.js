@@ -8,9 +8,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * Its first line is never cut: a rule does not do the same to somebody who is rated already, so without it every answer would be
  * wrong for them, and it says that the marks are not saved. Under it stands what follows, the result first and each name cut by
  * itself; all of it is in the tooltip, and was heard. On a low map and in a low window, where a line is short, the first says both
- * in fewer words, and the second what came of it alone, whose that is last. Why a press marked nobody takes that place until the
- * next one, or until that is not so any more, and so does that the page has something new to show, until something is marked
- * again.
+ * in fewer words, and the second what came of it alone, whose that is last, where there is room to read it. Why a press marked
+ * nobody takes that place until the next one, or until that is not so any more, and so does that the page has something new to
+ * show, until something is marked again.
  *
  * Its buttons are the list of what follows (SimList.tsx), what takes every mark off, and the way out.
  *
@@ -37,24 +37,47 @@ const useWaitTold = /* @__PURE__ */ __name((waits, last) => {
   }, [waits, last]);
   return waits && since !== null && since.last === last;
 }, "useWaitTold");
+const NAME = "local-dimensions-hubv2-capsule-name";
+const Piece = /* @__PURE__ */ __name(({ text, name, before }) => {
+  if (!name) {
+    return /* @__PURE__ */ jsxDEV("span", { children: text }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
+      lineNumber: 110,
+      columnNumber: 16
+    });
+  }
+  const called = /* @__PURE__ */ jsxDEV("bdi", { className: NAME, children: text }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
+    lineNumber: 112,
+    columnNumber: 20
+  });
+  return before === void 0 ? called : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-whose", children: [
+    /* @__PURE__ */ jsxDEV("span", { children: before }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
+      lineNumber: 114,
+      columnNumber: 66
+    }),
+    called
+  ] }, void 0, true, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
+    lineNumber: 114,
+    columnNumber: 11
+  });
+}, "Piece");
 const Sentences = /* @__PURE__ */ __name(({ all }) => all.map((words, which) => /* @__PURE__ */ jsxDEV(Fragment2, { children: [
   which === 0 ? null : " ",
-  /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-sentence", children: words.map(({ text, name }, at) => name ? /* @__PURE__ */ jsxDEV("bdi", { className: "local-dimensions-hubv2-capsule-name", children: text }, at, false, {
+  /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-sentence", children: words.map((part, at) => /* @__PURE__ */ jsxDEV(Piece, { ...part }, at, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-    lineNumber: 110,
-    columnNumber: 19
-  }) : /* @__PURE__ */ jsxDEV("span", { children: text }, at, false, {
-    fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-    lineNumber: 110,
-    columnNumber: 96
+    lineNumber: 127,
+    columnNumber: 38
   })) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-    lineNumber: 108,
+    lineNumber: 126,
     columnNumber: 9
   })
 ] }, which, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-  lineNumber: 106,
+  lineNumber: 124,
   columnNumber: 5
 })), "Sentences");
 const sentencesOf = /* @__PURE__ */ __name(({ labels, says, brief, of, low }, keys) => {
@@ -81,36 +104,36 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-capsule-words", children: [
           /* @__PURE__ */ jsxDEV("p", { "data-region": "sim-about", dir: "auto", className: "local-dimensions-hubv2-capsule-about", children: low ? /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_sim_brief_about }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-            lineNumber: 147,
+            lineNumber: 164,
             columnNumber: 28
           }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
             /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_sim_whom }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-              lineNumber: 148,
+              lineNumber: 165,
               columnNumber: 29
             }),
             " \xB7 ",
             /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_sim_notsaved }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-              lineNumber: 148,
+              lineNumber: 165,
               columnNumber: 72
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-            lineNumber: 148,
+            lineNumber: 165,
             columnNumber: 27
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-            lineNumber: 146,
+            lineNumber: 163,
             columnNumber: 17
           }),
           news === null ? /* @__PURE__ */ jsxDEV("p", { "data-region": "sim-says", dir: "auto", className: SAYS, title: whole || plainAll(sentences), children: /* @__PURE__ */ jsxDEV(Sentences, { all: sentences }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-            lineNumber: 152,
+            lineNumber: 169,
             columnNumber: 25
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-            lineNumber: 151,
+            lineNumber: 168,
             columnNumber: 21
           }) : /* @__PURE__ */ jsxDEV(
             "p",
@@ -121,13 +144,13 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-circle-info", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-                  lineNumber: 157,
+                  lineNumber: 174,
                   columnNumber: 25
                 }),
                 " ",
                 /* @__PURE__ */ jsxDEV("span", { children: news }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-                  lineNumber: 157,
+                  lineNumber: 174,
                   columnNumber: 84
                 })
               ]
@@ -136,19 +159,19 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-              lineNumber: 155,
+              lineNumber: 172,
               columnNumber: 21
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-          lineNumber: 144,
+          lineNumber: 161,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-capsule-acts", children: [
           /* @__PURE__ */ jsxDEV(SimList, { labels, ...list }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-            lineNumber: 162,
+            lineNumber: 179,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -164,12 +187,12 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-rotate-left", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-                  lineNumber: 167,
+                  lineNumber: 184,
                   columnNumber: 21
                 }),
                 /* @__PURE__ */ jsxDEV("span", { children: labels.hubv2_sim_clear }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-                  lineNumber: 168,
+                  lineNumber: 185,
                   columnNumber: 21
                 })
               ]
@@ -178,7 +201,7 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-              lineNumber: 164,
+              lineNumber: 181,
               columnNumber: 17
             }
           ),
@@ -194,12 +217,12 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-leave", children: labels.hubv2_sim_leave }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-                  lineNumber: 173,
+                  lineNumber: 190,
                   columnNumber: 21
                 }),
                 /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-capsule-leaveshort", children: labels.hubv2_sim_leaveshort }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-                  lineNumber: 174,
+                  lineNumber: 191,
                   columnNumber: 21
                 })
               ]
@@ -208,13 +231,13 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-              lineNumber: 171,
+              lineNumber: 188,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-          lineNumber: 161,
+          lineNumber: 178,
           columnNumber: 13
         })
       ]
@@ -223,7 +246,7 @@ const SimCapsule = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/SimCapsule.tsx",
-      lineNumber: 142,
+      lineNumber: 159,
       columnNumber: 9
     }
   );

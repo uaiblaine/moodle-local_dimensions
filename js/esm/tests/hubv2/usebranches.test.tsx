@@ -24,7 +24,7 @@ import {act, render} from '@testing-library/react';
 import {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Labels} from '../../src/hubv2/strings';
-import {ROOT, createTree, insertChildren, isExpanded, setExpanded, visibleItems} from '../../src/hubv2/tree';
+import {ROOT, createTree, insertChildren, isExpanded, putFresh, setExpanded, visibleItems} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {NodePage, StructureNode} from '../../src/hubv2/types';
 import {useBranches} from '../../src/hubv2/usebranches';
@@ -40,7 +40,8 @@ const node = (id: number, parentid: number, haschildren = false): StructureNode 
 const REFUSED = {errorcode: 'nopermissions', message: 'no'};
 const LOST = new Error('Failed to fetch');
 
-let answers: {parent: number, append: boolean, come: (page: NodePage) => void, fail: (reason: unknown) => void}[] = [];
+let answers: {parent: number, append: boolean, atleast?: number, come: (page: NodePage) => void,
+    fail: (reason: unknown) => void}[] = [];
 let branches: Branches;
 let tree: Tree;
 let commit: (update: (current: Tree) => Tree) => void;
@@ -61,7 +62,9 @@ const Holder = (): ReactNode => {
     branches = useBranches({labels, rootname: 'Teaching', tree: current, treeRef, commit, read: (parent, append) =>
         new Promise((resolve, reject) => {
             answers.push({parent, append, come: resolve, fail: reject});
-        })});
+        }), again: (parent, atleast) => new Promise((resolve, reject) => {
+        answers.push({parent, append: false, atleast, come: resolve, fail: reject});
+    })});
     return <><p role="status">{branches.said}</p><p role="alert">{branches.lost}</p></>;
 };
 
@@ -101,6 +104,40 @@ beforeEach(() => {
     render(<Holder />);
 });
 afterEach(() => jest.useRealTimers());
+
+describe('a branch that could not be read again when it had to be', () => {
+    const stale = (total: number): Promise<void> => run(() => commit((current) => putFresh(insertChildren(current, 1,
+        {items: [node(11, 1), node(12, 1)], total: 2}), {...node(1, ROOT, true), childcount: total})));
+    const is = (): boolean | undefined => tree.branches[1].stale;
+
+    it('is read from its start by what loads more of it, and by opening it', async() => {
+        await stale(3);
+        expect(is()).toBe(true);
+        start(() => branches.next(1));
+        expect(answers.map(({append, atleast}) => [append, atleast])).toEqual([[false, 3]]);
+        await run(() => answers[0].come({items: [node(12, 1), node(13, 1), node(14, 1)], total: 3}));
+        expect([tree.branches[1], tree.nodes[11]]).toEqual([{ids: [12, 13, 14], total: 3}, undefined]);
+        await stale(1);
+        start(() => branches.open(1));
+        expect([answers.length, answers[1]?.atleast, rows()[1]]).toEqual([2, 3, 11]);
+        await run(() => answers[1].come({items: [node(12, 1)], total: 1}));
+        expect(tree.branches[1]).toEqual({ids: [12], total: 1});
+        // The control: one that is not stale is opened, and nothing asked.
+        await run(() => commit((current) => setExpanded(current, 1, false)));
+        start(() => branches.open(1));
+        expect(answers).toHaveLength(2);
+    });
+
+    it('has the row of what was lost once more where nobody answers, though none of it seems to be missing', async() => {
+        await stale(1);
+        start(() => branches.open(1));
+        await run(() => answers[0].fail(LOST));
+        expect(rows()).toContain('lost 1');
+        start(() => branches.next(1));
+        await run(() => answers[1].come({items: [node(12, 1)], total: 1}));
+        expect([rows().includes('lost 1'), is()]).toEqual([false, undefined]);
+    });
+});
 
 describe('a branch', () => {
     it('is asked for once however often a key is pressed, and opens with what comes', async() => {

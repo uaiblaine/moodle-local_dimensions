@@ -1,1 +1,1 @@
-s/first \|\| covers\(\)/first/;
+s/first \|\| covers\(firstover\)/first/;

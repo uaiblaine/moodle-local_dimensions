@@ -34,9 +34,9 @@ const labels = shipped('en');
 const [onClear, onDone] = [jest.fn(), jest.fn()];
 const NONE: Simulating = {kind: 'simulate', marks: [], last: null};
 const SOME: Simulating = {kind: 'simulate', marks: [1], last: {id: 1, on: true}};
-const SAYS: SimCapsuleProps['says'] = [[{text: 'Stops at ', name: false}, {text: '“<i>P</i>”', name: true},
-    {text: '.', name: false}], [{text: 'Completes ', name: false}, {text: '“Q”', name: true}]];
-const ALL = 'Stops at “<i>P</i>”. Completes “Q”';
+const SAYS: SimCapsuleProps['says'] = [[{text: 'Stops at ', name: false}, {text: '<i>P</i>', name: true, quotes: ['“', '”']},
+    {text: '.', name: false}], [{text: 'Completes ', name: false}, {text: 'Q', name: true, quotes: ['“', '”']}]];
+const ALL = 'Stops at <i>P</i>. Completes Q';
 
 /**
  * What its list needs, for some marks under a rule of every child.
@@ -85,25 +85,30 @@ describe('its first line', () => {
 describe('its sentence', () => {
     it('is what to do until something is marked, by the keys for who uses them', () => {
         draw({of: 'P'});
-        expect(says()).toBe('Press the children of “P” to mark them as proficient');
+        expect(says()).toBe('Press the children of P to mark them as proficient');
+        expect(region('sim-says').title).toBe('Press the children of “P” to mark them as proficient');
         fireEvent.keyDown(document.body, {key: 'ArrowDown'});
-        expect(says()).toBe('Choose a child of “P” with the arrows; Enter marks it. Esc leaves.');
+        expect(says()).toBe('Choose a child of P with the arrows; Enter marks it. Esc leaves.');
     });
 
-    it('is what follows, each name apart and as text, with all of it in the tooltip', () => {
+    it('is what follows, each name apart and as text, without quotes, with all of it in the tooltip', () => {
         draw({mode: SOME, says: SAYS, whole: 'THE CHAIN'});
         expect([says(), region('sim-says').title]).toEqual([ALL, 'THE CHAIN']);
         // The parts stand in the order of the words, whichever way the page is read.
         expect(['sim-says', 'sim-about'].map((name) => region(name).dir)).toEqual(['auto', 'auto']);
-        expect([...region('sim-says').querySelectorAll('bdi')].map((name) => name.textContent)).toEqual(['“<i>P</i>”', '“Q”']);
+        expect([...region('sim-says').querySelectorAll('bdi')].map((name) => name.textContent)).toEqual(['<i>P</i>', 'Q']);
         // A place that has no room for the second drops it whole.
-        expect([...region('sim-says').children].map((part) => part.textContent)).toEqual(['Stops at “<i>P</i>”.', 'Completes “Q”']);
+        expect([...region('sim-says').children].map((part) => part.textContent)).toEqual(['Stops at <i>P</i>.', 'Completes Q']);
     });
 
     it('is what came of it alone where there is little room, and what a press does before that', () => {
-        const again = draw({low: true, mode: SOME, says: SAYS, brief: [{text: 'Asks · ', name: false}, {text: '“P”', name: true}],
+        const again = draw({low: true, mode: SOME, says: SAYS, brief: [{text: 'Asks', name: false},
+            {text: 'P', name: true, quotes: ['“', '”'], before: ' · '}],
             whole: 'THE CHAIN'});
-        expect([says(), region('sim-says').title]).toEqual(['Asks · “P”', 'THE CHAIN']);
+        expect([says(), region('sim-says').title]).toEqual(['Asks · P', 'THE CHAIN']);
+        // The name and what stands before it are one box, which goes whole.
+        expect([...region('sim-says').querySelector('.local-dimensions-hubv2-capsule-sentence')?.children ?? []]
+            .map((part) => part.textContent)).toEqual(['Asks', ' · P']);
         again({low: true, of: 'P', whole: '', brief: null});
         expect(says()).toBe('Press to mark as proficient');
         fireEvent.keyDown(document.body, {key: 'ArrowDown'});

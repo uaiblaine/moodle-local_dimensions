@@ -25,12 +25,15 @@ import type {Stands} from '../../src/hubv2/linkview';
 import {useUncovered} from '../../src/hubv2/useuncovered';
 
 const did: string[] = [];
-const at = {leaves: false, whole: false, covers: false};
+const at = {leaves: false, whole: false, covers: false, others: false};
 const note = (what: string) => (): void => {
     did.push(what);
 };
-const map = {show: note('show'), leaves: () => at.leaves, whole: () => at.whole, fit: note('fit'), bring: note('bring'),
-    covers: () => at.covers};
+const map = {show: note('show'), leaves: () => at.leaves, whole: () => at.whole, fit: note('fit'),
+    bring: (first: boolean): void => {
+        did.push(first ? 'bring all' : 'bring');
+    },
+    covers: (any: boolean) => at.covers || (any && at.others)};
 type Mode = 'marks' | 'pairs' | null;
 
 const stage = (): ((mode: Mode, stands: Stands | null) => string[]) => {
@@ -45,7 +48,7 @@ const stage = (): ((mode: Mode, stands: Stands | null) => string[]) => {
 
 beforeEach(() => {
     did.length = 0;
-    Object.assign(at, {leaves: false, whole: false, covers: false});
+    Object.assign(at, {leaves: false, whole: false, covers: false, others: false});
 });
 
 describe('the map, as something comes over its head', () => {
@@ -53,7 +56,7 @@ describe('the map, as something comes over its head', () => {
         (['pairs', 'marks'] as const).forEach((mode) => {
             const next = stage();
             // Not before it is measured.
-            expect([next(mode, null), next(mode, 'map')]).toEqual([[], ['show', 'bring']]);
+            expect([next(mode, null), next(mode, 'map')]).toEqual([[], ['show', 'bring all']]);
         });
     });
 
@@ -70,7 +73,7 @@ describe('the map, as something comes over its head', () => {
     it('moves once for each mode, and not as that goes or is drawn again', () => {
         const next = stage();
         expect([next('pairs', 'map'), next('pairs', 'map'), next('marks', 'map'), next(null, null), next('marks', 'map')]).toEqual(
-            [['show', 'bring'], [], ['show', 'bring'], [], ['show', 'bring']]);
+            [['show', 'bring all'], [], ['show', 'bring all'], [], ['show', 'bring all']]);
     });
 });
 
@@ -86,8 +89,18 @@ describe('the map, as what came stands elsewhere by another view', () => {
 
     it('gives back a card in sight that it comes to lie on', () => {
         const next = stage();
+        next('marks', 'map');
         next('marks', 'beside');
         at.covers = true;
         expect(next('marks', 'map')).toEqual(['bring']);
+    });
+
+    it('gives back the first cards of the map the first time it comes over that, and never again', () => {
+        const next = stage();
+        next('marks', 'beside');
+        at.others = true;
+        expect(next('marks', 'map')).toEqual(['bring all']);
+        next('marks', 'beside');
+        expect(next('marks', 'map')).toEqual([]);
     });
 });

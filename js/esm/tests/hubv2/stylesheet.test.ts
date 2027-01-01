@@ -410,6 +410,15 @@ describe('what came of a card in a simulation', () => {
         });
     });
 
+    it('has a name by its weight, and in few words drops it whole where no letters of it have room', () => {
+        expect(rule(`${P}capsule-name`)['font-weight']).toBe('600');
+        const low = `${P}capsule--sim${P}capsule--low`;
+        // To a second line of the sentence, which is as tall as one and shows no other.
+        expect(says(`${low} ${P}capsule-sentence`)).toContain('flex-wrap: wrap;');
+        expect(rule(`${low}\n${P}capsule-sentence > ${P}capsule-whose`)).toMatchObject(
+            {flex: '1 0 5.5rem', 'max-width': 'max-content'});
+    });
+
     it('shows a refusal to the keyboard but where the mode put that, and to the pointer always', () => {
         const names = rules.flatMap((one) => one.names).filter((one) => one.includes('card-link-refused'));
         const [keys, pointer] = [':focus-visible', ':hover'].map((state) => names.filter((one) => one.includes(state)));

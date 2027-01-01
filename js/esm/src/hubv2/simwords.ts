@@ -18,8 +18,9 @@
  * is heard, which is also the drawn one's tooltip; the line of a card and the end of a row (simmarks.ts); and what the list
  * (SimList.tsx) and the panel (SimPanel.tsx) say of one rule.
  *
- * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, each with the
- * quotes round it, which the place cuts each by itself: nothing else of a sentence is ever what is cut first. Its sentences are
+ * What is drawn has the result first, where a chain ends or what it completes, and its names are parts of their own, which the
+ * place cuts each by itself: nothing else of a sentence is ever what is cut first. They stand out by their weight there and have no
+ * quotes, one of which would go with what is cut; what is heard and the tooltip have them (plain()). Its sentences are
  * apart too, for a place that drops the second before it cuts a name of the first; and where there is not the room for one there
  * is the result alone, with its name last (briefOf()). What is heard goes up the whole chain, a
  * sentence for each parent. Both are made of the same sentences, so they cannot contradict each other.
@@ -39,8 +40,11 @@ import type {Simulation, Standing, State, Step} from './simulation';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 
-/** A part of a sentence: words, or a name, which is what may be cut. */
-export type Part = {text: string, name: boolean};
+/**
+ * A part of a sentence: words, or a name, which is what may be cut. The quotes round a name are told apart from it, for a text that
+ * has nothing else to set it off; and so is what stands before one that is dropped whole where there is no room for it.
+ */
+export type Part = {text: string, name: boolean, quotes?: [string, string], before?: string};
 
 /** A sentence, or several, in parts. */
 export type Words = Part[];
@@ -60,8 +64,7 @@ const HOLDER = /([“„«"]?)\{\$a->(\w+)\}([”“»"]?)/;
 const named = (text: string): Words => [{text, name: true}];
 
 /**
- * A string with its placeholders filled by words, which keep their own parts. The quotes round a name are of its part: cut, or at
- * the end of a line, they stay with it.
+ * A string with its placeholders filled by words, which keep their own parts. The quotes round a name are of its part.
  *
  * @param {string} template The string.
  * @param {object} values What fills each placeholder.
@@ -77,7 +80,7 @@ const compose = (template: string, values: Record<string, Words | string>): Word
         }
         const [value, open, close] = [values[piece] ?? '', all[at - 1], all[at + 1]];
         if (typeof value !== 'string' && value.length === 1 && value[0].name) {
-            return [{text: `${open}${value[0].text}${close}`, name: true}];
+            return [{...value[0], quotes: [open, close]}];
         }
         const words = typeof value === 'string' ? [{text: value, name: false}] : value;
         return [{text: open, name: false}, ...words, {text: close, name: false}];
@@ -101,12 +104,13 @@ const inTurn = (sentences: (Words | null)[]): Words => saidOf(sentences)
     .flatMap((words, at) => (at === 0 ? words : [{text: ' ', name: false}, ...words]));
 
 /**
- * The words, as one text.
+ * The words, as one text, each name in its quotes.
  *
  * @param {Array} words The words.
  * @returns {string} The text.
  */
-export const plain = (words: Words): string => words.map(({text}) => text).join('');
+export const plain = (words: Words): string => words
+    .map(({text, quotes: [open, close] = ['', ''], before = ''}) => `${before}${open}${text}${close}`).join('');
 
 /**
  * Sentences, as one text.
@@ -367,7 +371,7 @@ const outcomeOf = (labels: Labels, {kind, marked, standing}: Step): string => {
 
 /**
  * What is drawn of it where there is one line and little of that: what came of the parent the way got to, or of the highest it
- * completed, then whose that is, which is what is cut.
+ * completed, then whose that is, which is what is cut, or dropped whole with what stands before it.
  *
  * @param {object} labels The labels.
  * @param {object} result The result.
@@ -378,7 +382,7 @@ export const briefOf = (labels: Labels, {mark, steps}: Result, nameOf: NameOf): 
     const {last, done, ends} = newsOf(steps);
     const told = ends || done.length === 0 ? last : done[done.length - 1];
     const words = told && told.kind !== 'top' ? outcomeOf(labels, told) : labels.hubv2_sim_brief_top;
-    return [{text: `${words} · `, name: false}, {text: `“${nameOf(told?.id ?? mark.id)}”`, name: true}];
+    return [{text: words, name: false}, {text: nameOf(told?.id ?? mark.id), name: true, quotes: ['“', '”'], before: ' · '}];
 };
 
 /**
