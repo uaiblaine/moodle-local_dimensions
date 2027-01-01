@@ -287,6 +287,27 @@ export const fitOptions = (foot: number, beside: Beside | null = null, margin: n
 type Sides = Record<'top' | 'right' | 'bottom' | 'left', number>;
 
 /**
+ * Where all the cards end, on each side.
+ *
+ * @param {Array} boxes The cards' boxes.
+ * @returns {object} The sides, in the map's coordinates.
+ */
+const boundsOf = (boxes: Rect[]): Sides => boxes.reduce((sum, box) => ({
+    // One by one: a map may have thousands, and a call takes only so many arguments.
+    left: Math.min(sum.left, box.x), top: Math.min(sum.top, box.y),
+    right: Math.max(sum.right, box.x + box.width), bottom: Math.max(sum.bottom, box.y + box.height),
+}), {left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity});
+
+/**
+ * The room left round the cards, in whole pixels.
+ *
+ * @param {object} options How they are framed (fitOptions()).
+ * @returns {object} The room, by side.
+ */
+const roomRound = (options: FitViewOptions): Sides => Object.fromEntries(Object.entries(options.padding as Record<string, string>)
+    .map(([side, value]) => [side, Math.floor(parseFloat(value))])) as Sides;
+
+/**
  * The view React Flow frames cards in, for the places they are going to: it answers only for where they are. The same as its own
  * getViewportForBounds() (@xyflow/system), down to the whole pixels it takes back what is too near an edge by.
  *
@@ -297,13 +318,7 @@ type Sides = Record<'top' | 'right' | 'bottom' | 'left', number>;
  */
 export const wholeView = (boxes: Rect[], map: {width: number, height: number}, options: FitViewOptions): Viewport => {
     const [width, height] = [Math.round(map.width), Math.round(map.height)];
-    // One by one: a map may have thousands, and a call takes only so many arguments.
-    const all = boxes.reduce((sum, box) => ({
-        left: Math.min(sum.left, box.x), top: Math.min(sum.top, box.y),
-        right: Math.max(sum.right, box.x + box.width), bottom: Math.max(sum.bottom, box.y + box.height),
-    }), {left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity});
-    const pad = Object.fromEntries(Object.entries(options.padding as Record<string, string>)
-        .map(([side, value]) => [side, Math.floor(parseFloat(value))])) as Sides;
+    const [all, pad] = [boundsOf(boxes), roomRound(options)];
     const zoom = Math.min(options.maxZoom ?? ZOOM.max, Math.max(ZOOM.min, Math.min(
         (width - pad.left - pad.right) / (all.right - all.left), (height - pad.top - pad.bottom) / (all.bottom - all.top))));
     const x = width / 2 - (all.left + all.right) / 2 * zoom;
@@ -314,4 +329,28 @@ export const wholeView = (boxes: Rect[], map: {width: number, height: number}, o
         bottom: Math.min(0, Math.floor(height - all.bottom * zoom - y) - pad.bottom),
     };
     return {x: x - near.left + near.right, y: y - near.top + near.bottom, zoom};
+};
+
+/**
+ * The view of a whole board that the least zoom cannot hold: its beginning, the top and the side it is read from, along each way
+ * it is too long. In the middle, where React Flow has it, the first line of domains loses its heads.
+ *
+ * @param {Array} boxes Where the cards are, or will be.
+ * @param {object} map The map's size.
+ * @param {object} options How they are framed (fitOptions()).
+ * @param {boolean} rtl Whether the page is written from right to left.
+ * @returns {object|null} The view, null for a board that is whole.
+ */
+export const beginningView = (boxes: Rect[], map: {width: number, height: number}, options: FitViewOptions, rtl: boolean
+): Viewport | null => {
+    const view = wholeView(boxes, map, options);
+    const [all, pad] = [boundsOf(boxes), roomRound(options)];
+    // A pixel, which a zoom that holds it may be over by.
+    const wide = (all.right - all.left) * view.zoom > map.width - pad.left - pad.right + 1;
+    const tall = (all.bottom - all.top) * view.zoom > map.height - pad.top - pad.bottom + 1;
+    if (!wide && !tall) {
+        return null;
+    }
+    const start = rtl ? map.width - pad.right - all.right * view.zoom : pad.left - all.left * view.zoom;
+    return {x: wide ? start : view.x, y: tall ? pad.top - all.top * view.zoom : view.y, zoom: view.zoom};
 };

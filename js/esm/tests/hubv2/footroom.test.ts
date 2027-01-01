@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {FAR_TIGHT, FAR_WIDTH, comingRoom, footHeight, peekRoom, wholeZoom} from '../../src/hubv2/footroom';
+import {FAR_TIGHT, FAR_WIDTH, comingRoom, footHeight, isPastMap, peekRoom, wholeZoom} from '../../src/hubv2/footroom';
 import type {FarFacts} from '../../src/hubv2/footroom';
 import {boxesAt} from './boxes';
 
@@ -55,6 +55,16 @@ const LOW = boxesAt({f: {x: 0, y: 0}, c1: {x: 300, y: 400}});
 
 it('is taken by the folded sheet, but of a map in a low window, whose tools it stands beside', () => {
     expect([peekRoom(70, false, true), peekRoom(70, true, false), peekRoom(70, true, true)]).toEqual([70, 70, 0]);
+});
+
+it('is past the map what the least zoom does not hold, told once the map stands at that', () => {
+    const map = {width: 1000, height: 540, foot: 40};
+    const tall = (height: number): {x: number, y: number, width: number, height: number}[] => [{x: 0, y: 0, width: 232, height}];
+    // 436 px between the margins, and a board has no headings.
+    const [holds, over] = [tall(436 / 0.2), tall(436 / 0.2 + 10)];
+    expect([isPastMap(0.2, over, map), isPastMap(0.2, holds, map)]).toEqual([true, false]);
+    // Nearer it is a part of the board that is looked at, which nobody takes for all of it.
+    expect(isPastMap(0.21, over, map)).toBe(false);
 });
 
 describe('the zoom at which all is seen', () => {

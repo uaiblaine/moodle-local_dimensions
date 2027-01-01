@@ -460,8 +460,7 @@ export const buildGraph = (input: GraphInput): Graph => {
         const siblings = tree.branches[item.parent];
         const info: NameInfo = {
             name: node.shortname,
-            // The framework is level 1 in both panes, so a competency is its depth plus one.
-            level: item.depth + 1,
+            level: item.depth,
             position: (siblings ? siblings.ids.indexOf(item.id) : 0) + 1,
             total: siblings ? siblings.total : 1,
             expandable: node.haschildren,

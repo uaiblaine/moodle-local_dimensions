@@ -135,7 +135,7 @@ import {LOW_PAGE, hasFarTools, toolbarRoom, toolsAway} from './toolgroups';
 import type {ToolFacts, ToolId} from './toolgroups';
 import {drawnPane, focusPlace, focusReturn, mayLand, mayTakeFocus} from './focusreturn';
 import type {LayerOrigin, Pane, WalkFrom} from './focusreturn';
-import {comingRoom, peekRoom} from './footroom';
+import {comingRoom, isPastMap, peekRoom} from './footroom';
 import {useHeldFocus} from './heldfocus';
 import {suggestIdnumber} from './idnumber';
 import DragLayer, {dropWords} from './DragLayer';
@@ -167,9 +167,9 @@ import type {AriaLabelConfig, NodeChangeset} from '../../vendor/xyflow/xyflow.js
 import {load, notifyError} from './amd';
 import {CARD, FRAMEWORK_ID, buildGraph, competencyKey, competencyOf, itemOf, moreKey, parentKey} from './graph';
 import {EXPAND_ALL_BOUND, collapseAll, expandStep} from './expandall';
-import {boardFraming, isAnswered} from './firstview';
+import {OVER_DOMAIN, boardFraming, isAnswered, lateView} from './firstview';
 import {
-    branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead,
+    blockTarget, branchTarget, entryKey, isTypeAheadKey, keyAction, lostTarget, navOrder, nodeName, typeAhead, underTarget,
 } from './keynav';
 import type {NameInfo, NavItem, Rect, Viewport} from './keynav';
 import Outline, {OUTLINE_ID, bandOf} from './Outline';
@@ -263,7 +263,7 @@ import {useExpanded, useExpandedVisit} from './useexpanded';
 import {useEmptied, useFilling} from './usefilling';
 import {FLOATS_PROPERTY, useFloats} from './usefloats';
 import {stageOf, useFrameFocus} from './useframefocus';
-import {ZOOM_STEP, cardAim, centreAim, measureMap, useFraming, useLowMap} from './useframing';
+import {ZOOM_STEP, cardAim, leadAim, measureMap, useFraming, useLowMap} from './useframing';
 import type {MapMeasure} from './useframing';
 import {glideClock} from './useglide';
 import {useLastInput} from './uselastinput';
@@ -274,7 +274,7 @@ import type {LinkHost} from './uselinkmode';
 import {useLinkPress} from './uselinkpress';
 import {useMapLines} from './usemaplines';
 import {useMapView} from './usemapview';
-import {showForKey, useShownMap} from './useshownmap';
+import {showForKey, showForPress, useShownMap} from './useshownmap';
 import {useSlowly} from './useslowly';
 import type {MapLines, MapLinesHost} from './usemaplines';
 import {dialogueKey, useMoves} from './usemoves';
@@ -1446,6 +1446,22 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             framing.go(cardAim((zoom) => boxOf(key, zoom), bare, by)).catch(() => null);
         }
         return bare !== null;
+    };
+
+    /**
+     * Go to a block of the board by its key: its head at the top of the map, with as much of it as there is room for.
+     *
+     * @param {string} key The key of the card that heads it.
+     * @returns {boolean} Whether it is one, in a frame of its own.
+     */
+    const headOf = (key: string): boolean => {
+        const frame = plan?.frames.find((one) => one.key === key);
+        if (frame) {
+            showForKey(canvasRef.current, low, input.keys());
+            framing.go((from, {view, obstacles}) => blockTarget(frame, from, view, obstacles, rtl)).catch(() => null);
+            mapStop.focusKey(key, false);
+        }
+        return frame !== undefined;
     };
 
     const order = useMemo(() => navOrder(tree), [tree]);
@@ -4472,7 +4488,9 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         event.preventDefault();
         switch (action.type) {
             case 'focus':
-                stop.focusKey(action.key);
+                if (from !== 'map' || !['PageDown', 'PageUp'].includes(event.key) || !headOf(action.key)) {
+                    stop.focusKey(action.key);
+                }
                 break;
             case 'expand':
                 openBranch(action.id, from === 'map');
@@ -4953,7 +4971,7 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
             if (centreStill.current) {
                 panTo(key, centreLeast.current ? 'least' : 'middle');
             } else {
-                framing.go(centreAim((zoom) => boxOf(key, zoom), bareBox(key)), 'way').catch(() => null);
+                framing.go(leadAim((zoom) => boxOf(key, zoom), bareBox(key)), 'way').catch(() => null);
             }
         }
         [centreQuietly.current, centreStill.current, centreLeast.current] = [false, false, false];
@@ -4978,8 +4996,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     }, [layout, stacked]);
 
     // Once a branch opened on the map is drawn, move the viewport just enough to show the parent and the
-    // start of its children (keynav.branchTarget), or the card of one that was lost (keynav.lostTarget);
-    // instant under reduced motion, no move when they fit.
+    // start of its children (keynav.branchTarget), or the card of one that was lost (keynav.lostTarget); on a board, where
+    // both stand under it, up or down alone (keynav.underTarget). Instant under reduced motion, no move when they fit.
     useEffect(() => {
         const id = revealing.current;
         if (id === null || !(board ? hasBranch : isExpanded)(treeRef.current, id)) {
@@ -4992,7 +5010,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
         const keys = [...(treeRef.current.branches[id]?.ids ?? []).map(competencyKey), moreKey(id)];
         const children = keys.flatMap((key) => (graph.boxes[key] ? [graph.boxes[key]] : []));
         // One that was lost has its card alone there, and all that is said of it is in that.
-        const aim = hasBranch(treeRef.current, id) ? branchTarget : lostTarget;
+        const beside = hasBranch(treeRef.current, id) ? branchTarget : lostTarget;
+        const aim = board ? underTarget : beside;
         framing.go((from, {view, obstacles}) => (parent ? aim(parent, children, from, view, obstacles, rtl) : null))
             .finally(() => done?.()).catch(() => null);
     }, [graph, rtl, board]);
@@ -5089,6 +5108,13 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
          */
         restores: () => restores.current,
         board: boardFraming(plan, {tree, current: selected, stacked, low, rtl}),
+        /**
+         * Where it is first seen by columns, when that is later than the page opened.
+         *
+         * @param {object} map The map.
+         * @returns {object|null} The view, null for the whole tree.
+         */
+        later: (map) => lateView(Object.values(graph.boxes), boxOf(mapStop.activeRef.current, OVER_DOMAIN), map, rtl),
         /**
          * Where it was left as it is arranged now.
          *
@@ -5433,13 +5459,19 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
     };
     // What the board waits for, and what it does not show.
     const slowboard = useSlowly(readingWords(labels, reads));
+    // Whether the board stands over all that the least zoom shows of it, which is not all.
+    const iscut = useViewValue(readViewport, viewfeed.subscribe, useCallback((view: Viewport): boolean => {
+        const box = canvasRef.current;
+        return board && box !== null && isPastMap(view.zoom, Object.values(graph.boxes),
+            {width: box.clientWidth, height: box.clientHeight, foot: footroom});
+    }, [board, graph.boxes, footroom]));
     /**
      * What is written at the map's foot.
      *
      * @returns {object|null} The note, null for nothing.
      */
     const footNote = (): MapNote | null => waitNote(slowboard)
-        ?? boardNote(labels, {plan, held: reads.held, shown: mapdrawn.size, total: count});
+        ?? boardNote(labels, {plan, held: reads.held, shown: mapdrawn.size, total: count, small: !onrow, cut: iscut});
     const mapnote = footNote();
     // What a live region of its own says of the board, after what was chosen.
     const boardwords = useArrangeSaid(labels, {
@@ -6895,7 +6927,8 @@ const Workspace = (props: HubProps & {labels: Labels, room: number}): ReactNode 
                         onEdit={() => runFromBar('fwedit', 'structure')}
                     />
                 )}
-                views={<ViewSwitch labels={labels} layout={layout} stacked={stacked} onView={views.switchTo} />}
+                views={<ViewSwitch labels={labels} layout={layout} stacked={stacked} onView={views.switchTo}
+                    onAgain={(view) => showForPress(view === 'outline' ? null : canvasRef.current, low, input.keys())} />}
                 options={viewOptions()}
             >
                 {tools()}

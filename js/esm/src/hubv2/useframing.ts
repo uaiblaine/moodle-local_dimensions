@@ -39,12 +39,13 @@ import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from
 import type {RefObject} from 'react';
 import type {FitViewOptions, ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import {CARD} from './graph';
-import type {BoardFraming} from './firstview';
+import {stepOf} from './cardstep';
+import type {BoardFraming, BoardMap} from './firstview';
 import {branchTarget, middleTarget, panTarget, roomTop} from './keynav';
 import type {MapView, Rect, Viewport} from './keynav';
 import {openingView} from './openingview';
 import type {Opening} from './openingview';
-import {ZOOM, fitOptions, wholeView} from './toolgroups';
+import {ZOOM, beginningView, fitOptions, wholeView} from './toolgroups';
 import type {Beside} from './toolgroups';
 import {viewMotion} from './motion';
 import type {ViewMotion} from './motion';
@@ -217,6 +218,8 @@ export type FramingOptions = {
     rtl?: boolean,
     // The same of a board (firstview.ts), which has no headings and is read as it is seen; null in Columns.
     board?: BoardFraming | null,
+    // The first view of a map by columns that comes later than the page did (firstview.lateView()), null for the whole tree.
+    later?: (map: BoardMap) => Viewport | null,
     // Where the shape it has now was left, null for one that was not drawn yet.
     was?: () => MapBack | null,
     // What more of the foot will be covered once the whole tree is framed, in pixels: what comes with a small zoom (footroom.ts).
@@ -284,10 +287,13 @@ const asItWas = ({view, sight}: MapMeasure, canvas: HTMLElement | null): MapView
  */
 export type Aim = (from: Viewport, measure: MapMeasure) => {x: number, y: number, zoom?: number} | null;
 
+/** How near the map's edge a card is still whole, in pixels: the least move ends at the margin, or a hair from it. */
+const EDGE = 8;
+
 /** A card's box at a zoom, in the map's coordinates, with the room of its toolbar; null while it is not placed. */
 type CardAt = (zoom: number) => Rect | null;
 
-/** Under this zoom a card somebody is led to is not read. */
+/** The zoom of a map taken to a card whose name was not there to be read. */
 const READ_ZOOM = 0.8;
 
 /**
@@ -307,16 +313,32 @@ export const cardAim = (card: CardAt, bare: Rect | null, by: 'middle' | 'least')
 };
 
 /**
- * What leads somebody to a card: it stands in the middle, where it was in sight already too, and is large enough to be read.
+ * What leads somebody to a card. One that is in sight with its name, clear of what stands on the map, stays where it is, and the
+ * map as the person had it; one that is not comes in by the least. The map is larger afterwards only where cards of that size have
+ * no name (cardstep.stepOf()): round the card, so that it stays where it was.
  *
  * @param {Function} card Its box at a zoom.
  * @param {object|null} bare Its box alone, for a map too low for both.
  * @returns {Function} The aim.
  */
-export const centreAim = (card: CardAt, bare: Rect | null): Aim => (from, {view, obstacles}) => {
-    const zoom = Math.max(from.zoom, READ_ZOOM);
+export const leadAim = (card: CardAt, bare: Rect | null): Aim => (from, {view, obstacles}) => {
+    const named = stepOf(from.zoom) !== 'blocks';
+    const zoom = named ? from.zoom : READ_ZOOM;
     const box = card(zoom);
-    return box && {...middleTarget(box, zoom, view, obstacles, undefined, bare), zoom};
+    if (!box) {
+        return null;
+    }
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const near = named ? from : {x: from.x + x * (from.zoom - zoom), y: from.y + y * (from.zoom - zoom), zoom};
+    const least = branchTarget(box, [], near, view, obstacles);
+    if (least === null && named) {
+        return null;
+    }
+    const to = least ?? {x: (view.width / 2 - near.x) / zoom, y: (view.height / 2 - near.y) / zoom};
+    // By the least it may still be under something, where the map is too small to go round that.
+    const there = {x: view.width / 2 - to.x * zoom, y: view.height / 2 - to.y * zoom, zoom};
+    const clear = panTarget(bare ?? box, there, view, obstacles, EDGE) === null;
+    return {...clear ? to : middleTarget(box, zoom, view, obstacles, undefined, bare), zoom};
 };
 
 /** The ways of taking the map somewhere, and what tells whether it still stands over the whole tree. */
@@ -396,6 +418,9 @@ export const useFraming = (options: FramingOptions): Framing => {
     const wholeway = useRef<Promise<unknown> | null>(null);
     const waiting = useRef<Pick<Way, 'to'> | null>(null);
 
+    // Whether the first view of a map comes later than the page did: it was not drawn then, or in another shape.
+    const late = useRef(false);
+
     // The view of the whole tree as it was framed last, and how much of the foot it was framed over.
     const whole = useRef<Viewport | null>(null);
     const over = useRef(0);
@@ -461,6 +486,17 @@ export const useFraming = (options: FramingOptions): Framing => {
     }, []);
 
     /**
+     * Where a board that not even the least zoom can hold is framed.
+     *
+     * @returns {object|null} The view, null for one that it can, and in Columns, whose root stands in the middle.
+     */
+    const beginning = useCallback((): Viewport | null => {
+        const {canvas, boxes, board, rtl = false} = latest.current;
+        const [measure, all] = [board ? measureMap(canvas.current) : null, Object.values(boxes?.() ?? {})];
+        return measure && all.length > 0 ? beginningView(all, measure.view, wholeOptions(), rtl) : null;
+    }, [wholeOptions]);
+
+    /**
      * Where the map has the whole tree, with every card where it will be.
      *
      * @returns {object} The view.
@@ -468,16 +504,21 @@ export const useFraming = (options: FramingOptions): Framing => {
     const wholeEnd = useCallback((): Viewport => {
         const {canvas, boxes} = latest.current;
         const [measure, all] = [measureMap(canvas.current), Object.values(boxes?.() ?? {})];
-        return measure && all.length > 0 ? wholeView(all, measure.view, wholeOptions()) : standsAt();
-    }, [wholeOptions, standsAt]);
+        if (!measure || all.length === 0) {
+            return standsAt();
+        }
+        return beginning() ?? wholeView(all, measure.view, wholeOptions());
+    }, [wholeOptions, standsAt, beginning]);
 
     const fit = useCallback((motion: ViewMotion): Promise<void> => {
         const {flow, onView} = latest.current;
-        return move({to: null, again: wholeEnd}, motion, () => flow.fitView({...wholeOptions(), ...motion})).then(() => {
+        const start = beginning();
+        return move({to: start, again: wholeEnd}, motion, () => (start ? flow.setViewport(start, motion)
+            : flow.fitView({...wholeOptions(), ...motion}))).then(() => {
             whole.current = flow.getViewport();
             return onView(flow.getViewport());
         });
-    }, [move, wholeEnd, wholeOptions]);
+    }, [move, wholeEnd, wholeOptions, beginning]);
 
     /**
      * Take the map to its first view: over one column or one domain where it opens on one, over the whole tree elsewhere.
@@ -493,11 +534,12 @@ export const useFraming = (options: FramingOptions): Framing => {
          * @returns {object|null} The view, null for the whole tree.
          */
         const at = (): Viewport | null => {
-            const {canvas, opening, board, head = 0, reserve, rtl = false} = latest.current;
+            const {canvas, opening, board, later, head = 0, reserve, rtl = false} = latest.current;
             const column = opening?.() ?? null;
-            const measure = column || board ? measureMap(canvas.current) : null;
+            const measure = column || board || late.current ? measureMap(canvas.current) : null;
             const covered = coveredFoot(canvas.current) + (reserve?.() ?? 0);
-            const domain = measure && board ? board.view({...measure, head, foot: covered}) : null;
+            const map = measure && !column ? {...measure, head, foot: covered} : null;
+            const domain = (map && (board ? board.view : later)?.(map)) ?? null;
             return measure && column ? openingView(column, measure, rtl) : domain;
         };
         const to = at();
@@ -753,6 +795,10 @@ export const useFraming = (options: FramingOptions): Framing => {
     };
     held.current = useHand(options.canvas, foot > 0, () => retake.current());
 
+    useEffect(() => {
+        late.current = latest.current.canvas.current === null;
+    }, []);
+
     // The cards set out while the map is on its way: their clock takes it on from there.
     const {glide} = options;
     useLayoutEffect(() => {
@@ -838,6 +884,7 @@ export const useFraming = (options: FramingOptions): Framing => {
                 return;
             }
             waited.current = !latest.current.settled;
+            late.current = true;
             await show(motion);
             early.current = flow.getViewport();
         };
@@ -862,6 +909,7 @@ export const useFraming = (options: FramingOptions): Framing => {
         return () => {
             window.clearTimeout(timer);
             observer.disconnect();
+            late.current = true;
             if (stood.current) {
                 latest.current.onStands?.(stood.current);
             }

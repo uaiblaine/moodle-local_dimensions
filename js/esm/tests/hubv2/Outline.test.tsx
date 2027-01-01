@@ -39,6 +39,7 @@ import {REST} from '../../src/hubv2/visibleheight';
 
 const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
+    'hubv2_fw_level': 'Level {$a}',
     'hubv2_a11y_rule': 'rule: {$a}', 'hubv2_children': '{$a} children', 'hubv2_children_one': '1 child',
     'hubv2_outline_related': '{$a} related', 'core:idnumber': 'ID number',
     'managecompetencies_showids': 'Show identifiers', 'managecompetencies_showtaxonomy': 'Show taxonomy',
@@ -230,7 +231,15 @@ describe('a row', () => {
         expect(end.getAttribute('aria-hidden')).toBe('true');
         expect(parts(end)).toEqual(['ometa-count', 'ometa-rule', 'ometa-related', 'oextra']);
         expect([...(end.lastElementChild as Element).children].map((part) => part.textContent)).toEqual(['ID1', 'Domain']);
-        expect(said('c1')).toBe('ID number ID1, Domain, 2 children, rule: All children, 2 related');
+        expect(said('c1')).toBe('Level 1: Domain, ID number ID1, 2 children, rule: All children, 2 related');
+    });
+
+    it('says its level as its column of the map is headed, one less than its place in a tree whose root is the framework', () => {
+        // The term is said though the row does not show it.
+        draw({display: {idnumber: false, taxonomy: false, rule: false}});
+        expect(['f', 'c1', 'c11'].map((key) => row(key).getAttribute('aria-level'))).toEqual(['1', '2', '3']);
+        expect(['c1', 'c11'].map((key) => said(key).split(', ')[0])).toEqual(['Level 1: Domain', 'Level 2: Skill']);
+        expect(said('f')).not.toContain('Level');
     });
 
     it('has the framework\'s icon in the chevron\'s place and no band', () => {
@@ -283,13 +292,13 @@ describe('the rule\'s display option', () => {
     it('leaves the rule out of the row and of what is said, and nothing else', () => {
         draw({display: off});
         expect(parts(row('c1').querySelector('.local-dimensions-hubv2-oend') as Element)).toEqual(['ometa-count', 'ometa-related']);
-        expect(said('c1')).toBe('2 children, 2 related');
+        expect(said('c1')).toBe('Level 1: Domain, 2 children, 2 related');
     });
 
     it('does not silence the rule while a lens marks it', () => {
         draw({display: off, marks: new Map([[1, lensmark(MARK_CLASSES.ruled)]])});
         expect(row('c1').querySelector('.local-dimensions-hubv2-ometa-rule')).toBeNull();
-        expect(said('c1')).toBe('2 children, rule: All children, 2 related, lens words');
+        expect(said('c1')).toBe('Level 1: Domain, 2 children, rule: All children, 2 related, lens words');
     });
 
     it('is the third check box of the menu, which stays open after a press', () => {

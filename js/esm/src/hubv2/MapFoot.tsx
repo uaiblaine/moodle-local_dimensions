@@ -46,15 +46,13 @@ import type {ToolOpens, ToolPress} from './Toolbar';
 import {CRAMPED, isTight} from './toolgroups';
 import type {ToolId} from './toolgroups';
 import {useRoom} from './useroom';
+import {useWords} from './usewords';
 
 /** The overview map's size, in pixels. */
 const MINIMAP = {width: 140, height: 96};
 
 /** Under this width of map, in pixels, the legend is folded; a common window with a drawer of Moodle's open leaves about 470. */
 export const NARROW = 400;
-
-/** Under this one the words of the map's tools go together, and their icons stay (the Design System's canvas toolbar). */
-export const WORDED = 580;
 
 /** The toolbar of who may do nothing to a card but open it. */
 const NO_TOOLS: ItemTools = {actions: [], primary: null, replaces: false};
@@ -83,14 +81,12 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
  * Whether the map is narrower than some widths, measured before it is painted and as it changes.
  *
  * @param {object} foot The foot, in a box as wide as the map.
- * @param {boolean} low Whether the window is a low one, where the toolbars share one line and no word has room.
- * @returns {object} Whether it is a narrow one, whether the tools' words have room, whether the toolbars give way, and whether the
- *     map's own hardly fits.
+ * @param {boolean} low Whether the window is a low one, where the toolbars share one line.
+ * @returns {object} Whether it is a narrow one, whether the toolbars give way, and whether the map's own hardly fits.
  */
 const useNarrow = (foot: RefObject<HTMLElement | null>, low: boolean
-): {narrow: boolean, worded: boolean, tight: boolean, cramped: boolean} => {
+): {narrow: boolean, tight: boolean, cramped: boolean} => {
     const [narrow, setNarrow] = useState(false);
-    const [worded, setWorded] = useState(false);
     const [tight, setTight] = useState(false);
     const [cramped, setCramped] = useState(false);
     useLayoutEffect(() => {
@@ -105,7 +101,6 @@ const useNarrow = (foot: RefObject<HTMLElement | null>, low: boolean
          */
         const measure = (): void => {
             setNarrow(box.clientWidth < NARROW);
-            setWorded(!low && box.clientWidth >= WORDED);
             setTight(isTight(low, box.clientWidth));
             setCramped(box.clientWidth < CRAMPED);
         };
@@ -114,7 +109,7 @@ const useNarrow = (foot: RefObject<HTMLElement | null>, low: boolean
         observer.observe(box);
         return () => observer.disconnect();
     }, [foot, low]);
-    return {narrow, worded, tight, cramped};
+    return {narrow, tight, cramped};
 };
 
 /**
@@ -128,7 +123,8 @@ const MapFoot = (props: MapFootProps): ReactNode => {
         onRoom, low = false} = props;
     const {stacked = false} = facts;
     const box = useRef<HTMLDivElement>(null);
-    const {worded, cramped, ...room} = useNarrow(box, low);
+    const {cramped, ...room} = useNarrow(box, low);
+    const worded = useWords(box, low, facts.arrange?.now ?? '');
     const narrow = room.narrow || stacked;
     const {tight} = room;
     const minimap = props.minimap && !stacked && !tight;

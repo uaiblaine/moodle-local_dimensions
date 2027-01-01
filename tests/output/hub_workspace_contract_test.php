@@ -883,6 +883,31 @@ final class hub_workspace_contract_test extends \basic_testcase {
     }
 
     /**
+     * What takes the map somewhere on a board is the board's, and what is late or asked for again is told: Jest holds what each of
+     * these decides, and only the workspace says when it is asked.
+     *
+     * Changes that must make it fail, in js/esm/src/hubv2/Hub.tsx: have a branch opened on a board aimed as in columns; send
+     * Page Down to the middle; leave out the first view that comes late, the press on the view in force, or what the note has to
+     * know of the zoom; lead somebody to a card by cardAim().
+     *
+     * @return void
+     */
+    public function test_the_map_goes_by_how_it_is_arranged(): void {
+        $hub = $this->source('js/esm/src/hubv2/Hub.tsx');
+        $told = [
+            'a branch of a board' => '/board \? underTarget : beside;/',
+            'a block by its key' => '/\[\'PageDown\', \'PageUp\'\]\.includes\(event\.key\) \|\| !headOf\(action\.key\)/',
+            'a first view that comes late' => '/later: \(map\) => lateView\(/',
+            'the view in force pressed' => '/onAgain=\{\(view\) => showForPress\(/',
+            'rows too small for their button, and a board past the map' => '/boardNote\(.*small: !onrow, cut: iscut/',
+            'who is led to a card' => '/framing\.go\(leadAim\(/',
+        ];
+        foreach ($told as $what => $token) {
+            $this->assertMatchesRegularExpression($token, $hub, $what);
+        }
+    }
+
+    /**
      * The server saves the widths the dividers offer, and no other.
      *
      * Change that must make it fail: raise the panel's maximum in js/esm/src/hubv2/panelwidth.ts.

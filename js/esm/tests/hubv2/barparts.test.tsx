@@ -50,6 +50,14 @@ describe('the views', () => {
         expect(onView.mock.calls).toEqual([['outline'], ['both']]);
     });
 
+    it('tell of a press on the one that is shown too, which may be out of the window', () => {
+        const again = jest.fn();
+        onView.mockClear();
+        render(<ViewSwitch labels={labels} layout="map" onView={onView} onAgain={again} />);
+        fireEvent.click(screen.getByRole('button', {pressed: true}));
+        expect([again.mock.calls, onView.mock.calls]).toEqual([[['map']], []]);
+    });
+
     it('are two on a narrow workspace, which has room for one pane, in their words alone', () => {
         const {container} = render(<ViewSwitch labels={labels} layout="outline" stacked onView={onView} />);
         expect(screen.getAllByRole('button').map((cell) => cell.textContent))

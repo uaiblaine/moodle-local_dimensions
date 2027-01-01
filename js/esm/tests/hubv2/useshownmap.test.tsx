@@ -22,7 +22,7 @@
  */
 
 import {renderHook} from '@testing-library/react';
-import {showForKey, useShownMap} from '../../src/hubv2/useshownmap';
+import {showForKey, showForPress, useShownMap} from '../../src/hubv2/useshownmap';
 
 const shown = jest.fn();
 jest.mock('../../src/hubv2/scroller', () => ({showPane: (pane: HTMLElement) => shown(pane)}));
@@ -53,6 +53,15 @@ it('leaves the page where it is as it opens, in a high window, and for a key, wh
     // A window that gets low since asks for nothing.
     mount({shows: 'board', low: false}).rerender({shows: 'board', low: true});
     expect(shown).not.toHaveBeenCalled();
+});
+
+it('goes there for a press on the view that is in force, in a low window, and not for a key', () => {
+    showForPress(canvas, false, false);
+    showForPress(canvas, true, true);
+    showForPress(null, true, false);
+    expect(shown).not.toHaveBeenCalled();
+    showForPress(canvas, true, false);
+    expect(shown.mock.calls).toEqual([[canvas]]);
 });
 
 it('goes there for a key that goes to a card, in a low window alone, and never for a press, whose card is seen', () => {

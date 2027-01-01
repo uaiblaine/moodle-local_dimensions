@@ -26,7 +26,8 @@ import {createRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import type {MapNote} from '../../src/hubv2/boardnote';
 import type {LegendView} from '../../src/hubv2/legendview';
-import MapFoot, {NARROW, WORDED} from '../../src/hubv2/MapFoot';
+import MapFoot, {NARROW} from '../../src/hubv2/MapFoot';
+import type {Arrangement} from '../../src/hubv2/mapview';
 import {TIGHT} from '../../src/hubv2/toolgroups';
 import {specOf} from '../../src/hubv2/commands';
 import type {ItemTools} from '../../src/hubv2/itemtools';
@@ -51,15 +52,16 @@ let resized: (() => void)[] = [];
  * @returns {ReactNode} The foot.
  */
 const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false, opens,
-    low, note, tools = {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}}:
-    {drawn?: boolean, lens?: boolean, low?: boolean, note?: MapNote, stacked?: boolean, far?: boolean, line?: boolean,
-        overview?: boolean, opens?: ToolOpens, tools?: ItemTools | null}): ReactNode => {
+    low, note, now = 'columns',
+    tools = {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}}:
+    {drawn?: boolean, lens?: boolean, low?: boolean, note?: MapNote, now?: Arrangement, stacked?: boolean, far?: boolean,
+        line?: boolean, overview?: boolean, opens?: ToolOpens, tools?: ItemTools | null}): ReactNode => {
     const [minimap, setMinimap] = useState(shown);
     const lensRef = createRef<HTMLButtonElement>();
     return drawn ? (
         <div>
             <MapFoot labels={labels} rtl={false}
-                facts={{stacked, arrange: {now: 'columns', usable: true}, relate: {on: false, usable: true}}} low={low} note={note}
+                facts={{stacked, arrange: {now, usable: true}, relate: {on: false, usable: true}}} low={low} note={note}
                 read={() => ({x: 0, y: 0, zoom: 1})} subscribe={() => () => undefined} onRun={onRun} minimap={minimap}
                 onMinimap={setMinimap} onRoom={onRoom}
                 far={far ? {name: 'Resources', menuopen: false, onPress, tools, opens} : null}
@@ -171,15 +173,82 @@ describe('the toolbar of a relation\'s line at the foot', () => {
     });
 });
 
-it('has the words of its tools together while the map is as wide as they take, and their icons alone under that', () => {
-    width = WORDED;
-    render(<Canvas />);
-    const [relate, arrange] = ['hubv2_relate', 'hubv2_arrange_now'].map((name) => screen.getByRole('button', {name}));
-    expect([relate.textContent, arrange.textContent]).toEqual(['hubv2_relate_short', 'hubv2_arrange_columns']);
-    width = WORDED - 1;
-    act(() => resized.forEach((tell) => tell()));
-    expect([relate.textContent, arrange.textContent]).toEqual(['', '']);
-    expect([relate.querySelector('.fa-share-nodes'), arrange.querySelector('.fa-bars-staggered')]).not.toContain(null);
+describe('the words of the tools', () => {
+    // How large the page's text is, how wide the icons and the words are at 16 px, and how far the toolbar's padding goes.
+    let text = 16;
+    let words = 240;
+    const ICONS = 300;
+    const PAD = 6;
+    const TOOLS = '.local-dimensions-hubv2-maptools';
+    const worded = (): boolean => screen.getByRole('button', {name: 'hubv2_relate'}).textContent !== '';
+    const told = (): void => act(() => resized.forEach((tell) => tell()));
+
+    beforeEach(() => {
+        [text, words] = [16, 240];
+        // The foot is 16 px off the map at each side, and the toolbar no wider than it.
+        const roomOf = (): number => width - 32;
+        const need = (): number => (ICONS + (worded() ? words : 0)) * text / 16;
+        const wide = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+        wide.mockImplementation(() => ((wide.mock.contexts.at(-1) as HTMLElement).matches(TOOLS)
+            ? Math.min(roomOf(), need() + PAD) : width));
+        const placed = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+        placed.mockImplementation(() => ({left: 0,
+            right: (placed.mock.contexts.at(-1) as HTMLElement).parentElement?.matches(TOOLS) ? need() : 0} as DOMRect));
+        const styles = window.getComputedStyle.bind(window);
+        jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+            if (element === document.documentElement) {
+                return {fontSize: `${text}px`} as CSSStyleDeclaration;
+            }
+            return element.matches(TOOLS)
+                ? {paddingLeft: `${PAD / 2}px`, paddingRight: `${PAD / 2}px`} as CSSStyleDeclaration : styles(element);
+        });
+    });
+
+    it('are there together while the toolbar has room for them, and its icons alone under that', () => {
+        const least = ICONS + words + PAD + 32;
+        width = least;
+        render(<Canvas />);
+        const [relate, arrange] = ['hubv2_relate', 'hubv2_arrange_now'].map((name) => screen.getByRole('button', {name}));
+        expect([relate.textContent, arrange.textContent]).toEqual(['hubv2_relate_short', 'hubv2_arrange_columns']);
+        width = least - 2;
+        told();
+        expect([relate.textContent, arrange.textContent]).toEqual(['', '']);
+        expect([relate.querySelector('.fa-share-nodes'), arrange.querySelector('.fa-bars-staggered')]).not.toContain(null);
+        // They are back with the room, and not for less.
+        width = least - 1;
+        told();
+        expect(worded()).toBe(false);
+        width = least;
+        told();
+        expect(worded()).toBe(true);
+    });
+
+    it('go by the size of the text they are read with, as it changes too', () => {
+        width = 600;
+        text = 20;
+        render(<Canvas />);
+        expect(worded()).toBe(false);
+        text = 16;
+        told();
+        expect(worded()).toBe(true);
+        text = 24;
+        told();
+        expect(worded()).toBe(false);
+        // As large a map for as large a text.
+        width = 900;
+        told();
+        expect(worded()).toBe(true);
+    });
+
+    it('are tried anew where they are others', () => {
+        width = 560;
+        const {rerender} = render(<Canvas now="board" />);
+        expect(worded()).toBe(false);
+        // The other arrangement's word is shorter.
+        words = 200;
+        rerender(<Canvas now="columns" />);
+        expect(worded()).toBe(true);
+    });
 });
 
 describe('the foot of a low window', () => {
