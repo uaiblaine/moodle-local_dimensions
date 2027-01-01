@@ -966,6 +966,8 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'Expand all opens it and no more' => '/expandStep\([^;]*, from\);/',
             'its view is its own' => '/useMapLeft\(\{[^}]*\bshape: mapshape\b/',
             'and is gone back to' => '/shapeLeft\(framework\.id, mapshape,/',
+            'its current card stands clear of what is told once it ended' =>
+                '/clears: \(\) => \{[^}]*overMap\(BRANCH_LEFT, RING\)[^}]*clearAim\(/',
             'the map is framed under what says it' => '/head: Math\.max\(linkview\.head, headroom\)/',
             'another arrangement ends what leads back' => '/alone\.close\(\);[^}]*\barranged\.arrange\(next\);/',
             'its findings are walked first' => '/stepInBranch\(/',

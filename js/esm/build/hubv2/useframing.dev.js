@@ -25,7 +25,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARD } from "./graph";
 import { stepOf } from "./cardstep";
-import { branchTarget, middleTarget, panTarget, roomTop } from "./keynav";
+import { branchTarget, middleTarget, overlaps, panTarget, roomTop } from "./keynav";
 import { openingView } from "./openingview";
 import { ZOOM, beginningView, fitOptions, wholeView } from "./toolgroups";
 import { viewMotion } from "./motion";
@@ -144,14 +144,23 @@ const cardAim = /* @__PURE__ */ __name((card, bare, by) => (from, { view, obstac
   }
   return by === "least" ? branchTarget(box, [], from, view, obstacles) : panTarget(box, from, view, obstacles, void 0, bare);
 }, "cardAim");
-const stillAim = /* @__PURE__ */ __name((card, bare) => (from, measure) => panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null : cardAim(card, bare, "least")(from, measure) ?? cardAim(card, bare, "middle")(from, measure), "stillAim");
+const outAim = /* @__PURE__ */ __name((card, bare) => (from, measure) => cardAim(card, bare, "least")(from, measure) ?? cardAim(card, bare, "middle")(from, measure), "outAim");
+const stillAim = /* @__PURE__ */ __name((card, bare) => (from, measure) => panTarget(bare, from, measure.view, measure.obstacles, 1) === null ? null : outAim(card, bare)(from, measure), "stillAim");
 const UNDER = 12 + 20;
 const clearAim = /* @__PURE__ */ __name((card, bare, boxes, over) => (from, measure) => {
-  const first = stillAim(card, bare)(from, measure);
-  const { view, obstacles } = measure;
+  const { view } = measure;
+  const obstacles = over === null ? measure.obstacles : [...measure.obstacles, over];
   const { zoom } = from;
+  const box = card(zoom);
+  const covered = over !== null && box !== null && overlaps({
+    x: box.x * zoom + from.x,
+    y: box.y * zoom + from.y,
+    width: box.width * zoom,
+    height: box.height * zoom
+  }, over);
+  const first = (covered ? outAim : stillAim)(card, bare)(from, { ...measure, obstacles });
   const there = first ? { x: view.width / 2 - first.x * zoom, y: view.height / 2 - first.y * zoom, zoom } : from;
-  const tops = over === null ? [] : boxes.filter((box) => box.x * zoom + there.x < over.x + over.width && (box.x + box.width) * zoom + there.x > over.x).map((box) => box.y * zoom + there.y);
+  const tops = over === null ? [] : boxes.filter((box2) => box2.x * zoom + there.x < over.x + over.width && (box2.x + box2.width) * zoom + there.x > over.x).map((box2) => box2.y * zoom + there.y);
   const top = Math.min(...tops);
   const foot = over === null ? 0 : over.y + over.height;
   const down = foot + UNDER - top;
@@ -587,11 +596,16 @@ const useFraming = /* @__PURE__ */ __name((options) => {
     if (shape === null || stood.current === null) {
       return;
     }
-    const { flow, was } = latest.current;
+    const { flow, was, clears } = latest.current;
     const back = was?.() ?? null;
     const go = /* @__PURE__ */ __name(async (motion) => {
       if (back) {
-        const again = /* @__PURE__ */ __name(() => viewBack({ ...back, follow: back.follow || isEmpty(back.view) }), "again");
+        const again = /* @__PURE__ */ __name(() => {
+          const left = viewBack({ ...back, follow: back.follow || isEmpty(back.view) });
+          const measure = measureMap(latest.current.canvas.current);
+          const clear = measure && clears?.()?.(left, measure);
+          return clear && measure ? viewOf(clear, left.zoom, measure.view) : left;
+        }, "again");
         const to = again();
         await move({ to, again }, motion, () => flow.setViewport(to, motion));
         stood.current = back.follow ? stood.current : measureMap(latest.current.canvas.current) ?? stood.current;

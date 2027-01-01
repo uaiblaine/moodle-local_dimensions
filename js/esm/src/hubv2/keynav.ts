@@ -431,7 +431,7 @@ export type MapView = {width: number, height: number, from?: number, to?: number
  * @param {object} b The other.
  * @returns {boolean} Whether they overlap.
  */
-const overlaps = (a: Rect, b: Rect): boolean =>
+export const overlaps = (a: Rect, b: Rect): boolean =>
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /**
