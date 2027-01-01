@@ -50,12 +50,15 @@ const parseExisting = (json) => {
 /**
  * Serialize the modal's rows into the core scaleconfiguration JSON.
  *
+ * The scale's id is text, as core's own dialogue (tool_lp/scaleconfig) writes it: that dialogue compares it by type, and
+ * over a number opens without the marks.
+ *
  * @param {HTMLElement} root The modal root.
  * @param {Number} scaleid The scale id.
  * @return {String}
  */
 const serialize = (root, scaleid) => {
-    const config = [{scaleid: Number(scaleid)}];
+    const config = [{scaleid: String(scaleid)}];
     root.querySelectorAll('[data-value]').forEach((row) => {
         const def = row.querySelector('[data-role="default"]');
         const prof = row.querySelector('[data-role="proficient"]');
