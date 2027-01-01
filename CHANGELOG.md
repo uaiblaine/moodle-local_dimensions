@@ -23,12 +23,14 @@ Version `2026100586`.
   *Back to the network*. With nobody related it offers *Relate competencies*.
 - With *Show only this branch* it has the branch's related competencies, and those they are related to outside it, which look another way.
 - It is for the visit, kept by *Refresh*, and never the way the page opens.
+- Opened with nobody selected it is over the competency that is related to most, and a relation made there brings the new card into sight.
 
 ### Fixed
 
 Version `2026100586`.
 
 - What is told as one branch alone ends no longer lies over the selected competency or its tools: it is made narrower, or stands at the map's other side.
+- With larger text, what to press while two competencies are related on the map is read before the words of the buttons beside it, which keep their icons.
 - *Open the branches*, in the toolbar of a relation's line, counts what the map draws: with one branch alone in a large structure it said that the map had no
   room, and on a board that is full it opened what nobody saw.
 
@@ -41,6 +43,7 @@ Version `2026100586`.
   The levels keep their real numbers, and on the board the competency's children are the columns, or the rows of one frame where none of them has any.
 - **Every way out leads back**: the cross, *Show the whole structure* in the commands, Escape, or being led to a competency that is elsewhere, by the
   search, the check, a name of the panel or a move. What is over the map then says so, with *Show only … again*, which brings the same view back.
+  The competency that is selected keeps its card: the way to it is open in the outline too.
 - A competency selected in the outline that is in another branch leaves the map as it is, and the map says that it is not there.
 - The branch stays alone while its competency is moved or read again, when the outline closes it, when the map is closed and drawn again and after
   *Refresh*. It ends with a competency that was deleted, and the map says so. It is for the visit, and never the way the page opens.

@@ -155,9 +155,14 @@ Feature: Arrange the Competency hub's map as a board, a column for each domain
     When I click on "Show only Domain A again" "button" in the "[data-region='branch-left']" "css_element"
     Then I should see "Only Domain A" in the "[data-region='branch-capsule']" "css_element"
     And I should not see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
+    # One selected in it, which the tree had closed, keeps its card in the whole.
+    When I click on "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf A2,')]" "xpath_element"
+    Then I should see "Leaf A2" in the "aside.local-dimensions-hubv2-panel h3" "css_element"
+    And I should see "Leaf A2" in the ".local-dimensions-hubv2-tree" "css_element"
     When I click on "Show the whole structure" "button" in the "[data-region='branch-capsule']" "css_element"
     Then I should see "Domain B" in the ".local-dimensions-hubv2-canvas" "css_element"
     And the focused element is "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Domain A,')]" "xpath_element"
+    And the "aria-current" attribute of "//div[contains(concat(' ', @class, ' '), ' react-flow__node ')][starts-with(@aria-label, 'Leaf A2,')]" "xpath_element" should contain "true"
 
   Scenario: A row of another branch leaves the one that stands alone as it is, and a search hit leads out of it and says so
     Given I click on "Both" "button" in the ".local-dimensions-central-viewswitch" "css_element"

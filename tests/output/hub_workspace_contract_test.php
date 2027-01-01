@@ -965,6 +965,11 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'the map is framed under what says it' => '/head: Math\.max\(linkview\.head, headroom\)/',
             'another arrangement ends what leads back' => '/alone\.close\(\);[^}]*\barranged\.arrange\(next\);/',
             'its findings are walked first' => '/stepInBranch\(/',
+            'selecting in it opens the way in the tree' => '/\(apart\(\) \|\| aloneRef\.current !== null\)/',
+            'the way is open as it ends' => '/\breach: reachCurrent\b/',
+            'a card given the focus then moves nothing' => '/owing\.current = true;\s*mapStop\.focusKey\(key\);/',
+            'an arrangement says how many it has' => '/\bcount: countOn\(tree, only, count\)/',
+            'a board of it opens over its card' => '/apartFraming\([^;]*?current: selected, only,/',
             'relations that all lead out of it lead out' => '/leadOut: \(ids\) =>/',
         ];
         foreach ($told as $what => $token) {
@@ -1012,7 +1017,9 @@ final class hub_workspace_contract_test extends \basic_testcase {
             'its first view is owed until it is read' => '/isAnswered\(legend, reads, network\.waits\)/',
             'who was led there meanwhile is led again once it is' => '/!network\.waits && !mapdrawn\.has\(waited\)/',
             'who has no card there has no toolbar at its foot' => '/\(!network\.on \|\| mapdrawn\.has\(id\)\)/',
-            'selecting opens the way in the tree' => '/if \(id !== null && apart\(\)\) \{/',
+            'selecting opens the way in the tree' => '/if \(id !== null && \(apart\(\) \|\|/',
+            'who is current keeps a card as another is chosen in its place' => '/if \(network\.on\) \{\s*reachCurrent\(\);\s*\}/',
+            'whoever is related there is brought into sight' => '/useNewcomer\(drawing, made\./',
             'the button that leads there gives it the focus' =>
                 '/runAction\(\'arrangenetwork\', null\);\s*alone\.owed\.current = STOP;/',
             'what opens the ends of a line goes by what the map draws' => '/shown: \(\) => new Set\(stopsOf\(/',

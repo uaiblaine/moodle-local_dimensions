@@ -27,7 +27,7 @@ import type {ReactNode} from 'react';
 import type {MapNote} from '../../src/hubv2/boardnote';
 import type {LegendView} from '../../src/hubv2/legendview';
 import MapFoot, {NARROW} from '../../src/hubv2/MapFoot';
-import type {Arrangement} from '../../src/hubv2/mapview';
+import type {Drawn} from '../../src/hubv2/mapview';
 import {TIGHT} from '../../src/hubv2/toolgroups';
 import {specOf} from '../../src/hubv2/commands';
 import type {ItemTools} from '../../src/hubv2/itemtools';
@@ -54,7 +54,7 @@ let resized: (() => void)[] = [];
 const Canvas = ({drawn = true, lens = true, stacked = false, far = false, line = false, overview: shown = false, opens,
     low, note, now = 'columns',
     tools = {actions: [{spec: specOf('edit'), state: 'enabled'}], primary: 'edit', replaces: true}}:
-    {drawn?: boolean, lens?: boolean, low?: boolean, note?: MapNote, now?: Arrangement, stacked?: boolean, far?: boolean,
+    {drawn?: boolean, lens?: boolean, low?: boolean, note?: MapNote, now?: Drawn, stacked?: boolean, far?: boolean,
         line?: boolean, overview?: boolean, opens?: ToolOpens, tools?: ItemTools | null}): ReactNode => {
     const [minimap, setMinimap] = useState(shown);
     const lensRef = createRef<HTMLButtonElement>();
@@ -348,6 +348,30 @@ describe('what the map does not show', () => {
     it('folds in a low window too, whatever its width', () => {
         render(<Canvas far low note={NOTE} />);
         expect(screen.getByRole('button', {name: NOTE.text})).toHaveTextContent(NOTE.brief);
+    });
+
+    it('is an icon on a network of whose map little is in sight, by the size of the page\'s text, called by all of it', () => {
+        let high = 352;
+        jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() =>
+            ({top: 0, left: 0, right: width, bottom: high, width, height: high} as DOMRect));
+        const of = (now: Drawn): ReactNode => <div className="local-dimensions-hubv2-canvas"><Canvas now={now} note={NOTE} /></div>;
+        const {rerender} = render(of('network'));
+        expect(noted()?.textContent).toBe(NOTE.text);
+        high = 351;
+        rerender(of('network'));
+        const fold = screen.getByRole('button', {name: NOTE.text});
+        expect([fold.textContent?.trim(), fold.title, fold.querySelector('.fa-circle-info') !== null])
+            .toEqual(['', NOTE.text, true]);
+        fireEvent.click(fold);
+        expect([fold.textContent?.trim(), fold.hasAttribute('title')]).toEqual([NOTE.text, false]);
+        // A board has many cards, and its note as it was; and with larger letters the same height is less.
+        rerender(of('board'));
+        expect(noted()?.tagName).toBe('P');
+        high = 500;
+        document.documentElement.style.fontSize = '24px';
+        rerender(of('network'));
+        expect(noted()?.tagName).toBe('BUTTON');
+        document.documentElement.style.fontSize = '';
     });
 
     it('is never folded while it tells of a wait, which only the workspace says to a screen reader', () => {

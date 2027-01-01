@@ -23,7 +23,7 @@
 
 import {act, renderHook} from '@testing-library/react';
 import type {NetworkDrawing} from '../../src/hubv2/networkview';
-import {useOnceThere, useSides, useStateFocus} from '../../src/hubv2/usenetworkways';
+import {useNewcomer, useOnceThere, useSides, useStateFocus} from '../../src/hubv2/usenetworkways';
 import type {ThereHost} from '../../src/hubv2/usenetworkways';
 
 jest.mock('../../src/hubv2/pending', () => ({track: (name: string, promise: Promise<unknown>) => promise}));
@@ -54,6 +54,28 @@ describe('a key of a side', () => {
     it('is used where there is nobody on that side, and left to the browser with Alt, Ctrl, Meta or Shift', () => {
         const go = sides();
         expect([go(map, 'c1', {key: 'ArrowLeft'}), go(map, 'c1', {key: 'ArrowRight', altKey: true})]).toEqual(['', null]);
+    });
+});
+
+describe('a card that comes', () => {
+    const drawn = (...ids: number[]) =>
+        ({boxes: Object.fromEntries(ids.map((id) => [`c${id}`, box(id, 0)]))}) as unknown as NetworkDrawing;
+    type Given = {drawing: NetworkDrawing | null, made: [number, number][]};
+
+    it('is brought into sight where a relation made here brought it, with where the others were', () => {
+        const join = jest.fn();
+        const {rerender} = renderHook(({drawing, made}: Given) => useNewcomer(drawing, made, join),
+            {initialProps: {drawing: null, made: []} as Given});
+        // All of them come together: that has its own view.
+        rerender({drawing: drawn(1, 2), made: [[1, 2]]});
+        expect(join).not.toHaveBeenCalled();
+        // Somebody else's, with a reading.
+        rerender({drawing: drawn(1, 2, 4), made: [[1, 2]]});
+        expect(join).not.toHaveBeenCalled();
+        rerender({drawing: drawn(1, 2, 3, 4), made: [[1, 3], [1, 2]]});
+        expect(join.mock.calls).toEqual([['c3', [box(1, 0), box(2, 0), box(4, 0)]]]);
+        rerender({drawing: drawn(1, 2, 4), made: [[1, 2]]});
+        expect(join).toHaveBeenCalledTimes(1);
     });
 });
 

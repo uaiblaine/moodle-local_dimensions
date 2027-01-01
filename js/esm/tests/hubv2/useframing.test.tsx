@@ -28,7 +28,9 @@ import type {ReactFlowInstance} from '../../vendor/xyflow/xyflow.js';
 import type {BoardFraming} from '../../src/hubv2/firstview';
 import type {Rect, Viewport} from '../../src/hubv2/keynav';
 import {ZOOM} from '../../src/hubv2/toolgroups';
-import {OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, leadAim, measureMap, showMap, useFraming} from '../../src/hubv2/useframing';
+import {
+    OVERLAYS, ZOOM_STEP, cardAim, coveredFoot, leadAim, measureMap, showMap, stillAim, useFraming,
+} from '../../src/hubv2/useframing';
 import type {Framing, MapMeasure} from '../../src/hubv2/useframing';
 import type {Opening} from '../../src/hubv2/openingview';
 import {glideClock} from '../../src/hubv2/useglide';
@@ -53,6 +55,7 @@ let asdrawn: boolean[];
 let ondraw: (() => void) | null;
 let restoring: boolean;
 let go: Framing['go'];
+let join: Framing['join'];
 // The map's own size and where the page has it, where a first view of its own stands, and what hears the size.
 let map = {width: 600, height: 500, top: 0};
 let back: MapBack | null;
@@ -106,7 +109,7 @@ const at = (left: number, top: number, width: number, height: number): DOMRect =
 const Canvas = ({room, dock = 0, shows = null, settled = true, drawn = room > 0}:
     {room: number, dock?: number, shows?: unknown, settled?: boolean, drawn?: boolean}): ReactNode => {
     const canvas = useRef<HTMLDivElement>(null);
-    ({fit: refit, zoom: zoomed, go, isWhole, rests} = useFraming({
+    ({fit: refit, zoom: zoomed, go, join, isWhole, rests} = useFraming({
         flow: flow as unknown as ReactFlowInstance, canvas, foot: room, dock, shows, settled,
         first: () => back, opening: () => opening, reserve: () => reserve, current: () => card, bare: () => bare,
         beside: () => beside,
@@ -499,6 +502,59 @@ describe('who is led to a card', () => {
         expect(348 + 72 + to.y).toBeLessThanOrEqual(110 - 8);
         expect(leadAim(() => null, null)({x: 0, y: 0, zoom: 1}, room)).toBeNull();
     });
+});
+
+describe('who gets the focus where the map was put back', () => {
+    const view = {width: 600, height: 500};
+    const over = {x: 12, y: 40, width: 400, height: 40};
+    const aimOf = (bare: Rect) => stillAim(() => ({...bare, y: bare.y - 32, height: bare.height + 32}), bare);
+    const aim = (bare: Rect) => aimOf(bare)({x: 0, y: 0, zoom: 1}, {view, obstacles: [over], sight: {top: 0, bottom: 500}});
+
+    it('moves nothing while the card is whole and clear, however near to what stands there', () => {
+        const near = {x: 100, y: 81, width: 232, height: 72};
+        expect(aim(near)).toBeNull();
+        // The control: led there, or by a key, the same card has the margin and its toolbar.
+        expect(cardAim(() => near, near, 'middle')({x: 0, y: 0, zoom: 1}, {view, obstacles: [over], sight: {top: 0, bottom: 500}}))
+            .toBeNull();
+        expect(cardAim(() => ({...near, y: 49, height: 104}), near, 'middle')({x: 0, y: 0, zoom: 1},
+            {view, obstacles: [over], sight: {top: 0, bottom: 500}})).not.toBeNull();
+    });
+
+    it('has it brought in where it is covered or out of sight', () => {
+        expect(aim({x: 100, y: 60, width: 232, height: 72})).not.toBeNull();
+        expect(aim({x: 500, y: 200, width: 232, height: 72})).not.toBeNull();
+    });
+});
+
+describe('a card that comes to the map', () => {
+    const aim = jest.fn(() => ({x: 1000, y: 100}));
+    const near: Rect[] = [{x: 20, y: 20, width: 200, height: 72}, {x: 300, y: 300, width: 200, height: 72}];
+
+    it('has the whole in sight again where all of it was, and is else brought in by its own aim', async() => {
+        render(<Canvas room={40} />);
+        await settle();
+        flow.fitView.mockClear();
+        view = {x: 0, y: 0, zoom: 1};
+        await act(async() => join(near, aim));
+        expect([flow.fitView.mock.calls.length, aim.mock.calls.length]).toEqual([1, 0]);
+        view = {x: -30, y: 0, zoom: 1};
+        await act(async() => join(near, aim));
+        expect([flow.fitView.mock.calls.length, aim.mock.calls.length]).toEqual([1, 1]);
+    });
+});
+
+it('is told how far down what tells of one branch alone reaches, and not where that is beside the tools', () => {
+    const canvas = document.createElement('div');
+    canvas.innerHTML = '<div class="react-flow"></div>';
+    expect(measureMap(canvas)?.line).toBeUndefined();
+    const capsule = document.createElement('div');
+    capsule.className = 'local-dimensions-hubv2-branchcapsule';
+    capsule.getBoundingClientRect = () => at(12, map.top + 12, 260, 40);
+    canvas.append(capsule);
+    map.top = 100;
+    expect(measureMap(canvas)?.line).toBe(52);
+    capsule.dataset.place = 'corner';
+    expect(measureMap(canvas)?.line).toBeUndefined();
 });
 
 describe('a map arranged in another way', () => {
@@ -1484,6 +1540,10 @@ describe('what covers the map\'s foot', () => {
         expect(coveredFoot(canvas)).toBe(40);
         foot = 400;
         expect(coveredFoot(canvas)).toBe(250);
+        // A few cards are seen in what is left, as long as one fits there.
+        expect(coveredFoot(canvas, true)).toBe(500 - 104);
+        foot = 300;
+        expect(coveredFoot(canvas, true)).toBe(300);
     });
 
     it('is looked for where a component writes it', () => {

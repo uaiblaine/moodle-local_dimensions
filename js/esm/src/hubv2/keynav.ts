@@ -448,6 +448,32 @@ export const roomTop = (obstacles: Rect[], view: MapView, margin: number): numbe
         .filter((obstacle) => obstacle.y <= 0 && obstacle.width >= view.width && obstacle.height < view.height / 2)
         .map((strip) => strip.y + strip.height + margin / 2));
 
+/** A map at whose head something may have a line of its own: what is covered of its foot, and how far down that line ends. */
+export type LinedMap = {view: MapView, obstacles: Rect[], foot?: number, line?: number};
+
+/** The margin over what stands at the foot, which is not counted as covered (useframing.coveredFoot()), in pixels. */
+const FOOT_MARGIN = 16;
+
+/** How far under that line the cards begin, and at the least: as far as a card's ring goes. */
+const UNDER = {most: 12, least: 4};
+
+/**
+ * Where the room for a card begins where something may have a line of its own at the map's head: under that, for as long as what
+ * has to be seen fits between it and the foot. Beside it a part of the map would be empty, and a name would be under it. Where
+ * there is no height for both, the card goes round it.
+ *
+ * @param {object} map The map.
+ * @param {number} margin How far from the map's edges a card must stay, in pixels.
+ * @param {number} need How tall what has to be seen is, in pixels.
+ * @returns {number} The place, in pixels from the map's top.
+ */
+export const underLine = ({view, obstacles, foot = 0, line = 0}: LinedMap, margin: number, need: number): number => {
+    const roof = roomTop(obstacles, view, margin);
+    // What stands at the foot begins a margin over where the cards framed on it end.
+    const spare = (Math.min((view.to ?? view.height) - margin, view.height - foot - FOOT_MARGIN) - line - need) / 2;
+    return line === 0 || spare < UNDER.least ? roof : Math.max(roof, line + Math.min(UNDER.most, spare));
+};
+
 /** What stands on the map and how much of it is seen, for a card of a size. */
 type Room = {view: MapView, obstacles: Rect[], margin: number};
 

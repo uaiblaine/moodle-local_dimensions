@@ -21,8 +21,8 @@
  */
 
 import {
-    ROOT, ancestors, branchHas, childrenOf, createTree, expandPath, failBranch, followMove, forgetBranch, hasBranch,
-    insertChildren, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, removeNode, replaceNode,
+    ROOT, ancestors, branchCount, branchHas, childrenOf, countOn, createTree, expandPath, failBranch, followMove, forgetBranch,
+    hasBranch, insertChildren, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, removeNode, replaceNode,
     setExpanded, settleMove, visibleItems,
 } from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
@@ -333,6 +333,24 @@ describe('a branch that was lost', () => {
         expect(failBranch(fresh, 2)).toBe(fresh);
         const two = createTree({items: [node(1, ROOT, true), node(2, ROOT, true)], total: 2});
         expect(failBranch(failBranch(failBranch(two, 1), 2), 1).failed).toEqual([2, 1]);
+    });
+});
+
+describe('how many a branch has', () => {
+    const all = {'0': [1, 2], '1': [11, 12], '11': [111], '2': [21]};
+
+    it('is the one it is of with all that is under it, and nobody\'s guess while something of that is not read', () => {
+        const whole = treeOf(all);
+        expect([1, 11, 12].map((id) => branchCount(whole, id))).toEqual([4, 2, 1]);
+        expect([branchCount(treeOf(all, [ROOT, 1]), 1), branchCount(whole, 9)]).toEqual([null, null]);
+        // A page more of it is to come.
+        const paged = {'0': [1], '1': [11, 12, 13]};
+        const tree = insertChildren(treeOf(paged, [ROOT]), 1, pageOf(paged, 1, 0, 2));
+        expect([branchCount(tree, 1), branchCount(treeOf(paged), 1)]).toEqual([null, 4]);
+    });
+
+    it('is what a map of it has, and the structure\'s own where all of that is shown', () => {
+        expect([countOn(treeOf(all), 1, 43), countOn(treeOf(all), null, 43)]).toEqual([4, 43]);
     });
 });
 

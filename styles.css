@@ -12957,6 +12957,11 @@ button.local-dimensions-hubv2-fold-row:hover {
     background-color: var(--local-dimensions-surface-alt);
 }
 
+/* Folded to its icon it shares the line of the tools. */
+.local-dimensions-hubv2-mapnote--folds[title] {
+    margin-inline-start: 0;
+}
+
 /* Nearer to the words than the box that takes the press. */
 :root .local-dimensions-hubv2-mapnote--folds:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
@@ -13053,6 +13058,12 @@ button.local-dimensions-hubv2-fold-row:hover {
 /* It goes with the pointer, though a pressed button keeps the focus: it would lie over the legend. */
 .local-dimensions-hubv2-mapfoot .local-dimensions-tip:focus:not(:focus-visible, :hover)::after,
 .local-dimensions-hubv2-mapfoot .local-dimensions-tip:focus:not(:focus-visible, :hover)::before {
+    opacity: 0;
+}
+
+/* Nor over what the map says of an arrangement that was chosen in its menu, which gives the focus back to its button. */
+.local-dimensions-hubv2-mapfoot .local-dimensions-tip[data-back]:not(:hover)::after,
+.local-dimensions-hubv2-mapfoot .local-dimensions-tip[data-back]:not(:hover)::before {
     opacity: 0;
 }
 
@@ -16051,6 +16062,47 @@ button.local-dimensions-hubv2-linkname:hover {
     white-space: nowrap;
 }
 
+/* On that one line what there is to know comes first: a button that has an icon gives its word up, and then the sentence is cut.
+   The word goes to a second line of the button, which nobody sees. */
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) {
+    flex-wrap: wrap;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) > .local-dimensions-hubv2-capsule-words {
+    flex: 9999 1 9rem;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .local-dimensions-hubv2-linkkinds .fa {
+    display: none;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) > .local-dimensions-hubv2-capsule-acts {
+    display: contents;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .local-dimensions-hubv2-capsule-acts > .btn {
+    flex: none;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .btn.local-dimensions-hubv2-capsule-find {
+    display: inline-flex;
+    flex: 1 0 2.75rem;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 1rem 0.375rem;
+    min-width: 2.75rem;
+    max-width: max-content;
+    height: 2.25rem;
+    overflow: hidden;
+    line-height: 1.625rem;
+}
+
+.local-dimensions-hubv2-capsule--low:not(.local-dimensions-hubv2-capsule--foot) .local-dimensions-hubv2-capsule-find > .fa {
+    margin: 0;
+    line-height: inherit;
+}
+
 /* Over both panes the sentence shares its line with the room of the buttons to come: with nothing under it, it has two lines, which
    are no taller than the choice beside them. */
 .local-dimensions-hubv2-capsule--strip .local-dimensions-hubv2-capsule-says:only-child {
@@ -16135,6 +16187,15 @@ button.local-dimensions-hubv2-linkname:hover {
     color: var(--local-dimensions-ink);
 }
 
+/* Beside the tools on a map with no height for it under what a press links two by. */
+.local-dimensions-hubv2-branchcapsule[data-place="corner"] {
+    inset-inline: auto 1rem;
+}
+
+.local-dimensions-hubv2-branchcapsule[data-place="corner"] > .local-dimensions-hubv2-branchcapsule-words {
+    display: none;
+}
+
 /* At the map's other side where it would lie over the current card. */
 .local-dimensions-hubv2-branchcapsule[data-side="end"] {
     inset-inline: auto 0.75rem;
@@ -16176,7 +16237,8 @@ button.local-dimensions-hubv2-linkname:hover {
 
 .local-dimensions-hubv2-branchcapsule-note {
     font-size: 0.8125rem;
-    text-align: start;
+    text-align: left;
+    unicode-bidi: plaintext;
 }
 
 .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back {
@@ -16221,15 +16283,29 @@ button.local-dimensions-hubv2-linkname:hover {
     min-height: 2.75rem;
 }
 
-.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--left {
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--acts {
     flex-wrap: wrap;
     justify-content: flex-end;
+    row-gap: 0;
+}
+
+/* All of a line, but for the icon that one branch alone has. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--acts > .local-dimensions-hubv2-branchcapsule-words {
+    flex: 1 1 calc(100% - 2rem);
+    max-width: none;
+    padding-block-start: 0.25rem;
+    padding-inline-end: 0.5rem;
 }
 
 .local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--left > .local-dimensions-hubv2-branchcapsule-words {
-    flex: 1 1 100%;
-    padding-block-start: 0.25rem;
-    padding-inline-end: 0.5rem;
+    flex-basis: 100%;
+}
+
+/* The way back shares its line with the cross, and its name is cut for that. */
+.local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-back {
+    flex: 1 1 8rem;
+    justify-content: flex-end;
+    min-width: 0;
 }
 
 @media (pointer: coarse) {
@@ -16237,6 +16313,11 @@ button.local-dimensions-hubv2-linkname:hover {
     .local-dimensions-hubv2-branchcapsule .local-dimensions-hubv2-branchcapsule-close {
         min-width: 2.75rem;
         height: 2.75rem;
+    }
+
+    /* On a narrow page a finger's height reaches into the edge and the line over it, and takes none of the map for that. */
+    .local-dimensions-hubv2-stacked .local-dimensions-hubv2-branchcapsule--acts > button {
+        margin-block: -0.25rem -0.1875rem;
     }
 }
 

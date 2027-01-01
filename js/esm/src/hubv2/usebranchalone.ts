@@ -66,6 +66,8 @@ export type AloneHost = {
     // Close what goes by where the cards are, and have the map drawn, where a narrow page shows the tree.
     settle: () => void,
     draw: () => void,
+    // Open the way to the current competency in the tree, by which the whole structure has its card.
+    reach: () => void,
     choose: (id: number) => void,
     // A competency's name as far as anything on the page tells, '' for one nobody does.
     nameOf: (id: number) => string,
@@ -165,6 +167,7 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
         }
         host.current?.settle();
         setLost(false);
+        host.current?.reach();
         show(next ?? {...now, only: null});
         tell({how, id: now.only, name: named.current?.name ?? '', view: now, whom});
     }, [host, tell]);
@@ -206,6 +209,7 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
         const {view: now, show} = latest.current;
         host.current?.settle();
         setLost(false);
+        host.current?.reach();
         show(next);
         tell({how, id: now.only, name: now.only === null ? '' : named.current?.name ?? '', view: now, whom,
             to: next.arrangement});
@@ -296,11 +300,15 @@ export const useBranchAlone = (facts: AloneFacts, host: RefObject<AloneHost | nu
     const again = useCallback((): void => {
         const before = leftRef.current;
         if (before && before.view.arrangement === 'network') {
+            const {view: now, labels: words} = latest.current;
             host.current?.settle();
             named.current = before.id === null ? named.current : {id: before.id, name: before.name};
             latest.current.show(before.view);
             tell(null);
-            announce(latest.current.labels.hubv2_arrange_network);
+            // That it is the network again is said as of any arrangement (usearrangesaid.ts): this says what that does not.
+            if (before.view.only !== now.only) {
+                announce(fill(words.hubv2_branch_only, before.name));
+            }
             owed.current = STOP;
             host.current?.draw();
         } else if (before && before.id !== null) {

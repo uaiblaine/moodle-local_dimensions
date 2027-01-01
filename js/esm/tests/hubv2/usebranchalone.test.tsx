@@ -58,7 +58,7 @@ type Setup = {view?: MapView, carried?: {id: number, name: string} | null, host?
  */
 const mount = ({view = WHOLE, carried = null, host = {}, ...first}: Setup) => {
     const asked = {
-        settle: jest.fn(), draw: jest.fn(), choose: jest.fn(), nameOf: jest.fn((id: number) => `C${id}`),
+        settle: jest.fn(), draw: jest.fn(), reach: jest.fn(), choose: jest.fn(), nameOf: jest.fn((id: number) => `C${id}`),
         find: jest.fn<Promise<number[] | null>, [number]>(() => new Promise(() => undefined)),
         path: jest.fn(() => Promise.resolve()), reload: jest.fn(() => Promise.resolve()),
         read: jest.fn<Promise<void>, [number]>(() => Promise.resolve()), strand: jest.fn(), ...host,
@@ -163,6 +163,33 @@ describe('it ends', () => {
         const {now} = mount(deep);
         act(() => now().alone.gone([111, 12]));
         expect([now().view.only, now().alone.left]).toEqual([11, null]);
+    });
+});
+
+describe('the current one, whom the tree may have closed', () => {
+    const NET: MapView = {arrangement: 'network', only: 1, centre: null};
+    const ways: [string, MapView, (alone: Alone) => void][] = [
+        ['its cross', ALONE, (alone) => alone.leave('card')], ['an Escape', ALONE, (alone) => alone.leave('stays')],
+        ['a name that leads out', ALONE, (alone) => alone.led(WHOLE, 2, ['branch'])],
+        ['a relation that does', ALONE, (alone) => alone.leaveFor('C2')],
+        ['its competency gone', ALONE, (alone) => alone.gone([1])],
+        ['a network that has not whom somebody is led to', NET, (alone) => alone.led(ALONE, 2, ['network'])],
+        ['a network left for who gives a parent', NET, (alone) => alone.leaveNetwork('columns')],
+    ];
+
+    it.each(ways)('has its way opened as the map becomes another by %s, before that is drawn', (name, view, end) => {
+        const seen: unknown[] = [];
+        const {now, asked} = mount({tree: treeOf(ALL), view, selected: 111});
+        asked.reach.mockImplementation(() => seen.push(now().view));
+        act(() => end(now().alone));
+        expect([seen, now().view === view]).toEqual([[view], false]);
+    });
+
+    it('is left as it is by a way in, and by one that shows another part of the same', () => {
+        const {now, asked} = mount({tree: treeOf(ALL), selected: 111});
+        act(() => now().alone.enter(1));
+        act(() => now().alone.led({arrangement: 'board', only: 1}, 11, []));
+        expect(asked.reach).not.toHaveBeenCalled();
     });
 });
 
@@ -324,6 +351,19 @@ describe('the network it stands on', () => {
         expect([now().view, now().alone.said]).toEqual([WHOLE, 'Columns: C2 twice']);
         act(() => now().alone.again());
         expect([now().view, now().alone.name]).toEqual([both, 'C1']);
+    });
+
+    it('says what comes back with it, and not its own name, which every arrangement has said of it', () => {
+        const alone: MapView = {arrangement: 'network', only: 1, centre: null};
+        const {now} = mount({tree: treeOf(ALL), view: alone});
+        act(() => now().alone.led({arrangement: 'columns', only: 1}, 111, ['network']));
+        const told = now().alone.said;
+        act(() => now().alone.again());
+        expect([now().view, now().alone.said]).toEqual([alone, told]);
+        // The branch gave way as well.
+        act(() => now().alone.led(WHOLE, 2, ['branch', 'network']));
+        act(() => now().alone.again());
+        expect(now().alone.said).toBe('only C1');
     });
 
     it('leaves the branch alone where only it gives way, and for who gives a competency another parent', () => {

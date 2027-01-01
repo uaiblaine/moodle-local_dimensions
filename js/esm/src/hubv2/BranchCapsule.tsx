@@ -57,9 +57,9 @@ export type BranchCapsuleProps = {
     // Whether the map has headings, under which it stands, and how tall the other capsule is over the map, 0 for none.
     heads: boolean,
     beside: number,
-    // Where the current card will be, in the map's pixels, as what became of a branch is told: that stands clear of it. Null for
-    // nowhere, and where not said.
-    shuns?: () => Rect | null,
+    // Where the current card will be, and the branch's own, in the map's pixels, as what became of a branch is told: that stands
+    // clear of them. None where the map is first seen so and is framed under it, and where not said.
+    shuns?: () => Rect[],
     // Told how much of the map's head both take, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
 };
@@ -83,31 +83,54 @@ export const underOf = (box: HTMLElement): number => {
 /** How narrow what became of a branch may be made for the current card's sake, in pixels. */
 const LEAST = 320;
 
-/** Where it stands beside a card: at which side of the map, and how wide it may be there. */
+/** Where it stands beside some cards: at which side of the map, and how wide it may be there. */
 export type Beside = {side: 'start' | 'end', width: number};
 
 /**
- * Where it stands so that it lies over no part of a card: at the map's start, narrower where that is enough, else at its end.
+ * Where it stands so that it lies over no part of some cards: at the map's start, narrower where that is enough, else at its end.
  *
  * @param {HTMLElement} box Its box, at the map's start.
- * @param {object|null} card The card's box, in the map's pixels.
+ * @param {Array} cards The cards' boxes, in the map's pixels.
  * @returns {object|null} The place; null where it is clear as it is, or neither side has room.
  */
-export const besideOf = (box: HTMLElement, card: Rect | null): Beside | null => {
+export const besideOf = (box: HTMLElement, cards: Rect[]): Beside | null => {
     const [width, left, right] = [box.parentElement?.clientWidth ?? 0, box.offsetLeft, box.offsetLeft + box.offsetWidth];
-    const clear = card === null || left >= card.x + card.width + GAP || right + GAP <= card.x
-        || box.offsetTop >= card.y + card.height + GAP || box.offsetTop + box.offsetHeight + GAP <= card.y;
-    if (clear) {
+    // Those that are as high up as it is.
+    const level = cards.filter((card) => box.offsetTop < card.y + card.height + GAP
+        && box.offsetTop + box.offsetHeight + GAP > card.y);
+    if (level.every((card) => left >= card.x + card.width + GAP || right + GAP <= card.x)) {
         return null;
     }
+    const [first, last] = [Math.min(...level.map(({x}) => x)), Math.max(...level.map((card) => card.x + card.width))];
     const rtl = window.getComputedStyle(box).direction === 'rtl';
     const edge = rtl ? width - right : left;
-    const rooms = [card.x - GAP - edge, width - edge - card.x - card.width - GAP];
+    const rooms = [first - GAP - edge, width - edge - last - GAP];
     const [start, end] = rtl ? rooms.reverse() : rooms;
     if (start >= LEAST) {
         return {side: 'start', width: start};
     }
     return end >= LEAST ? {side: 'end', width: end} : null;
+};
+
+/** What stands at the map's foot, over which it may not reach. */
+const TOOLS = '.local-dimensions-hubv2-maptools';
+
+/**
+ * Where it stands at the map's foot, beside the tools: where under what has the middle of the head it would be over them. What says
+ * what a press does, and the cards, have what height there is, and it has its icon and its cross.
+ *
+ * @param {HTMLElement} box Its box.
+ * @param {number} under How far from the map's edge it would be under the other.
+ * @returns {number} How far from there it is then, in pixels, 0 for no such place.
+ */
+export const cornerOf = (box: HTMLElement, under: number): number => {
+    const tools = under > 0 ? box.parentElement?.querySelector(TOOLS) : null;
+    if (!tools || !box.parentElement) {
+        return 0;
+    }
+    const top = tools.getBoundingClientRect().top - box.parentElement.getBoundingClientRect().top;
+    // Nor over what is at the head, where that reaches as far as the tools.
+    return under + box.offsetHeight + GAP > top ? Math.round(Math.max(top, under)) : 0;
 };
 
 /**
@@ -138,19 +161,28 @@ const usePlace = (box: RefObject<HTMLDivElement | null>, {onRoom, beside, left, 
             sided.current = message;
             delete element.dataset.side;
             element.style.removeProperty('max-width');
-            const place = message === null ? null : besideOf(element, shuns?.() ?? null);
+            const place = message === null ? null : besideOf(element, shuns?.() ?? []);
             if (place) {
                 element.dataset.side = place.side;
                 element.style.setProperty('max-width', `${Math.floor(place.width)}px`);
             }
         }
+        delete element.dataset.place;
+        element.removeAttribute('title');
         const under = underOf(element);
+        const corner = alone ? cornerOf(element, under) : 0;
         if (under > 0) {
-            element.style.setProperty(TOP, `${under}px`);
+            element.style.setProperty(TOP, `${corner || under}px`);
         } else {
             element.style.removeProperty(TOP);
         }
         const {beside: other, onRoom: tell} = latest.current;
+        if (corner > 0) {
+            element.dataset.place = 'corner';
+            element.title = element.getAttribute('aria-label') ?? '';
+            tell(other);
+            return;
+        }
         tell(under > 0 ? other + GAP + element.offsetHeight : Math.max(other, element.offsetHeight));
     };
     // Its words, and those of the other, change with a drawing and not with a size.
@@ -219,7 +251,9 @@ const BranchCapsule = (props: BranchCapsuleProps): ReactNode => {
         }
     };
     const classes = ['local-dimensions-hubv2-branchcapsule', ...alone ? [] : ['local-dimensions-hubv2-branchcapsule--left'],
-        ...heads ? ['local-dimensions-hubv2-branchcapsule--heads'] : []];
+        ...heads ? ['local-dimensions-hubv2-branchcapsule--heads'] : [],
+        // On a narrow page what can be done is on the last line, with the way out, and the words have theirs for themselves.
+        ...[left, alone?.onRetry].some((act) => act) ? ['local-dimensions-hubv2-branchcapsule--acts'] : []];
     return (
         <div ref={box} role="group" aria-label={words} data-region={alone ? 'branch-capsule' : 'branch-left'}
             className={classes.join(' ')} onKeyDown={onKeyDown} onMouseEnter={() => setHeld(true)}
@@ -241,7 +275,7 @@ const BranchCapsule = (props: BranchCapsuleProps): ReactNode => {
             ) : null}
             {left && left.back !== null ? (
                 <button type="button" className="local-dimensions-hubv2-branchcapsule-back" data-action="branch-again"
-                    title={left.back} aria-label={left.back} onClick={left.onBack}>
+                    title={left.back} aria-label={left.back} dir="auto" onClick={left.onBack}>
                     {/* The name alone is cut: what the button does is said on both sides of it. */}
                     {left.of === undefined ? <span>{left.back}</span> : (
                         <>

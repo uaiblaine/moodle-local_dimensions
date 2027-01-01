@@ -126,6 +126,15 @@ describe('the view a map opens with', () => {
         expect(far.left).toBe(64);
     });
 
+    it('begins under what has a line of its own at the map\'s head, and has the current card clear of it with its toolbar', () => {
+        const capsule = {x: 12, y: 40, width: 340, height: 94};
+        const lined = (key: string): Viewport => openingView(openingColumn(PLACES, FRAMEWORK_ID, key) as Opening,
+            {view: {width: 364, height: 560}, obstacles: [strip(364), capsule, tools(560)], line: 134}, false);
+        expect(shown(lined('c1'), PLACES.c1).top - 48).toBeGreaterThanOrEqual(134);
+        const third = shown(lined('c3'), PLACES.c3);
+        expect([third.top - 48 >= 134, third.bottom <= 560 - 68]).toEqual([true, true]);
+    });
+
     it('lets go of the room for the toolbar first, where a low map has none for both', () => {
         const low = shown(open('c4', 294, 184), PLACES.c4);
         expect(low.top).toBeGreaterThan(32);

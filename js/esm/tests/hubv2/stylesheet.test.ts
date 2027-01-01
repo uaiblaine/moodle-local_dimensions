@@ -1332,3 +1332,42 @@ it('has what is drawn where the cards will be wait for them, and the lines that 
         expect(says(`${glides} ${P}${part}`)).toContain('opacity: 0;'));
     expect(css).not.toContain(`${P}map--glides .react-flow__edge`);
 });
+
+describe('what tells of one branch alone', () => {
+    const P = '.local-dimensions-hubv2-';
+    const capsule = `${P}branchcapsule`;
+    const narrow = `${P}stacked ${capsule}`;
+
+    it('has the words alone on their line on a narrow page, and what can be done on one with the way out', () => {
+        expect(rule(`${narrow}--acts`)).toMatchObject({'flex-wrap': 'wrap', 'justify-content': 'flex-end'});
+        expect(rule(`${narrow}--acts > ${capsule}-words`)).toMatchObject({'flex': '1 1 calc(100% - 2rem)', 'max-width': 'none'});
+        // The name in the button is cut before the cross goes to a third line.
+        expect(rule(`${narrow} ${capsule}-back`)).toMatchObject({'flex': '1 1 8rem', 'min-width': '0'});
+    });
+
+    it('has each line read in its own direction', () => {
+        ['name', 'note', 'of'].forEach((part) => expect(rule(`${capsule}-${part}`)['unicode-bidi']).toBe('plaintext'));
+    });
+
+    it('is its icon and its cross where it stands beside the tools', () => {
+        expect(rule(`${capsule}[data-place="corner"]`)).toEqual({'inset-inline': 'auto 1rem'});
+        expect(rule(`${capsule}[data-place="corner"] > ${capsule}-words`)).toEqual({display: 'none'});
+    });
+});
+
+it('has a button\'s word give way before what a press links two by is cut, on a low map', () => {
+    const P = '.local-dimensions-hubv2-';
+    const low = `${P}capsule--low:not(${P}capsule--foot)`;
+    expect(rule(`${low} > ${P}capsule-acts`)).toEqual({display: 'contents'});
+    const [words, find] = [rule(`${low} > ${P}capsule-words`), rule(`${low} .btn${P}capsule-find`)];
+    const grows = ({flex}: Record<string, string>): number => Number(flex.split(' ')[0]);
+    expect(grows(words) / grows(find)).toBeGreaterThan(999);
+    // Its word goes to a line that is not seen: the button is as tall as one, and the next is further down than that.
+    expect(find).toMatchObject({'flex-wrap': 'wrap', 'overflow': 'hidden', 'height': '2.25rem', 'min-width': '2.75rem',
+        'gap': '1rem 0.375rem'});
+});
+
+it('has no tooltip over the map while the focus is back from the menu of its arrangements', () => {
+    const tip = '.local-dimensions-hubv2-mapfoot .local-dimensions-tip[data-back]:not(:hover)';
+    expect([`${tip}::after`, `${tip}::before`].map((part) => says(part).includes('opacity: 0'))).toEqual([true, true]);
+});

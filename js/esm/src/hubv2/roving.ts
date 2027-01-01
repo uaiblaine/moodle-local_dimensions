@@ -36,6 +36,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {FocusEvent, RefObject} from 'react';
 import {FRAMEWORK_ID} from './graph';
 import {stayedPut} from './focusreturn';
+import type {Handed} from './focusreturn';
 import {entryKey} from './keynav';
 import type {NavItem} from './keynav';
 import {notifyError} from './amd';
@@ -71,6 +72,8 @@ export type Roving = {
     active: string,
     activeRef: {current: string},
     inside: {current: boolean},
+    // Whom the pane gave the focus to by itself, as the item that had it left.
+    handed: RefObject<Handed>,
     focusKey: (key: string, flag?: boolean) => void,
     // Have the pane entered at an item, and not at the selection, while the focus is elsewhere; until it comes, or something else
     // is selected.
@@ -92,6 +95,10 @@ export const useRoving = (options: RovingOptions): Roving => {
     const inside = useRef(false);
     // Whether the focus that comes now is this hook's own.
     const own = useRef(false);
+    // The item that had the focus last; who had it before the pane gives it to another; and whom it gave it to.
+    const last = useRef<HTMLElement | null>(null);
+    const leaves = useRef<Element | null>(null);
+    const handed = useRef<Handed>(null);
     const previous = useRef<NavItem[]>(order);
     const latest = useRef(options);
     latest.current = options;
@@ -189,6 +196,8 @@ export const useRoving = (options: RovingOptions): Roving => {
             const container = latest.current.container.current;
             // A focused item that was removed leaves the focus on the body; take it back only then.
             if (!focused || focused === document.body || (container && container.contains(focused))) {
+                // Given on twice, it is still whoever had it first that left.
+                leaves.current = handed.current?.to === last.current ? handed.current?.from ?? null : last.current;
                 focusKey(stop.key, true);
                 return;
             }
@@ -204,6 +213,8 @@ export const useRoving = (options: RovingOptions): Roving => {
         if (!element || !event.currentTarget.contains(element)) {
             return;
         }
+        handed.current = own.current && leaves.current ? {from: leaves.current, to: element} : null;
+        [last.current, leaves.current] = [element, null];
         entry.current = null;
         const came = !inside.current && !own.current && event.target === element;
         inside.current = true;
@@ -230,5 +241,5 @@ export const useRoving = (options: RovingOptions): Roving => {
         makeActive(entryKey(current, walk, chosen));
     }, [makeActive]);
 
-    return {active, activeRef, inside, focusKey, standAt, onFocus, onBlur};
+    return {active, activeRef, inside, handed, focusKey, standAt, onFocus, onBlur};
 };

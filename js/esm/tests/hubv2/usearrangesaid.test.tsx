@@ -80,6 +80,18 @@ it('says both together of a board that was read before, and nothing after the fi
     expect([said[2], after.length]).toEqual(['Board. 1 competency.', 1]);
 });
 
+it('says how many one branch has once that is known, before what the board does not show, and never of another number', () => {
+    const {rerender, after} = mount({...COLUMNS, count: null});
+    const board: ArrangeFacts = {...COLUMNS, count: null, chosen: 'board', reading: true};
+    rerender(board);
+    expect([said, after]).toEqual([['Board.'], []]);
+    rerender({...board, reading: false, count: 10, note: HELD});
+    expect(after).toEqual(['10 competencies. 103 of 2001.']);
+    // One that is not read whole stays without.
+    rerender({...COLUMNS, count: null});
+    expect([said[1], after.length]).toEqual(['Columns.', 1]);
+});
+
 it('says nothing of the arrangement the page opened with, before its reading or after', () => {
     const {rerender, after} = mount({...COLUMNS, chosen: 'board', reading: true});
     rerender({...COLUMNS, chosen: 'board', note: HELD});

@@ -45,6 +45,7 @@ import {Toolbar} from './Toolbar';
 import type {ToolOpens, ToolPress} from './Toolbar';
 import {CRAMPED, isTight} from './toolgroups';
 import type {ToolId} from './toolgroups';
+import {useScantMap} from './useframing';
 import {useRoom} from './useroom';
 import {useWords} from './usewords';
 
@@ -127,6 +128,8 @@ const MapFoot = (props: MapFootProps): ReactNode => {
     const worded = useWords(box, low, facts.arrange?.now ?? '');
     const narrow = room.narrow || stacked;
     const {tight} = room;
+    // A network may have two cards, and nothing to see but them.
+    const scant = useScantMap(box) && facts.arrange?.now === 'network';
     const minimap = props.minimap && !stacked && !tight;
     const tools = far?.tools ?? NO_TOOLS;
     const [opened, setOpened] = useState(false);
@@ -173,7 +176,7 @@ const MapFoot = (props: MapFootProps): ReactNode => {
                         menuopen={far.menuopen} rtl={rtl} onPress={far.onPress} opens={far.opens} menu={far.tools !== null} />
                 </div>
             ) : null}
-            {note ? <MapNote note={note} gives={(room.narrow || low) && (far !== null || !!line)} /> : null}
+            {note ? <MapNote note={note} gives={(room.narrow || low) && (far !== null || !!line)} scant={scant} /> : null}
             {minimap || legend ? (
                 <div className="local-dimensions-hubv2-mapend">
                     {minimap ? <MiniMap pannable zoomable ariaLabel={labels.hubv2_minimap} style={MINIMAP} /> : null}

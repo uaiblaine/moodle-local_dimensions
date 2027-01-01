@@ -607,7 +607,12 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **What became of a branch is told over the map, and not in the message of the moves** (`BranchCapsule.tsx`): that has one Undo at a time, and `notify()` ends it, Ctrl+Z
   included. A competency moved out of the branch kept no Undo with the way back there.
 - **What keeps a view of the map is its shape, and the branch that stands alone is part of it** (`shapeOf()`): whoever passes `arrangement` where a view is kept, or
-  where something goes by where the cards are, passes `mapshape`. Gates of these four: `mutations/hub_branch.conf`.
+  where something goes by where the cards are, passes `mapshape`.
+- **One branch alone and the network draw whom the tree has closed**: whatever ends either opens the way to the current one first (`reach()` of `AloneHost`,
+  `reachCurrent()` in `Hub.tsx`), or the one in the panel has no card and nothing says where it is.
+- **What stands on the map has a line of its own where a view begins** (`underLine()`), and what gets the focus where a view is put back moves nothing while it is whole
+  and clear (`stillAim()`): the view is the one that was left.
+- **The focus a pane gives on as a card leaves is not the person's** (`Roving.handed`): `mayLand()` is told of it, or a walk that changed the map finds its own card's heir and stops. Gates of these seven: `mutations/hub_branch.conf`.
 - **The network of relations is shown and never arranged** (`arranged.show()`, in `arrangeMap()` alone): `arrange()` would write it, and it lasts for the visit. What it
   goes back to is `arranged.kept`.
 - **Whom the network is drawn round is `view.centre`, fixed as somebody enters it**, and never the selection: past `NETWORK_MAX` each press would draw another network under

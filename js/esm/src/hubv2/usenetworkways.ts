@@ -32,11 +32,12 @@ import {goTo} from './goto';
 import type {GoHost} from './goto';
 import {competencyKey, competencyOf} from './graph';
 import {isModified} from './keynav';
-import type {KeyPress} from './keynav';
+import type {KeyPress, Rect} from './keynav';
 import type {NetworkDrawing, Step} from './networkview';
 import {sideOf} from './networkview';
 import type {NetworkStage} from './networkwords';
 import {track} from './pending';
+import type {Pair} from './relationlines';
 import {CARD_NODE} from './usefingers';
 
 /** The sides of the keyboard. */
@@ -117,6 +118,32 @@ export const useOnceThere = (host: RefObject<ThereHost | null>): ((id: number, a
             }
         })).catch(notifyError);
     }, [host]);
+};
+
+/**
+ * Have a competency in sight that came on the network by a relation made in this visit: whoever made it looks for it. One that
+ * comes as the relations are read again is nobody's here, and moves nobody.
+ *
+ * @param {object|null} drawing The network, null while it is not drawn.
+ * @param {Array} made The pairs related in this visit.
+ * @param {Function} join Brings one into sight, given its key and where the cards were before it came.
+ * @returns {void}
+ */
+export const useNewcomer = (drawing: NetworkDrawing | null, made: Pair[], join: (key: string, before: Rect[]) => void
+): void => {
+    const before = useRef<Record<string, Rect> | null>(null);
+    const latest = useRef({made, join});
+    latest.current = {made, join};
+    const boxes = drawing?.boxes ?? null;
+    useEffect(() => {
+        const was = before.current;
+        before.current = boxes;
+        const came = was && boxes ? Object.keys(boxes).find((key) => !was[key]
+            && latest.current.made.some((pair) => pair.map(competencyKey).includes(key))) : undefined;
+        if (was && came !== undefined) {
+            latest.current.join(came, Object.values(was));
+        }
+    }, [boxes]);
 };
 
 /**

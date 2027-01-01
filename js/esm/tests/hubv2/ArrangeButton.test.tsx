@@ -94,6 +94,20 @@ describe('the button', () => {
     });
 });
 
+describe('the focus that comes back from its menu', () => {
+    it('is marked until it goes, for the tooltip not to lie over what is said of the choice', () => {
+        render(tools());
+        act(() => button().focus());
+        expect(button()).not.toHaveAttribute('data-back');
+        press('ArrowDown');
+        act(() => screen.getByRole('menuitemradio', {name: 'Board by domain'}).click());
+        expect(button()).toHaveFocus();
+        expect(button()).toHaveAttribute('data-back');
+        act(() => screen.getByRole('button', {name: 'Overview map'}).focus());
+        expect(button()).not.toHaveAttribute('data-back');
+    });
+});
+
 describe('its menu', () => {
     it.each(['ArrowDown', 'ArrowUp'])('opens with %s on the way in force', (key) => {
         render(tools({now: 'board'}));

@@ -308,6 +308,13 @@ the headings keep the real levels; on the board its children are the columns, or
   linked, not the 540 of the picture, so they stand side by side from about 1,350 px of map and not from 1,100.
 - **Left** by the cross, "Show the whole structure", Escape (`USES`, between the picks and the workspace over the page), being led out, its competency
   deleted, another structure. The focus goes to that branch's card, now in the whole, or to who was led to; an Escape leaves it where it is.
+- **Whatever way the whole comes back, the current competency keeps a card there**: the way to it is opened in the tree as the branch ends, as it is as one is selected in
+  it (V16). The same as the network is left for another arrangement.
+- **What stands on the map has a line of its own** (`underLine()` in `keynav.ts`): a first view begins under the capsule, or under what is told after it, with the branch's card at its
+  head, for as long as the least that has to be seen fits over the foot; on a lower map it goes round it. Where the whole was seen before, its view is exact, and what is told keeps off
+  the current card and off the branch's, and may lie over others. On a map too low for it under a mode's capsule it is its icon and its cross beside the tools.
+- **On a phone** its words have their line, and what can be done is under them beside the cross: 99 px with the reason at 320, of a map of 355.
+- **What is said of an arrangement counts the branch** once it is read. The legend and the lists of a lens count the structure, whatever the map shows of it.
 - **Its view is its own** (`shapeOf()`), so that both ways go back to exactly where the map was. A redraw of the tab carries the branch with its path and its name.
 - F8 walks the branch's own findings first and says how many of all they are as it comes into them; after the last of them in that direction it leads out. Where a finding
   is that the tree has not read is asked of the server, once, in one request.
@@ -340,7 +347,8 @@ name in two lines and the domain in one; at `blocks` the current one and those r
 then a number, and its group, in place of a level that is not drawn. *Relations on the map* is named as the way through all of one card's lines. The lines
 that are not the current one's at 0.35.
 
-**First view**: the whole from 50 %, else 75 % over the current one. Nobody related: words and, for who manages, *Relate competencies*. While the relations are read or lost it
+**First view**: the whole from 50 %, else 75 % over the current one; with none, over the centre, or over who is related to most. A relation made there has its new card in sight: the
+whole is framed again where all of it was seen. Where less than 22 rem of the map is in sight the note is an icon that unfolds, so that two cards are not under it. Nobody related: words and, for who manages, *Relate competencies*. While the relations are read or lost it
 says that, and never "none".
 
 **Reading it**: `local_dimensions_get_structure_nodes(frameworkid, competencyids[])`, at most 120, one row for each id asked, in the order asked, each what
@@ -384,6 +392,7 @@ The words of the ways back, and of the notes that are written on the map, are gi
 | the capsule's cross, Escape in it | the same card, in the whole |
 | being led out | who was led to, by `mayLand()` |
 | the card that had it leaves the network | the nearest related one that stays, else the first; with none, *Relate competencies* |
+| the same while somebody is being led out, as by F8 | who was led to: the map gave it on, and not the person (`Handed`) |
 
 ## 14. What S10 finds ready
 

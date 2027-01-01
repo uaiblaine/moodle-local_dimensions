@@ -32,12 +32,12 @@ import type {MapNote as Note} from './boardnote';
 /**
  * The note.
  *
- * @param {object} props The note, and whether it gives way.
+ * @param {object} props The note, whether it gives way, and whether to an icon alone: there is no room for its few words either.
  * @returns {ReactNode} It.
  */
-const MapNote = ({note, gives}: {note: Note, gives: boolean}): ReactNode => {
+const MapNote = ({note, gives, scant = false}: {note: Note, gives: boolean, scant?: boolean}): ReactNode => {
     const [opened, setOpened] = useState(false);
-    if (!gives || note.brief === '') {
+    if ((!gives && !scant) || note.brief === '') {
         return (
             <p className="local-dimensions-hubv2-mapnote" data-region="map-note" aria-hidden={note.waits ? true : undefined}>
                 {note.text}
@@ -53,10 +53,12 @@ const MapNote = ({note, gives}: {note: Note, gives: boolean}): ReactNode => {
         );
     }
     return (
-        <button type="button" data-region="map-note" aria-label={note.text} aria-expanded={opened}
+        <button type="button" data-region="map-note" aria-label={note.text} title={scant && !opened ? note.text : undefined}
+            aria-expanded={opened}
             className="local-dimensions-hubv2-mapnote local-dimensions-hubv2-mapnote--folds" onClick={() => setOpened(!opened)}>
             <span className="local-dimensions-hubv2-mapnote-words">
-                {opened ? note.text : note.brief}{' '}
+                {scant && !opened ? <i className="fa fa-circle-info" aria-hidden="true" /> : null}
+                {opened ? note.text : !scant && note.brief}{' '}
                 <i className={`fa ${opened ? 'fa-chevron-down' : 'fa-chevron-up'}`} aria-hidden="true" />
             </span>
         </button>

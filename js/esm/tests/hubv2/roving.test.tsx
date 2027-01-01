@@ -26,9 +26,10 @@ import type {ReactNode} from 'react';
 import {navOrder} from '../../src/hubv2/keynav';
 import {useRoving} from '../../src/hubv2/roving';
 import type {Roving} from '../../src/hubv2/roving';
-import {createTree, removeNode} from '../../src/hubv2/tree';
+import {createTree, expandPath, removeNode} from '../../src/hubv2/tree';
 import type {Tree} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
+import {treeOf} from './trees';
 
 // How many things the page is busy with.
 let mockBusy = 0;
@@ -113,6 +114,39 @@ describe('the focus that comes to a pane', () => {
         act(() => stop.focusKey('c1'));
         expect(document.activeElement).toHaveAttribute('data-id', 'c1');
         expect(onEnter).not.toHaveBeenCalled();
+    });
+});
+
+describe('whom the pane gives the focus to', () => {
+    it('is told with who had it, through as many as leave, and forgotten once somebody goes anywhere', () => {
+        // Each hangs from the one before it, which is who it leaves the focus to.
+        const three = expandPath(treeOf({'0': [1], '1': [2], '2': [3]}), [1, 2]);
+        const Items = ({over}: {over: Tree}): ReactNode => {
+            const container = useRef<HTMLDivElement>(null);
+            const walk = useMemo(() => navOrder(over), [over]);
+            stop = useRoving({order: walk, tree: over, selected: null, container, item: '[data-id]',
+                keyOf: (element) => element.dataset.id,
+                find: (key) => container.current?.querySelector<HTMLElement>(`[data-id="${key}"]`) ?? null});
+            return (
+                <div ref={container} onFocus={stop.onFocus} onBlur={stop.onBlur}>
+                    {walk.map(({key}) => <div key={key} data-id={key} tabIndex={-1} />)}
+                </div>
+            );
+        };
+        const of = (key: string): HTMLElement => document.querySelector(`[data-id="${key}"]`) as HTMLElement;
+        const {rerender} = render(<Items over={three} />);
+        const first = of('c3');
+        act(() => first.focus());
+        expect(stop.handed.current).toBeNull();
+        const two = removeNode(three, 3);
+        rerender(<Items over={two} />);
+        expect(document.activeElement).toBe(of('c2'));
+        expect([stop.handed.current?.from === first, stop.handed.current?.to === of('c2')]).toEqual([true, true]);
+        rerender(<Items over={removeNode(two, 2)} />);
+        expect(document.activeElement).toBe(of('c1'));
+        expect([stop.handed.current?.from === first, stop.handed.current?.to === of('c1')]).toEqual([true, true]);
+        act(() => stop.focusKey('f'));
+        expect(stop.handed.current).toBeNull();
     });
 });
 
