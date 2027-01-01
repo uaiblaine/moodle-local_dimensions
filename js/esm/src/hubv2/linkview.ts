@@ -25,6 +25,7 @@
  */
 
 import type {InsightsIndex} from './insights';
+import type {Rect} from './keynav';
 import type {LinkFacts} from './linkmode';
 import type {Pair} from './relationlines';
 import {isWithin} from './tree';
@@ -94,6 +95,66 @@ export const linkView = (linking: boolean, stacked: boolean, panes: Panes, room:
         stays: stacked || place === 'strip', pressed: {outline: panes.outline, map: panes.map},
     };
 };
+
+/** How far a card's sign in a simulation stands over the card (styles.css, -card-disc), in pixels. */
+export const SIGN_STANDS = 9;
+
+/**
+ * A card's box with the room of what stands over its edge, which nothing is to lie on.
+ *
+ * @param {object} box The card.
+ * @param {number} over How much stands over it, in pixels.
+ * @returns {object} The box.
+ */
+export const withOver = (box: Rect, over: number): Rect =>
+    (over === 0 ? box : {...box, y: box.y - over, height: box.height + over});
+
+/** What a press means besides selecting: to link two, or to mark. */
+export type Means = 'marks' | 'pairs';
+
+/**
+ * What a press means.
+ *
+ * @param {boolean} pairing Whether it links two.
+ * @param {boolean} simulating Whether it marks.
+ * @returns {string|null} It, null while it selects.
+ */
+export const meansIn = (pairing: boolean, simulating: boolean): Means | null => {
+    const other = pairing ? 'pairs' : null;
+    return simulating ? 'marks' : other;
+};
+
+/** Where what says what a press means stands, as the map is concerned: over it, or beside it. */
+export type Stands = 'map' | 'beside';
+
+/**
+ * Where it stands once it is measured: over the map, under its headings or on a narrow page at its foot; or beside it, in the strip
+ * over both panes or under the tree alone.
+ *
+ * @param {object} view Where it is drawn.
+ * @param {number} room How tall it is over the map or over both panes, in pixels.
+ * @param {number} foot How much is covered at the workspace's foot, in pixels.
+ * @returns {string|null} It, null while it is not drawn or not measured.
+ */
+export const standsAt = ({place, pressed}: LinkView, room: number, foot: number): Stands | null => {
+    if (place === null || (place === 'foot' ? foot : room) <= 0) {
+        return null;
+    }
+    return place === 'map' || (place === 'foot' && pressed.map) ? 'map' : 'beside';
+};
+
+/** A box in the window. */
+type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
+
+/**
+ * Whether one thing lies on another.
+ *
+ * @param {object|undefined} one The one.
+ * @param {object|undefined} other The other.
+ * @returns {boolean} Whether it does; not where either is not drawn.
+ */
+export const liesOn = (one: Box | undefined, other: Box | undefined): boolean => !!one && !!other
+    && one.top < other.bottom && one.bottom > other.top && one.left < other.right && one.right > other.left;
 
 /**
  * Every relation the page has read.

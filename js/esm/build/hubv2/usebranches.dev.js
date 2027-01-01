@@ -30,7 +30,7 @@ import { useSlowly } from "./useslowly";
 const readOf = /* @__PURE__ */ __name((tree, parent) => tree.branches[parent]?.ids.length ?? null, "readOf");
 const cameAnyway = /* @__PURE__ */ __name((tree, { parent, had }) => {
   const branch = tree.branches[parent];
-  return branch !== void 0 && (had === null || branch.ids.length > had || branch.ids.length >= branch.total);
+  return branch !== void 0 && (had === null || branch.ids.length > had || !branch.stale && branch.ids.length >= branch.total);
 }, "cameAnyway");
 const isAdrift = /* @__PURE__ */ __name((tree, asked) => (asked.parent === ROOT || tree.nodes[asked.parent] !== void 0) && !cameAnyway(tree, asked), "isAdrift");
 const adriftIn = /* @__PURE__ */ __name((tree, lost) => new Set(lost.filter((one) => isAdrift(tree, one)).map(({ parent }) => parent)), "adriftIn");
@@ -104,17 +104,6 @@ const useBranches = /* @__PURE__ */ __name((host) => {
       setOpening((current) => current.filter((other) => other !== id));
     });
   }, [alarm, ledger, lose, orNote]);
-  const open = useCallback((id) => {
-    const { commit, treeRef: tree } = latest.current;
-    if (isExpanded(tree.current, id) || out.current.has(id)) {
-      return Promise.resolve();
-    }
-    if (hasBranch(tree.current, id)) {
-      commit((current) => setExpanded(current, id, true));
-      return Promise.resolve();
-    }
-    return begin(id, true);
-  }, [begin]);
   const read = useCallback((id) => hasBranch(latest.current.treeRef.current, id) || out.current.has(id) ? Promise.resolve() : begin(id, false), [begin]);
   const load = useCallback((parent, append) => {
     const { commit, read: ask, treeRef: tree } = latest.current;
@@ -141,9 +130,10 @@ const useBranches = /* @__PURE__ */ __name((host) => {
       parent,
       () => (readOf(tree.current, parent) ?? -1) > (had ?? -1),
       () => orNote({ parent, had }, async () => {
-        const page = await ask(parent, true);
+        const isstale = tree.current.branches[parent]?.stale === true;
+        const page = await (isstale ? latest.current.again(parent, (had ?? 0) + 1) : ask(parent, true));
         stayed = stays();
-        commit((current) => insertChildren(current, parent, page, true));
+        commit((current) => insertChildren(current, parent, page, !isstale));
       })
     )).then(() => {
       const first = tree.current.branches[parent]?.ids.find((id) => !before.has(id)) ?? null;
@@ -156,6 +146,17 @@ const useBranches = /* @__PURE__ */ __name((host) => {
       setPaging((current) => current.filter((other) => other !== parent));
     });
   }, [alarm, ledger, lose, orNote]);
+  const open = useCallback((id) => {
+    const { commit, treeRef: tree } = latest.current;
+    if (isExpanded(tree.current, id) || out.current.has(id)) {
+      return Promise.resolve();
+    }
+    if (hasBranch(tree.current, id)) {
+      commit((current) => setExpanded(current, id, true));
+      return tree.current.branches[id].stale ? next(id).then(() => void 0) : Promise.resolve();
+    }
+    return begin(id, true);
+  }, [begin, next]);
   const waiting = /* @__PURE__ */ __name(() => {
     const id = opening.at(-1);
     if (id !== void 0) {

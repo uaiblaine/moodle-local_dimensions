@@ -1,0 +1,1 @@
+s/stops: !ismarked && /stops: /;

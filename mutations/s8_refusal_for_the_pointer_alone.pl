@@ -1,1 +1,1 @@
-s/return standing && told \? told : /return /;
+s/return standing && told && !link\.quiet \? told : /return /;

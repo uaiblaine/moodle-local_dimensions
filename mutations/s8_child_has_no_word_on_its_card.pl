@@ -1,1 +1,1 @@
-s/\{link\?\.part \?/{false ?/;
+s/const part = link\?\.part \?/const part = false ?/;

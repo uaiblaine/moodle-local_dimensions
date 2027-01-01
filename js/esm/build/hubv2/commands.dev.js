@@ -172,6 +172,8 @@ const ACTIONS = [
   { id: "lensusage", scope: "workspace", group: 4, label: "hubv2_cmd_lensusage", icon: "fa-chart-column" },
   { id: "lensrules", scope: "workspace", group: 4, label: "hubv2_cmd_lensrules", icon: "fa-diagram-project" },
   { id: "lensrelations", scope: "workspace", group: 4, label: "hubv2_cmd_lensrelations", icon: "fa-share-nodes" },
+  { id: "simulate", scope: "workspace", group: 4, label: "hubv2_sim", icon: "fa-flask", looks: true },
+  { id: "simulatedone", scope: "workspace", group: 4, label: "hubv2_sim_leave", icon: "fa-xmark", looks: true },
   { id: "check", scope: "workspace", group: 5, label: "hubv2_cmd_check", icon: "fa-list-check" },
   {
     id: "nextfinding",
@@ -224,7 +226,7 @@ const ARRANGE_ACTIONS = { arrangecolumns: "columns", arrangeboard: "board", arra
 const arrangementOf = /* @__PURE__ */ __name((id) => ARRANGE_ACTIONS[id], "arrangementOf");
 const arrangeAction = /* @__PURE__ */ __name((arrangement) => Object.keys(ARRANGE_ACTIONS).find((id) => ARRANGE_ACTIONS[id] === arrangement), "arrangeAction");
 const specOf = /* @__PURE__ */ __name((id) => ACTIONS.find((spec) => spec.id === id), "specOf");
-const isTaken = /* @__PURE__ */ __name(({ linking }) => linking !== null, "isTaken");
+const isTaken = /* @__PURE__ */ __name(({ linking, simulating }) => linking !== null || simulating === true, "isTaken");
 const isElsewhere = /* @__PURE__ */ __name(({ outlineonly, maponly, drawsmap }, { layout, stacked }) => outlineonly && layout === "map" || maponly && layout === "outline" && !(drawsmap && stacked) || false, "isElsewhere");
 const aloneState = /* @__PURE__ */ __name(({ id, haschildren }, { only }) => {
   if (only === id) {
@@ -234,7 +236,8 @@ const aloneState = /* @__PURE__ */ __name(({ id, haschildren }, { only }) => {
 }, "aloneState");
 const nodeState = /* @__PURE__ */ __name((spec, context) => {
   const { node } = context;
-  if (!node || !(node.canmanage || spec.looks) || isTaken(context) || isElsewhere(spec, context)) {
+  const taken = isTaken(context) && (spec.id !== "rule" || context.linking !== null);
+  if (!node || !(node.canmanage || spec.looks) || taken || isElsewhere(spec, context)) {
     return "hidden";
   }
   switch (spec.id) {
@@ -286,6 +289,10 @@ const linkState = /* @__PURE__ */ __name((id, { frameworkcanmanage, linking }) =
   const offered = id === "moveroot" ? linking?.kind === "parent" && linking.first !== null && linking.first.parentid !== ROOT : linking?.kind === LINK_ACTIONS[id];
   return frameworkcanmanage && offered ? "enabled" : "hidden";
 }, "linkState");
+const simulateState = /* @__PURE__ */ __name((id, { simulating, empty, rules }) => {
+  const offered = id === "simulatedone" ? simulating : !simulating && !empty && rules !== 0;
+  return offered ? "enabled" : "hidden";
+}, "simulateState");
 const OF_TWO = {
   expandview: coverState.bind(null, "expandview"),
   restoreview: coverState.bind(null, "restoreview"),
@@ -295,7 +302,9 @@ const OF_TWO = {
   expandall: wholeState.bind(null, "expandall"),
   collapseall: wholeState.bind(null, "collapseall"),
   relatemode: beginsState.bind(null, "relate"),
-  reparentmode: beginsState.bind(null, "parent")
+  reparentmode: beginsState.bind(null, "parent"),
+  simulate: simulateState.bind(null, "simulate"),
+  simulatedone: simulateState.bind(null, "simulatedone")
 };
 const workspaceState = /* @__PURE__ */ __name((spec, context) => {
   const view = VIEW_ACTIONS[spec.id];
@@ -373,7 +382,7 @@ const opensSomething = /* @__PURE__ */ __name((id) => !OPENS_NOTHING.includes(id
 const actionsFor = /* @__PURE__ */ __name((scopes, context) => ACTIONS.filter((spec) => scopes.includes(spec.scope)).map((spec) => ({ spec, state: actionState(spec.id, context) })).filter((view) => view.state !== "hidden"), "actionsFor");
 const menuActionsFor = /* @__PURE__ */ __name((context) => {
   if (context.node) {
-    return !context.node.canmanage ? [] : actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
+    return !context.node.canmanage || context.simulating ? [] : actionsFor(["node"], context).filter((view) => !view.spec.offmenu);
   }
   return actionsFor(["framework"], context).flatMap((view) => {
     if (view.spec.id === "fwedit") {

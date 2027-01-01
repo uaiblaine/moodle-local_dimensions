@@ -39,10 +39,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useEffect, useId, useRef, useState} from 'react';
+import {useEffect, useId, useState} from 'react';
 import type {ReactNode} from 'react';
-import {heldKey} from './gestures';
-import {useHeldFocus} from './heldfocus';
+import Capsule, {LOW_CAPSULE} from './Capsule';
 import LinkKinds from './LinkKinds';
 import {KIND_WORDS, linkSays} from './linkmode';
 import type {LinkKind} from './linkmode';
@@ -54,7 +53,6 @@ import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {useKeysLast} from './uselastinput';
 import type {LastInput} from './uselastinput';
-import {useRoom} from './useroom';
 
 /** The capsule's props. */
 export type LinkCapsuleProps = {
@@ -95,13 +93,6 @@ export type LinkCapsuleProps = {
     onDone: () => void,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
-};
-
-/** The classes of each place, written whole for the stylesheet's test. */
-const PLACES: Record<CapsulePlace, string> = {
-    map: 'local-dimensions-hubv2-capsule local-dimensions-hubv2-capsule--map',
-    strip: 'local-dimensions-hubv2-capsule local-dimensions-hubv2-capsule--strip',
-    foot: 'local-dimensions-hubv2-capsule local-dimensions-hubv2-capsule--foot',
 };
 
 /**
@@ -228,26 +219,30 @@ const offersAgain = ({again, stacked, refused}: Pick<LinkCapsuleProps, 'again' |
     again !== null && !(stacked && refused !== null);
 
 /**
- * The capsule's classes.
+ * The capsule's classes besides those of its place.
  *
  * @param {object} props The capsule's props.
  * @param {boolean} kinds Whether the choice of the kind is drawn.
  * @returns {string} The classes.
  */
 const classesOf = (props: LinkCapsuleProps, kinds: boolean): string => {
-    const {place, low, refused, note, stacked, kind, made} = props;
+    const {low, refused, note, stacked, kind, made} = props;
     const states: [boolean, string][] = [
-        [low, 'local-dimensions-hubv2-capsule--low'],
+        [low, LOW_CAPSULE],
         // What can be done with the last one says enough: there is nothing else to know.
         [offersAgain(props) && refused === null && (note === null || (stacked && LESSER.includes(note))),
             'local-dimensions-hubv2-capsule--known'],
         [kind === 'relate' && made.length > 0, 'local-dimensions-hubv2-capsule--hasmade'],
         [kinds, 'local-dimensions-hubv2-capsule--kinds'],
     ];
-    return [PLACES[place], ...states.filter(([on]) => on).map(([, name]) => name)].join(' ');
+    return states.filter(([on]) => on).map(([, name]) => name).join(' ');
 };
 
-/** What the focus goes to from a button that went: the search, else the choice of the kind, else the way out. */
+/**
+ * What the focus goes to from a button that went: the search, else the choice of the kind, else the way out. "Try again" goes once
+ * it is pressed, "Relate another" too, after which comes finding that other, the pairs with the last of them, and what is done with
+ * the one chosen with that one.
+ */
 const NEXT = ['[data-action="link-search"]', '[role="radio"][aria-checked="true"]', '[data-action="link-done"]'];
 
 /**
@@ -259,19 +254,7 @@ const NEXT = ['[data-action="link-search"]', '[role="radio"][aria-checked="true"
 const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
     const {labels, rtl, place, kind, onKind, stacked, name, refused, note, input, draws, again, made, list, child, searching,
         search, onSearch, onAgain, onRetry, onNetwork = null, onDone, onRoom} = props;
-    const box = useRef<HTMLDivElement>(null);
     const keys = useKeysLast(input);
-    /**
-     * What is there to have the focus.
-     *
-     * @returns {HTMLElement|null} It.
-     */
-    const next = (): HTMLElement | null => NEXT.map((other) => box.current?.querySelector<HTMLElement>(other))
-        .find((other) => other) ?? null;
-    // "Try again" goes once it is pressed, "Relate another" too, after which comes finding that other, the pairs with the last of
-    // them, and what is done with the one chosen with that one.
-    const held = useHeldFocus(next);
-    useRoom(box, onRoom);
     const pointed = draws ? 'draw' : 'press';
     const says = refused ?? linkSays(labels, kind, name, keys ? 'keys' : pointed, searching);
     const notes: Record<Exclude<LinkNote, null>, string> = {
@@ -280,8 +263,8 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
     };
     const kinds = !stacked || name === null;
     return (
-        <div ref={box} role="group" aria-label={labels[KIND_WORDS[kind].name]} data-region="link-capsule"
-            className={classesOf(props, kinds)} onKeyDown={heldKey} {...held}>
+        <Capsule label={labels[KIND_WORDS[kind].name]} region="link-capsule" place={place} classes={classesOf(props, kinds)}
+            next={NEXT} onRoom={onRoom}>
             {kinds ? <LinkKinds labels={labels} rtl={rtl} kind={kind} onKind={onKind} /> : null}
             <div className="local-dimensions-hubv2-capsule-words">
                 <p data-region="link-says" title={says} className={refused === null ? 'local-dimensions-hubv2-capsule-says'
@@ -322,7 +305,7 @@ const LinkCapsule = (props: LinkCapsuleProps): ReactNode => {
                     {labels.hubv2_several_done}
                 </button>
             </div>
-        </div>
+        </Capsule>
     );
 };
 

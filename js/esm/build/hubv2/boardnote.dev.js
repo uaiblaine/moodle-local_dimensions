@@ -32,11 +32,12 @@ const boardNote = /* @__PURE__ */ __name((labels, { plan, held, shown, total, sm
   };
 }, "boardNote");
 const waitNote = /* @__PURE__ */ __name((words) => words === "" ? null : { text: words, brief: "", waits: true }, "waitNote");
-const walkWords = /* @__PURE__ */ __name((labels, drawn) => ({
+const PRESSES = { selects: "hubv2_a11y_select", pairs: "hubv2_a11y_choose", marks: "hubv2_a11y_mark" };
+const walkWords = /* @__PURE__ */ __name((labels, drawn, press = null) => [{
   columns: `${labels.hubv2_a11y_node} ${labels.hubv2_a11y_blocks}`,
   board: labels.hubv2_a11y_board,
   network: labels.hubv2_a11y_network
-})[drawn], "walkWords");
+}[drawn], labels[PRESSES[press ?? "selects"]]].join(" "), "walkWords");
 export {
   boardNote,
   waitNote,

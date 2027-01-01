@@ -49,6 +49,8 @@ export type ViewFacts = {
     labels: Labels,
     lens: Lens,
     measure: Measure,
+    // Whether a rule is being simulated, and whether that can begin; it is not listed when not said.
+    simulate?: {on: boolean, usable: boolean},
     // How many findings the checker has, null before they are read.
     findings: number | null,
     // How the map is arranged, null where none is drawn or there is nothing to arrange.
@@ -84,17 +86,20 @@ const actionItem = ({labels, stateOf}: Pick<ViewFacts, 'labels' | 'stateOf'>, id
 };
 
 /**
- * The lens's items: the lenses and, with usage among them, what it counts.
+ * The lens's items: the lenses; with usage among them, what it counts; and simulating a rule, which is no lens and has its own box.
  *
  * @param {object} facts The words, the lens in force and what it counts.
  * @param {Array} lenses The lenses offered.
  * @returns {Array} The items.
  */
-export const lensItems = ({labels, lens, measure}: Pick<ViewFacts, 'labels' | 'lens' | 'measure'>, lenses: Lens[]): MenuItem[] => [
+export const lensItems = ({labels, lens, measure, simulate}: Pick<ViewFacts, 'labels' | 'lens' | 'measure' | 'simulate'>,
+    lenses: Lens[]): MenuItem[] => [
     ...lenses.map((value) => ({id: value, label: labels[LENS_LABELS[value]], icon: specOf(lensAction(value)).icon,
         radio: 'lens', checked: value === lens})),
     ...(lenses.includes('usage') ? MEASURES : []).map((value, index) => ({id: value, label: labels[MEASURE_LABELS[value]],
         radio: 'measure', checked: lens === 'usage' && value === measure, separator: index === 0})),
+    ...(simulate ? [{id: 'simulate', label: labels.hubv2_sim, checkbox: true, checked: simulate.on,
+        disabled: !simulate.on && !simulate.usable, separator: true}] : []),
 ];
 
 /**

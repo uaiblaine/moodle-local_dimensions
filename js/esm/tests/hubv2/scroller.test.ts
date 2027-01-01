@@ -123,6 +123,22 @@ describe('a row that its list shows and the window does not', () => {
         expect(bring(draw(380), 'always').page).toBe(140);
     });
 
+    it('has the page give the list the window first where less than a row of that is seen', () => {
+        // The list begins at 380, and what stands at the window's foot at 400: a row brought over that would be over the list's
+        // head.
+        const over = {dock: 400};
+        const {ul, row} = draw(300, '', over);
+        const {end, page: moved} = bring({ul, row});
+        expect([moved, end, row.getBoundingClientRect().top >= ul.getBoundingClientRect().top]).toEqual([380, 336, true]);
+        // The next one needs the page no more; and under a mouse that stays.
+        page = 0;
+        visible = false;
+        expect(bring(draw(300, '', over)).page).toBe(0);
+        // With a row's height of it in sight the list does it alone.
+        visible = true;
+        expect(bring(draw(300, '', {dock: 424})).page).toBe(0);
+    });
+
     it('stands over the bulk dock, and over the message about a move', () => {
         expect(bring(draw(300, '', {dock: 580})).end).toBe(576);
         expect(bring(draw(300), 'keys', 56).end).toBe(580);

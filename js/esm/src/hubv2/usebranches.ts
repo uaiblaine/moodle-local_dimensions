@@ -60,6 +60,9 @@ export type BranchesHost = {
     commit: (update: (current: Tree) => Tree) => void,
     // Read a page of a parent's children: the first one, or the one after those that are loaded.
     read: (parent: number, append: boolean) => Promise<NodePage>,
+    // Read all of one from its start, this many of them at least: what comes after those of a stale one (tree.Branch) says nothing
+    // of who they are.
+    again: (parent: number, atleast: number) => Promise<NodePage>,
     // Whether the map draws a parent's children though the tree has it closed, as a board does of any and a branch that stands
     // alone of its own; not when not said.
     onboard?: (parent: number) => boolean,
@@ -105,7 +108,8 @@ export type Branches = {
 export const readOf = (tree: Tree, parent: number): number | null => tree.branches[parent]?.ids.length ?? null;
 
 /**
- * Whether what a lost request asked for is there all the same: another one has read it meanwhile, or no more of it is missing.
+ * Whether what a lost request asked for is there all the same: another one has read it meanwhile, or no more of it is missing,
+ * which nobody knows of a stale one.
  *
  * @param {object} tree The tree as it is.
  * @param {object} asked What was asked for.
@@ -113,7 +117,8 @@ export const readOf = (tree: Tree, parent: number): number | null => tree.branch
  */
 const cameAnyway = (tree: Tree, {parent, had}: Asked): boolean => {
     const branch = tree.branches[parent];
-    return branch !== undefined && (had === null || branch.ids.length > had || branch.ids.length >= branch.total);
+    return branch !== undefined && (had === null || branch.ids.length > had
+        || (!branch.stale && branch.ids.length >= branch.total));
 };
 
 /**
@@ -290,18 +295,6 @@ export const useBranches = (host: BranchesHost): Branches => {
             });
     }, [alarm, ledger, lose, orNote]);
 
-    const open = useCallback((id: number): Promise<void> => {
-        const {commit, treeRef: tree} = latest.current;
-        if (isExpanded(tree.current, id) || out.current.has(id)) {
-            return Promise.resolve();
-        }
-        if (hasBranch(tree.current, id)) {
-            commit((current) => setExpanded(current, id, true));
-            return Promise.resolve();
-        }
-        return begin(id, true);
-    }, [begin]);
-
     const read = useCallback((id: number): Promise<void> => (hasBranch(latest.current.treeRef.current, id) || out.current.has(id)
         ? Promise.resolve() : begin(id, false)), [begin]);
 
@@ -334,9 +327,10 @@ export const useBranches = (host: BranchesHost): Branches => {
         alarm('');
         return track('children', ledger.ask(parent, () => (readOf(tree.current, parent) ?? -1) > (had ?? -1),
             () => orNote({parent, had}, async() => {
-                const page = await ask(parent, true);
+                const isstale = tree.current.branches[parent]?.stale === true;
+                const page = await (isstale ? latest.current.again(parent, (had ?? 0) + 1) : ask(parent, true));
                 stayed = stays();
-                commit((current) => insertChildren(current, parent, page, true));
+                commit((current) => insertChildren(current, parent, page, !isstale));
             }))).then(() => {
             // Another one may have read it meanwhile, whose answer was waited for.
             const first = tree.current.branches[parent]?.ids.find((id) => !before.has(id)) ?? null;
@@ -349,6 +343,19 @@ export const useBranches = (host: BranchesHost): Branches => {
             setPaging((current) => current.filter((other) => other !== parent));
         });
     }, [alarm, ledger, lose, orNote]);
+
+    const open = useCallback((id: number): Promise<void> => {
+        const {commit, treeRef: tree} = latest.current;
+        if (isExpanded(tree.current, id) || out.current.has(id)) {
+            return Promise.resolve();
+        }
+        if (hasBranch(tree.current, id)) {
+            commit((current) => setExpanded(current, id, true));
+            // One that could not be read again when it had to be is asked for now.
+            return tree.current.branches[id].stale ? next(id).then(() => undefined) : Promise.resolve();
+        }
+        return begin(id, true);
+    }, [begin, next]);
 
     /**
      * What is said of what is waited for: the branch asked for last.

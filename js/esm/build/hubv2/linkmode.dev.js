@@ -18,12 +18,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * What it knows of who is related, and of who is whose parent, is what the page read: the server decides. It answers a pair that
  * was there by saying so, and a move reads the new parent's place again right before it writes (moves.ts).
  *
+ * It is one of two things a press can mean besides selecting. The other marks competencies to see what follows (simmode.ts) and
+ * pairs nobody: pressStep() is the table of both, and step() that of this one.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/linkmode
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { simBegun, simStep } from "./simmode";
 import { fill } from "./strings";
 import { ROOT } from "./tree";
 const asParent = /* @__PURE__ */ __name((first, id, facts) => {
@@ -201,6 +205,15 @@ const step = /* @__PURE__ */ __name((mode, act, facts) => {
   }
   return mode === null ? { mode, does: null } : stepOn(mode, act, facts);
 }, "step");
+const pressStep = /* @__PURE__ */ __name((mode, act, facts) => {
+  if (act.act === "simulate") {
+    return mode?.kind === "simulate" ? { mode, does: null } : simBegun(act.marks);
+  }
+  if (mode?.kind === "simulate") {
+    return act.act === "begin" && facts.may ? step(null, act, facts) : simStep(mode, act, facts);
+  }
+  return act.act === "clear" ? { mode, does: null } : step(mode, act, facts);
+}, "pressStep");
 const pointedWay = /* @__PURE__ */ __name((map, mouse) => map && mouse ? "draw" : "press", "pointedWay");
 const KIND_WORDS = {
   relate: {
@@ -236,6 +249,16 @@ const REFUSALS = {
   inside: "hubv2_drag_self"
 };
 const refusalOf = /* @__PURE__ */ __name((labels, why, name) => fill(labels[REFUSALS[why]], name), "refusalOf");
+const refusedWith = /* @__PURE__ */ __name((act, was, next) => {
+  if (act.act === "draw") {
+    return null;
+  }
+  return (act.act === "drop" ? was?.first : next?.first) ?? null;
+}, "refusedWith");
+const stillRefused = /* @__PURE__ */ __name((mode, { id, why, of }, facts) => {
+  const verdict = verdictOf({ ...mode, first: of }, id, facts);
+  return verdict.kind === "refused" && verdict.why === why;
+}, "stillRefused");
 const aimWords = /* @__PURE__ */ __name((labels, kind, verdict, { id, name }, held) => {
   switch (verdict.kind) {
     case "refused":
@@ -276,6 +299,14 @@ const lookOf = /* @__PURE__ */ __name((labels, mode, id, facts, nameOf) => {
     ...mode.kind === "parent" ? { enter: enterWords(labels, id, nameOf(mode.first)) } : {}
   };
 }, "lookOf");
+const quietAt = /* @__PURE__ */ __name((looks, id) => {
+  const look = looks && id !== null ? looks(id) : null;
+  if (!looks || look?.look !== "refused") {
+    return looks;
+  }
+  const quiet = { ...look, quiet: true };
+  return (other) => other === id ? quiet : looks(other);
+}, "quietAt");
 const looksIn = /* @__PURE__ */ __name((labels, mode, facts, nameOf) => mode && ((id) => lookOf(labels, mode, id, facts, nameOf)), "looksIn");
 export {
   KIND_WORDS,
@@ -284,8 +315,12 @@ export {
   lookOf,
   looksIn,
   pointedWay,
+  pressStep,
+  quietAt,
   refusalOf,
+  refusedWith,
   step,
+  stillRefused,
   verdictOf
 };
 //# sourceMappingURL=linkmode.dev.js.map

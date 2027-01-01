@@ -31,6 +31,9 @@
  * What it knows of who is related, and of who is whose parent, is what the page read: the server decides. It answers a pair that
  * was there by saying so, and a move reads the new parent's place again right before it writes (moves.ts).
  *
+ * It is one of two things a press can mean besides selecting. The other marks competencies to see what follows (simmode.ts) and
+ * pairs nobody: pressStep() is the table of both, and step() that of this one.
+ *
  * Pure: Jest pins it without a DOM.
  *
  * @module     local_dimensions/hubv2/linkmode
@@ -38,6 +41,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {simBegun, simStep} from './simmode';
+import type {SimAct, SimDoes, SimFacts, Simulating} from './simmode';
 import {fill} from './strings';
 import type {Labels} from './strings';
 import {ROOT} from './tree';
@@ -60,6 +65,9 @@ export type LinkMode = {
     made?: boolean,
 } | null;
 
+/** What a press means besides selecting: it links two, or marks one; null while it selects. */
+export type PressMode = NonNullable<LinkMode> | Simulating | null;
+
 /**
  * Why an item is refused: it is the structure, which nobody is related to; its move is being written; or, for a parent, the
  * structure has none, it is the parent already, the top level is where the child is, or it is in the child's own branch.
@@ -70,7 +78,7 @@ export type Why = 'structure' | 'moving' | 'rootless' | 'parent' | 'attop' | 'in
 export type Verdict = {kind: 'ok'} | {kind: 'related'} | {kind: 'letgo'} | {kind: 'refused', why: Why};
 
 /** What the mode asks of the workspace, as of now. */
-export type LinkFacts = {
+export type LinkFacts = SimFacts & {
     // Whether the viewer may link: whoever manages the structure.
     may: boolean,
     // Whether the move of a competency is being written.
@@ -427,6 +435,29 @@ export const step = (mode: LinkMode, act: LinkAct, facts: LinkFacts): Step => {
     return mode === null ? {mode, does: null} : stepOn(mode, act, facts);
 };
 
+/** What happens to what a press means, and the step after it. */
+export type PressAct = LinkAct | SimAct;
+export type PressStep = {mode: PressMode, does: Does | SimDoes | null};
+
+/**
+ * What a press means after an act. One mode ends the other at once, and only linking asks who the viewer is: whoever sees the
+ * structure may simulate, and is not thrown out of it by what is offered to nobody like them.
+ *
+ * @param {object|null} mode What a press means, null while it selects.
+ * @param {object} act What happened.
+ * @param {object} facts What the modes ask.
+ * @returns {object} What it means then, and what is to be done.
+ */
+export const pressStep = (mode: PressMode, act: PressAct, facts: LinkFacts): PressStep => {
+    if (act.act === 'simulate') {
+        return mode?.kind === 'simulate' ? {mode, does: null} : simBegun(act.marks);
+    }
+    if (mode?.kind === 'simulate') {
+        return act.act === 'begin' && facts.may ? step(null, act, facts) : simStep(mode, act, facts);
+    }
+    return act.act === 'clear' ? {mode, does: null} : step(mode, act, facts);
+};
+
 /** How the person links as far as is known: by the keys, by drawing a line, or by pressing one and then the other. */
 export type LinkWay = 'keys' | 'draw' | 'press';
 
@@ -497,6 +528,38 @@ const REFUSALS: Record<Why, string> = {
  */
 export const refusalOf = (labels: Labels, why: Why, name: string): string => fill(labels[REFUSALS[why]], name);
 
+/** A refusal of a press: of which item, why, and who was chosen then. */
+export type Refusal<W> = {id: number, why: W, of: number | null};
+
+/**
+ * Who was chosen as an act was refused, which the mode after it does not always tell: a line is refused with whom it was drawn
+ * from, and the start of one with nobody.
+ *
+ * @param {object} act The act.
+ * @param {object|null} was The mode before it.
+ * @param {object|null} next The mode after it.
+ * @returns {number|null} The competency, null for nobody.
+ */
+export const refusedWith = (act: PressAct, was: LinkMode, next: LinkMode): number | null => {
+    if (act.act === 'draw') {
+        return null;
+    }
+    return (act.act === 'drop' ? was?.first : next?.first) ?? null;
+};
+
+/**
+ * Whether a press would still be refused, and for the same reason: what was true of it may not be any more, as once a move ended.
+ *
+ * @param {object} mode The mode.
+ * @param {object} refusal The refusal.
+ * @param {object} facts What the mode asks, as of now.
+ * @returns {boolean} Whether it is.
+ */
+export const stillRefused = (mode: NonNullable<LinkMode>, {id, why, of}: Refusal<Why>, facts: LinkFacts): boolean => {
+    const verdict = verdictOf({...mode, first: of}, id, facts);
+    return verdict.kind === 'refused' && verdict.why === why;
+};
+
 /** An item, as its words need it. */
 export type Named = {id: number, name: string};
 
@@ -530,9 +593,11 @@ export const aimWords = (labels: Labels, kind: LinkKind, verdict: Verdict, {id, 
 /**
  * How an item looks while the mode is on: the one chosen, one that can be the second, one related to it already, or one refused;
  * what is said of it by the pointer or the focus, and in its name, '' for nothing; what the one chosen is to the other, in words on
- * it; and, where Enter does what cannot be told from any other card, what it does, for whoever has the keyboard on the item.
+ * it; and, where Enter does what cannot be told from any other card, what it does, for whoever has the keyboard on the item. One
+ * that is `told` looks as ever, but for its words; and one refused that is `quiet` says and shows that to the pointer alone.
  */
-export type LinkLook = {look: 'first' | 'open' | 'related' | 'refused', words: string, said: string, part?: string, enter?: string};
+export type LinkLook = {look: 'first' | 'open' | 'related' | 'refused' | 'told', words: string, said: string, part?: string,
+    enter?: string, quiet?: true};
 
 /**
  * What Enter makes of an item that can be the parent of the one chosen: a slip of the kind would move a whole branch.
@@ -574,6 +639,22 @@ export const lookOf = (labels: Labels, mode: NonNullable<LinkMode>, id: number, 
     }
     return {look: 'open', words, said: '',
         ...(mode.kind === 'parent' ? {enter: enterWords(labels, id, nameOf(mode.first as number))} : {})};
+};
+
+/**
+ * How every item looks, but for one that is refused and has the focus because the mode gave it: nobody went there or pressed it.
+ *
+ * @param {Function|null} looks What tells it of an item, null while the mode is off.
+ * @param {number|null} id That one, null for none.
+ * @returns {Function|null} The same, with that one quiet.
+ */
+export const quietAt = (looks: ((id: number) => LinkLook | null) | null, id: number | null): typeof looks => {
+    const look = looks && id !== null ? looks(id) : null;
+    if (!looks || look?.look !== 'refused') {
+        return looks;
+    }
+    const quiet: LinkLook = {...look, quiet: true};
+    return (other) => (other === id ? quiet : looks(other));
 };
 
 /**

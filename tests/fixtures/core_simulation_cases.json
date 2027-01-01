@@ -1,0 +1,382 @@
+[
+    {
+        "name": "all: no child",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["all", "complete"]},
+        "marks": [],
+        "then": {"P": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P waits"]}
+    },
+    {
+        "name": "all: some of the children",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["all", "complete"]},
+        "marks": ["A", "B"],
+        "then": {"P": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P waits"], "C": ["P waits"]}
+    },
+    {
+        "name": "all: every child",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["all", "complete"]},
+        "marks": ["A", "B", "C"],
+        "then": {"P": "completes"},
+        "follows": ["P"], "waiting": [],
+        "says": {"A": ["P completes", "top"]}
+    },
+    {
+        "name": "points: exactly what is needed",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 5, {"A": [3, 1], "B": [2, 0], "C": [2, 0]}]},
+        "marks": ["A", "B"],
+        "then": {"P": "completes"},
+        "follows": ["P"], "waiting": []
+    },
+    {
+        "name": "points: more than is needed",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 5, {"A": [3, 1], "B": [2, 0], "C": [2, 0]}]},
+        "marks": ["A", "B", "C"],
+        "then": {"P": "completes"},
+        "follows": ["P"], "waiting": []
+    },
+    {
+        "name": "points: fewer than are needed",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 5, {"A": [3, 1], "B": [2, 0], "C": [2, 0]}]},
+        "marks": ["A"],
+        "then": {"P": "waits"},
+        "follows": [], "waiting": []
+    },
+    {
+        "name": "points: enough, without the required child",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 4, {"A": [3, 1], "B": [2, 0], "C": [2, 0]}]},
+        "marks": ["B", "C"],
+        "then": {"P": "waits"}, "missing": {"P": ["A"]},
+        "follows": [], "waiting": [],
+        "says": {"B": ["P waits"]}
+    },
+    {
+        "name": "points: a required child that gives none is missing",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 3, {"A": [0, 1], "B": [3, 0], "C": [0, 0]}]},
+        "marks": ["B"],
+        "then": {"P": "waits"}, "missing": {"P": ["A"]},
+        "follows": [], "waiting": []
+    },
+    {
+        "name": "points: a required child that gives none is there",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 3, {"A": [0, 1], "B": [3, 0], "C": [0, 0]}]},
+        "marks": ["B", "A"],
+        "then": {"P": "completes"},
+        "follows": ["P"], "waiting": []
+    },
+    {
+        "name": "points: a child the list leaves out counts for nothing",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 3, {"A": [3, 0], "B": [2, 0]}]},
+        "marks": ["C", "B"],
+        "then": {"P": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"C": ["P uncounted"], "B": ["P waits"]}
+    },
+    {
+        "name": "outcome: a review is asked for",
+        "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "recommend"]},
+        "marks": ["A", "B"],
+        "then": {"P": "review"},
+        "follows": [], "waiting": ["P"],
+        "says": {"A": ["P review stops"]}
+    },
+    {
+        "name": "outcome: an evidence alone",
+        "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "evidence"]},
+        "marks": ["A", "B"],
+        "then": {"P": "evidence"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P evidence stops"]}
+    },
+    {
+        "name": "outcome: nothing",
+        "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "none"]},
+        "marks": ["A", "B"],
+        "then": {"P": "nothing"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P nothing stops"]}
+    },
+    {
+        "name": "default value not proficient, of the framework's scale",
+        "framework": "weak", "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "complete"]},
+        "marks": ["A", "B"],
+        "then": {"P": "weak"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P weak stops"]}
+    },
+    {
+        "name": "default value not proficient, of its own scale",
+        "own": {"P": "weak"}, "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "complete"]},
+        "marks": ["A", "B"],
+        "then": {"P": "weak"},
+        "follows": [], "waiting": []
+    },
+    {
+        "name": "default value proficient on its own scale, over a framework's that is not",
+        "framework": "weak", "own": {"P": "strong"}, "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "complete"]},
+        "marks": ["A", "B"],
+        "then": {"P": "completes"},
+        "follows": ["P"], "waiting": []
+    },
+    {
+        "name": "two levels climbed",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "complete"]},
+        "marks": ["A", "Q", "B"],
+        "then": {"P": "completes", "G": "completes"},
+        "follows": ["P", "G"], "waiting": [],
+        "says": {"A": ["P completes", "G completes", "top"], "Q": ["G completes", "top"]}
+    },
+    {
+        "name": "three levels climbed by points and by all",
+        "tree": {"T": ["G"], "G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"T": ["all", "complete"], "G": ["points", "complete", 2, {"P": [2, 1], "Q": [1, 0]}], "P": ["all", "complete"]},
+        "marks": ["A", "B"],
+        "then": {"P": "completes", "G": "completes", "T": "completes"},
+        "follows": ["P", "G", "T"], "waiting": [],
+        "says": {"B": ["P completes", "G completes", "T completes", "top"]}
+    },
+    {
+        "name": "stopped by a review",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "recommend"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "review", "G": "waits"},
+        "follows": [], "waiting": ["P"],
+        "says": {"A": ["P review stops"], "Q": ["G waits"]}
+    },
+    {
+        "name": "stopped by an evidence",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "evidence"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "evidence", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P evidence stops"]}
+    },
+    {
+        "name": "stopped by an outcome of none",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "none"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "nothing", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P nothing stops"]}
+    },
+    {
+        "name": "stopped by a default value that is not proficient",
+        "own": {"P": "weak"}, "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "complete"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "weak", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P weak stops"]}
+    },
+    {
+        "name": "rated by a person over a rule that stopped",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "recommend"]},
+        "marks": ["A", "B", "Q", "P"],
+        "then": {"P": "review", "G": "completes"},
+        "follows": ["G"], "waiting": ["P"],
+        "says": {"A": ["P marked review", "G completes", "top"], "P": ["G completes", "top"]}
+    },
+    {
+        "name": "rated by a person with no child completed",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "complete"]},
+        "marks": ["P", "Q"],
+        "then": {"P": "waits", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"P": ["G completes", "top"], "A": ["P marked waits", "G completes", "top"]}
+    },
+    {
+        "name": "a competency without a rule carries nothing up",
+        "tree": {"G": ["P"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"]},
+        "marks": ["A", "B"],
+        "then": {"P": null, "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P norule"]}
+    },
+    {
+        "name": "a rule of all children on a competency that has none",
+        "tree": {"G": ["P", "Q"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "complete"]},
+        "marks": ["Q"],
+        "then": {"P": "never", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"Q": ["G waits"]}
+    },
+    {
+        "name": "outcome: nothing, though a child is still to come",
+        "tree": {"P": ["A", "B"]},
+        "rules": {"P": ["all", "none"]},
+        "marks": ["A"],
+        "then": {"P": "nothing"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P nothing stops"]}
+    },
+    {
+        "name": "points: a child that gives none and is not required",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 3, {"A": [3, 0], "B": [2, 0], "C": [0, 0]}]},
+        "marks": ["C", "A"],
+        "then": {"P": "completes"},
+        "follows": ["P"], "waiting": [],
+        "says": {"C": ["P uncounted"], "A": ["P completes", "top"]}
+    },
+    {
+        "name": "points: a required child and points are missing",
+        "tree": {"P": ["A", "B", "C"]},
+        "rules": {"P": ["points", "complete", 5, {"A": [3, 1], "B": [2, 0], "C": [2, 0]}]},
+        "marks": ["B"],
+        "then": {"P": "waits"}, "missing": {"P": ["A"]},
+        "follows": [], "waiting": [],
+        "says": {"B": ["P waits"]}
+    },
+    {
+        "name": "two branches climb into one",
+        "tree": {"G": ["P", "Q"], "P": ["A"], "Q": ["B"]},
+        "rules": {"G": ["points", "complete", 3, {"P": [2, 1], "Q": [1, 0]}], "P": ["all", "complete"], "Q": ["all", "complete"]},
+        "marks": ["B", "A"],
+        "then": {"P": "completes", "Q": "completes", "G": "completes"},
+        "follows": ["P", "Q", "G"], "waiting": [],
+        "says": {"A": ["P completes", "G completes", "top"], "B": ["Q completes", "G completes", "top"]}
+    },
+    {
+        "name": "stopped on the second of three levels",
+        "tree": {"T": ["G"], "G": ["P"], "P": ["A"]},
+        "rules": {"T": ["all", "complete"], "G": ["all", "recommend"], "P": ["all", "complete"]},
+        "marks": ["A"],
+        "then": {"P": "completes", "G": "review", "T": "waits"},
+        "follows": ["P"], "waiting": ["G"],
+        "says": {"A": ["P completes", "G review stops"]}
+    },
+    {
+        "name": "rated by a person over a rule that completes, which completes nobody who is rated",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "complete"]},
+        "marks": ["A", "B", "Q", "P"],
+        "then": {"P": "evidence", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"A": ["P marked evidence", "G completes", "top"]}
+    },
+    {
+        "name": "rated by a person over a rule that gives an evidence",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "evidence"]},
+        "marks": ["A", "B", "Q", "P"],
+        "then": {"P": "evidence", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"A": ["P marked evidence", "G completes", "top"]}
+    },
+    {
+        "name": "rated by a person over a rule that does nothing",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "none"]},
+        "marks": ["A", "B", "Q", "P"],
+        "then": {"P": "nothing", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"A": ["P marked nothing", "G completes", "top"]}
+    },
+    {
+        "name": "rated by a person over a rule whose default value is not proficient",
+        "own": {"P": "weak"}, "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["all", "complete"]},
+        "marks": ["A", "B", "Q", "P"],
+        "then": {"P": "evidence", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"A": ["P marked evidence", "G completes", "top"]}
+    },
+    {
+        "name": "rated by a person over a rule that misses the required child",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["points", "complete", 2, {"A": [1, 1], "B": [2, 0]}]},
+        "marks": ["B", "P", "Q"],
+        "then": {"P": "waits", "G": "completes"}, "missing": {"P": ["A"]},
+        "follows": ["G"], "waiting": [],
+        "says": {"B": ["P marked waits", "G completes", "top"]}
+    },
+    {
+        "name": "rated by a person without a rule",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"]},
+        "marks": ["A", "P", "Q"],
+        "then": {"P": null, "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"A": ["P marked norule", "G completes", "top"]}
+    },
+    {
+        "name": "rated by a person over a rule that does not count the child",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["points", "complete", 1, {"A": [1, 0]}]},
+        "marks": ["B", "P", "Q"],
+        "then": {"P": "waits", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"B": ["P marked uncounted", "G completes", "top"]}
+    },
+    {
+        "name": "another plugin's rule that does nothing",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["other", "none"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "nothing", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P nothing stops"]}
+    },
+    {
+        "name": "another plugin's rule that gives an evidence",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["other", "evidence"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "unjudged", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P unjudged stops"]}
+    },
+    {
+        "name": "another plugin's rule that asks for a review",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["other", "recommend"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "unjudged", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P unjudged stops"]}
+    },
+    {
+        "name": "another plugin's rule that completes",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["other", "complete"]},
+        "marks": ["A", "B", "Q"],
+        "then": {"P": "unjudged", "G": "waits"},
+        "follows": [], "waiting": [],
+        "says": {"A": ["P unjudged stops"]}
+    },
+    {
+        "name": "rated by a person over another plugin's rule",
+        "tree": {"G": ["P", "Q"], "P": ["A", "B"]},
+        "rules": {"G": ["all", "complete"], "P": ["other", "complete"]},
+        "marks": ["A", "P", "Q"],
+        "then": {"P": "unjudged", "G": "completes"},
+        "follows": ["G"], "waiting": [],
+        "says": {"A": ["P marked unjudged", "G completes", "top"]}
+    }
+]

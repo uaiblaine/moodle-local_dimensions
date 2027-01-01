@@ -1,0 +1,16 @@
+import{MARK_CLASSES as p,MARK_REACH as k,childLine as g,givenWords as y}from"./lenses";import{cardWords as L,isLacking as f,stateWords as v}from"./simwords";import{fill as O,fillObject as w}from"./strings";import{ROOT as _}from"./tree";/**
+ * What each item shows while a rule is simulated, in the place of what the rules lens says of it: a sign (SimSign.tsx), a look, and
+ * how far its own rule is; what the legend counts; and what a press on it does, by the pointer.
+ *
+ * What a child gives is read from the rule its parent is judged by (simulation.partOf()) and not from the lens's answer: with two
+ * readings a card could say three points where its parent counted two.
+ *
+ * The chain stops at a parent only once something of it is done: one that is set to do nothing stops it from the start, but there
+ * is no chain there yet.
+ *
+ * Pure: Jest pins it without a DOM.
+ *
+ * @module     local_dimensions/hubv2/simmarks
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const b=n=>new Set(n.touched.filter(e=>n.standingOf(e)?.stops)),S=(n,e,r)=>{if(n.marked.has(r))return"marked";if(n.byrule.has(r))return"byrule";const o=n.standingOf(r),s=o!==null&&f(o)?"lacks":"open";return e?"stops":s},P=(n,e)=>S(n,n.touched.includes(e)&&n.standingOf(e)?.stops===!0,e),x=(n,e,r)=>n==="marked"||n==="byrule"?"done":n==="stops"?"stops":e?e.state==="never"?"cannotfire":"ruled":r?"counted":"quiet",d={marked:"hubv2_sim_ismarked",byrule:"hubv2_sim_isdone",stops:"hubv2_sim_stopshere",lacks:"",open:""},M=({labels:n,nameOf:e,parentOf:r},{points:o,required:s},t)=>{const i=e(r(t)??_);return o===null?O(n.hubv2_lens_rule_countedsaid,i):w(n.hubv2_lens_rule_childsaid,{points:g(n,{points:o,required:s}),name:i})},E=(n,e,r,o)=>{const{labels:s}=n,[t,i,u]=[e.standingOf(o),e.partOf(o),S(e,r,o)],l=x(u,t,i),a=t&&L(s,t),m=i&&y(s,i.points===null?void 0:{points:i.points,required:i.required},t!==null),c=[...a?.line??[],...m?.line??[]].join(" \xB7 "),h=d[u]===""?[]:[s[d[u]]];return{className:p[l],reach:k[l],icon:"",line:c,full:[...a?.line??[],...m?.full??[]].join(" \xB7 "),said:[...h,...t?v(s,t):[],...i?[M(n,i,o)]:[]].join(", "),meta:{text:a?a.lead:c,icon:"",dashed:!1,sign:u,kept:a?.kept??""},...t?{ruled:!0}:{}}},j=(n,e,r)=>{const o=b(e);return new Map(r.map(s=>[s,E(n,e,o.has(s),s)]))},q=(n,e)=>n.isDone(e)&&n.partOf(e)!==null,z=(n,e,r)=>{const o=e.touched.map(e.standingOf).filter(t=>t&&!t.marked&&f(t)).length;return[...[["marked",n.hubv2_sim_entry_marked,e.marked.size],["byrule",n.hubv2_sim_entry_byrule,e.byrule.size],["stops",n.hubv2_sim_entry_stops,b(e).size],...o>0?[["lacks",n.hubv2_sim_card_lacks,o]]:[]].map(([t,i,u])=>({key:t,swatch:"",reach:0,line:null,label:i,count:u,row:null,sign:t})),...r>0?[{key:"cannotfire",swatch:p.cannotfire,reach:k.cannotfire,line:null,label:n.hubv2_lens_rule_cannotfire,count:r,row:null}]:[]]},K=(n,{marked:e,byrule:r})=>{const o={look:"refused",words:n.hubv2_sim_structure,said:n.hubv2_sim_structure},s={look:"open",words:n.hubv2_sim_press,said:""},t={look:"told",words:n.hubv2_sim_unpress,said:""},i={look:"told",words:n.hubv2_sim_already,said:""};return u=>u===_?o:e.has(u)?t:r.has(u)?i:s};export{q as flowsUp,P as signOf,z as simEntries,K as simLooks,j as simMarks,b as stopsIn};

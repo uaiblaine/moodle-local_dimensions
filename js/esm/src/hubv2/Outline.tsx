@@ -69,6 +69,7 @@ import type {Dragged} from './usetreedrag';
 import {rowIndent, rowMeta} from './outlinerows';
 import type {DisplayOption, OutlineDisplay, OutlineRow} from './outlinerows';
 import {bringIntoSight, overKeyboard} from './scroller';
+import SimSign from './SimSign';
 import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import {Toolbar} from './Toolbar';
@@ -385,9 +386,11 @@ const LensMeta = ({mark, findings}: {mark: ItemMark | null, findings: number}): 
     return (
         <>
             {meta ? (
-                <span className="local-dimensions-hubv2-ometa local-dimensions-hubv2-olens" aria-hidden="true">
+                <span className="local-dimensions-hubv2-ometa local-dimensions-hubv2-olens" aria-hidden="true"
+                    title={meta.sign ? mark?.full || undefined : undefined}>
                     {meta.dashed ? <span className="local-dimensions-hubv2-ometa-unused" /> : null}
                     {meta.icon ? <i className={`fa ${meta.icon}`} /> : null}
+                    {meta.sign ? <SimSign sign={meta.sign} /> : null}
                     {kept ? <bdi>{kept}</bdi> : null}
                 </span>
             ) : null}
@@ -855,15 +858,16 @@ const Outline = (props: OutlineProps): ReactNode => {
         }
     }, [landed, covered, roomy, listRef]);
 
-    // The row the keyboard is on stays in sight as a message comes over the tree's foot: after a question it did not move. Under a
-    // mouse all stays, or the next press would be on another row.
+    // The row the keyboard is on stays in sight as a message comes over the tree's foot, after a question it did not move; and as
+    // what says what a press means, or the dock, comes to the window's. Under a mouse all stays, or the next press would be on
+    // another row.
     useEffect(() => {
         const list = listRef.current;
         const row = list?.querySelector<HTMLElement>('[role="treeitem"]:focus-visible');
-        if (list && row && covered > 0 && roomy) {
+        if (list && row && covered + dock > 0 && roomy) {
             bringIntoSight(list, row, covered, 'keys');
         }
-    }, [covered, roomy, listRef]);
+    }, [covered, dock, roomy, listRef]);
 
     useEditorInSight(listRef, editor, covered);
 

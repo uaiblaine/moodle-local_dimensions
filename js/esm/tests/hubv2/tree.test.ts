@@ -22,9 +22,10 @@
 
 import {
     ROOT, ancestors, branchCount, branchHas, childrenOf, countOn, createTree, expandPath, failBranch, followMove, forgetBranch,
-    hasBranch, insertChildren, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, removeNode, replaceNode,
-    setExpanded, settleMove, visibleItems,
+    hasBranch, insertChildren, isBranchOld, isExpanded, isWithin, joinPage, knownCount, missingBranches, neighbourOf, putFresh,
+    removeNode, replaceNode, setExpanded, settleMove, unreadOf, visibleItems,
 } from '../../src/hubv2/tree';
+import type {Tree} from '../../src/hubv2/tree';
 import type {StructureNode} from '../../src/hubv2/types';
 import {levelsOf, pageOf, treeOf} from './trees';
 
@@ -99,6 +100,31 @@ describe('the tree', () => {
         // Immutable: the original is untouched.
         expect(isExpanded(tree, 1)).toBe(false);
         expect(setExpanded(tree, ROOT, false)).toBe(tree);
+    });
+
+    it('has a child as it was last read, also where a page that was asked for before comes after that', () => {
+        const old = insertChildren(createTree({items: [node(1, ROOT, true)], total: 1}), 1,
+            {items: [{...node(11, 1), shortname: 'SAVED', readat: 5}, {...node(12, 1), readat: 2}], total: 2});
+        const page = (readat: number, parentid: number = 1) => insertChildren(old, 1, {items: [11, 12].map((id) =>
+            ({...node(id, parentid), shortname: 'PAGE', readat})), total: 2});
+        const names = (one: Tree): string[] => [11, 12].map((id) => one.nodes[id].shortname);
+        expect([page(4), page(6)].map(names)).toEqual([['SAVED', 'PAGE'], ['PAGE', 'PAGE']]);
+    });
+
+    it('is stale from when its parent was read with another number of children until they are read again', () => {
+        const old = insertChildren(createTree({items: [node(1, ROOT, true)], total: 1}), 1,
+            {items: [node(11, 1), node(12, 1)], total: 3});
+        const stale = putFresh(old, {...node(1, ROOT, true), childcount: 2});
+        const is = (one: Tree): boolean => one.branches[1].stale === true;
+        expect([old, putFresh(old, {...node(1, ROOT, true), childcount: 3}), stale].map(is)).toEqual([false, false, true]);
+        // A further page, a child that goes: neither tells who the others are.
+        expect([insertChildren(stale, 1, {items: [node(13, 1)], total: 3}, true), removeNode(stale, 12)].map(is))
+            .toEqual([true, true]);
+        expect(is(insertChildren(stale, 1, {items: [node(11, 1)], total: 1}))).toBe(false);
+        // Read again with the same number, it is still to be read: who they are is what nobody knows.
+        const same = {...node(1, ROOT, true), childcount: 2};
+        const read = insertChildren(stale, 1, {items: [node(11, 1), node(12, 1)], total: 2});
+        expect([isBranchOld(stale, same), isBranchOld(read, same)]).toEqual([true, false]);
     });
 
     it('appends a further page after the loaded children, without duplicates', () => {
@@ -192,6 +218,14 @@ describe('how many children a competency has', () => {
         expect(childrenOf(tree, ROOT)).toBe(2);
         // An older server told none.
         expect(childrenOf(tree, 2)).toBeNull();
+    });
+});
+
+describe('how many of a competency\'s children are not loaded', () => {
+    it('are all of them until its branch is, then those of the pages to come, and none where nobody told', () => {
+        const top = createTree({items: [{...node(1, ROOT, true), childcount: 3}, node(2)], total: 2});
+        const some = insertChildren(top, 1, {items: [node(11, 1), node(12, 1)], total: 5});
+        expect([unreadOf(top, 1), unreadOf(some, 1), unreadOf(some, 2), unreadOf(some, 99)]).toEqual([3, 3, 0, 0]);
     });
 });
 
@@ -333,6 +367,27 @@ describe('a branch that was lost', () => {
         expect(failBranch(fresh, 2)).toBe(fresh);
         const two = createTree({items: [node(1, ROOT, true), node(2, ROOT, true)], total: 2});
         expect(failBranch(failBranch(failBranch(two, 1), 2), 1).failed).toEqual([2, 1]);
+    });
+});
+
+describe('a competency read again', () => {
+    const fresh = (childcount: number | undefined): StructureNode => ({...node(1, ROOT, childcount !== 0), childcount});
+
+    it('counts the children it has now, before they are read again and whether or not they can be', () => {
+        const tree = sample();
+        expect([4, 3, 2, undefined].map((count) => isBranchOld(tree, fresh(count)))).toEqual([true, false, true, false]);
+        expect([4, 3, 2, undefined].map((count) => childrenOf(putFresh(tree, fresh(count)), 1))).toEqual([4, 3, 2, 3]);
+        expect(putFresh(tree, fresh(4)).branches[1].ids).toEqual([11, 12]);
+        // The control: put as any other, the branch keeps the number it was loaded with.
+        expect(childrenOf(replaceNode(tree, fresh(4)), 1)).toBe(3);
+    });
+
+    it('has no branch to read again when it had none, and none left without children', () => {
+        const tree = sample();
+        expect(isBranchOld(tree, {...node(12, 1, true), childcount: 5})).toBe(false);
+        expect(childrenOf(putFresh(tree, {...node(12, 1, true), childcount: 5}), 12)).toBe(5);
+        const barren = putFresh(tree, fresh(0));
+        expect([hasBranch(barren, 1), barren.nodes[11], childrenOf(barren, 1)]).toEqual([false, undefined, 0]);
     });
 });
 

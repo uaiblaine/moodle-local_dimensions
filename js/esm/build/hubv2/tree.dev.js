@@ -38,11 +38,13 @@ const pruneBelow = /* @__PURE__ */ __name((tree, id) => {
   delete tree.branches[id];
 }, "pruneBelow");
 const createTree = /* @__PURE__ */ __name((roots) => insertChildren({ nodes: {}, branches: {}, expanded: [], failed: [] }, ROOT, roots), "createTree");
+const newerOf = /* @__PURE__ */ __name((known, item) => known && known.parentid === item.parentid && (known.readat ?? 0) > (item.readat ?? 0) ? known : item, "newerOf");
 const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = false) => {
   const next = copy(tree);
   forgive(next, parentid);
   const incoming = page.items.map((item) => item.id);
-  const previous = next.branches[parentid]?.ids ?? [];
+  const had = next.branches[parentid];
+  const previous = had?.ids ?? [];
   if (!append) {
     previous.filter((id) => !incoming.includes(id)).forEach((gone) => {
       pruneBelow(next, gone);
@@ -51,9 +53,9 @@ const insertChildren = /* @__PURE__ */ __name((tree, parentid, page, append = fa
     });
   }
   const kept = append ? previous.filter((id) => !incoming.includes(id)) : [];
-  next.branches[parentid] = { ids: [...kept, ...incoming], total: page.total };
+  next.branches[parentid] = { ids: [...kept, ...incoming], total: page.total, ...append && had?.stale ? { stale: true } : {} };
   page.items.forEach((item) => {
-    next.nodes[item.id] = item;
+    next.nodes[item.id] = newerOf(next.nodes[item.id], item);
   });
   return next;
 }, "insertChildren");
@@ -73,6 +75,7 @@ const failBranch = /* @__PURE__ */ __name((tree, id) => {
   return next;
 }, "failBranch");
 const childrenOf = /* @__PURE__ */ __name((tree, id) => tree.branches[id]?.total ?? tree.nodes[id]?.childcount ?? null, "childrenOf");
+const unreadOf = /* @__PURE__ */ __name((tree, id) => Math.max(0, (childrenOf(tree, id) ?? 0) - (tree.branches[id]?.ids.length ?? 0)), "unreadOf");
 const knownCount = /* @__PURE__ */ __name((tree) => [ROOT, ...Object.keys(tree.nodes).map(Number)].reduce((sum, id) => sum + (childrenOf(tree, id) ?? 0), 0), "knownCount");
 const branchCount = /* @__PURE__ */ __name((tree, id) => {
   const branch = tree.branches[id];
@@ -105,6 +108,18 @@ const replaceNode = /* @__PURE__ */ __name((tree, node) => {
   }
   return next;
 }, "replaceNode");
+const isBranchOld = /* @__PURE__ */ __name((tree, fresh) => {
+  const branch = tree.branches[fresh.id];
+  return branch !== void 0 && fresh.childcount !== void 0 && (branch.stale === true || fresh.childcount !== branch.total);
+}, "isBranchOld");
+const putFresh = /* @__PURE__ */ __name((tree, fresh) => {
+  const next = replaceNode(tree, fresh);
+  const branch = next.branches[fresh.id];
+  return branch && isBranchOld(tree, fresh) ? { ...next, branches: {
+    ...next.branches,
+    [fresh.id]: { ...branch, total: fresh.childcount ?? branch.total, stale: true }
+  } } : next;
+}, "putFresh");
 const forgetBranch = /* @__PURE__ */ __name((tree, id) => {
   const next = copy(tree);
   pruneBelow(next, id);
@@ -129,7 +144,11 @@ const removeNode = /* @__PURE__ */ __name((tree, id) => {
   next.expanded = next.expanded.filter((open) => open !== id);
   const branch = next.branches[node.parentid];
   if (branch) {
-    next.branches[node.parentid] = { ids: branch.ids.filter((other) => other !== id), total: Math.max(0, branch.total - 1) };
+    next.branches[node.parentid] = {
+      ...branch,
+      ids: branch.ids.filter((other) => other !== id),
+      total: Math.max(0, branch.total - 1)
+    };
   }
   return next;
 }, "removeNode");
@@ -142,7 +161,7 @@ const followMove = /* @__PURE__ */ __name((tree, node) => {
   const next = removeNode(tree, id);
   const branch = next.branches[parentid];
   if (branch) {
-    next.branches[parentid] = { ids: [...branch.ids, id], total: branch.total + 1 };
+    next.branches[parentid] = { ...branch, ids: [...branch.ids, id], total: branch.total + 1 };
     next.nodes[id] = node;
   }
   return next;
@@ -191,8 +210,8 @@ const visibleItems = /* @__PURE__ */ __name((tree, { from = ROOT, all = false, l
       items.push({ kind: "competency", id, parent, depth });
       walk(id, depth + 1);
     });
-    if (branch.ids.length < branch.total) {
-      items.push({ kind: "more", parent, depth, remaining: branch.total - branch.ids.length, failed });
+    if (branch.ids.length < branch.total || failed && branch.stale) {
+      items.push({ kind: "more", parent, depth, remaining: Math.max(0, branch.total - branch.ids.length), failed });
     }
   }, "walk");
   walk(from, from === ROOT ? 1 : ancestors(tree, from).length + 2);
@@ -213,6 +232,7 @@ export {
   forgetBranch,
   hasBranch,
   insertChildren,
+  isBranchOld,
   isExpanded,
   isWithin,
   joinPage,
@@ -220,10 +240,12 @@ export {
   missingBranches,
   neighbourOf,
   openParents,
+  putFresh,
   removeNode,
   replaceNode,
   setExpanded,
   settleMove,
+  unreadOf,
   visibleItems
 };
 //# sourceMappingURL=tree.dev.js.map

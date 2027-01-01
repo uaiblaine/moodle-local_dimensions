@@ -20,8 +20,8 @@
  */
 
 import {escapeUse} from '../../src/hubv2/escape';
-import {aimWords, linkSays, lookOf, looksIn, pointedWay, step, verdictOf} from '../../src/hubv2/linkmode';
-import type {Does, LinkAct, LinkFacts, LinkMode} from '../../src/hubv2/linkmode';
+import {aimWords, linkSays, lookOf, looksIn, pointedWay, quietAt, step, verdictOf} from '../../src/hubv2/linkmode';
+import type {Does, LinkAct, LinkFacts, LinkLook, LinkMode} from '../../src/hubv2/linkmode';
 import {KEYS} from '../../src/hubv2/strings';
 import type {Labels} from '../../src/hubv2/strings';
 import {ROOT} from '../../src/hubv2/tree';
@@ -373,5 +373,16 @@ describe('changing the parent', () => {
         // With nobody chosen only what cannot be a child is another than ever.
         const quiet = looksIn(labels, UP, FACTS, nameOf);
         expect([1, 9, ROOT].map((id) => quiet?.(id)?.look ?? null)).toEqual([null, 'refused', 'refused']);
+    });
+});
+
+describe('one that has the focus by nobody\'s doing', () => {
+    const looks = (id: number): LinkLook => ({look: id === ROOT ? 'refused' : 'open', words: `W${id}`, said: ''});
+
+    it('is quiet where it is refused, as one object at each asking, and no other is', () => {
+        const quiet = quietAt(looks, ROOT);
+        expect([quiet?.(ROOT), quiet?.(4)]).toEqual([{look: 'refused', words: 'W0', said: '', quiet: true}, looks(4)]);
+        expect(quiet?.(ROOT)).toBe(quiet?.(ROOT));
+        expect([quietAt(looks, 4), quietAt(looks, null), quietAt(null, ROOT)]).toEqual([looks, looks, null]);
     });
 });

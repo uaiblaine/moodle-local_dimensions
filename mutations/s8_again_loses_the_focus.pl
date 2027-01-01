@@ -1,1 +1,1 @@
-s/useHeldFocus\(next\)/useHeldFocus(() => null)/;
+s/next=\{NEXT\}/next={[]}/;

@@ -487,6 +487,43 @@
     "viewport": "1440x900"
   },
   {
+    "name": "hub-simulate",
+    "user": "admin",
+    "theme": "boost",
+    "url": "/local/dimensions/central.php?tab=structure&contexttype=coursecat&categoryid=8&frameworkid=9&view=both&lens=rules&competencyid=88",
+    "caption": "A rule simulated: two children marked as proficient, what follows from them, and how far the rule of their parent is",
+    "actions": [
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected[data-key=\"c88\"]"
+      },
+      {
+        "click": "[data-action=\"legend-simulate\"]"
+      },
+      {
+        "wait-for": ".local-dimensions-hubv2-orow-selected + [data-key] [data-sign]"
+      },
+      {
+        "wait": 600
+      },
+      {
+        "click": ".local-dimensions-hubv2-orow-selected + [data-key]"
+      },
+      {
+        "wait": 600
+      },
+      {
+        "click": ".local-dimensions-hubv2-orow-selected + [data-key] + [data-key]"
+      },
+      {
+        "wait-for": "[data-action=\"sim-list\"]"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "viewport": "1440x900"
+  },
+  {
     "name": "tracker",
     "user": "demo.student",
     "theme": "boost",

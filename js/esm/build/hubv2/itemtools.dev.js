@@ -41,7 +41,7 @@ const primaryOf = /* @__PURE__ */ __name((actions, context, pane) => {
 }, "primaryOf");
 const isPointed = /* @__PURE__ */ __name(({ hovered, touch, open, selected }) => !selected && (hovered && !touch || open === true), "isPointed");
 const itemTools = /* @__PURE__ */ __name((context, ask) => {
-  if ((context.picked ?? 0) > 0 || context.several) {
+  if ((context.picked ?? 0) > 0 || context.several || context.simulating) {
     return null;
   }
   const pinned = ask.selected && ask.home === ask.pane;

@@ -113,9 +113,9 @@ Core does nothing more than its outcome says once a rule is met (`api::apply_com
 | Evidence | adds an evidence | no |
 | None | nothing: the rule is not even read | no |
 
-So the simulation climbs only through "Complete" with a default value that is proficient (`scalefacts.weakDefault()`), and the card says which outcome it reached: "5 of 5 points: completes",
-"3 of 3 children: goes to review". A competency whose rule does not complete it can still be marked by hand, as a person
-would rate it. The panel gains the outcome in words, under how the competency is completed.
+So the simulation climbs only through "Complete" with a default value that is proficient (`scalefacts.givenBy()`), and the card says first which outcome it reached, since the end of its line is what is cut:
+"Completes · 5 of 5 points", "Asks for a review · 3 of 3 children". Any competency can be marked by hand, as a person would rate it, but one its rule completes at that moment. The panel has the outcome in words,
+under how the competency is completed. Built in `2026100587`: `s10-simulation.md`.
 
 ## 6. Looked at and left out
 

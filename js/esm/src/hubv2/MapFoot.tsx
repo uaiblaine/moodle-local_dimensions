@@ -74,6 +74,12 @@ export type MapFootProps = Omit<MapToolsProps, 'facts'> & {
     note?: Note | null,
     // The legend, null without a lens.
     legend: LegendProps | null,
+    // Whether the legend is folded whatever the map's width, which it is not when not said: cards are about to be pressed on a low
+    // map. It can be opened again.
+    folds?: boolean,
+    // Whether cards are pressed one after another meanwhile: where the page's text leaves the map little height the legend, which
+    // takes lines of it, is folded too.
+    pressing?: boolean,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
 };
@@ -114,6 +120,16 @@ const useNarrow = (foot: RefObject<HTMLElement | null>, low: boolean
 };
 
 /**
+ * Whether the legend is folded whatever the map's width.
+ *
+ * @param {object} props The foot's.
+ * @param {boolean} shallow Whether the size of the page's text leaves the map little height.
+ * @returns {boolean} Whether it is.
+ */
+const foldsIn = ({folds = false, pressing = false}: Pick<MapFootProps, 'folds' | 'pressing'>, shallow: boolean): boolean =>
+    folds || (pressing && shallow);
+
+/**
  * The foot.
  *
  * @param {object} props The props.
@@ -126,14 +142,21 @@ const MapFoot = (props: MapFootProps): ReactNode => {
     const box = useRef<HTMLDivElement>(null);
     const {cramped, ...room} = useNarrow(box, low);
     const worded = useWords(box, low, facts.arrange?.now ?? '');
-    const narrow = room.narrow || stacked;
+    const shallow = useScantMap(box);
+    const folds = foldsIn(props, shallow);
+    const narrow = [room.narrow, stacked, folds].includes(true);
     const {tight} = room;
     // A network may have two cards, and nothing to see but them.
-    const scant = useScantMap(box) && facts.arrange?.now === 'network';
+    const scant = shallow && facts.arrange?.now === 'network';
     const minimap = props.minimap && !stacked && !tight;
     const tools = far?.tools ?? NO_TOOLS;
     const [opened, setOpened] = useState(false);
     useRoom(box, onRoom);
+    useLayoutEffect(() => {
+        if (folds) {
+            setOpened(false);
+        }
+    }, [folds]);
     const folded = !opened;
 
     /**
