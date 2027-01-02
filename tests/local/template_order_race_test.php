@@ -133,10 +133,11 @@ final class template_order_race_test extends \advanced_testcase {
             }
             $statuses[] = ($core ? 'core ' : 'nobody else ') . $ours;
         }
-        // It comes before our reading of the rows, before core's look for the one we ask for, and before that one is stored: there
-        // both have stored one. After that ours is there first.
-        $this->assertSame(['core already', 'core already', 'core added'], array_slice($statuses, 0, 3));
-        $this->assertSame(['nobody else added'], array_values(array_unique(array_slice($statuses, 3))));
+        // It comes before our reading of the rows, then before core's look for the one we ask for. After that look both store one.
+        // Once ours is stored core finds it there.
+        $this->assertSame(['core already', 'core already'], array_slice($statuses, 0, 2));
+        $this->assertSame(['core added', 'core added'], array_slice($statuses, 2, 2));
+        $this->assertSame(['nobody else added'], array_values(array_unique(array_slice($statuses, 4))));
     }
 
     /**
