@@ -138,7 +138,7 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      keepdrawn.ts, uselastfocus.ts, usefingers.ts,
                      mapnodes.ts, LineCrowd.tsx), and what is left of a card from far away (cardstep.ts,
                      cardopens.ts, footroom.ts); bundled from js/esm/src/Entry.tsx, which draws it or the Learning
-                     plans tab's (js/esm/src/plans, a bar with nothing in it yet) by the prop `app`, into
+                     plans tab's (js/esm/src/plans, its rules below) by the prop `app`, into
                      js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
