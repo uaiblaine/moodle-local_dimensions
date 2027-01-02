@@ -323,7 +323,59 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "plans/BarTools": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/CompetencyPanel": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/CompetencyRow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/EmptyPlans": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/Foot": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/List": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/ListHead": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/Panel": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/PlanSearch": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "plans/PlansHub": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/Row": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/TemplatePanel": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/Work": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/WorkMenu": {
     "eject": "risky",
     "wrap": "risky"
   },

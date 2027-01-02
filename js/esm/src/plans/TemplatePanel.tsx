@@ -169,7 +169,7 @@ const Due = ({labels, detail}: {labels: Labels, detail: TemplateDetail}): ReactN
     return (
         <section className="local-dimensions-hubv2-sec" data-region="template-due">
             <h4 className="local-dimensions-hubv2-sectitle">{labels.managetemplates_duedate}</h4>
-            <p className={`local-dimensions-hubv2-mainfact${late ? ' local-dimensions-plans-late' : ''}`}>
+            <p className={`local-dimensions-hubv2-mainfact${late ? ' local-dimensions-plans-latefact' : ''}`}>
                 {late ? <i className="fa fa-triangle-exclamation me-1" aria-hidden="true" /> : null}
                 {duedate === 0 ? labels.managetemplates_duedate_none : date}
             </p>
@@ -240,7 +240,7 @@ const TemplatePanel = (props: TemplatePanelProps): ReactNode => {
                     </h3>
                     <HeadButtons {...props} />
                 </div>
-                <p className="local-dimensions-hubv2-place local-dimensions-plans-place">
+                <p className="local-dimensions-hubv2-place local-dimensions-plans-lives">
                     <i className={`${kind === 'system' ? 'fa fa-globe' : 'fa-regular fa-folder'} me-1`} aria-hidden="true" />
                     <span className="visually-hidden">{labels.hubv2_fw_context}: </span>
                     <bdi>{kind === 'system' ? labels['core:coresystem'] : contextpath || contextname}</bdi>

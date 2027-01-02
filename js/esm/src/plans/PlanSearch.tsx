@@ -333,7 +333,7 @@ const PlanSearch = (props: PlanSearchProps): ReactNode => {
                     ) : null}
                     {nothing ? instead('fa-magnifying-glass', fill(labels.hubplans_search_none, found.query),
                         labels.hubv2_search_clear, () => setQuery('')) : null}
-                    <Hits title={labels.hubplans_search_templates} hits={templatesOf(found)} word={labels.hubv2_fw_hidden}
+                    <Hits title={labels.hubplans_search_templates} hits={templatesOf(found)} word={labels.hubplans_hidden}
                         onChoose={choose} />
                     <Hits title={labels.hubplans_search_competencies} hits={competenciesOf(found)} word="" onChoose={choose} />
                     {more ? (

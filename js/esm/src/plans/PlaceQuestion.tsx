@@ -17,7 +17,7 @@
  * answered by the list itself where it has one.
  *
  * The list of the places hangs from the button that was pressed, offers only those whose templates the viewer manages, and has none
- * chosen. With a single one there is nothing to ask.
+ * chosen. With a single one there is nothing to ask, and with none that is said.
  *
  * @module     local_dimensions/plans/PlaceQuestion
  * @copyright  2026 Anderson Blaine
@@ -51,6 +51,10 @@ export type PlaceHost = {
     rtl: boolean,
     // Where it is to live. The focus is on the button that was pressed.
     onPlace: (what: PlaceFor, contextid: number) => void,
+    // There is none to choose: a right that is held in a course alone offers a button that leads nowhere.
+    onNowhere: () => void,
+    // The question opens: what else is open closes.
+    onAsk: () => void,
 };
 
 /** The question. */
@@ -73,20 +77,24 @@ export type PlaceQuestion = {
 const isOffered = ({managestemplates, contextid}: CategoryHit): boolean => managestemplates === true && contextid !== undefined;
 
 /**
- * The one place there is to choose.
+ * What there is to choose from.
  *
  * @param {object} host What the question works with.
- * @returns {Promise} Resolves with its context; null for several, or when that is not known.
+ * @returns {Promise} Resolves with the context of the one place there is, 'none' without any, and 'ask' for several, or when
+ *     that is not known.
  */
-const onlyPlace = async({sitecontextid, offershidden}: PlaceHost): Promise<number | null> => {
+const choices = async({sitecontextid, offershidden}: PlaceHost): Promise<number | 'none' | 'ask'> => {
     if (sitecontextid !== null) {
         // Whoever manages the site's manages those of every category.
-        return null;
+        return 'ask';
     }
     const hits = await track('categories', searchCategories('', offershidden)).catch((): null => null);
     const offered = (hits ?? []).filter(isOffered);
     // A full page may not be all of them.
-    return hits !== null && hits.length < CATEGORY_PAGE && offered.length === 1 ? offered[0].contextid ?? null : null;
+    if (hits === null || hits.length >= CATEGORY_PAGE || offered.length > 1) {
+        return 'ask';
+    }
+    return offered[0]?.contextid ?? 'none';
 };
 
 /**
@@ -121,16 +129,20 @@ export const usePlaceQuestion = (host: PlaceHost): PlaceQuestion => {
             return;
         }
         looking.current = true;
-        onlyPlace(now).then((only) => {
+        choices(now).then((only) => {
             looking.current = false;
             if (!button.isConnected || !stayedPut(button, document.activeElement)) {
                 // The person went on to something else.
                 return null;
             }
-            if (only === null) {
+            const {onAsk, onPlace, onNowhere} = latest.current.host;
+            if (only === 'ask') {
+                onAsk();
                 setAsked({what, button});
+            } else if (only === 'none') {
+                onNowhere();
             } else {
-                latest.current.host.onPlace(what, only);
+                onPlace(what, only);
             }
             return null;
         }).catch(notifyError);

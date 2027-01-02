@@ -64,6 +64,7 @@ final class link_buttons_css_test extends \advanced_testcase {
                 'central/enrol_methods' => self::PAGE . ' .local-dimensions-enrol .btn-link',
                 'central/participants_manager' => '.modal .local-dimensions-modal-footer-links .btn-link',
                 'js/esm/src/hubv2/' => self::PAGE . ' .local-dimensions-hubv2 .btn-link',
+                'js/esm/src/plans/' => self::PAGE . ' .local-dimensions-hubv2 .btn-link',
             ],
         ];
     }

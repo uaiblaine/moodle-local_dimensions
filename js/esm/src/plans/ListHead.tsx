@@ -43,6 +43,8 @@ export type ListHeadProps = {
     // Whether the list was read, and whether it is being read again for longer than a moment.
     known: boolean,
     slow: boolean,
+    // What is being done with the list meanwhile, in the count's place; empty for nothing.
+    doing: string,
     // Whether the options' menu is open.
     open: boolean,
     onOpen: (open: boolean) => void,
@@ -119,7 +121,7 @@ const Chips = ({labels, list: {asked}, plans, optionsRef}: Pick<ListHeadProps, '
  * @returns {ReactNode} It.
  */
 const ListHead = (props: ListHeadProps): ReactNode => {
-    const {labels, list, plans, known, slow, open, onOpen, onNew, onImport, onExport, optionsRef, rtl, mac} = props;
+    const {labels, list, plans, known, slow, doing, open, onOpen, onNew, onImport, onExport, optionsRef, rtl, mac} = props;
     const {asked, status, total, hidden, cancreate} = list;
     // What was pressed of the hidden ones, until the list answers: the store has it with the answer.
     const [pressed, setPressed] = useState<boolean | null>(null);
@@ -170,13 +172,14 @@ const ListHead = (props: ListHeadProps): ReactNode => {
         <div className="local-dimensions-plans-head">
             <div className="local-dimensions-plans-headline">
                 <p className="local-dimensions-plans-count">
-                    {known ? (
+                    {doing !== '' ? <span>{doing}</span> : null}
+                    {known && doing === '' ? (
                         <>
                             <span>{count.listed}</span>
                             {count.hidden ? <> <span className="local-dimensions-plans-counthidden">{count.hidden}</span></> : null}
                         </>
                     ) : null}
-                    {slow ? <> <span className="spinner-border spinner-border-sm" aria-hidden="true" /></> : null}
+                    {slow || doing !== '' ? <> <span className="spinner-border spinner-border-sm" aria-hidden="true" /></> : null}
                 </p>
                 <div className="local-dimensions-plans-headtools">
                     {cancreate ? (

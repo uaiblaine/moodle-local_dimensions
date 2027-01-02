@@ -97,7 +97,7 @@ it('tells who manages them of the hidden ones that match, and lists them by a pr
     expect([told, document.activeElement]).toEqual([['hidden'], field()]);
     again({withhidden: true});
     await wait();
-    expect([hits(), open()]).toEqual([['Nurse', 'Nurseryfw_hidden', 'Nursing', 'Nursing carecount 2'], 'true']);
+    expect([hits(), open()]).toEqual([['Nurse', 'Nurseryhidden', 'Nursing', 'Nursing carecount 2'], 'true']);
 });
 
 describe('a choice', () => {

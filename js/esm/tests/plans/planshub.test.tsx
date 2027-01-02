@@ -22,11 +22,13 @@
  */
 
 import {act, render, screen} from '@testing-library/react';
-import type {ReactNode} from 'react';
 import PlansHub from '../../src/plans/PlansHub';
 import type {PlansProps} from '../../src/plans/props';
 import {KEYS, OTHER} from '../../src/plans/strings';
-import {FRAME, WAY} from '../hubv2/frames';
+import {WAY} from '../hubv2/frames';
+import {requests} from './server';
+import {settle} from './workspace';
+import {Tab, propsOf, resetTab} from './tab';
 
 const follow = jest.fn();
 const loadStrings = jest.fn();
@@ -36,7 +38,8 @@ jest.mock('../../src/hubv2/strings', () => ({
     ...jest.requireActual<object>('../../src/hubv2/strings'),
     loadStrings: (...asked: unknown[]) => loadStrings(...asked),
 }));
-jest.mock('../../src/hubv2/amd', () => ({notifyError: jest.fn(), load: () => Promise.resolve({follow})}));
+jest.mock('../../src/hubv2/amd', () => ({notifyError: jest.fn(), load: (name: string) => (name.endsWith('central/context')
+    ? Promise.resolve({follow}) : jest.requireActual('./tab').amd.load(name))}));
 jest.mock('../../src/hubv2/usebarfit', () => ({
     useBarFit: () => {
         if (breaks) {
@@ -45,29 +48,16 @@ jest.mock('../../src/hubv2/usebarfit', () => ({
     },
 }));
 
-const PROPS = {
-    app: 'plans', wayout: WAY, frame: {...FRAME, layout: 'plans', work: true}, rtl: false,
-    context: {type: 'system', id: 0, name: '', path: '', hidden: false, locked: false, needscategory: false, cansystem: true,
-        offershidden: false},
-} as unknown as PlansProps;
+let PROPS: PlansProps;
 
-/** The tab around what is drawn, as templates/central/plans.mustache has it. */
-const Tab = ({children}: {children: ReactNode}): ReactNode => (
-    <div data-tab-content="plans"><div data-region="plans" data-testid="region">{children}</div></div>
-);
-
-/** Let every answer arrive. */
-const settle = (): Promise<void> => act(async() => {
-    for (let round = 0; round < 6; round++) {
-        await Promise.resolve();
-    }
-});
 const bar = (): Element | null => document.querySelector('[data-region="hub-bar"]');
 const way = (): HTMLElement | null => screen.queryByRole('link', {name: WAY.label});
 const region = (): HTMLElement => screen.getByTestId('region');
 
 let quiet: jest.SpyInstance;
-beforeEach(() => {
+beforeEach(async() => {
+    resetTab();
+    PROPS = await propsOf({});
     [follow, loadStrings].forEach((mock) => mock.mockReset());
     loadStrings.mockImplementation(async(keys: string[]) => Object.fromEntries(keys.map((key) => [key, key])));
     breaks = false;
@@ -82,8 +72,8 @@ describe('the Learning plans tab\'s workspace', () => {
         await settle();
         expect([way(), region().dataset.stalled]).toEqual([null, undefined]);
         expect(bar()).toBeInTheDocument();
-        // Nothing in the bar yet: no button that would do nothing.
-        expect(screen.queryAllByRole('button')).toEqual([]);
+        // What the page brought is drawn, and nothing is asked for.
+        expect([screen.getByRole('heading', {name: 'Nursing'}), requests.length]).toEqual([expect.anything(), 0]);
         expect(loadStrings.mock.calls).toEqual([[KEYS, OTHER]]);
     });
 

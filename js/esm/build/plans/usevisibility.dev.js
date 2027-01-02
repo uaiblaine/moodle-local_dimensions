@@ -53,7 +53,7 @@ const createVisibility = /* @__PURE__ */ __name((at) => {
   const write = /* @__PURE__ */ __name((template, visible, undoing) => {
     const { id, name } = template;
     const serial = ++writes;
-    const { plans, notice, labels, back } = at();
+    const { plans, notice, labels, back, hold = /* @__PURE__ */ __name((task) => task, "hold") } = at();
     const turn = notice.end();
     plans.change({ type: "flies", id, visible, serial });
     const toRow = /* @__PURE__ */ __name(() => {
@@ -104,7 +104,7 @@ const createVisibility = /* @__PURE__ */ __name((at) => {
         }
       });
     }, "go");
-    track("planvisibility", plans.laneOf(id).run(go, id)).catch(notifyError);
+    hold(track("planvisibility", plans.laneOf(id).run(go, id))).catch(notifyError);
   }, "write");
   return (template, visible) => write(template, visible, false);
 }, "createVisibility");

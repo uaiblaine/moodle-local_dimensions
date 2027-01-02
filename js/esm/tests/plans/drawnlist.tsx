@@ -32,36 +32,17 @@ import {usePlans} from '../../src/plans/useplans';
 import type {Plans} from '../../src/plans/useplans';
 import {useStop} from '../../src/plans/usestop';
 import {useVisibility} from '../../src/plans/usevisibility';
-import {KEYS as HOOKS, WHOLE, settle} from './workspace';
-
-/** Every string the list, its head, its search and its empty state ask for, those of the shared parts they draw among them. */
-export const KEYS = [
-    ...HOOKS, 'central_plans_removefilter', 'core:loading', 'hubplans_active', 'hubplans_active_one', 'hubplans_allcontexts',
-    'hubplans_allhidden', 'hubplans_corepage', 'hubplans_count', 'hubplans_count_one', 'hubplans_counthidden',
-    'hubplans_counthidden_one', 'hubplans_empty_reader', 'hubplans_empty_text', 'hubplans_empty_title', 'hubplans_failed',
-    'hubplans_failed_text', 'hubplans_list', 'hubplans_loading', 'hubplans_new', 'hubplans_new_where', 'hubplans_new_where_note',
-    'hubplans_none_has', 'hubplans_none_here', 'hubplans_options', 'hubplans_search', 'hubplans_search_competencies',
-    'hubplans_search_hidden', 'hubplans_search_hidden_one', 'hubplans_search_morefound', 'hubplans_search_none',
-    'hubplans_search_templates', 'hubplans_sort', 'hubv2_actionsof', 'hubv2_competencies', 'hubv2_competencies_one',
-    'hubv2_context_failed', 'hubv2_context_more', 'hubv2_context_none', 'hubv2_context_search', 'hubv2_fw_hidden',
-    'hubv2_insights_retry', 'hubv2_loadmore', 'hubv2_more_failed', 'hubv2_moreactions', 'hubv2_outline_remaining',
-    'hubv2_outline_remaining_one', 'hubv2_search_clear', 'hubv2_search_failed', 'hubv2_search_nonehelp', 'hubv2_search_waiting',
-    'hubv2_searchresults', 'hubv2_searchresults_one', 'managecompetencies_context', 'managecompetencies_context_system',
-];
+import {strictLabels} from './labels';
+import {WHOLE, settle} from './workspace';
 
 /** The strings that are given something. */
 const FILLED = new RegExp('(_active|_count|_counthidden|_none_here|_search_(hidden|morefound|none)|_actionsof|hubv2_competencies'
     + '|_loadmore|_outline_remaining|_searchresults|_removefilter|_until|_ended|_late|_nowhidden|_nowvisible)(_one)?$');
 
 /** The labels: a string is its key without its prefix, with what it is given after it; one that is no string of these throws. */
-export const LABELS = new Proxy({} as Record<string, string>, {
-    get: (target, key) => {
-        if (!KEYS.includes(String(key))) {
-            throw new Error(`No string ${String(key)}`);
-        }
-        const word = String(key).replace(/^(hubplans|hubv2|central_plans|managecompetencies)_/, '');
-        return FILLED.test(String(key)) ? `${word} {$a}` : word;
-    },
+export const LABELS = strictLabels((key) => {
+    const word = key.replace(/^(hubplans|hubv2|central_plans|managecompetencies)_/, '');
+    return FILLED.test(key) ? `${word} {$a}` : word;
 });
 
 /** What the list told whoever draws it, in its order. */

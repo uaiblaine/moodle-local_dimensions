@@ -49,6 +49,8 @@ export type PanelActions = {
     window: (kind: UsageKind) => void,
     retryUsage: () => void,
     template: (action: TemplateAction, id: number) => void,
+    // Describe the template again; offered in the sheet, over which the template's name cannot be pressed.
+    about: () => void,
 };
 
 /** The panel's props. */

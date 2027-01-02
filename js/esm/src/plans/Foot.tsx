@@ -63,12 +63,13 @@ export const footLine = (labels: Labels, {template: {duedate, duedatelong, past}
 };
 
 /**
- * The foot.
+ * The foot of a template. It is measured as it comes, and again as its words change.
  *
- * @param {object} props The props.
- * @returns {ReactNode} The foot, nothing while there is no template.
+ * @param {object} props The props, with the template.
+ * @returns {ReactNode} The foot.
  */
-const Foot = ({labels, state, menuopen, openRef, onOpen, onMenu, onRoom}: FootProps): ReactNode => {
+const Drawn = ({labels, state, detail, menuopen, openRef, onOpen, onMenu, onRoom}: FootProps & {detail: TemplateDetail}):
+ReactNode => {
     const box = useRef<HTMLElement>(null);
     useRoom(box, onRoom);
     const drag = useSheetDrag({
@@ -81,11 +82,6 @@ const Foot = ({labels, state, menuopen, openRef, onOpen, onMenu, onRoom}: FootPr
         follows: () => null,
         onEnd: onOpen,
     });
-    const drawn = drawnDetail(state);
-    if (!drawn || drawn.waiting) {
-        return null;
-    }
-    const {detail} = drawn;
     const competency = detail.competencies.find(({id}) => id === state.competency);
     const name = (competency ?? detail.template).shortname;
     return (
@@ -117,6 +113,17 @@ const Foot = ({labels, state, menuopen, openRef, onOpen, onMenu, onRoom}: FootPr
             ) : null}
         </aside>
     );
+};
+
+/**
+ * The foot.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} It, nothing while there is no template.
+ */
+const Foot = (props: FootProps): ReactNode => {
+    const drawn = drawnDetail(props.state);
+    return drawn && !drawn.waiting ? <Drawn {...props} detail={drawn.detail} /> : null;
 };
 
 /** The sheet's props. */

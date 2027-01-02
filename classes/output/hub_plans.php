@@ -28,6 +28,7 @@ use core_competency\template;
 use local_dimensions\external\list_templates;
 use local_dimensions\local\template_detail;
 use local_dimensions\local\template_list;
+use local_dimensions\local\usage_access;
 
 /**
  * What the Learning plans tab hands its React workspace (js/esm/src/plans/PlansHub.tsx).
@@ -51,6 +52,7 @@ final class hub_plans {
         'central_bar_showhiddencategories',
         'central_links_nocourses',
         'central_plans_countcohorts',
+        'central_plans_countcohorts_one',
         'central_plans_nocompetencies',
         'central_plans_removefilter',
         'central_plans_showdisabled',
@@ -61,6 +63,13 @@ final class hub_plans {
         'central_usage_col_status',
         'central_usage_noactivities',
         'central_usage_noplans',
+        'contrast_attention',
+        'contrast_excellent',
+        'contrast_fail',
+        'contrast_pass',
+        'contrast_ratio',
+        'custombgcolor',
+        'customtextcolor',
         'hubplans_about',
         'hubplans_active',
         'hubplans_active_one',
@@ -68,6 +77,7 @@ final class hub_plans {
         'hubplans_activeplans_one',
         'hubplans_add',
         'hubplans_addcompetencies',
+        'hubplans_allcontexts',
         'hubplans_allhidden',
         'hubplans_back',
         'hubplans_behaviour',
@@ -101,22 +111,35 @@ final class hub_plans {
         'hubplans_empty_title',
         'hubplans_ended',
         'hubplans_ended_label',
+        'hubplans_ended_on',
+        'hubplans_exportlimit',
         'hubplans_exportlist',
         'hubplans_exportone',
+        'hubplans_exportready',
         'hubplans_failed',
         'hubplans_failed_text',
         'hubplans_gone',
-        'hubplans_hidden_label',
+        'hubplans_hidden',
         'hubplans_hidden_note',
         'hubplans_hide',
         'hubplans_howseen',
         'hubplans_import',
+        'hubplans_keys_into',
+        'hubplans_keys_letters',
+        'hubplans_keys_out',
+        'hubplans_keys_panes',
+        'hubplans_keys_show',
+        'hubplans_keys_undo',
+        'hubplans_keys_where',
         'hubplans_late',
+        'hubplans_late_label',
+        'hubplans_late_on',
         'hubplans_linkgone',
         'hubplans_list',
         'hubplans_loading',
         'hubplans_movetoposition',
         'hubplans_new',
+        'hubplans_new_nowhere',
         'hubplans_new_where',
         'hubplans_new_where_note',
         'hubplans_none_has',
@@ -124,16 +147,19 @@ final class hub_plans {
         'hubplans_notundone',
         'hubplans_nowhidden',
         'hubplans_nowvisible',
+        'hubplans_numbers',
         'hubplans_options',
         'hubplans_people',
         'hubplans_position',
+        'hubplans_reading',
         'hubplans_refused',
         'hubplans_remove',
+        'hubplans_resizelist',
         'hubplans_search',
         'hubplans_search_competencies',
         'hubplans_search_hidden',
         'hubplans_search_hidden_one',
-        'hubplans_search_more',
+        'hubplans_search_morefound',
         'hubplans_search_none',
         'hubplans_search_templates',
         'hubplans_show',
@@ -142,11 +168,15 @@ final class hub_plans {
         'hubplans_sort_due',
         'hubplans_sort_name',
         'hubplans_tags',
+        'hubplans_templatefailed',
         'hubplans_until',
         'hubplans_using',
         'hubplans_visibility_unknown',
         'hubplans_wholesite',
         'hubv2_actionsof',
+        'hubv2_appearance',
+        'hubv2_appearance_contrast',
+        'hubv2_appearance_notset',
         'hubv2_broken',
         'hubv2_broken_safe',
         'hubv2_competencies',
@@ -159,19 +189,18 @@ final class hub_plans {
         'hubv2_context_search',
         'hubv2_description',
         'hubv2_expandview',
+        'hubv2_fw_context',
         'hubv2_fw_hidden',
+        'hubv2_fw_visibility',
         'hubv2_insights_retry',
         'hubv2_keys',
         'hubv2_keys_click',
         'hubv2_keys_doubleclick',
         'hubv2_keys_drag',
         'hubv2_keys_ends',
-        'hubv2_keys_escape',
         'hubv2_keys_firstwidth',
         'hubv2_keys_fn',
-        'hubv2_keys_group_find',
         'hubv2_keys_group_item',
-        'hubv2_keys_group_panes',
         'hubv2_keys_group_walk',
         'hubv2_keys_hide',
         'hubv2_keys_letters',
@@ -179,22 +208,22 @@ final class hub_plans {
         'hubv2_keys_or',
         'hubv2_keys_resize',
         'hubv2_keys_rightclick',
-        'hubv2_keys_show',
         'hubv2_keys_space',
         'hubv2_keys_step',
-        'hubv2_keys_typeahead',
         'hubv2_keys_wheel',
         'hubv2_keys_widest',
         'hubv2_loadmore',
+        'hubv2_more_failed',
         'hubv2_moreactions',
-        'hubv2_move_held',
         'hubv2_move_readagain',
         'hubv2_movedown',
         'hubv2_moveup',
+        'hubv2_nocolour',
+        'hubv2_outline_remaining',
+        'hubv2_outline_remaining_one',
         'hubv2_panel_hide',
         'hubv2_panel_show',
         'hubv2_path',
-        'hubv2_peek_unread',
         'hubv2_resizepanel',
         'hubv2_restoreview',
         'hubv2_search_clear',
@@ -204,7 +233,9 @@ final class hub_plans {
         'hubv2_searchresults',
         'hubv2_searchresults_one',
         'hubv2_sheet_open',
-        'hubv2_sheet_see',
+        'hubv2_tag1',
+        'hubv2_tag2',
+        'hubv2_type',
         'hubv2_undo',
         'hubv2_undo_key',
         'hubv2_usage',
@@ -240,16 +271,18 @@ final class hub_plans {
         'hubv2_usage_templates',
         'hubv2_usage_templates_one',
         'hubv2_usage_title',
+        'hubv2_viewmenu',
         'managecompetencies_context',
         'managecompetencies_context_system',
-        'managecompetencies_structure',
         'managetemplates_duedate',
         'managetemplates_duedate_none',
     ];
 
     /** The other components' strings the workspace reads, by component. Kept in step with OTHER in the same file. */
     public const array OTHER_STRINGS = [
-        'core' => ['cancel', 'closebuttontitle', 'idnumber', 'opensinnewwindow', 'refresh'],
+        'core' => ['closebuttontitle', 'coresystem', 'default', 'idnumber', 'loading', 'opensinnewwindow', 'refresh'],
+        'core_competency' => ['competencies'],
+        'core_langconfig' => ['decsep'],
         'tool_lp' => ['hidden', 'visible'],
     ];
 
@@ -363,10 +396,11 @@ final class hub_plans {
      * @param \context $way The context whose page of core's is the way out ({@see way_out()}).
      * @param array $display The viewer's saved display choices (helper::get_central_prefs()).
      * @param bool $linkgone Whether the address names a template that is not here; which way it is not is never told.
-     * @return array Keys: app ('plans'), start, context, pagesize, linkgone, panes (outline, panel, panelhidden: null when nobody
-     *     chose), wayout, frame and rtl. What the store begins with is start: asked (scope: kind, and for a place contextid and
-     *     context; has; withhidden; sort), page (the answer of local_dimensions_list_templates to that) and detail (that of
-     *     local_dimensions_get_template without found, or null).
+     * @return array Keys: app ('plans'), start, context, sitecontextid (the system's, 0 for whoever may not go to it), managessite
+     *     (whether the viewer manages its templates), usageaccess ({@see usage_access::all()}), pagesize, linkgone, panes
+     *     (outline, panel, panelhidden: null when nobody chose), wayout, frame and rtl. What the store begins with is start:
+     *     asked (scope: kind, and for a place contextid and context; has; withhidden; sort), page (the answer of
+     *     local_dimensions_list_templates to that) and detail (that of local_dimensions_get_template without found, or null).
      */
     public static function props(
         template_list $list,
@@ -381,6 +415,7 @@ final class hub_plans {
         $sort = $choices['sort'] ?? template_list::SORTS[0];
         $showhidden = !empty($display['plansshowdisabled']);
         $openid = $open ? (int) $open->get('id') : 0;
+        $system = \context_system::instance();
         $scope = ['kind' => 'whole'];
         if ($place) {
             $scope = [
@@ -399,6 +434,10 @@ final class hub_plans {
             ],
             // The context both tabs share, which the whole site leaves as it is.
             'context' => $context,
+            // The services take a place by its context, and nothing else of the page names the system's.
+            'sitecontextid' => $context['cansystem'] ? (int) $system->id : 0,
+            'managessite' => template::can_manage_context($system),
+            'usageaccess' => usage_access::all(),
             'pagesize' => list_templates::PAGE_SIZE,
             'linkgone' => $linkgone,
             // For the first paint alone: once it runs, the workspace reads the page's own store.

@@ -124,7 +124,7 @@ const Row = (props: RowProps): ReactNode => {
     const shown = (touch || hovered || open || menuopen) && menuItems(labels, item).length > 0;
     const tools = rowTools(item);
     const facts = factsOf(labels, row, place);
-    const said = [...(visible ? [] : [labels.hubv2_fw_hidden]), ...facts.map(({text}) => text)].join(', ');
+    const said = [...(visible ? [] : [labels.hubplans_hidden]), ...facts.map(({text}) => text)].join(', ');
     const classes = ['local-dimensions-hubv2-orow local-dimensions-plans-row', ...(open ? ['local-dimensions-plans-row-open'] : []),
         ...(shown ? ['local-dimensions-hubv2-orow-tooled'] : [])];
     return (
@@ -153,7 +153,7 @@ const Row = (props: RowProps): ReactNode => {
                 <span className="local-dimensions-plans-line" title={said} aria-hidden="true">
                     {visible ? null : (
                         <span className="local-dimensions-hubv2-status">
-                            <i className="fa fa-eye-slash" />{labels.hubv2_fw_hidden}
+                            <i className="fa fa-eye-slash" />{labels.hubplans_hidden}
                         </span>
                     )}
                     {/* Before the facts and not in them: beside a toolbar the words may find no room, and the sign stays. */}

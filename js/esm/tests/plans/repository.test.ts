@@ -40,8 +40,10 @@ it('gives a request that nobody answers up in the end', async() => {
     jest.useRealTimers();
 });
 
+// What a browser keeps under a name of the tab's own is no service's.
 it('is the only file of the tab that names a service or core\'s client', () => {
-    const named = readdirSync(SOURCES).filter((name) => /'core\/ajax'|'local_dimensions_|'core_competency_|hubv2\/repository/
+    const served = /'core\/ajax'|'local_dimensions_(?!plans_)|'core_competency_|hubv2\/repository/;
+    const named = readdirSync(SOURCES).filter((name) => served
         .test(readFileSync(join(SOURCES, name), 'utf8')));
     expect(named).toEqual(['repository.ts']);
 });

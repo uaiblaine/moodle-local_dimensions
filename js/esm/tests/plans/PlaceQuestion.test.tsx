@@ -47,7 +47,8 @@ const hit = (id: number, name: string, managestemplates: boolean): CategoryHit =
 const Drawn = (host: Partial<PlaceHost>): ReactNode => {
     const question = usePlaceQuestion({labels: LABELS, scope: {kind: 'whole'}, sitecontextid: null, offershidden: false, rtl: false,
         onPlace: (what, contextid) =>
-            placing.push(`${what} in ${contextid} from ${document.activeElement?.textContent}`), ...host});
+            placing.push(`${what} in ${contextid} from ${document.activeElement?.textContent}`),
+        onNowhere: () => placing.push('nowhere'), onAsk: () => placing.push('asks'), ...host});
     return (
         <>
             <button type="button" onClick={(event) => question.ask('new', event.currentTarget)}>New</button>
@@ -88,7 +89,7 @@ it('offers over the whole site the places the viewer manages, none of them chose
         screen.getByText('new_where_note') !== null]).toEqual([null, true, true]);
     fireEvent.click(screen.getByText('Health'));
     await settle();
-    expect([placing, screen.queryByRole('dialog')]).toEqual([['new in 30 from New'], null]);
+    expect([placing, screen.queryByRole('dialog')]).toEqual([['asks', 'new in 30 from New'], null]);
 });
 
 it('offers no site to who does not manage its templates, and the site\'s own context to who does', async() => {
@@ -99,7 +100,7 @@ it('offers no site to who does not manage its templates, and the site\'s own con
     render(<Drawn sitecontextid={1} />);
     await press('Import');
     fireEvent.click(screen.getByText('context_system'));
-    expect(placing).toEqual(['import in 1 from Import']);
+    expect(placing).toEqual(['asks', 'asks', 'import in 1 from Import']);
 });
 
 it('is not asked with a single place, but is when there may be others', async() => {
@@ -112,7 +113,7 @@ it('is not asked with a single place, but is when there may be others', async() 
     found = Promise.resolve([hit(1, 'Arts', true), hit(2, 'Law', false), hit(3, 'Health', false)]);
     render(<Drawn />);
     await press('New');
-    expect([placing.length, screen.getByRole('dialog') !== null]).toEqual([1, true]);
+    expect([placing.slice(1), screen.getByRole('dialog') !== null]).toEqual([['asks'], true]);
 });
 
 it('opens over what could not be read, which says so, and makes nothing anywhere', async() => {
@@ -121,7 +122,20 @@ it('opens over what could not be read, which says so, and makes nothing anywhere
     render(<Drawn />);
     await press('New');
     expect((await screen.findByRole('alert')).textContent).toContain('context_failed');
-    expect(placing).toEqual([]);
+    expect(placing).toEqual(['asks']);
+});
+
+it('says that there is none to whoever manages templates in no context', async() => {
+    found = Promise.resolve([hit(1, 'Arts', false), hit(2, 'Law', false)]);
+    const {unmount} = render(<Drawn />);
+    await press('New');
+    expect([placing, screen.queryByRole('dialog')]).toEqual([['nowhere'], null]);
+    unmount();
+    // Control: a full page may leave one out.
+    found = Promise.resolve([hit(1, 'Arts', false), hit(2, 'Law', false), hit(3, 'Health', false)]);
+    render(<Drawn />);
+    await press('New');
+    expect([placing.slice(1), screen.queryByRole('dialog') !== null]).toEqual([['asks'], true]);
 });
 
 it('comes for nobody who went on while it was looked up', async() => {

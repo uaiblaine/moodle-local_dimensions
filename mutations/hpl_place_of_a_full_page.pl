@@ -1,1 +1,1 @@
-s~hits\.length < CATEGORY_PAGE && ~~;
+s~ \|\| hits\.length >= CATEGORY_PAGE~~;

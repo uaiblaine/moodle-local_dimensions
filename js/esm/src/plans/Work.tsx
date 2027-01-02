@@ -203,7 +203,7 @@ const Title = (props: PartProps & {titleid: string}): ReactNode => {
                     <span className={`${band.className} local-dimensions-plans-tband`} style={band.style} aria-hidden="true" />
                 ) : null}
                 <div className="local-dimensions-plans-titlewords">
-                    <h3 ref={name} id={titleid} tabIndex={-1} className="local-dimensions-plans-name" onClick={() => {
+                    <h3 ref={name} id={titleid} tabIndex={-1} className="local-dimensions-plans-tname" onClick={() => {
                         if (!waiting) {
                             plans.describe(null);
                         }
@@ -410,8 +410,8 @@ const Work = (props: WorkProps): ReactNode => {
     const lost = useLost(state);
     const reading = state.detail.status === 'reading' || (!drawn && !lost && state.list.status === 'reading');
     const slow = useSlowly(reading ? labels.hubplans_loading : '');
-    // The button that asks again goes with what it brings.
-    const held = useHeldFocus(() => name.current);
+    // The button that asks again goes with what it brings. A row that goes leaves the focus to the nearest one (usestop.ts).
+    const held = useHeldFocus((gone) => (gone.closest('[role="treeitem"]') ? null : name.current));
     const shown = drawn && !(drawn.waiting && (lost || stacked)) ? drawn : null;
     /**
      * Do something to the template that is drawn, unless another is on its way.

@@ -32,11 +32,14 @@ import {takeMade} from './arrival';
 import type {ArrivalHost} from './arrival';
 import {duplicateTemplate, moveCompetency} from './repository';
 import type {TemplateDetail} from './types';
+import type {Hold} from './useworking';
 
 /** What the hook works with. */
 export type WritesHost = ArrivalHost & {
     // Says something to a screen reader (useannouncer.ts).
     say: (message: string) => void,
+    // Counts a write until what became of it was told (useworking.ts).
+    hold?: Hold,
 };
 
 /** What writes. */
@@ -108,10 +111,10 @@ const createWrites = (at: () => WritesHost): Writes => {
      * @returns {void}
      */
     const move = (competency: number, target: (ids: number[]) => number | undefined): void => {
-        const {plans, notice, labels, say} = at();
+        const {plans, notice, labels, say, hold = (task) => task} = at();
         const {id} = plans.now().detail;
         notice.end();
-        track('planorder', plans.laneOf(id).run(async(live) => {
+        hold(track('planorder', plans.laneOf(id).run(async(live) => {
             const before = await current(id);
             const other = before ? target(before.competencies.map((row) => row.id)) : undefined;
             if (other === undefined || other === competency || !live()) {
@@ -129,7 +132,7 @@ const createWrites = (at: () => WritesHost): Writes => {
             if (written && ids.includes(competency)) {
                 say(fillObject(labels.hubplans_position, {at: String(ids.indexOf(competency) + 1), of: String(ids.length)}));
             }
-        }, id)).catch(notifyError);
+        }, id))).catch(notifyError);
     };
 
     return {
@@ -144,7 +147,8 @@ const createWrites = (at: () => WritesHost): Writes => {
                 return;
             }
             copying.add(id);
-            track('plancopy', copy(id)).finally(() => copying.delete(id)).catch(notifyError);
+            const {hold = (task) => task} = at();
+            hold(track('plancopy', copy(id))).finally(() => copying.delete(id)).catch(notifyError);
         },
         /**
          * Move a competency up or down.

@@ -1,1 +1,1 @@
-s~\.\.\.\(visible \? \[\] : \[labels\.hubv2_fw_hidden\]\), ~~;
+s~\.\.\.\(visible \? \[\] : \[labels\.hubplans_hidden\]\), ~~;

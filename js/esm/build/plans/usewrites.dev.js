@@ -43,10 +43,10 @@ const createWrites = /* @__PURE__ */ __name((at) => {
     return outcome.kind === "read" ? outcome.detail : null;
   }, "current");
   const move = /* @__PURE__ */ __name((competency, target) => {
-    const { plans, notice, labels, say } = at();
+    const { plans, notice, labels, say, hold = /* @__PURE__ */ __name((task) => task, "hold") } = at();
     const { id } = plans.now().detail;
     notice.end();
-    track("planorder", plans.laneOf(id).run(async (live) => {
+    hold(track("planorder", plans.laneOf(id).run(async (live) => {
       const before = await current(id);
       const other = before ? target(before.competencies.map((row) => row.id)) : void 0;
       if (other === void 0 || other === competency || !live()) {
@@ -64,7 +64,7 @@ const createWrites = /* @__PURE__ */ __name((at) => {
       if (written && ids.includes(competency)) {
         say(fillObject(labels.hubplans_position, { at: String(ids.indexOf(competency) + 1), of: String(ids.length) }));
       }
-    }, id)).catch(notifyError);
+    }, id))).catch(notifyError);
   }, "move");
   return {
     /**
@@ -78,7 +78,8 @@ const createWrites = /* @__PURE__ */ __name((at) => {
         return;
       }
       copying.add(id);
-      track("plancopy", copy(id)).finally(() => copying.delete(id)).catch(notifyError);
+      const { hold = /* @__PURE__ */ __name((task) => task, "hold") } = at();
+      hold(track("plancopy", copy(id))).finally(() => copying.delete(id)).catch(notifyError);
     }, "duplicate"),
     /**
      * Move a competency up or down.

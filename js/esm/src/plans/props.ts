@@ -25,7 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {FrameFacts, HubContext, WayOut} from '../hubv2/types';
+import type {FrameFacts, HubContext, UsageAccess, WayOut} from '../hubv2/types';
 import type {Start} from './types';
 
 /** The props. */
@@ -34,6 +34,11 @@ export type PlansProps = {
     start: Start,
     /** The context both tabs share, which is the scope's own unless the whole site is shown. */
     context: HubContext,
+    /** The system's context, 0 for whoever may not go to it, and whether the viewer manages its templates. */
+    sitecontextid: number,
+    managessite: boolean,
+    /** What the viewer is told of where a competency is used. */
+    usageaccess: UsageAccess,
     pagesize: number,
     /** Whether the address names a template that is not here; which way it is not is never told. */
     linkgone: boolean,

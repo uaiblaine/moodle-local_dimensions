@@ -38,49 +38,16 @@ import type {State, TemplateDetail} from '../../src/plans/types';
 import {useStop} from '../../src/plans/usestop';
 import Work from '../../src/plans/Work';
 import type {MenuAsk} from '../../src/plans/Work';
+import {strictLabels} from './labels';
 import {detailOf, resetServer, site, template} from './server';
 import {WHOLE} from './workspace';
 
-/** Every string these parts ask for, what they import of the other tab included. */
-export const KEYS = [
-    'central_plans_countcohorts', 'central_plans_countcohorts_one', 'central_plans_nocompetencies', 'contrast_attention',
-    'contrast_excellent', 'contrast_fail', 'contrast_pass', 'contrast_ratio', 'core:closebuttontitle', 'core:coresystem',
-    'core:default', 'core:idnumber', 'core:opensinnewwindow', 'core_competency:competencies', 'core_langconfig:decsep',
-    'custombgcolor', 'customtextcolor', 'hubplans_about', 'hubplans_active', 'hubplans_active_one', 'hubplans_activeplans',
-    'hubplans_activeplans_one', 'hubplans_add', 'hubplans_addcompetencies', 'hubplans_back', 'hubplans_behaviour',
-    'hubplans_called', 'hubplans_competencies', 'hubplans_completed', 'hubplans_completed_one', 'hubplans_courses',
-    'hubplans_delete', 'hubplans_due_none', 'hubplans_due_on', 'hubplans_due_on_none', 'hubplans_due_on_one', 'hubplans_due_past',
-    'hubplans_due_soon', 'hubplans_due_soon_one', 'hubplans_duplicate', 'hubplans_edit', 'hubplans_editcompetency',
-    'hubplans_ended', 'hubplans_ended_label', 'hubplans_ended_on', 'hubplans_exportone', 'hubplans_failed_text',
-    'hubplans_hidden', 'hubplans_hidden_note', 'hubplans_hide', 'hubplans_howseen', 'hubplans_keys_into', 'hubplans_keys_letters',
-    'hubplans_keys_out', 'hubplans_keys_panes', 'hubplans_keys_show', 'hubplans_keys_undo', 'hubplans_keys_where', 'hubplans_late',
-    'hubplans_late_label', 'hubplans_late_on', 'hubplans_loading', 'hubplans_movetoposition', 'hubplans_numbers',
-    'hubplans_people', 'hubplans_position', 'hubplans_remove', 'hubplans_show', 'hubplans_tags', 'hubplans_templatefailed',
-    'hubplans_until', 'hubplans_using', 'hubv2_actionsof', 'hubv2_appearance', 'hubv2_appearance_contrast',
-    'hubv2_appearance_notset', 'hubv2_description', 'hubv2_fw_context', 'hubv2_fw_visibility', 'hubv2_insights_retry',
-    'hubv2_keys', 'hubv2_keys_click', 'hubv2_keys_doubleclick', 'hubv2_keys_drag', 'hubv2_keys_ends', 'hubv2_keys_firstwidth',
-    'hubv2_keys_fn', 'hubv2_keys_group_item', 'hubv2_keys_group_walk', 'hubv2_keys_hide', 'hubv2_keys_letters', 'hubv2_keys_menu',
-    'hubv2_keys_or', 'hubv2_keys_resize', 'hubv2_keys_rightclick', 'hubv2_keys_space', 'hubv2_keys_step', 'hubv2_keys_wheel',
-    'hubv2_keys_widest', 'hubv2_moreactions', 'hubv2_movedown', 'hubv2_moveup', 'hubv2_nocolour', 'hubv2_panel_hide',
-    'hubv2_panel_show', 'hubv2_path', 'hubv2_sheet_open', 'hubv2_tag1', 'hubv2_tag2', 'hubv2_type', 'hubv2_usage',
-    'hubv2_usage_activities', 'hubv2_usage_activities_one', 'hubv2_usage_courses', 'hubv2_usage_courses_one', 'hubv2_usage_failed',
-    'hubv2_usage_loading', 'hubv2_usage_noaccess', 'hubv2_usage_noaccess_courses', 'hubv2_usage_noaccess_templates',
-    'hubv2_usage_opens', 'hubv2_usage_ormore', 'hubv2_usage_scoped', 'hubv2_usage_seewindow', 'hubv2_usage_templates',
-    'hubv2_usage_templates_one', 'managetemplates_duedate', 'managetemplates_duedate_none', 'tool_lp:visible',
-];
-
 /** The labels: a string is its key without its prefix, with what it is given after it; one that is no string of these throws. */
-export const LABELS = new Proxy({} as Record<string, string>, {
-    get: (target, key) => {
-        if (!KEYS.includes(String(key))) {
-            throw new Error(`No string ${String(key)}`);
-        }
-        if (key === 'hubplans_position') {
-            return 'position {$a->at} of {$a->of}';
-        }
-        return key === 'hubv2_appearance_contrast' ? '{$a->verdict} {$a->ratio}'
-            : `${String(key).replace(/^(hubplans|hubv2)_/, '')} {$a}`;
-    },
+export const LABELS = strictLabels((key) => {
+    if (key === 'hubplans_position') {
+        return 'position {$a->at} of {$a->of}';
+    }
+    return key === 'hubv2_appearance_contrast' ? '{$a->verdict} {$a->ratio}' : `${key.replace(/^(hubplans|hubv2)_/, '')} {$a}`;
 });
 
 /** What is asked of the workspace, in its order. */

@@ -1,1 +1,1 @@
-s/!drawn \|\| drawn\.waiting/!drawn/
+s/drawn && !drawn\.waiting \? <Drawn/drawn ? <Drawn/;

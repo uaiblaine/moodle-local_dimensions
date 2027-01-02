@@ -231,10 +231,10 @@ it('has a hidden one say so at once, busy until that is stored', async() => {
     await key(1, {key: 'ContextMenu'});
     await click(item('hide'));
     expect([describedBy(rowOf(1)), rowOf(1).getAttribute('aria-busy'), focused()])
-        .toEqual(['fw_hidden, competencies 2, active 7', 'true', '1']);
+        .toEqual(['hidden, competencies 2, active 7', 'true', '1']);
     await act(async() => give('visibility'));
     await settle();
-    expect([describedBy(rowOf(1)), rowOf(1).getAttribute('aria-busy')]).toEqual(['fw_hidden, competencies 2, active 7', null]);
+    expect([describedBy(rowOf(1)), rowOf(1).getAttribute('aria-busy')]).toEqual(['hidden, competencies 2, active 7', null]);
 });
 
 describe('the next page', () => {

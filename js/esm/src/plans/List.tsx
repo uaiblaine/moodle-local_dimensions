@@ -76,9 +76,14 @@ export type ListProps = {
     // The message about the last thing done, over the list's foot, and how tall it is, in pixels.
     message?: ReactNode,
     room?: number,
+    // What is being done with the list, as it is read for the export; empty for nothing.
+    doing?: string,
     rtl: boolean,
     mac: boolean,
 };
+
+/** The list's id, which its divider names. */
+export const LIST_ID = 'local-dimensions-plans-list';
 
 /** How many grey rows stand for the list while nothing of it is there. */
 const GREY = 7;
@@ -471,7 +476,8 @@ const RowMenu = (props: ListProps & {row: DrawnRow | undefined, act: RowWork['ac
  * @returns {ReactNode} The section.
  */
 const List = (props: ListProps): ReactNode => {
-    const {labels, state, plans, stop, listRef, menu, onMenu, onNew, onImport, onExport, message, room = 0, rtl, mac} = props;
+    const {labels, state, plans, stop, listRef, menu, onMenu, onNew, onImport, onExport, message, room = 0, doing = '', rtl,
+        mac} = props;
     const {list} = state;
     const {scope, has} = list.asked;
     const titleid = useId();
@@ -503,10 +509,12 @@ const List = (props: ListProps): ReactNode => {
 
     const covered = `calc(0.5rem + ${room === 0 ? 0 : room + MESSAGE_STANDS}px)`;
     return (
-        <section ref={section} className="local-dimensions-hubv2-outline local-dimensions-plans-list" data-region="plans-list"
-            aria-labelledby={titleid} style={{[FOOT_PROPERTY]: covered, [COVER_PROPERTY]: covered} as CSSProperties}>
+        <section ref={section} id={LIST_ID} data-region="plans-list"
+            className="local-dimensions-hubv2-outline local-dimensions-plans-list" aria-labelledby={titleid}
+            style={{[FOOT_PROPERTY]: covered, [COVER_PROPERTY]: covered} as CSSProperties}>
             <h3 id={titleid} className="visually-hidden">{labels.hubplans_list}</h3>
             <ListHead labels={labels} list={list} plans={plans} known={!first && !lost} slow={waits !== '' && !first && !lost}
+                doing={doing}
                 open={menu?.kind === 'options'} onOpen={(on) => onMenu(on ? {kind: 'options'} : null)} onNew={onNew}
                 onImport={onImport} onExport={onExport} optionsRef={optionsRef} rtl={rtl} mac={mac} />
             <div className="visually-hidden" aria-live="polite">{said}</div>

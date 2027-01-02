@@ -42,6 +42,7 @@ import {placeOf} from './store';
 import type {TemplateDetail} from './types';
 import type {Notices} from './usenotice';
 import type {Plans} from './useplans';
+import type {Hold} from './useworking';
 
 /** What the hook works with. */
 export type VisibilityHost = {
@@ -50,6 +51,8 @@ export type VisibilityHost = {
     notice: Notices,
     // Gives a template's row the focus, as the button that undoes goes.
     back: (id: number) => unknown,
+    // Counts a write until what became of it was told (useworking.ts).
+    hold?: Hold,
 };
 
 /** A template by its id, and what it is called. */
@@ -119,7 +122,7 @@ const createVisibility = (at: () => VisibilityHost): ((template: Named, visible:
     const write = (template: Named, visible: boolean, undoing: boolean): void => {
         const {id, name} = template;
         const serial = ++writes;
-        const {plans, notice, labels, back} = at();
+        const {plans, notice, labels, back, hold = (task) => task} = at();
         const turn = notice.end();
         plans.change({type: 'flies', id, visible, serial});
         /**
@@ -187,7 +190,7 @@ const createVisibility = (at: () => VisibilityHost): ((template: Named, visible:
                 }),
             });
         };
-        track('planvisibility', plans.laneOf(id).run(go, id)).catch(notifyError);
+        hold(track('planvisibility', plans.laneOf(id).run(go, id))).catch(notifyError);
     };
     return (template, visible) => write(template, visible, false);
 };

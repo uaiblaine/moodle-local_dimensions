@@ -38,30 +38,12 @@ import {useVisibility} from '../../src/plans/usevisibility';
 import type {Named} from '../../src/plans/usevisibility';
 import {useWrites} from '../../src/plans/usewrites';
 import type {Writes} from '../../src/plans/usewrites';
+import {strictLabels} from './labels';
 import {site} from './server';
 
-/** Every string that what is not drawn asks for. */
-export const KEYS = [
-    'central_plans_showdisabled', 'hubplans_addcompetencies', 'hubplans_cohortsget', 'hubplans_courses', 'hubplans_created',
-    'hubplans_delete', 'hubplans_due_none', 'hubplans_due_on', 'hubplans_due_on_none', 'hubplans_due_on_one', 'hubplans_due_past',
-    'hubplans_due_soon', 'hubplans_due_soon_one', 'hubplans_duplicate', 'hubplans_duplicated', 'hubplans_duplicated_nodate',
-    'hubplans_edit', 'hubplans_editcompetency', 'hubplans_ended', 'hubplans_exportlist', 'hubplans_exportone', 'hubplans_gone',
-    'hubplans_hide', 'hubplans_import', 'hubplans_late', 'hubplans_linkgone', 'hubplans_movetoposition', 'hubplans_notundone',
-    'hubplans_nowhidden', 'hubplans_nowvisible', 'hubplans_people', 'hubplans_position', 'hubplans_refused', 'hubplans_remove',
-    'hubplans_show', 'hubplans_showit', 'hubplans_sort_due', 'hubplans_sort_name', 'hubplans_until', 'hubplans_using',
-    'hubplans_visibility_unknown', 'hubplans_wholesite', 'hubv2_movedown', 'hubv2_moveup', 'hubv2_undo_key',
-];
-
 /** The labels: a string is its key without its prefix, with what it is given after it; one that is no string of these throws. */
-export const LABELS = new Proxy({} as Record<string, string>, {
-    get: (target, key) => {
-        if (!KEYS.includes(String(key))) {
-            throw new Error(`No string ${String(key)}`);
-        }
-        return key === 'hubplans_position' ? 'position {$a->at} of {$a->of}'
-            : `${String(key).replace(/^(hubplans|hubv2)_/, '')} {$a}`;
-    },
-});
+export const LABELS = strictLabels((key) => (key === 'hubplans_position' ? 'position {$a->at} of {$a->of}'
+    : `${key.replace(/^(hubplans|hubv2)_/, '')} {$a}`));
 
 /** What the tests reach. */
 export type Tab = {

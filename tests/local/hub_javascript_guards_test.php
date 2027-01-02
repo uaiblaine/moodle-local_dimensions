@@ -608,11 +608,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString($fragment, $this->source($module), $module);
             }
         }
-        // The window of a removal rejects, and the tab that opened it says so.
-        $this->assertMatchesRegularExpression(
-            '/Windows\.removeCompetency\(\{[^}]*\}\)\.catch\(notifyError\)/',
-            $this->source('plans')
-        );
+        // The window of a removal rejects, and the workspace that asked for it says so: wiring.test.tsx of js/esm/tests/plans.
     }
 
     /**

@@ -18039,6 +18039,50 @@ body.local-dimensions-hubv2-held {
     }
 }
 
+/* Learning plans: the workspace */
+
+/* The bar (Workspace.tsx, BarTools.tsx). Nothing stands between the search and the tools here, and a field of the whole line would
+   be read as a form's. */
+.local-dimensions-plans .local-dimensions-hubv2-bar-search {
+    max-width: 35rem;
+}
+
+.local-dimensions-plans .local-dimensions-hubv2-bartools,
+.local-dimensions-plans .local-dimensions-plans-baroptions {
+    margin-inline-start: auto;
+}
+
+/* It stands at the end, as the tools do, and a tooltip that began where it does would be counted in the bar's width. */
+.local-dimensions-plans .local-dimensions-plans-baroptions.local-dimensions-tip::after {
+    inset-inline: auto 0;
+}
+
+/* On a narrow page the search has the room of the word that says that everything is shown: the icon says it, and the button's name.
+   The name of a context stays, since nothing else there tells which. */
+.local-dimensions-hubv2-stacked.local-dimensions-plans-whole .local-dimensions-hubv2-bar-contextname {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A narrow page that is turned to one template has the way back in the bar's place. The bar stays in the page: what waits for the
+   workspace asks for it, and what is typed in its search is there again. */
+.local-dimensions-plans-turned > .local-dimensions-hubv2-bar {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-plans .local-dimensions-plans-baroptions {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+/* Learning plans: the workspace ends */
+
 /* Learning plans: the list */
 
 /* The list of templates (js/esm/src/plans: List, ListHead, Row, EmptyPlans, PlanSearch, PlaceQuestion). Its pane, a row's ground
@@ -18513,7 +18557,7 @@ body.local-dimensions-hubv2-held {
 }
 
 /* A name is read whole here, on as many lines as it takes. */
-.local-dimensions-plans-name {
+.local-dimensions-plans-tname {
     min-width: 0;
     margin: 0;
     color: var(--local-dimensions-ink);
@@ -18525,7 +18569,7 @@ body.local-dimensions-hubv2-held {
     unicode-bidi: plaintext;
 }
 
-.local-dimensions-plans-name:focus-visible,
+.local-dimensions-plans-tname:focus-visible,
 .local-dimensions-plans-kicker:focus-visible {
     border-radius: var(--local-dimensions-radius-xs);
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
@@ -18678,12 +18722,14 @@ body.local-dimensions-hubv2-held {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
+    align-items: flex-start;
     min-width: 0;
 }
 
 /* Cut at their own end, whatever language the page is in, and whole in their titles and in the panel. */
 .local-dimensions-plans-cname,
 .local-dimensions-plans-cfacts {
+    max-width: 100%;
     overflow: hidden;
     text-align: left;
     text-overflow: ellipsis;
@@ -18741,11 +18787,11 @@ body.local-dimensions-hubv2-held {
 }
 
 /* The panel's parts that the other tab's has not. */
-.local-dimensions-plans-place {
+.local-dimensions-plans-lives {
     overflow-wrap: anywhere;
 }
 
-.local-dimensions-plans-late {
+.local-dimensions-plans-latefact {
     color: var(--local-dimensions-warning-ink);
 }
 

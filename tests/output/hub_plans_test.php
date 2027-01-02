@@ -299,6 +299,34 @@ final class hub_plans_test extends \advanced_testcase {
     }
 
     /**
+     * The system is named by its context to whoever may go to it alone, and said to be managed to whoever manages its templates;
+     * what the viewer is told of where a competency is used is what the usage service tells them.
+     *
+     * @return void
+     */
+    public function test_the_page_says_what_the_viewer_may_do_in_the_system(): void {
+        $arts = $this->category('Arts');
+        $this->template('In arts', $arts);
+        $told = fn(array $pane = []): array => array_intersect_key(
+            $this->tab($pane)['props'],
+            array_flip(['sitecontextid', 'managessite', 'usageaccess'])
+        );
+        $all = ['courses' => 'all', 'activities' => 'all', 'templates' => 'all'];
+        $admin = ['sitecontextid' => (int) $this->site->id, 'managessite' => true, 'usageaccess' => $all];
+        $this->assertSame($admin, $told());
+        // Wherever the list is of.
+        $this->assertSame($admin, $told($this->pane($arts)));
+
+        $some = ['courses' => 'none', 'activities' => 'none', 'templates' => 'some'];
+        $this->become([[self::VIEW, $this->site]]);
+        $reader = ['sitecontextid' => (int) $this->site->id, 'managessite' => false, 'usageaccess' => $some];
+        $this->assertSame($reader, $told());
+
+        $this->become([[self::VIEW, $arts], [self::MANAGE, $arts]]);
+        $this->assertSame(['sitecontextid' => 0, 'managessite' => false, 'usageaccess' => $some], $told());
+    }
+
+    /**
      * The way out is core's own page of the templates: of the place, and for the whole site of the system where the viewer may open
      * it, else of the template that is shown.
      *

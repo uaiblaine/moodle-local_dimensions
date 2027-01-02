@@ -41,11 +41,19 @@ export type CompetencyPanelProps = PanelProps & {detail: TemplateDetail, at: num
  * @returns {ReactNode} The sections.
  */
 const CompetencyPanel = (props: CompetencyPanelProps): ReactNode => {
-    const {labels, detail: {competencies}, at, usage, list, asrows, astable, nameRef, actions} = props;
+    const {labels, detail: {competencies}, at, usage, list, asrows, astable, nameRef, onClose, actions} = props;
     const {shortname, idnumber, frameworkname, path} = competencies[at];
     const place = [frameworkname, path].filter((part) => part !== '');
     return (
         <>
+            {onClose ? (
+                <div className="local-dimensions-hubv2-back">
+                    <button type="button" className="btn btn-link btn-sm" data-action="about-template" onClick={actions.about}>
+                        <i className="fa fa-arrow-left local-dimensions-hubv2-chevron" aria-hidden="true" />
+                        <span>{labels.hubplans_about}</span>
+                    </button>
+                </div>
+            ) : null}
             <section className={offeredKinds(usage.access).length > 0
                 ? 'local-dimensions-hubv2-sec local-dimensions-hubv2-head local-dimensions-hubv2-head--joined'
                 : 'local-dimensions-hubv2-sec local-dimensions-hubv2-head'}>
@@ -60,7 +68,7 @@ const CompetencyPanel = (props: CompetencyPanelProps): ReactNode => {
                 </div>
                 <h3 ref={nameRef} tabIndex={-1} className="local-dimensions-hubv2-name">{shortname}</h3>
                 {place.length === 0 ? null : (
-                    <p className="local-dimensions-hubv2-place local-dimensions-plans-place">
+                    <p className="local-dimensions-hubv2-place local-dimensions-plans-lives">
                         <span className="visually-hidden">{labels.hubv2_path}: </span>
                         <bdi>{place[0]}</bdi>
                         {place.length > 1 ? <> › <bdi>{place[1]}</bdi></> : null}

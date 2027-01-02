@@ -43,7 +43,7 @@ it.each([
     ['one with time left', {}, 'competencies 9, active 7, until 14 Jun'],
     ['one that ended', {past: true, activeplans: 0}, 'competencies 9, ended 14 Jun'],
     ['one that is late', {past: true}, 'competencies 9, active 7, late 14 Jun'],
-    ['a hidden one', {visible: false, duedate: 0}, 'fw_hidden, competencies 9, active 7'],
+    ['a hidden one', {visible: false, duedate: 0}, 'hidden, competencies 9, active 7'],
     ['one with no plan and no date', {activeplans: 0, duedate: 0, competencycount: 1}, 'competencies_one 1'],
 ])('is called by its template and described by its facts: %s', (_, facts, said) => {
     const row = draw(facts);
