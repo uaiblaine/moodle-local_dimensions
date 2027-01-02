@@ -60,10 +60,10 @@ export type ToolbarAsk = {
 };
 
 /** An item's toolbar; "More" always follows the actions. */
-export type ItemTools = {
-    actions: ActionView[],
+export type ItemTools<A extends string = ActionId> = {
+    actions: ActionView<A>[],
     // The one drawn as the primary button, with its word.
-    primary: ActionId | null,
+    primary: A | null,
     // Whether it stands in the place of the row's meta; the root row's own "+" stands beside it.
     replaces: boolean,
 };

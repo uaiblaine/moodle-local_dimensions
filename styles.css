@@ -8624,6 +8624,7 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
     padding: var(--local-dimensions-hubv2-frame-head) 0.5rem 0.5rem 1.25rem;
 }
 
+.local-dimensions-hubv2-frame-plans .local-dimensions-hubv2-frametree,
 .local-dimensions-hubv2-frame-both .local-dimensions-hubv2-frametree {
     flex: 0 1 calc(var(--local-dimensions-hubv2-outline-width) + 0.5rem);
     border-inline-end: 1px solid var(--local-dimensions-line);
@@ -8650,6 +8651,43 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
 
 .local-dimensions-hubv2-framerow:nth-child(4n + 1) .local-dimensions-hubv2-sk-line {
     width: 11.25rem;
+}
+
+/* A template's row has two lines, and no level. */
+.local-dimensions-hubv2-frame-plans .local-dimensions-hubv2-framerow:nth-child(n) {
+    height: 3.25rem;
+    padding-inline-start: 0;
+}
+
+/* The open template, between the list and the panel: its name, the heading of its competencies, and some of them. */
+.local-dimensions-hubv2-framemiddle {
+    display: flex;
+    flex: 1 0 320px;
+    flex-direction: column;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--local-dimensions-hubv2-frame-head) 1.25rem 1rem;
+}
+
+.local-dimensions-hubv2-framemiddle > .local-dimensions-hubv2-sk-line {
+    width: 7.5rem;
+}
+
+.local-dimensions-hubv2-framemiddle > .local-dimensions-hubv2-sk-line:first-child {
+    width: 13rem;
+    height: 1.25rem;
+}
+
+.local-dimensions-hubv2-frameitem {
+    display: flex;
+    align-items: center;
+    height: 3.25rem;
+}
+
+.local-dimensions-hubv2-frameitem > .local-dimensions-hubv2-sk-line {
+    width: 15rem;
 }
 
 .local-dimensions-hubv2-framemap {
@@ -8833,6 +8871,7 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
         flex-direction: column;
     }
 
+    .local-dimensions-hubv2-frame-plans .local-dimensions-hubv2-frametree,
     .local-dimensions-hubv2-frame-both .local-dimensions-hubv2-frametree {
         flex: 1 1 auto;
         border-inline-end: 0;
@@ -8850,6 +8889,20 @@ body:not(.jsenabled) .local-dimensions-hubv2-framelost {
         border-radius: var(--local-dimensions-radius-xl) var(--local-dimensions-radius-xl) 0 0;
         background-color: var(--local-dimensions-surface);
         box-shadow: var(--local-dimensions-elevation-lg);
+    }
+
+    /* The templates have the list alone, under a bar with the context and the search. */
+    .local-dimensions-hubv2-frame-plans .local-dimensions-hubv2-framemiddle,
+    .local-dimensions-hubv2-frame-plans .local-dimensions-hubv2-framepanel {
+        display: none;
+    }
+
+    .local-dimensions-hubv2-frame-plans.local-dimensions-hubv2-frame .local-dimensions-hubv2-framename-context {
+        display: flex;
+    }
+
+    .local-dimensions-hubv2-frame-plans.local-dimensions-hubv2-frame .local-dimensions-hubv2-framefind {
+        display: block;
     }
 }
 

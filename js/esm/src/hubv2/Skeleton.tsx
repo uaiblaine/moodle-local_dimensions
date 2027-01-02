@@ -41,11 +41,15 @@ export type FrameProps = {
     children?: ReactNode,
 };
 
-/** How many rows, how many cards in each column, how many numbers and how many sections stand for those that come. */
+/**
+ * How many rows, how many cards in each column, how many numbers, how many sections and how many competencies of a template stand
+ * for those that come.
+ */
 const ROWS = 8;
 const COLUMNS = [4, 3];
 const NUMBERS = 3;
 const SECTIONS = 2;
+const ITEMS = 5;
 
 /**
  * A thing drawn some number of times.
@@ -90,6 +94,12 @@ const Blocks = ({frame}: {frame: FrameFacts}): ReactNode => (
                 ))}
             </div>
         ) : null}
+        {frame.work ? (
+            <div className="local-dimensions-hubv2-framemiddle">
+                {LINE}{LINE}
+                {times(ITEMS, <div className="local-dimensions-hubv2-frameitem">{MARK}{LINE}</div>)}
+            </div>
+        ) : null}
         {frame.panel ? (
             <div className="local-dimensions-hubv2-framepanel">
                 {LINE}{LINE}{LINE}
@@ -123,14 +133,18 @@ const Skeleton = ({wayout, frame, place, children}: FrameProps): ReactNode => {
                 </span>
                 {frame.none ? null : (
                     <>
-                        <span className="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-structure">
-                            <span className={WORD}>{frame.structure}</span>
-                        </span>
+                        {frame.work ? null : (
+                            <span className="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-structure">
+                                <span className={WORD}>{frame.structure}</span>
+                            </span>
+                        )}
                         <span className="local-dimensions-hubv2-framefind local-dimensions-sk" aria-hidden="true">{BLOCK}</span>
-                        <span className="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-view">
-                            <span className={`${WORD} ${WORD}-wide`}>{frame.view}</span>
-                            <span className={`${WORD} ${WORD}-narrow`}>{frame.narrowview}</span>
-                        </span>
+                        {frame.work ? null : (
+                            <span className="local-dimensions-hubv2-framename local-dimensions-hubv2-framename-view">
+                                <span className={`${WORD} ${WORD}-wide`}>{frame.view}</span>
+                                <span className={`${WORD} ${WORD}-narrow`}>{frame.narrowview}</span>
+                            </span>
+                        )}
                     </>
                 )}
                 <a className="local-dimensions-hubv2-frameway" href={wayout.url} title={wayout.label}>{wayout.label}</a>
