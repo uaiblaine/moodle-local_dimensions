@@ -544,11 +544,11 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
 
         $this->assert_in_order(
-            $this->between($this->source('plans'), 'const deleteTemplate = oneAtATime(async(', "\n});"),
+            $this->between($this->source('plans_windows'), 'const deleteTemplate = oneAtATime(async(', "\n});"),
             ['local_dimensions_template_delete_check', 'await askDelete(']
         );
         // With plans, the template's own dialogue: the press is over when it is closed, whichever way, and carried out.
-        $this->assert_in_order($this->between($this->source('plans'), 'const deleteTemplate = ', "\n});"), [
+        $this->assert_in_order($this->between($this->source('plans_windows'), 'const deleteTemplate = ', "\n});"), [
             'if (plancount > 0) {',
             'templatePlanWords(plancount)',
             'await new Promise((resolve) => {',
@@ -600,7 +600,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertGreaterThan(100, $workspace);
         sort($own);
         $this->assertSame([
-            'cohort_manager.js', 'enrol_methods.js', 'participants_users.js', 'plans.js', 'roles_manager.js',
+            'cohort_manager.js', 'enrol_methods.js', 'participants_users.js', 'plans_windows.js', 'roles_manager.js',
         ], $own);
     }
 
@@ -621,14 +621,18 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'cohort_manager' => ['removeCohort(state, row).catch(notifyError);', 'if (!await askSave('],
             'roles_manager' => ['onRemove(state, row).catch(notifyError);', 'if (!await askSave('],
             'enrol_methods' => ["queueAction(state, 'remove').catch(notifyError);", 'if (!await askSave('],
-            'plans' => ["removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError)",
-                'if (!await askSave('],
+            'plans_windows' => ['if (!await askSave('],
         ];
         foreach ($callers as $module => $fragments) {
             foreach ($fragments as $fragment) {
                 $this->assertStringContainsString($fragment, $this->source($module), $module);
             }
         }
+        // The window of a removal rejects, and the tab that opened it says so.
+        $this->assertMatchesRegularExpression(
+            '/Windows\.removeCompetency\(\{[^}]*\}\)\.catch\(notifyError\)/',
+            $this->source('plans')
+        );
     }
 
     /**
@@ -637,7 +641,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * @return void
      */
     public function test_a_templates_plans_are_counted_on_the_press(): void {
-        $plans = $this->source('plans');
+        $plans = $this->source('plans_windows');
+        $this->assertStringNotContainsString('plancount', $this->source('plans'));
         $this->assertStringNotContainsString('dataset.plancount', $plans);
         $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/central/plans.mustache');
         $this->assertStringNotContainsString('data-plancount', $template);
@@ -657,7 +662,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
      * @return void
      */
     public function test_a_templates_deletion_needs_a_choice(): void {
-        $plans = $this->source('plans');
+        $plans = $this->source('plans_windows');
         $this->assert_in_order($this->body($plans, 'completedPlanWords'), [
             'if (count === 0) {',
             "return Promise.resolve('');",

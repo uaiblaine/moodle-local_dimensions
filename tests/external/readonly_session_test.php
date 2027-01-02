@@ -80,6 +80,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_dimensions\external\list_enrol_courses::class)]
 #[CoversClass(\local_dimensions\external\get_enrol_queue_status::class)]
 #[CoversClass(\local_dimensions\external\search_categories::class)]
+#[CoversClass(\local_dimensions\external\list_templates::class)]
+#[CoversClass(\local_dimensions\external\search_templates::class)]
+#[CoversClass(\local_dimensions\external\get_template::class)]
 #[CoversClass(\local_dimensions\external\get_competency_panel_sections::class)]
 final class readonly_session_test extends \advanced_testcase {
     /** @var string[] The plugin's application-mode cache definitions (db/caches.php), purged before every call. */
@@ -189,6 +192,9 @@ final class readonly_session_test extends \advanced_testcase {
                 'courseids' => $courses,
             ],
             'local_dimensions_search_categories' => ['query' => 'Probe category'],
+            'local_dimensions_list_templates' => ['query' => 'Probe', 'competencyids' => (string) $f['childid']],
+            'local_dimensions_search_templates' => ['query' => 'Probe'],
+            'local_dimensions_get_template' => ['templateid' => $f['templateid']],
         ];
     }
 
@@ -253,7 +259,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(36, $declared);
+        $this->assertCount(39, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -393,6 +399,16 @@ final class readonly_session_test extends \advanced_testcase {
                 $this->assertSame($f['frameworkid'], (int) $data['frameworkid'], $name);
                 $this->assertContains($f['childid'], self::ids($data['usage'], 'competencyid'), $name);
                 $this->assertContains($f['parentid'], self::ids($data['rules'], 'competencyid'), $name);
+                break;
+            case 'list_templates':
+                $this->assertSame([$f['templateid']], self::ids($data['items'], 'id'), $name);
+                break;
+            case 'search_templates':
+                $this->assertSame([$f['templateid']], self::ids($data['templates'], 'id'), $name);
+                $this->assertContains($f['childid'], self::ids($data['competencies'], 'id'), $name);
+                break;
+            case 'get_template':
+                $this->assertSame([$f['parentid'], $f['childid']], self::ids($data['competencies'], 'id'), $name);
                 break;
             case 'list_frameworks':
                 $this->assertContains($f['frameworkid'], self::ids($data['items'], 'id'), $name);

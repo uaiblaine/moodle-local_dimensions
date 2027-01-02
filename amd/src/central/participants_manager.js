@@ -52,11 +52,11 @@ const MOUNTS = {
 };
 
 // Each allowed admin page becomes a footer escape link that opens the matching core admin page in a
-// new tab, shown only while its own tab is active (pane -> the tab it belongs to). The capability
-// flag names the data attribute the server sets on the plans region (a "1" when the user can reach
-// that page); only allowed links are rendered.
+// new tab, shown only while its own tab is active (pane -> the tab it belongs to). The flag is the
+// member of the caller's rights that says whether the user can reach that page; only allowed links
+// are rendered.
 const ADMIN_PAGES = [
-    // The cohort page is context-aware: it opens on the hub's resolved context (data-contextid).
+    // The cohort page is context-aware: it opens on the context show() was given.
     {pane: 'pane-cohorts', path: '/cohort/index.php', flag: 'cancohortpage', contextparam: true,
         strkey: 'central_participants_openpage_cohorts'},
     {pane: 'pane-users', path: '/admin/user.php', flag: 'canuserpage',
@@ -99,15 +99,16 @@ const showFooterLinkFor = (root, activepane) => {
  * (showFooterLinkFor); a management modal has no primary action on the right.
  *
  * @param {HTMLElement} root The modal root.
- * @param {HTMLElement} region The plans region (carries the capability flags).
+ * @param {Object} rights What the user may do, see show().
+ * @param {Number} contextid The context the cohort page opens on.
  * @return {Promise<void>}
  */
-const injectFooterLinks = async(root, region) => {
+const injectFooterLinks = async(root, rights, contextid) => {
     const footer = root.querySelector('.modal-footer');
     if (!footer) {
         return;
     }
-    const allowed = ADMIN_PAGES.filter((page) => region.dataset[page.flag] === '1');
+    const allowed = ADMIN_PAGES.filter((page) => rights[page.flag]);
     if (!allowed.length) {
         return;
     }
@@ -117,7 +118,7 @@ const injectFooterLinks = async(root, region) => {
     allowed.forEach((page, index) => {
         const link = document.createElement('a');
         link.href = M.cfg.wwwroot + page.path
-            + (page.contextparam && region.dataset.contextid ? '?contextid=' + Number(region.dataset.contextid) : '');
+            + (page.contextparam && contextid ? '?contextid=' + Number(contextid) : '');
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.className = 'btn btn-link p-0 d-none';
@@ -157,19 +158,26 @@ const activateTab = (root, button) => {
 };
 
 /**
- * Open the Manage participants modal for the plans pane's selected template.
+ * Open the Manage participants modal for a template.
  *
- * @param {HTMLElement} pane The tab pane.
- * @param {HTMLElement} region The plans region (carries contextid + selected template name).
+ * @param {Object} args
+ * @param {Number} args.templateid
+ * @param {String} args.templatename The template's name, plain.
+ * @param {Number} args.contextid The context whose cohorts are offered.
+ * @param {Object} args.rights What the user may do, each a boolean: canassignroles and canmanageenrol have the tabs of roles and
+ *     of enrolment methods drawn; cancohortpage, canuserpage, canassignroles and canenrolpage have the link to each core page.
+ *     They decide what is offered: every service asks for its own right.
+ * @param {String} [args.tab] The tab it opens on: cohorts, users, roles or enrol. One that is not drawn leaves the first.
+ * @param {Function} [args.onclosed] Called once the modal is closed, whichever way.
  * @return {Promise<void>}
  */
-export const show = async(pane, region) => {
+export const show = async({templateid, templatename, contextid, rights, tab = 'cohorts', onclosed = () => null}) => {
     const title = await getString('central_participants_title', 'local_dimensions');
     const {html} = await Templates.renderForPromise('local_dimensions/central/participants_manager', {
-        templatename: region.dataset.templatename || '',
-        contextid: Number(region.dataset.contextid),
-        canassignroles: region.dataset.canassignroles === '1',
-        canmanageenrol: region.dataset.canmanageenrol === '1',
+        templatename: templatename,
+        contextid: contextid,
+        canassignroles: rights.canassignroles,
+        canmanageenrol: rights.canmanageenrol,
     });
     const modal = await Modal.create({title, body: html});
     modal.getRoot().addClass('local-dimensions-modal');
@@ -185,11 +193,8 @@ export const show = async(pane, region) => {
         dialog.classList.add('modal-xl', 'local-dimensions-participants-modal');
     }
     // Before show(), so core reveals the footer (see injectFooterLinks).
-    await injectFooterLinks(root, region);
-    const opts = {
-        templateid: Number(pane.dataset.templateid),
-        contextid: Number(region.dataset.contextid),
-    };
+    await injectFooterLinks(root, rights, contextid);
+    const opts = {templateid: templateid, contextid: contextid};
 
     const mounted = {cohorts: false, users: false, roles: false, enrol: false};
     // Each pane's mount resolves with a {refresh} handle; the header refresh calls it (or re-mounts).
@@ -234,7 +239,6 @@ export const show = async(pane, region) => {
         // Host a toast region inside the modal body so the cohort/user managers' success toasts
         // render above the dialog, not behind it. Core removes it on close.
         addToastRegion(modal.getBody()[0]).catch(notifyError);
-        startMount('cohorts', mountCohorts, SELECTORS.paneCohorts);
 
         const tablist = root.querySelector(SELECTORS.tabs);
         const tabs = () => Array.from(tablist.querySelectorAll('.nav-link'));
@@ -252,15 +256,15 @@ export const show = async(pane, region) => {
         const selectTab = (button, setfocus) => {
             activateTab(root, button);
             showFooterLinkFor(root, button.dataset.targetPane);
-            tabs().forEach((tab) => tab.setAttribute('tabindex', tab === button ? '0' : '-1'));
+            tabs().forEach((other) => other.setAttribute('tabindex', other === button ? '0' : '-1'));
             ensureMounted(button);
             if (setfocus) {
                 button.focus();
             }
         };
 
-        // The active tab is the tablist's single tab-stop (WAI-ARIA tabs roving tabindex).
-        tabs().forEach((tab) => tab.setAttribute('tabindex', tab.classList.contains('active') ? '0' : '-1'));
+        // The tab it opens on is the tablist's single tab-stop (WAI-ARIA tabs roving tabindex).
+        selectTab(tabs().find((button) => button.dataset.region === `tab-${tab}`) ?? tabs()[0], false);
 
         tablist.addEventListener('click', (event) => {
             const button = event.target.closest('.nav-link');
@@ -293,5 +297,6 @@ export const show = async(pane, region) => {
             }
         });
     });
+    modal.getRoot().one(ModalEvents.hidden, () => onclosed());
     modal.show();
 };

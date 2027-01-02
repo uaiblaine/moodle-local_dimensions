@@ -72,9 +72,9 @@ export type Scope = 'node' | 'link' | 'workspace' | 'framework' | 'structures' |
 /** A key and its modifiers; mod is Ctrl, or Cmd on a Mac. */
 export type Shortcut = {key: string, mod?: boolean, shift?: boolean, alt?: boolean};
 
-/** One action: what it is called, how it is drawn, and its key. */
-export type ActionSpec = {
-    id: ActionId,
+/** One action: what it is called, how it is drawn, and its key. Another workspace's has names of its own. */
+export type ActionSpec<A extends string = ActionId> = {
+    id: A,
     scope: Scope,
     // The menu draws a separator between two groups.
     group: number,
@@ -636,7 +636,7 @@ const OPENS_NOTHING: ActionId[] = ['fwhide', 'fwshow', 'fwduplicate', 'fwexport'
 export const opensSomething = (id: ActionId): boolean => !OPENS_NOTHING.includes(id);
 
 /** An action as a place draws it. */
-export type ActionView = {spec: ActionSpec, state: ActionState};
+export type ActionView<A extends string = ActionId> = {spec: ActionSpec<A>, state: ActionState};
 
 /**
  * The actions of some scopes that are offered, in the menu's order.

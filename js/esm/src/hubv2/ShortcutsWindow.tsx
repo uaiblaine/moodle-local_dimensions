@@ -33,10 +33,16 @@ import type {KeyRow, Viewer} from './shortcuts';
 import {fill} from './strings';
 import type {Labels} from './strings';
 
+/** A group of rows: a name of its own, its heading's string and what it holds. */
+export type KeysGroup = {id: string, words: string, rows: Pick<KeyRow, 'id' | 'words' | 'of' | 'chords'>[]};
+
 /** The window's props. */
 export type ShortcutsWindowProps = {
     labels: Labels,
     viewer: Viewer,
+    // The rows, and the string that says where they work; the canvas's own (shortcuts.ts) when not given.
+    groups?: KeysGroup[],
+    where?: string,
     onClose: () => void,
     // Where the focus goes when what opened the window is gone.
     onLostFocus: () => void,
@@ -48,7 +54,7 @@ export type ShortcutsWindowProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The row.
  */
-const Row = ({labels, row, mac}: {labels: Labels, row: KeyRow, mac: boolean}): ReactNode => (
+const Row = ({labels, row, mac}: {labels: Labels, row: KeysGroup['rows'][number], mac: boolean}): ReactNode => (
     <tr role="row">
         <th scope="row" role="rowheader">{row.of ? fill(labels[row.words], labels[row.of]) : labels[row.words]}</th>
         <td role="cell">
@@ -69,15 +75,27 @@ const Row = ({labels, row, mac}: {labels: Labels, row: KeyRow, mac: boolean}): R
 );
 
 /**
+ * The canvas's own rows, in their groups; a group with nothing in it is none.
+ *
+ * @param {object} viewer For whom.
+ * @returns {Array} The groups.
+ */
+const ownGroups = (viewer: Viewer): KeysGroup[] => {
+    const rows = keyRows(viewer);
+    return GROUPS.filter((group) => rows.some((row) => row.group === group))
+        .map((group) => ({id: group, words: `hubv2_keys_group_${group}`, rows: rows.filter((row) => row.group === group)}));
+};
+
+/**
  * The window.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The window.
  */
-const ShortcutsWindow = ({labels, viewer, onClose, onLostFocus}: ShortcutsWindowProps): ReactNode => {
+const ShortcutsWindow = (props: ShortcutsWindowProps): ReactNode => {
+    const {labels, viewer, groups = ownGroups(viewer), where = 'hubv2_keys_where', onClose, onLostFocus} = props;
     const heading = useRef<HTMLHeadingElement>(null);
     const id = useId();
-    const rows = keyRows(viewer);
     return (
         <Dialog labelledby={`${id}-title`} className="local-dimensions-hubv2-dialog local-dimensions-hubv2-keyswin"
             initialFocus={heading} returnTo="opener" onClose={onClose} onLostFocus={onLostFocus}>
@@ -91,17 +109,17 @@ const ShortcutsWindow = ({labels, viewer, onClose, onLostFocus}: ShortcutsWindow
             </div>
             <div className="local-dimensions-hubv2-keysbody" role="group" aria-labelledby={`${id}-title`} tabIndex={0}>
                 <div className="local-dimensions-hubv2-keyscolumns">
-                    {GROUPS.filter((group) => rows.some((row) => row.group === group)).map((group) => (
-                        <section key={group} className="local-dimensions-hubv2-keysgroup">
-                            <h3 id={`${id}-${group}`} className="local-dimensions-hubv2-keyshead">
-                                {labels[`hubv2_keys_group_${group}`]}
+                    {groups.map((group) => (
+                        <section key={group.id} className="local-dimensions-hubv2-keysgroup">
+                            <h3 id={`${id}-${group.id}`} className="local-dimensions-hubv2-keyshead">
+                                {labels[group.words]}
                             </h3>
                             {/* Each row shares its own width out, or the longest way would narrow every row's words. The roles are
                                 said because a browser takes them from what is not drawn as a table; the class keeps core's
                                 edges out. */}
-                            <table className="table-reboot" role="table" aria-labelledby={`${id}-${group}`}>
+                            <table className="table-reboot" role="table" aria-labelledby={`${id}-${group.id}`}>
                                 <tbody role="rowgroup">
-                                    {rows.filter((row) => row.group === group).map((row) => (
+                                    {group.rows.map((row) => (
                                         <Row key={row.id} labels={labels} row={row} mac={viewer.mac} />
                                     ))}
                                 </tbody>
@@ -109,7 +127,7 @@ const ShortcutsWindow = ({labels, viewer, onClose, onLostFocus}: ShortcutsWindow
                         </section>
                     ))}
                 </div>
-                <p className="local-dimensions-hubv2-keysnote">{labels.hubv2_keys_where}</p>
+                <p className="local-dimensions-hubv2-keysnote">{labels[where]}</p>
                 {viewer.mac ? <p className="local-dimensions-hubv2-keysnote">{labels.hubv2_keys_fn}</p> : null}
             </div>
         </Dialog>

@@ -70,7 +70,8 @@ class search_categories extends external_api {
      * @param string $query Search text; empty returns the first page in tree order.
      * @param bool $includehidden Whether hidden categories the viewer may see are included.
      * @param int $limitnum Page size.
-     * @return array Keys: items (list of {id, name, ownname, frameworkcount, templatecount, hidden}), total (int).
+     * @return array Keys: items (list of {id, name, ownname, frameworkcount, templatecount, hidden, contextid,
+     *     managestemplates}), total (int).
      * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(string $query = '', bool $includehidden = false, int $limitnum = 25): array {
@@ -103,6 +104,11 @@ class search_categories extends external_api {
                 'frameworkcount' => new external_value(PARAM_INT, 'Visible frameworks in the category'),
                 'templatecount' => new external_value(PARAM_INT, 'Visible learning plan templates in the category'),
                 'hidden' => new external_value(PARAM_BOOL, 'Whether the category is hidden'),
+                'contextid' => new external_value(PARAM_INT, 'Context id of the category'),
+                'managestemplates' => new external_value(
+                    PARAM_BOOL,
+                    'Whether the viewer manages learning plan templates in the category'
+                ),
             ])),
             'total' => new external_value(PARAM_INT, 'Number of hits returned'),
         ]);

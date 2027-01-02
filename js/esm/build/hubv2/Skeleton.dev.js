@@ -19,25 +19,26 @@ const ROWS = 8;
 const COLUMNS = [4, 3];
 const NUMBERS = 3;
 const SECTIONS = 2;
+const ITEMS = 5;
 const times = /* @__PURE__ */ __name((count, thing) => Array.from({ length: count }, (_, index) => /* @__PURE__ */ jsxDEV(Fragment2, { children: thing }, index, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-  lineNumber: 58,
+  lineNumber: 62,
   columnNumber: 47
 })), "times");
 const WORD = "local-dimensions-hubv2-frameword";
 const BLOCK = /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block" }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-  lineNumber: 63,
+  lineNumber: 67,
   columnNumber: 15
 });
 const LINE = /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-  lineNumber: 64,
+  lineNumber: 68,
   columnNumber: 14
 });
 const MARK = /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-mark" }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-  lineNumber: 65,
+  lineNumber: 69,
   columnNumber: 14
 });
 const Blocks = /* @__PURE__ */ __name(({ frame }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-frameblocks local-dimensions-sk", "aria-hidden": "true", "aria-busy": "true", children: [
@@ -46,11 +47,11 @@ const Blocks = /* @__PURE__ */ __name(({ frame }) => /* @__PURE__ */ jsxDEV("div
     LINE
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 77,
+    lineNumber: 81,
     columnNumber: 30
   })) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 76,
+    lineNumber: 80,
     columnNumber: 13
   }) : null,
   frame.map ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framemap", children: COLUMNS.map((cards, index) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framecolumn", children: times(cards, /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framecard", children: [
@@ -60,20 +61,36 @@ const Blocks = /* @__PURE__ */ __name(({ frame }) => /* @__PURE__ */ jsxDEV("div
       LINE
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-      lineNumber: 86,
+      lineNumber: 90,
       columnNumber: 39
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 85,
+    lineNumber: 89,
     columnNumber: 29
   })) }, index, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 83,
+    lineNumber: 87,
     columnNumber: 21
   })) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 81,
+    lineNumber: 85,
+    columnNumber: 13
+  }) : null,
+  frame.work ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framemiddle", children: [
+    LINE,
+    LINE,
+    times(ITEMS, /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-frameitem", children: [
+      MARK,
+      LINE
+    ] }, void 0, true, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
+      lineNumber: 100,
+      columnNumber: 31
+    }))
+  ] }, void 0, true, {
+    fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
+    lineNumber: 98,
     columnNumber: 13
   }) : null,
   frame.panel ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framepanel", children: [
@@ -82,7 +99,7 @@ const Blocks = /* @__PURE__ */ __name(({ frame }) => /* @__PURE__ */ jsxDEV("div
     LINE,
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framenumbers", children: times(NUMBERS, BLOCK) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-      lineNumber: 96,
+      lineNumber: 106,
       columnNumber: 17
     }),
     times(SECTIONS, /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framesection", children: [
@@ -90,17 +107,17 @@ const Blocks = /* @__PURE__ */ __name(({ frame }) => /* @__PURE__ */ jsxDEV("div
       LINE
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-      lineNumber: 97,
+      lineNumber: 107,
       columnNumber: 34
     }))
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 94,
+    lineNumber: 104,
     columnNumber: 13
   }) : null,
   frame.rail ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framerail" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 100,
+    lineNumber: 110,
     columnNumber: 23
   }) : null,
   frame.none ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framenone", children: [
@@ -109,12 +126,12 @@ const Blocks = /* @__PURE__ */ __name(({ frame }) => /* @__PURE__ */ jsxDEV("div
     LINE
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-    lineNumber: 101,
+    lineNumber: 111,
     columnNumber: 23
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-  lineNumber: 74,
+  lineNumber: 78,
   columnNumber: 5
 }), "Blocks");
 const Skeleton = /* @__PURE__ */ __name(({ wayout, frame, place, children }) => {
@@ -133,99 +150,99 @@ const Skeleton = /* @__PURE__ */ __name(({ wayout, frame, place, children }) => 
           /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framename local-dimensions-hubv2-framename-context", children: [
             /* @__PURE__ */ jsxDEV("i", { className: `fa ${frame.contexticon}`, "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 121,
+              lineNumber: 131,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV("span", { className: WORD, children: frame.context }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 122,
+              lineNumber: 132,
               columnNumber: 21
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-            lineNumber: 120,
+            lineNumber: 130,
             columnNumber: 17
           }),
           frame.none ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
-            /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framename local-dimensions-hubv2-framename-structure", children: /* @__PURE__ */ jsxDEV("span", { className: WORD, children: frame.structure }, void 0, false, {
+            frame.work ? null : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framename local-dimensions-hubv2-framename-structure", children: /* @__PURE__ */ jsxDEV("span", { className: WORD, children: frame.structure }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 127,
-              columnNumber: 29
+              lineNumber: 138,
+              columnNumber: 33
             }) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 126,
-              columnNumber: 25
+              lineNumber: 137,
+              columnNumber: 29
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framefind local-dimensions-sk", "aria-hidden": "true", children: BLOCK }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 129,
+              lineNumber: 141,
               columnNumber: 25
             }),
-            /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framename local-dimensions-hubv2-framename-view", children: [
+            frame.work ? null : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framename local-dimensions-hubv2-framename-view", children: [
               /* @__PURE__ */ jsxDEV("span", { className: `${WORD} ${WORD}-wide`, children: frame.view }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-                lineNumber: 131,
-                columnNumber: 29
+                lineNumber: 144,
+                columnNumber: 33
               }),
               /* @__PURE__ */ jsxDEV("span", { className: `${WORD} ${WORD}-narrow`, children: frame.narrowview }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-                lineNumber: 132,
-                columnNumber: 29
+                lineNumber: 145,
+                columnNumber: 33
               })
             ] }, void 0, true, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 130,
-              columnNumber: 25
+              lineNumber: 143,
+              columnNumber: 29
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-            lineNumber: 125,
+            lineNumber: 135,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("a", { className: "local-dimensions-hubv2-frameway", href: wayout.url, title: wayout.label, children: wayout.label }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-            lineNumber: 136,
+            lineNumber: 150,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-          lineNumber: 119,
+          lineNumber: 129,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-framebody", children: children ?? /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-framesaid", role: "status", children: [
             /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framewait", children: wayout.waiting }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 142,
+              lineNumber: 156,
               columnNumber: 29
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-frameslow", children: wayout.slow }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 143,
+              lineNumber: 157,
               columnNumber: 29
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-framelost", children: wayout.lost }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-              lineNumber: 144,
+              lineNumber: 158,
               columnNumber: 29
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-            lineNumber: 141,
+            lineNumber: 155,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV(Blocks, { frame }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-            lineNumber: 146,
+            lineNumber: 160,
             columnNumber: 25
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-          lineNumber: 140,
+          lineNumber: 154,
           columnNumber: 21
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-          lineNumber: 138,
+          lineNumber: 152,
           columnNumber: 13
         })
       ]
@@ -234,7 +251,7 @@ const Skeleton = /* @__PURE__ */ __name(({ wayout, frame, place, children }) => 
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Skeleton.tsx",
-      lineNumber: 117,
+      lineNumber: 127,
       columnNumber: 9
     }
   );

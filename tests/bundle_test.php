@@ -51,7 +51,7 @@ final class bundle_test extends basic_testcase {
     public function test_the_marker_names_the_entry_and_the_output(): void {
         $marker = json_decode((string) file_get_contents(self::ROOT . '/js/esm/bundle.json'), true);
 
-        $this->assertSame('src/hubv2/Hub.tsx', $marker['entry'] ?? null);
+        $this->assertSame('src/Entry.tsx', $marker['entry'] ?? null);
         $this->assertSame('build/bundle.js', $marker['outfile'] ?? null);
         $this->assertFileExists(self::ROOT . '/js/esm/build/bundle.js');
         $this->assertFileExists(self::ROOT . '/js/esm/build/bundle.js.map');
@@ -69,7 +69,7 @@ final class bundle_test extends basic_testcase {
     public function test_the_bundle_is_as_fresh_as_the_sources(): void {
         $manifest = json_decode((string) file_get_contents(self::ROOT . '/js/esm/build/bundle.manifest.json'), true);
         $this->assertIsArray($manifest, 'no manifest beside the bundle: ' . self::REBUILD);
-        $this->assertSame('src/hubv2/Hub.tsx', $manifest['entry'] ?? null);
+        $this->assertSame('src/Entry.tsx', $manifest['entry'] ?? null);
 
         $ondisk = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/js/esm/src'));

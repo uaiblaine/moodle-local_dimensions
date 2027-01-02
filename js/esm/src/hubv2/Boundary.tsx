@@ -35,6 +35,7 @@ import Fallen from './Fallen';
 import {track} from './pending';
 import Skeleton from './Skeleton';
 import type {Labels} from './strings';
+import {TAB_REGION} from './tabregion';
 import type {FrameFacts, WayOut} from './types';
 
 /** What both know of the page. */
@@ -48,7 +49,7 @@ type PageProps = {wayout: WayOut, frame: FrameFacts};
  * @returns {void}
  */
 const endWait = (within: Element | null, onLine: () => void = () => undefined): void => {
-    const region = within?.closest<HTMLElement>('[data-region="structure"]');
+    const region = within?.closest<HTMLElement>(TAB_REGION);
     if (region) {
         region.dataset.stalled = '1';
         load('local_dimensions/central/context').then((page) => {

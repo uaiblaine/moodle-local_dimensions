@@ -17,7 +17,7 @@
  * "Browse frameworks" modal for the Competency hub Plans tab: a framework selector on top of
  * the shared framework-competency browser (central/competency_tree_browser — debounced search,
  * lazy tree, checkbox rows, infinite scroll). Selected competencies are added with
- * core_competency_add_competency_to_template, then the plans pane is refreshed.
+ * core_competency_add_competency_to_template, and the caller is told.
  *
  * @module     local_dimensions/central/competency_browser
  * @copyright  2026 Anderson Blaine
@@ -50,35 +50,75 @@ const updateAddButton = (modal, state) => {
 };
 
 /**
- * Add the checked-and-enabled competencies to the template, then refresh the pane.
+ * Add competencies to a template, each on its own account.
+ *
+ * Core runs the calls of one request in order and stops at the first it refuses, and those after it, which never ran, end as
+ * it did: they are asked for again without it. After a failure that is not the service's own refusal, such as a lost
+ * connection, nothing more is asked.
+ *
+ * @param {Number} templateid The template.
+ * @param {Number[]} competencyids What to add.
+ * @return {Promise<Object>} How many were added, and what the others failed of: {added, errors}.
+ */
+const addEach = async(templateid, competencyids) => {
+    const errors = [];
+    let added = 0;
+    let waiting = competencyids;
+    while (waiting.length > 0) {
+        // One request after another: each begins at what the one before it left.
+        const outcomes = await Promise.allSettled(Ajax.call(waiting.map((competencyid) => ({
+            methodname: 'core_competency_add_competency_to_template',
+            args: {templateid: templateid, competencyid: competencyid},
+        }))));
+        const failed = outcomes.findIndex(({status}) => status === 'rejected');
+        if (failed === -1) {
+            added += waiting.length;
+            break;
+        }
+        added += failed;
+        const {reason} = outcomes[failed];
+        errors.push(reason);
+        if (!reason?.errorcode) {
+            break;
+        }
+        waiting = waiting.slice(failed + 1);
+    }
+    return {added, errors};
+};
+
+/**
+ * Add the checked-and-enabled competencies to the template, tell of those that failed and have the others shown.
  *
  * @param {Object} state Browser state.
  * @param {Event} event The modal save event.
- * @return {void}
+ * @return {Promise<void>}
  */
-const addSelected = (state, event) => {
-    const calls = getCheckedIds(state).map((competencyid) => ({
-        methodname: 'core_competency_add_competency_to_template',
-        args: {templateid: Number(state.pane.dataset.templateid), competencyid: competencyid},
-    }));
-    if (!calls.length) {
+const addSelected = async(state, event) => {
+    const competencyids = getCheckedIds(state);
+    if (!competencyids.length) {
         // Core closes the dialogue on save unless the save event is prevented.
         event.preventDefault();
         return;
     }
-    Promise.all(Ajax.call(calls)).then(() => state.onadded()).catch(notifyError);
+    const {added, errors} = await addEach(state.templateid, competencyids);
+    // One dialogue for each reason, however many it stopped.
+    new Map(errors.map((error) => [error?.message, error])).forEach((error) => notifyError(error));
+    if (added > 0) {
+        await state.onadded();
+    }
 };
 
 /**
- * Open the browse-frameworks modal for the given plans pane.
+ * Open the browse-frameworks modal for a template.
  *
- * @param {HTMLElement} pane The tab pane.
- * @param {HTMLElement} region The plans region (contextid + the exclusion list of ids already on the plan).
- * @param {Function} onadded Draws the pane again once competencies were added; returns a promise.
+ * @param {Object} args
+ * @param {Number} args.templateid
+ * @param {Number} args.contextid The context whose structures are offered, with those above it.
+ * @param {Array} args.excludeids The ids of the competencies already on the template.
+ * @param {Function} args.onadded Called once competencies were added, were it only some of those chosen.
  * @return {Promise<void>}
  */
-export const show = async(pane, region, onadded) => {
-    const raw = region.dataset.excludeids || '';
+export const show = async({templateid, contextid, excludeids, onadded}) => {
     const [addedlabel, loadmorelabel, emptylabel] = await Promise.all([
         getString('central_browseframeworks_alreadyadded', 'local_dimensions'),
         getString('central_browseframeworks_loadmore', 'local_dimensions'),
@@ -87,7 +127,7 @@ export const show = async(pane, region, onadded) => {
 
     const frameworks = await Ajax.call([{
         methodname: 'core_competency_list_competency_frameworks',
-        args: {sort: 'shortname', context: {contextid: Number(region.dataset.contextid)}, includes: 'parents', onlyvisible: true},
+        args: {sort: 'shortname', context: {contextid: contextid}, includes: 'parents', onlyvisible: true},
     }])[0];
 
     const tplcontext = {
@@ -116,11 +156,11 @@ export const show = async(pane, region, onadded) => {
     const state = {
         frameworkid: frameworks.length ? Number(frameworks[0].id) : 0,
         checked: new Set(),
-        excluded: new Set(raw.split(',').filter((id) => id !== '')),
+        excluded: new Set(excludeids.map(String)),
         excludedsuffix: () => addedlabel,
         loadmorelabel: loadmorelabel,
         emptylabel: emptylabel,
-        pane: pane,
+        templateid: templateid,
         onadded: onadded,
         root: root,
         listEl: root.querySelector(SELECTORS.list),
@@ -145,7 +185,7 @@ export const show = async(pane, region, onadded) => {
         state.listEl.addEventListener('change', () => updateAddButton(modal, state));
     }
 
-    modal.getRoot().on(ModalEvents.save, (event) => addSelected(state, event));
+    modal.getRoot().on(ModalEvents.save, (event) => addSelected(state, event).catch(notifyError));
     modal.getRoot().on(ModalEvents.hidden, () => destroyBrowser(state));
 
     modal.show();
