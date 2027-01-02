@@ -23,6 +23,9 @@
 import {call} from '../hubv2/repository';
 import type {DetailAnswer, DuplicateAnswer, ListPage, ListRequest, SearchAnswer, SearchRequest, VisibilityAnswer} from './types';
 
+// The places a template may live in are the other tab's to search.
+export {CATEGORY_PAGE, searchCategories} from '../hubv2/repository';
+
 /**
  * A page of the templates.
  *
