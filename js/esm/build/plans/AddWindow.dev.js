@@ -241,7 +241,13 @@ const saidOf = /* @__PURE__ */ __name((labels, { stand, fault, told }) => {
     return labels.hubplans_add_unknown;
   }
   if (told && told.not > 0) {
-    return endWords(labels, { added: Array.from({ length: told.added }, () => 0), not: told.not, unknown: false, order: null });
+    return endWords(labels, {
+      added: Array.from({ length: told.added }, () => 0),
+      found: [],
+      not: told.not,
+      unknown: false,
+      order: null
+    });
   }
   return fault === "" ? labels.hubplans_add_refused : fault ?? "";
 }, "saidOf");
@@ -381,29 +387,29 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-              lineNumber: 417,
+              lineNumber: 419,
               columnNumber: 29
             }
           ),
           /* @__PURE__ */ jsxDEV("p", { id: effect, className: "local-dimensions-plans-addeffect", children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-              lineNumber: 420,
+              lineNumber: 422,
               columnNumber: 33
             }),
             /* @__PURE__ */ jsxDEV("span", { children: effectWords(labels, template.activeplans) }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-              lineNumber: 421,
+              lineNumber: 423,
               columnNumber: 33
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-            lineNumber: 419,
+            lineNumber: 421,
             columnNumber: 29
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-          lineNumber: 416,
+          lineNumber: 418,
           columnNumber: 25
         }),
         foot: /* @__PURE__ */ jsxDEV(
@@ -426,7 +432,7 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-            lineNumber: 426,
+            lineNumber: 428,
             columnNumber: 25
           }
         ),
@@ -436,7 +442,7 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
             lists.type(text);
           } }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-            lineNumber: 432,
+            lineNumber: 434,
             columnNumber: 29
           }),
           /* @__PURE__ */ jsxDEV(
@@ -470,12 +476,12 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-                  lineNumber: 442,
+                  lineNumber: 444,
                   columnNumber: 33
                 }
               ) : /* @__PURE__ */ jsxDEV(InTheirPlace, { labels, lists, onClear: clear, onStructures }, void 0, false, {
                 fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-                lineNumber: 447,
+                lineNumber: 449,
                 columnNumber: 33
               })
             },
@@ -483,7 +489,7 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-              lineNumber: 437,
+              lineNumber: 439,
               columnNumber: 25
             }
           ),
@@ -506,22 +512,22 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-              lineNumber: 452,
+              lineNumber: 454,
               columnNumber: 33
             }
           ) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-            lineNumber: 451,
+            lineNumber: 453,
             columnNumber: 29
           }) : null,
           /* @__PURE__ */ jsxDEV("p", { className: "visually-hidden", role: "status", children: words }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-            lineNumber: 460,
+            lineNumber: 462,
             columnNumber: 25
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-          lineNumber: 430,
+          lineNumber: 432,
           columnNumber: 21
         })
       },
@@ -529,18 +535,18 @@ const AddWindow = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-        lineNumber: 413,
+        lineNumber: 415,
         columnNumber: 17
       }
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-      lineNumber: 412,
+      lineNumber: 414,
       columnNumber: 13
     }),
     leave.layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/AddWindow.tsx",
-    lineNumber: 410,
+    lineNumber: 412,
     columnNumber: 9
   });
 }, "AddWindow");

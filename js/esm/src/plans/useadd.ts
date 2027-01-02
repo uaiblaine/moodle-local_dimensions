@@ -124,8 +124,10 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
     const now = useRef(state);
     const latest = useRef(host);
     latest.current = host;
-    // What the window added in all its requests, the order as it was last told, and whether the window is gone.
-    const done = useRef<{added: number[], order: number[] | null, left: boolean}>({added: [], order: null, left: false});
+    // What the window added in all its requests, what it found after a silence, the order as it was last told, and whether the
+    // window is gone.
+    const done = useRef<{added: number[], found: number[], order: number[] | null, left: boolean}>(
+        {added: [], found: [], order: null, left: false});
     // What the last request asked for: a reading of the page's own may have let go of them by the time they are looked for.
     const sent = useRef<number[]>([]);
 
@@ -148,7 +150,7 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
          * @returns {object} It.
          */
         const endOf = (not: number, unknown: boolean): AddEnd =>
-            ({added: done.current.added, not, unknown, order: done.current.order});
+            ({added: done.current.added, found: done.current.found, not, unknown, order: done.current.order});
 
         /**
          * Show the competencies the template has. What is in it is picked no more.
@@ -165,10 +167,13 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
          * @param {Array} refused What it did not, with the reason of each.
          * @param {number} silent How many more were not, for which there is no reason.
          * @param {Array} order The template's order.
+         * @param {Array} found What is there though nobody says that it added it.
          * @returns {Promise<void>}
          */
-        const settle = async(added: number[], refused: AddState['refused'], silent: number, order: number[]): Promise<void> => {
-            done.current = {...done.current, added: [...done.current.added, ...added], order};
+        const settle = async(added: number[], refused: AddState['refused'], silent: number, order: number[],
+                found: number[] = []): Promise<void> => {
+            const {added: before, found: seen} = done.current;
+            done.current = {...done.current, added: [...before, ...added], found: [...seen, ...found], order};
             const not = refused.length + silent;
             if (!done.current.left) {
                 await latest.current.answered();
@@ -180,7 +185,7 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
             has(order);
             put({
                 picked: release(now.current.picked, refused.map(({id}) => id)), refused, stand: 'idle', fault: null,
-                told: {added: added.length, not},
+                told: {added: added.length + found.length, not},
             });
             if (not === 0) {
                 latest.current.onDone(endOf(0, false));
@@ -199,8 +204,9 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
             const {templateid, requests} = latest.current;
             const order = await requests.current(templateid).catch(() => null);
             if (order) {
-                const added = ids.filter((id) => order.includes(id));
-                await settle(added, [], ids.length - added.length, order);
+                // A colleague may have added them: that they are there says nothing of this request.
+                const found = ids.filter((id) => order.includes(id));
+                await settle([], [], ids.length - found.length, order, found);
             } else if (done.current.left) {
                 latest.current.onLate(endOf(0, true));
             } else {
@@ -227,7 +233,7 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
                 if (done.current.left) {
                     // This one wrote nothing, which the page tells in the server's words.
                     await notifyError(error);
-                    if (done.current.added.length > 0) {
+                    if (done.current.added.length + done.current.found.length > 0) {
                         latest.current.onLate(endOf(0, false));
                     }
                     return;
@@ -308,7 +314,7 @@ export const useAdd = (host: AddHost): AddState & AddWays => {
                 if (stand === 'unknown') {
                     return endOf(0, true);
                 }
-                return done.current.added.length > 0 ? endOf(refused.length, false) : null;
+                return done.current.added.length + done.current.found.length > 0 ? endOf(refused.length, false) : null;
             },
             has,
         };

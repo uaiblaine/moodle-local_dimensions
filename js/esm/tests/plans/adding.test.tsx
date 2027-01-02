@@ -246,15 +246,27 @@ it('says nothing of an adding to a template that is gone, for who left before th
 });
 
 describe('nobody answers', () => {
-    it('learns from the template what was added, and offers to undo that', async() => {
+    it('learns from the template what is there, and offers no Undo: a colleague may have added it', async() => {
         await openTab();
         await pick(505, 504);
         hold('add');
         await send();
         await answer(() => lose('add'));
         expect([dialog(), message(), keys()]).toEqual([null, 'added 2', [501, 502, 503, 505, 504]]);
-        await press(undoButton());
-        expect(of(2)).toEqual([501, 502, 503]);
+        expect(undoButton()).toBeNull();
+    });
+
+    it('offers no Undo either of what it added before such a silence', async() => {
+        await openTab();
+        await pick(504, 505);
+        site.competencies[504].hidden = true;
+        await send();
+        await press(inside().getByRole('button', {name: /^add_chosen/}));
+        await pick(506);
+        hold('add');
+        await send();
+        await answer(() => lose('add'));
+        expect([dialog(), message(), undoButton()]).toEqual([null, 'added 2', null]);
     });
 
     it('says that nobody knows while that reading is lost too, and once it came what there is, with no Undo', async() => {

@@ -955,7 +955,7 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   first child of an open treeitem that has the focus: a new tree takes that off.
 - **By structure looks and does not order**: `competencyItem(detail, id, by)` says so for the menu, the keys and the drag.
 - **The window that adds ends in `useadding.ts`**: one thing done, told once, undone by `order.takeBack()` with what it added and nothing else; what nobody knows offers no
-  Undo. Only a reading of the template brings the new rows' `coursecount`. Gates: `mutations/hub_plans_adding.conf`.
+  Undo, nor does what was only found in the template after a request nobody answered (`AddEnd.found`): a colleague may have added it. Only a reading of the template brings the new rows' `coursecount`. Gates: `mutations/hub_plans_adding.conf`.
 - **On a narrow page a row stops over the message too**: the `scroll-margin` of `-crow`, and the room after `-rows`.
 - **The whole site is a place of its own** (`wholesite` in the pane, the address and `nav`): the locked entry never is it and never writes it. An address of this
   tab that names a context and says nothing of it means the context. `keepPlace()` writes the three, after the answer.

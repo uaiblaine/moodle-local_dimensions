@@ -16,6 +16,7 @@
 
 namespace local_dimensions\local;
 
+use core_competency\api;
 use local_dimensions\external\add_template_competencies;
 use local_dimensions\external\place_template_competency;
 use local_dimensions\external\remove_template_competencies;
@@ -102,6 +103,40 @@ final class template_order_race_test extends \advanced_testcase {
             return count(array_unique($values)) < count($values);
         });
         $this->assertNotSame([], $found, 'Control: without the lock ' . $wrong);
+    }
+
+    /**
+     * Core's own page adds without the lock. One that it added before ours came to it is told as there already, or our Undo would
+     * take it away.
+     *
+     * @return void
+     */
+    public function test_what_cores_page_added_meanwhile_is_not_told_as_ours(): void {
+        $this->plant();
+        $statuses = [];
+        for ($stop = 0, $met = true; $met; $stop++) {
+            $this->start_again();
+            $core = $ours = null;
+            $this->stop_before('competency_templatecomp', false);
+            try {
+                $met = $this->interleave(
+                    function () use (&$ours): void {
+                        $ours = add_template_competencies::execute($this->templateid, [$this->ids['F']])['results'][0]['status'];
+                    },
+                    function () use (&$core): void {
+                        $core = api::add_competency_to_template($this->templateid, $this->ids['F']);
+                    },
+                    $stop
+                );
+            } finally {
+                $this->stop_no_more();
+            }
+            $statuses[] = ($core ? 'core ' : 'nobody else ') . $ours;
+        }
+        // It comes before our reading of the rows, before core's look for the one we ask for, and before that one is stored: there
+        // both have stored one. After that ours is there first.
+        $this->assertSame(['core already', 'core already', 'core added'], array_slice($statuses, 0, 3));
+        $this->assertSame(['nobody else added'], array_values(array_unique(array_slice($statuses, 3))));
     }
 
     /**

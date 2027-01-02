@@ -71,8 +71,9 @@ const createWays = /* @__PURE__ */ __name((at, id, window) => {
     if (gone) {
       return;
     }
-    const { added, not, unknown } = end;
-    const goBack = /* @__PURE__ */ __name(() => back(plans.now().detail.id === id ? added[0] ?? null : null), "goBack");
+    const { added, found, not, unknown } = end;
+    const came = [...added, ...found];
+    const goBack = /* @__PURE__ */ __name(() => back(plans.now().detail.id === id ? came[0] ?? null : null), "goBack");
     plans.wrote();
     if (end.order) {
       plans.change({ type: "ordered", id, serial: UNLAID, order: end.order });
@@ -82,9 +83,10 @@ const createWays = /* @__PURE__ */ __name((at, id, window) => {
     if (islast || unknown || not > 0) {
       told = notice.tell({
         text: endWords(labels, end),
-        failed: unknown || added.length === 0,
+        failed: unknown || came.length === 0,
         back: goBack,
-        ...islast && !unknown && added.length > 0 ? offerOf(labels, () => at().order.takeBack(id, added)) : {}
+        // Of what was only found there nothing says who added it.
+        ...islast && !unknown && added.length > 0 && found.length === 0 ? offerOf(labels, () => at().order.takeBack(id, added)) : {}
       });
     }
     const outcome = await read();
@@ -93,19 +95,15 @@ const createWays = /* @__PURE__ */ __name((at, id, window) => {
     }
     if (unknown && told !== null) {
       const there = outcome.detail.competencies.map((one) => one.id);
-      const found = [...added, ...asked.filter((one) => there.includes(one))];
+      const now = asked.filter((one) => there.includes(one));
       notice.forget(told);
       if (notice.isLast(turn)) {
-        notice.tell({ text: endWords(labels, {
-          ...end,
-          added: found,
-          not: asked.length + added.length - found.length,
-          unknown: false
-        }), back: goBack });
+        const known = { ...end, found: [...found, ...now], not: asked.length - now.length, unknown: false };
+        notice.tell({ text: endWords(labels, known), back: goBack });
       }
     }
-    if (added.length > 0 && plans.now().detail.id === id) {
-      arrive?.(added[0]);
+    if (came.length > 0 && plans.now().detail.id === id) {
+      arrive?.(came[0]);
     }
   }, "finish");
   return {

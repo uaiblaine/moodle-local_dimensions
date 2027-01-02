@@ -536,7 +536,7 @@ describe('how it ends', () => {
         await settle();
         expect(askedOf('add')).toEqual([{templateid: 7, competencyids: [11, 20, 30]}]);
         expect(screen.queryByRole('dialog')).toBeNull();
-        const end: AddEnd = {added: [11, 20, 30], not: 0, unknown: false, order: [12, 11, 20, 30]};
+        const end: AddEnd = {added: [11, 20, 30], found: [], not: 0, unknown: false, order: [12, 11, 20, 30]};
         expect(told.filter(([what]) => what !== 'key')).toEqual([['close', end]]);
         expect(endWords(WINDOW_LABELS, end)).toBe('3 competencies were added.');
         expect(endWords(WINDOW_LABELS, {...end, added: [11]})).toBe('1 competency was added.');
@@ -564,7 +564,7 @@ describe('how it ends', () => {
         expect(isOff(row('Digital resources'))).toBe(true);
         press(button('Cancel'));
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(told.pop()).toEqual(['close', {added: [10], not: 3, unknown: false, order: [12, 20, 10]}]);
+        expect(told.pop()).toEqual(['close', {added: [10], found: [], not: 3, unknown: false, order: [12, 20, 10]}]);
     });
 
     it.each([['nopermissions', 'nopermissions'], ['locktimeout', 'locktimeout']])(
@@ -597,7 +597,7 @@ describe('how it ends', () => {
         expect([isOff(button('Add 1')), isPicked('Digital resources')]).toEqual([true, false]);
         give('current');
         await settle();
-        expect(told).toEqual([['close', {added: [20], not: 0, unknown: false, order: [12, 20]}]]);
+        expect(told).toEqual([['close', {added: [], found: [20], not: 0, unknown: false, order: [12, 20]}]]);
     });
 
     it('keeps those that are not there after a silence, to be asked for again', async() => {
@@ -624,7 +624,7 @@ describe('how it ends', () => {
         adding.template = [12, 20];
         press(button('Read again'));
         await settle();
-        expect(told.pop()).toMatchObject(['close', {added: [20]}]);
+        expect(told.pop()).toMatchObject(['close', {added: [], found: [20]}]);
     });
 
     it('hands on that nobody knows, as it is closed over it', async() => {
@@ -695,7 +695,7 @@ describe('the way out', () => {
         expect(told).toEqual([['close', null]]);
         give('add');
         await settle();
-        expect(told.pop()).toEqual(['late', {added: [20], not: 0, unknown: false, order: [12, 20]}]);
+        expect(told.pop()).toEqual(['late', {added: [20], found: [], not: 0, unknown: false, order: [12, 20]}]);
     });
 
     it('takes the question whether to wait away once the answer is here', async() => {

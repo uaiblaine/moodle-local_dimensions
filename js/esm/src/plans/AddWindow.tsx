@@ -226,7 +226,9 @@ const saidOf = (labels: Labels, {stand, fault, told}: AddState): string => {
         return labels.hubplans_add_unknown;
     }
     if (told && told.not > 0) {
-        return endWords(labels, {added: Array.from({length: told.added}, () => 0), not: told.not, unknown: false, order: null});
+        return endWords(labels, {
+            added: Array.from({length: told.added}, () => 0), found: [], not: told.not, unknown: false, order: null,
+        });
     }
     // A refusal without words of its own is a refusal all the same.
     return fault === '' ? labels.hubplans_add_refused : fault ?? '';

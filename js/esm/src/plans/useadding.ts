@@ -180,13 +180,14 @@ const createWays = (at: () => AddingHost, id: number, window: {
         if (gone) {
             return;
         }
-        const {added, not, unknown} = end;
+        const {added, found, not, unknown} = end;
+        const came = [...added, ...found];
         /**
          * Give the focus to the first of them, or to what one goes on from.
          *
          * @returns {*} Whatever that answers.
          */
-        const goBack = (): unknown => back(plans.now().detail.id === id ? added[0] ?? null : null);
+        const goBack = (): unknown => back(plans.now().detail.id === id ? came[0] ?? null : null);
         plans.wrote();
         if (end.order) {
             plans.change({type: 'ordered', id, serial: UNLAID, order: end.order});
@@ -196,8 +197,11 @@ const createWays = (at: () => AddingHost, id: number, window: {
         // What was done before the last thing is told only for what went wrong in it.
         if (islast || unknown || not > 0) {
             told = notice.tell({
-                text: endWords(labels, end), failed: unknown || added.length === 0, back: goBack,
-                ...(islast && !unknown && added.length > 0 ? offerOf(labels, () => at().order.takeBack(id, added)) : {}),
+                text: endWords(labels, end), failed: unknown || came.length === 0, back: goBack,
+                // Of what was only found there nothing says who added it.
+                ...(islast && !unknown && added.length > 0 && found.length === 0
+                    ? offerOf(labels, () => at().order.takeBack(id, added))
+                    : {}),
             });
         }
         const outcome = await read();
@@ -206,15 +210,15 @@ const createWays = (at: () => AddingHost, id: number, window: {
         }
         if (unknown && told !== null) {
             const there = outcome.detail.competencies.map((one) => one.id);
-            const found = [...added, ...asked.filter((one) => there.includes(one))];
+            const now = asked.filter((one) => there.includes(one));
             notice.forget(told);
             if (notice.isLast(turn)) {
-                notice.tell({text: endWords(labels, {...end, added: found, not: asked.length + added.length - found.length,
-                    unknown: false}), back: goBack});
+                const known = {...end, found: [...found, ...now], not: asked.length - now.length, unknown: false};
+                notice.tell({text: endWords(labels, known), back: goBack});
             }
         }
-        if (added.length > 0 && plans.now().detail.id === id) {
-            arrive?.(added[0]);
+        if (came.length > 0 && plans.now().detail.id === id) {
+            arrive?.(came[0]);
         }
     };
 

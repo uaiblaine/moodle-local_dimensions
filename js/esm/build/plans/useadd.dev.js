@@ -39,17 +39,20 @@ const useAdd = /* @__PURE__ */ __name((host) => {
   const now = useRef(state);
   const latest = useRef(host);
   latest.current = host;
-  const done = useRef({ added: [], order: null, left: false });
+  const done = useRef(
+    { added: [], found: [], order: null, left: false }
+  );
   const sent = useRef([]);
   const ways = useMemo(() => {
     const put = /* @__PURE__ */ __name((change) => {
       now.current = { ...now.current, ...change };
       draw(now.current);
     }, "put");
-    const endOf = /* @__PURE__ */ __name((not, unknown) => ({ added: done.current.added, not, unknown, order: done.current.order }), "endOf");
+    const endOf = /* @__PURE__ */ __name((not, unknown) => ({ added: done.current.added, found: done.current.found, not, unknown, order: done.current.order }), "endOf");
     const has = /* @__PURE__ */ __name((ids) => put({ inside: new Set(ids), picked: release(now.current.picked, ids) }), "has");
-    const settle = /* @__PURE__ */ __name(async (added, refused, silent, order) => {
-      done.current = { ...done.current, added: [...done.current.added, ...added], order };
+    const settle = /* @__PURE__ */ __name(async (added, refused, silent, order, found = []) => {
+      const { added: before, found: seen } = done.current;
+      done.current = { ...done.current, added: [...before, ...added], found: [...seen, ...found], order };
       const not = refused.length + silent;
       if (!done.current.left) {
         await latest.current.answered();
@@ -64,7 +67,7 @@ const useAdd = /* @__PURE__ */ __name((host) => {
         refused,
         stand: "idle",
         fault: null,
-        told: { added: added.length, not }
+        told: { added: added.length + found.length, not }
       });
       if (not === 0) {
         latest.current.onDone(endOf(0, false));
@@ -76,8 +79,8 @@ const useAdd = /* @__PURE__ */ __name((host) => {
       const { templateid, requests } = latest.current;
       const order = await requests.current(templateid).catch(() => null);
       if (order) {
-        const added = ids.filter((id) => order.includes(id));
-        await settle(added, [], ids.length - added.length, order);
+        const found = ids.filter((id) => order.includes(id));
+        await settle([], [], ids.length - found.length, order, found);
       } else if (done.current.left) {
         latest.current.onLate(endOf(0, true));
       } else {
@@ -96,7 +99,7 @@ const useAdd = /* @__PURE__ */ __name((host) => {
         }
         if (done.current.left) {
           await notifyError(error);
-          if (done.current.added.length > 0) {
+          if (done.current.added.length + done.current.found.length > 0) {
             latest.current.onLate(endOf(0, false));
           }
           return;
@@ -182,7 +185,7 @@ const useAdd = /* @__PURE__ */ __name((host) => {
         if (stand === "unknown") {
           return endOf(0, true);
         }
-        return done.current.added.length > 0 ? endOf(refused.length, false) : null;
+        return done.current.added.length + done.current.found.length > 0 ? endOf(refused.length, false) : null;
       }, "end"),
       has
     };

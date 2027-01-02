@@ -218,6 +218,8 @@ export const courseWords = (labels: Labels, count: number | null, access: Access
 export type AddEnd = {
     // What the window added, which is what an Undo takes away: never one that was there already.
     added: number[],
+    // What a request that nobody answered asked for and the template has now: nothing says whose they are, so no Undo takes them.
+    found: number[],
     // How many of those asked for were not.
     not: number,
     // Whether nobody knows what became of the last request.
@@ -233,12 +235,13 @@ export type AddEnd = {
  * @param {object} end How it ended.
  * @returns {string} The words.
  */
-export const endWords = (labels: Labels, {added, not, unknown}: AddEnd): string => {
+export const endWords = (labels: Labels, {added, found, not, unknown}: AddEnd): string => {
+    const came = added.length + found.length;
     if (unknown) {
         return labels.hubplans_add_unknown;
     }
-    return not > 0 ? fillObject(labels.hubplans_added_some, {added: String(added.length), not: String(not)})
-        : fillCount(labels, 'hubplans_added', added.length);
+    return not > 0 ? fillObject(labels.hubplans_added_some, {added: String(came), not: String(not)})
+        : fillCount(labels, 'hubplans_added', came);
 };
 
 /** Why one was not added, as the list of the chosen says it. */

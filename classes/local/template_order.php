@@ -234,12 +234,20 @@ final class template_order {
             }
             $templateid = (int) $template->get('id');
             array_splice($order, self::slot($order, $after, $before) ?? count($order), 0, $added);
-            $stored = self::store($template, $order, static function () use ($templateid, $added) {
+            $there = [];
+            $stored = self::store($template, $order, static function () use ($templateid, $added, &$there) {
                 foreach ($added as $id) {
-                    api::add_competency_to_template($templateid, $id);
+                    if (!api::add_competency_to_template($templateid, $id)) {
+                        $there[$id] = true;
+                    }
                 }
             });
             foreach ($results as $at => $result) {
+                // Core's own page adds without this lock: what it added meanwhile is not this request's to tell, or to undo.
+                if ($result['status'] === self::ADDED && isset($there[$result['id']])) {
+                    $results[$at]['status'] = self::ALREADY;
+                    continue;
+                }
                 // Core deletes a competency without this lock, so one may have gone since it was added.
                 if ($result['status'] === self::ADDED && !isset($stored[$result['id']])) {
                     $results[$at]['status'] = self::GONE;

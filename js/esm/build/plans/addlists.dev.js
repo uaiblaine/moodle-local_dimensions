@@ -82,11 +82,12 @@ const courseWords = /* @__PURE__ */ __name((labels, count, access) => {
   }
   return access === "all" ? labels.hubplans_nocourse : labels.hubplans_nocourse_yours;
 }, "courseWords");
-const endWords = /* @__PURE__ */ __name((labels, { added, not, unknown }) => {
+const endWords = /* @__PURE__ */ __name((labels, { added, found, not, unknown }) => {
+  const came = added.length + found.length;
   if (unknown) {
     return labels.hubplans_add_unknown;
   }
-  return not > 0 ? fillObject(labels.hubplans_added_some, { added: String(added.length), not: String(not) }) : fillCount(labels, "hubplans_added", added.length);
+  return not > 0 ? fillObject(labels.hubplans_added_some, { added: String(came), not: String(not) }) : fillCount(labels, "hubplans_added", came);
 }, "endWords");
 const REASONS = {
   already: "hubplans_add_already",
