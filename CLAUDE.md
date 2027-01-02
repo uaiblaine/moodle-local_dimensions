@@ -259,6 +259,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - Lang keys: `<key>` + `<key>_desc` for settings, `cachedef_<name>`, `dimensions:<capname>`;
   `tests/lang_string_references_test.php` checks every literal key exists in both files, so
   grep before deleting one.
+- **Who may hold a role over a cohort is searched by `search_cohort_role_users`**, never by `search_assignable_users`, which leaves out whoever has a plan of
+  the template. Its gate is the act's own (`add_cohort_role`: `moodle/role:manage` at the system, `templateview` where the template is), not core's picker's
+  `viewalldetails`: core shows the same directory to who has `role:manage`, in "Check system permissions". Both share `local\user_search`, which asks no
+  capability. Gates: `mutations/sec_services2.conf`, `mutations/plans_tab.conf`.
 - **Who configures enrolment in a course**: `enrol_methods::can_configure()` (capabilities and
   `may_enter()`), never the capabilities alone, which survive a suspended enrolment, and never
   `can_access_course()`, which a guest method without a password answers.
