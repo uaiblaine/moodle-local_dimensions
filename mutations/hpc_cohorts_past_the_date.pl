@@ -1,0 +1,1 @@
+s/ && !detail\.template\.past//;

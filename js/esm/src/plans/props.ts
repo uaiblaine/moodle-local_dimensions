@@ -26,78 +26,12 @@
  */
 
 import type {FrameFacts, HubContext, WayOut} from '../hubv2/types';
-
-/** Where the tab is: the whole site, a context, or the category the hub was entered from, with what is below it. */
-export type PropsScope = {kind: 'whole'} | {kind: 'context' | 'locked', contextid: number, context: HubContext};
-
-/** A template of the list. */
-export type PropsRow = {
-    id: number,
-    shortname: string,
-    idnumber: string,
-    contextid: number,
-    visible: boolean,
-    canmanage: boolean,
-    competencycount: number,
-    activeplans: number,
-    /** 0 for none; its words are in the viewer's language and time zone, and whether it is past goes by the server's clock. */
-    duedate: number,
-    duedatetext: string,
-    past: boolean,
-    /** As #rrggbb or #rgb, '' for none. */
-    bgcolor: string,
-};
-
-/** A context of the rows, in the order of the site's tree; the site has no name of its own. */
-export type PropsGroup = {
-    contextid: number, kind: 'system' | 'coursecat', categoryid: number, name: string, path: string, count: number,
-};
-
-/** The list's first page, and what is known of the rest. */
-export type PropsList = {
-    items: PropsRow[],
-    groups: PropsGroup[],
-    filters: {id: number, shortname: string}[],
-    total: number,
-    /** The hidden ones the viewer manages here, whatever is asked for; those of them that match. */
-    hidden: number,
-    hiddenmatching: number,
-    cancreate: boolean,
-};
-
-/** A competency of the open template. */
-export type PropsCompetency = {
-    id: number, shortname: string, idnumber: string, frameworkid: number, frameworkname: string, path: string, taxonomy: string,
-    bgcolor: string, canedit: boolean,
-};
-
-/** The open template. */
-export type PropsDetail = {
-    template: {
-        id: number, shortname: string, idnumber: string,
-        /** HTML. */
-        description: string,
-        visible: boolean, duedate: number, duedatelong: string, past: boolean,
-        contextid: number, kind: 'system' | 'coursecat', categoryid: number, contextname: string, contextpath: string,
-        canmanage: boolean, canread: boolean, bgcolor: string, textcolor: string, tag1: string, tag2: string, type: string,
-        displaymode: string, behaviours: {label: string, value: string, isdefault: boolean}[],
-    },
-    counts: {active: number, complete: number, other: number, cohorts: number},
-    competencies: PropsCompetency[],
-    links: {canassignroles: boolean, cancohortpage: boolean, canuserpage: boolean, canenrolpage: boolean},
-};
-
-/** What the store begins with: what the list was asked for, its first page, and the open template, null where there is none. */
-export type PropsStart = {
-    asked: {scope: PropsScope, has: {id: number, name: string}[], withhidden: boolean, sort: 'name' | 'due'},
-    page: PropsList,
-    detail: PropsDetail | null,
-};
+import type {Start} from './types';
 
 /** The props. */
 export type PlansProps = {
     app: 'plans',
-    start: PropsStart,
+    start: Start,
     /** The context both tabs share, which is the scope's own unless the whole site is shown. */
     context: HubContext,
     pagesize: number,

@@ -244,7 +244,7 @@ final class string_helper_sinks_test extends \advanced_testcase {
     }
 
     /**
-     * The delete modal's three sentences, which plans.js builds from an integer count, keep the first one's markup.
+     * The delete modal's three sentences, which plans_windows.js builds from an integer count, keep the first one's markup.
      *
      * The first lang string carries its own strong tags and is printed with a triple stash; the other two are
      * printed escaped once.
