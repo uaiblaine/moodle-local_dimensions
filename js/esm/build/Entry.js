@@ -6,4 +6,4 @@ import t from"./hubv2/Hub";import e from"./plans/PlansHub";import{jsx as p}from"
  * @module     local_dimensions/Entry
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const n=o=>o.app==="plans"?p(e,{}):p(t,{...o});var m=n;export{m as default};
+ */const n=o=>o.app==="plans"?p(e,{...o}):p(t,{...o});var m=n;export{m as default};

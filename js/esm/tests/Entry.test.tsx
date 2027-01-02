@@ -33,6 +33,14 @@ jest.mock('../src/hubv2/Hub', () => ({
     },
 }));
 
+jest.mock('../src/plans/PlansHub', () => ({
+    __esModule: true,
+    'default': (props: object) => {
+        drawn(props);
+        return <p>plans</p>;
+    },
+}));
+
 beforeEach(() => drawn.mockClear());
 
 describe('the entry of the bundle', () => {
@@ -44,8 +52,9 @@ describe('the entry of the bundle', () => {
     });
 
     it('draws the Learning plans tab\'s for the page that asks for it, and not the other', () => {
-        const {container} = render(<Entry app="plans" />);
-        expect(drawn).not.toHaveBeenCalled();
-        expect(container).not.toHaveTextContent('competencies');
+        const props = {app: 'plans', rtl: true, linkgone: false} as unknown as EntryProps;
+        const {container} = render(<Entry {...props} />);
+        expect(container).toHaveTextContent(/^plans$/);
+        expect(drawn.mock.calls).toEqual([[props]]);
     });
 });

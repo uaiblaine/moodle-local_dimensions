@@ -317,11 +317,11 @@ describe('adding competencies', () => {
         expect([notifyError.mock.calls, heard]).toEqual([[[refusal('No 12')], [refusal('No 13')]], []]);
     });
 
-    it('asks for no more once the connection was lost', async() => {
+    it('asks for no more once the connection was lost, and has the template read, which may have got some', async() => {
         services[ADD] = () => Promise.reject(new TypeError('Failed to fetch'));
         await choose([12, 13]);
         await add();
-        expect([requests(), notifyError.mock.calls.length, heard]).toEqual([[[12, 13]], 1, []]);
+        expect([requests(), notifyError.mock.calls.length, heard]).toEqual([[[12, 13]], 1, [change('competencies')]]);
     });
 });
 

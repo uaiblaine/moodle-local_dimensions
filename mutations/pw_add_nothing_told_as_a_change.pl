@@ -1,1 +1,1 @@
-s/if \(added > 0\) \{/if (true) {/;
+s/if \(added > 0 \|\| unknown\) \{/if (true) {/;

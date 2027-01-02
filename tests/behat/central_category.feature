@@ -33,8 +33,9 @@ Feature: Reach the Competency hub from a course category
     # The workspace's bar names the category, and is no button.
     And I should see "Engineering" in the "[data-region='bar-context']" "css_element"
     And "Context: " "button" should not exist
-    # The other tab says it in the page's own line, which the workspace covers.
+    # So does the other tab's.
     When I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
-    Then I should see "Engineering template"
-    And I should see "Engineering" in the "[data-region='locked-context']" "css_element"
-    And "System" "button" should not exist
+    Then "Engineering template" "local_dimensions > Plan template" should exist
+    And I should see "Engineering" in the "[data-region='bar-context']" "css_element"
+    And "Context: " "button" should not exist
+    And "[data-region='locked-context']" "css_element" should not be visible

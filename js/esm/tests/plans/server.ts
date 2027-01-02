@@ -1,0 +1,353 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+/**
+ * A server of the Learning plans tab for the tests: its services answer as the PHP ones do (classes/external/list_templates.php,
+ * search_templates.php, get_template.php, set_template_visibility.php and duplicate_template.php, over
+ * classes/local/template_list.php and template_detail.php), codes of refusal included, from one small site that they write in.
+ *
+ * It answers at once. hold() keeps the answers of a service back, each made as its request came, for a test to let them come in any
+ * order, be lost or never come. A request that is lost rejects as core/ajax does for a proxy that gave up: an Error with no code.
+ *
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import type {AjaxRequest} from '../../src/hubv2/amd';
+import type {DetailAnswer, Group, ListPage, SearchAnswer, TemplateRow} from '../../src/plans/types';
+
+/** A context, with what the viewer may do in it. */
+export type Place = {
+    id: number, kind: 'system' | 'coursecat', categoryid: number, name: string, parent: number | null, hidden: boolean,
+    reads: boolean, manages: boolean,
+};
+
+/** A template. */
+export type Template = {
+    id: number, shortname: string, contextid: number, visible: boolean, duedate: number, competencies: number[],
+    plans: {active: number, complete: number, other: number}, cohorts: number,
+};
+
+/** The services, by a short word. */
+const SERVICES = {
+    list: 'local_dimensions_list_templates',
+    search: 'local_dimensions_search_templates',
+    get: 'local_dimensions_get_template',
+    visibility: 'local_dimensions_set_template_visibility',
+    duplicate: 'local_dimensions_duplicate_template',
+    order: 'core_competency_reorder_template_competency',
+} as const;
+
+/** One of them. */
+export type Service = keyof typeof SERVICES;
+
+/** A request that came. */
+export type Request = {service: Service, args: Record<string, unknown>};
+
+/** An answer kept back. */
+type Held = Request & {give: () => void, lose: () => void};
+
+/** What each service takes, as its execute_parameters() has it: any other is refused. */
+const TAKES: Record<Service, string[]> = {
+    list: ['contextid', 'children', 'query', 'competencyids', 'showhidden', 'sort', 'currentid', 'limitfrom', 'limitnum'],
+    search: ['contextid', 'children', 'query', 'showhidden'],
+    get: ['templateid', 'contextid'],
+    visibility: ['templateid', 'visible'],
+    duplicate: ['templateid'],
+    order: ['templateid', 'competencyidfrom', 'competencyidto'],
+};
+
+/** The clock of the server. */
+export const NOW = 1_800_000_000;
+
+/**
+ * A refusal, as core/ajax rejects with it: the exception of the answer, which is no Error.
+ *
+ * @param {string} errorcode Its code.
+ * @returns {object} It.
+ */
+export const refusal = (errorcode: string): object => ({errorcode, message: errorcode, exception: 'moodle_exception'});
+
+/** The rejection of a request nobody answered. */
+const lost = (): Error => new Error('HTTP 504: Gateway Timeout');
+
+/** The site. */
+export const site = {
+    places: [] as Place[],
+    templates: [] as Template[],
+    // Competencies, and whether the viewer may read their structure.
+    competencies: {} as Record<number, {name: string, readable: boolean}>,
+};
+
+/** The requests so far, in their order. */
+export const requests: Request[] = [];
+
+let held: Held[] = [];
+let holding: Service[] = [];
+let refused: Partial<Record<Service, string>> = {};
+
+/**
+ * A template, with the usual facts where none are given.
+ *
+ * @param {number} id Its id.
+ * @param {object} facts What is its own.
+ * @returns {object} It.
+ */
+export const template = (id: number, facts: Partial<Template> = {}): Template => ({
+    id, shortname: `T${id}`, contextid: 1, visible: true, duedate: 0, competencies: [], plans: {active: 0, complete: 0, other: 0},
+    cohorts: 0, ...facts,
+});
+
+/** The site before each test: the system (1) and the categories Health (20) and Law (30), all of them managed, with no template. */
+export const resetServer = (): void => {
+    const all = {hidden: false, reads: true, manages: true};
+    site.places = [
+        {id: 1, kind: 'system', categoryid: 0, name: '', parent: null, ...all},
+        {id: 20, kind: 'coursecat', categoryid: 2, name: 'Health', parent: 1, ...all},
+        {id: 30, kind: 'coursecat', categoryid: 3, name: 'Law', parent: 1, ...all},
+    ];
+    site.templates = [];
+    site.competencies = {};
+    for (let id = 501; id <= 512; id++) {
+        site.competencies[id] = {name: `C${id}`, readable: true};
+    }
+    requests.length = 0;
+    held = [];
+    holding = [];
+    refused = {};
+};
+
+const placeBy = (id: unknown): Place | undefined => site.places.find((place) => place.id === id);
+const templateBy = (id: unknown): Template | undefined => site.templates.find((one) => one.id === id);
+
+/** Whether the viewer is told of what is in a place, asked for by itself or from the whole site (template_list::admits()). */
+const admits = (place: Place, asked: number): boolean =>
+    (place.reads || place.manages) && (!place.hidden || place.id === asked || place.manages);
+
+/** The places a list is of, in the order of the site's tree. Throws as require_place() does. */
+const placesOf = (contextid: number, children: boolean): Place[] => {
+    if (contextid === 0) {
+        return site.places.filter((place) => admits(place, 0));
+    }
+    const place = placeBy(contextid);
+    if (!place) {
+        throw refusal('invalidcontext');
+    }
+    if (!place.reads && !place.manages) {
+        throw refusal('nopermissions');
+    }
+    return site.places.filter((one) => (one === place || (children && one.parent === contextid)) && admits(one, contextid));
+};
+
+const isPast = ({duedate}: Template): boolean => duedate > 0 && duedate < NOW;
+
+const rowFor = (one: Template): TemplateRow => ({
+    id: one.id, shortname: one.shortname, idnumber: '', contextid: one.contextid, visible: one.visible,
+    canmanage: placeBy(one.contextid)?.manages ?? false, competencycount: one.competencies.length, activeplans: one.plans.active,
+    duedate: one.duedate, duedatetext: one.duedate > 0 ? `day ${one.duedate}` : '', past: isPast(one), bgcolor: '',
+});
+
+const groupFor = ({id, kind, categoryid, name}: Place, count: number): Group => ({
+    contextid: id, kind, categoryid, name, path: name, count,
+});
+
+const byName = (a: Template, b: Template): number => a.shortname.localeCompare(b.shortname) || a.id - b.id;
+
+const list = (args: Record<string, unknown>): ListPage => {
+    const {contextid = 0, children = false, competencyids = '', showhidden = false, sort = 'name', currentid = 0, limitfrom = 0,
+        limitnum = 100} = args as Record<string, never>;
+    const places = placesOf(contextid, children);
+    const filters = String(competencyids).split(',').map(Number).filter((id) => site.competencies[id]?.readable).slice(0, 10)
+        .map((id) => ({id, shortname: site.competencies[id].name}));
+    const here = site.templates.filter((one) => places.some(({id}) => id === one.contextid));
+    const matches = (one: Template): boolean => filters.every(({id}) => one.competencies.includes(id));
+    const concealed = here.filter((one) => !one.visible && placeBy(one.contextid)?.manages);
+    const order = (one: Template): number => places.findIndex(({id}) => id === one.contextid);
+    const listed = here.filter((one) => matches(one)
+        && (one.visible || one.id === currentid || (showhidden && placeBy(one.contextid)?.manages)))
+        .sort((a, b) => (sort === 'due'
+            ? (a.duedate || Infinity) - (b.duedate || Infinity) || byName(a, b) : order(a) - order(b) || byName(a, b)));
+    const items = listed.slice(limitfrom, limitfrom + Math.min(limitnum, 200)).map(rowFor);
+    return {
+        items,
+        groups: places.filter(({id}) => items.some((row) => row.contextid === id))
+            .map((place) => groupFor(place, listed.filter((one) => one.contextid === place.id).length)),
+        filters, total: listed.length, hidden: concealed.length, hiddenmatching: concealed.filter(matches).length,
+        cancreate: contextid === 0 ? site.places.some(({manages}) => manages) : placeBy(contextid)?.manages ?? false,
+    };
+};
+
+const search = ({contextid = 0, children = false, query = '', showhidden = false}: Record<string, never>): SearchAnswer => {
+    const places = placesOf(contextid, children);
+    const text = String(query).trim().toLowerCase();
+    const here = site.templates.filter((one) => places.some(({id}) => id === one.contextid)).sort(byName);
+    const listed = here.filter((one) => one.visible || (showhidden && placeBy(one.contextid)?.manages));
+    const long = text.length >= 2;
+    const found = listed.filter((one) => long && one.shortname.toLowerCase().includes(text));
+    const competencies = Object.entries(site.competencies)
+        .map(([id, {name, readable}]) => ({id: Number(id), shortname: name, idnumber: '', bgcolor: '', readable,
+            templatecount: listed.filter((one) => one.competencies.includes(Number(id))).length}))
+        .filter((one) => long && one.readable && one.templatecount > 0 && one.shortname.toLowerCase().includes(text))
+        .map(({readable, ...hit}) => hit);
+    return {
+        templates: found.slice(0, 5).map(({id, shortname, visible}) => ({id, shortname, idnumber: '', visible, bgcolor: ''})),
+        moretemplates: Math.max(0, found.length - 5),
+        competencies: competencies.slice(0, 5), morecompetencies: Math.max(0, competencies.length - 5),
+        hiddenmatching: here.filter((one) => long && !one.visible && placeBy(one.contextid)?.manages
+            && one.shortname.toLowerCase().includes(text)).length,
+    };
+};
+
+/** A template as it is opened from a place; not found alike for each reason (get_template.php). */
+export const detailOf = (templateid: number, contextid: number = 0): DetailAnswer => {
+    const one = templateBy(templateid);
+    const asked = placeBy(contextid);
+    const place = placeBy(one?.contextid);
+    if ((contextid !== 0 && (!asked || !(asked.reads || asked.manages))) || !one || !place || !admits(place, contextid)) {
+        return {found: false};
+    }
+    return {
+        found: true,
+        template: {
+            id: one.id, shortname: one.shortname, idnumber: '', description: '', visible: one.visible, duedate: one.duedate,
+            duedatelong: one.duedate > 0 ? `the day ${one.duedate}` : '', past: isPast(one), contextid: place.id, kind: place.kind,
+            categoryid: place.categoryid, contextname: place.name, contextpath: place.name, canmanage: place.manages,
+            canread: place.reads, bgcolor: '', textcolor: '', tag1: '', tag2: '', type: '', displaymode: 'Competencies',
+            behaviours: [],
+        },
+        counts: {...one.plans, cohorts: one.cohorts},
+        competencies: one.competencies.map((id) => ({
+            id, shortname: site.competencies[id].name, idnumber: '', frameworkid: 9, frameworkname: 'F', path: '',
+            taxonomy: 'Competency', bgcolor: '', canedit: place.manages,
+        })),
+        links: {canassignroles: false, cancohortpage: false, canuserpage: false, canenrolpage: false},
+    };
+};
+
+/** A template the viewer writes in, as get_template finds it over the whole site. */
+const written = (id: unknown, missing: string): Template => {
+    const one = templateBy(id);
+    const place = placeBy(one?.contextid);
+    if (!one || !place || !admits(place, 0)) {
+        throw refusal(missing);
+    }
+    if (!place.manages) {
+        throw refusal('nopermissions');
+    }
+    return one;
+};
+
+/** What each service does. */
+const DOES: Record<Service, (args: Record<string, never>) => unknown> = {
+    list,
+    search,
+    get: ({templateid, contextid = 0}) => detailOf(templateid, contextid),
+    visibility: ({templateid, visible}) => {
+        written(templateid, 'template_gone').visible = visible;
+        return {success: true, visible};
+    },
+    duplicate: ({templateid}) => {
+        const one = written(templateid, 'invalidrecordunknown');
+        const id = Math.max(...site.templates.map((each) => each.id)) + 1;
+        const duedatecleared = isPast(one);
+        site.templates.push(template(id, {...one, id, shortname: `${one.shortname} (copy)`, cohorts: 0,
+            plans: {active: 0, complete: 0, other: 0}, duedate: duedatecleared ? 0 : one.duedate}));
+        return {id, duedatecleared};
+    },
+    order: ({templateid, competencyidfrom, competencyidto}) => {
+        const one = written(templateid, 'invalidrecordunknown');
+        const to = one.competencies.indexOf(competencyidto);
+        if (to < 0 || !one.competencies.includes(competencyidfrom)) {
+            throw refusal('invalidparameter');
+        }
+        one.competencies = one.competencies.filter((id) => id !== competencyidfrom);
+        one.competencies.splice(to, 0, competencyidfrom);
+        return true;
+    },
+};
+
+/** Answer one request: made now, given now or when the test says so. */
+const serve = ({methodname, args}: AjaxRequest): Promise<unknown> => {
+    const service = (Object.keys(SERVICES) as Service[]).find((name) => SERVICES[name] === methodname);
+    if (!service) {
+        return Promise.reject(refusal('servicenotavailable'));
+    }
+    requests.push({service, args});
+    let answer: () => Promise<unknown>;
+    try {
+        if (Object.keys(args).some((name) => !TAKES[service].includes(name))) {
+            throw refusal('invalidparameter');
+        }
+        const code = refused[service];
+        if (code) {
+            throw refusal(code);
+        }
+        const made = JSON.parse(JSON.stringify(DOES[service](args as Record<string, never>)));
+        answer = () => Promise.resolve(made);
+    } catch (error) {
+        answer = () => Promise.reject(error);
+    }
+    if (!holding.includes(service)) {
+        return answer();
+    }
+    return new Promise((resolve, reject) => {
+        held.push({service, args, give: () => {
+            answer().then(resolve, reject);
+        }, lose: () => reject(lost())});
+    });
+};
+
+/** Keep the answers of some services back from now on, and let those of the others come. */
+export const hold = (...services: Service[]): void => {
+    holding = services;
+};
+
+/** Refuse a service from now on with a code; null for no more. */
+export const refuse = (service: Service, code: string | null): void => {
+    refused = {...refused, [service]: code ?? undefined};
+};
+
+/** How many answers of a service are kept back. */
+export const heldOf = (service: Service): number => held.filter((one) => one.service === service).length;
+
+/** Take an answer kept back: the nth of its service, in the order they were asked. */
+const pick = (service: Service, index: number): Held => {
+    const one = held.filter((each) => each.service === service)[index];
+    if (!one) {
+        throw new Error(`No answer number ${index} of ${service} is kept back`);
+    }
+    held = held.filter((each) => each !== one);
+    return one;
+};
+
+/** Let an answer kept back come. */
+export const give = (service: Service, index: number = 0): void => pick(service, index).give();
+
+/** Have a request lost: what it wrote is written all the same. */
+export const lose = (service: Service, index: number = 0): void => pick(service, index).lose();
+
+/** The requests of a service so far. */
+export const asked = (service: Service): Record<string, unknown>[] =>
+    requests.filter((one) => one.service === service).map(({args}) => args);
+
+/** What was saved of the display. */
+export const saved: unknown[] = [];
+
+/** What stands for hubv2/amd.ts: core/ajax is the server, and the preferences take what is saved. */
+export const amd = {
+    load: (name: string): Promise<unknown> => (name === 'core/ajax'
+        ? Promise.resolve({call: (calls: AjaxRequest[]) => calls.map(serve)})
+        : Promise.resolve({saveDisplay: (choice: unknown) => saved.push(choice)})),
+    notifyError: jest.fn(() => Promise.resolve()),
+};

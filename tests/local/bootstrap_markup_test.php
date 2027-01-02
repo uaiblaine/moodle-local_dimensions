@@ -199,8 +199,7 @@ final class bootstrap_markup_test extends \basic_testcase {
      * only, so the Bootstrap 4 attribute is dead markup: beside the BS5 one it adds nothing, and
      * alone it leaves the component inert.
      *
-     * Change that must make it fail: add data-toggle="dropdown" back beside data-bs-toggle in
-     * templates/central/plans.mustache.
+     * Change that must make it fail: add data-toggle="collapse" beside a data-bs-toggle in a template.
      *
      * @return void
      */

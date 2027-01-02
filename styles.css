@@ -6456,17 +6456,16 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
  * lets us colour it precisely). Every modal on the plugin's own pages wears it, core's confirm and
  * alert dialogues and ModalForm included, keyed off the page's body class, which is there from the
  * first frame; a modal the plugin opens anywhere else carries .local-dimensions-modal, which every
- * modal factory of the plugin adds to the modal root. The referenced-competency modal keeps its
- * own close button (its header is hidden). A :has() over the body's class attribute would find
+ * modal factory of the plugin adds to the modal root. A :has() over the body's class attribute would find
  * the plugin's modals without a marker, but this sheet is bundled into every page, and such a
  * :has() makes the browser recheck it on every class change anywhere (selector_cost_test refuses
  * one). Targeted at the modal header so a core toast hosted in the modal body (the addToastRegion
  * pattern) keeps its own core .btn-close — the chip looks wrong on the smaller toast.
  */
 .modal.local-dimensions-modal .modal-header .btn-close,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close {
+.local-dimensions-central-page .modal .modal-header .btn-close,
+.local-dimensions-viewplan .modal .modal-header .btn-close,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -6480,9 +6479,9 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 .modal.local-dimensions-modal .modal-header .btn-close::before,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close::before,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close::before,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close::before {
+.local-dimensions-central-page .modal .modal-header .btn-close::before,
+.local-dimensions-viewplan .modal .modal-header .btn-close::before,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close::before {
     content: '\f00d';
     font-family: 'Font Awesome 6 Free';
     font-weight: 900;
@@ -6493,82 +6492,32 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 
 .modal.local-dimensions-modal .modal-header .btn-close:hover,
 .modal.local-dimensions-modal .modal-header .btn-close:focus,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:hover,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:hover,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:hover,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus {
+.local-dimensions-central-page .modal .modal-header .btn-close:hover,
+.local-dimensions-viewplan .modal .modal-header .btn-close:hover,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close:hover,
+.local-dimensions-central-page .modal .modal-header .btn-close:focus,
+.local-dimensions-viewplan .modal .modal-header .btn-close:focus,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close:focus {
     background-color: var(--local-dimensions-brand-edge);
 }
 
 .modal.local-dimensions-modal .modal-header .btn-close:focus-visible,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus-visible,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus-visible,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus-visible {
+.local-dimensions-central-page .modal .modal-header .btn-close:focus-visible,
+.local-dimensions-viewplan .modal .modal-header .btn-close:focus-visible,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close:focus-visible {
     outline: 2px solid var(--local-dimensions-focus-ring);
     outline-offset: 2px;
 }
 
 .modal.local-dimensions-modal .modal-header .btn-close:hover::before,
 .modal.local-dimensions-modal .modal-header .btn-close:focus::before,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:hover::before,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:hover::before,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:hover::before,
-.local-dimensions-central-page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus::before,
-.local-dimensions-viewplan .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus::before,
-.local-dimensions-viewcompetency .modal:not(.local-dimensions-related-modal) .modal-header .btn-close:focus::before {
+.local-dimensions-central-page .modal .modal-header .btn-close:hover::before,
+.local-dimensions-viewplan .modal .modal-header .btn-close:hover::before,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close:hover::before,
+.local-dimensions-central-page .modal .modal-header .btn-close:focus::before,
+.local-dimensions-viewplan .modal .modal-header .btn-close:focus::before,
+.local-dimensions-viewcompetency .modal .modal-header .btn-close:focus::before {
     color: var(--local-dimensions-ink-strong);
-}
-
-/* The states of a row of the Learning plans tab's list: selected (JS toggles .active on it), hover and
-   keyboard focus. */
-.local-dimensions-central-row {
-    border-left: 3px solid transparent;
-    border-radius: 0.25rem;
-}
-
-.local-dimensions-central-row:hover {
-    background-color: var(--local-dimensions-surface-inset);
-}
-
-.local-dimensions-central-row.active {
-    background-color: var(--local-dimensions-brand-tint);
-    border-left-color: var(--local-dimensions-accent);
-    font-weight: 500;
-}
-
-.local-dimensions-central-row:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-/* The Learning plans tab's line of commands: the number of templates, then Import, Export and New. */
-.local-dimensions-central-fwtoolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-fwcount {
-    font-size: 15px;
-    color: var(--local-dimensions-ink-muted);
-    white-space: nowrap;
-}
-
-.local-dimensions-central-fwcount strong {
-    font-weight: 700;
-    color: var(--local-dimensions-ink);
-}
-
-.local-dimensions-central-fwactions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
 }
 
 /* Outline action button (Import / Export) beside the primary one. */
@@ -6600,822 +6549,9 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     outline-offset: 2px;
 }
 
-/* Learning plans tab — two-panel master/detail. The panels align to the top and
-   the 22px divider stretches to the taller one; the page (not an inner box) scrolls, so the
-   resizer grip can stay pinned to the viewport centre. The master starts at 400px and is
-   adjustable (persisted in --local-dimensions-plans-master-width); the detail flexes to fill
-   the rest. */
-.local-dimensions-central-plans-body {
-    display: flex;
-    align-items: flex-start;
-    gap: 0;
-}
-
-.local-dimensions-central-plans-list-pane {
-    flex: none;
-    width: var(--local-dimensions-plans-master-width, 400px);
-    min-width: 300px;
-}
-
-.local-dimensions-central-plans-detail-pane {
-    flex: 1 1 0;
-    min-width: 360px;
-}
-
-/* No templates (or a competency filter matched none): only the master panel renders,
-   so it spans the full width. */
-.local-dimensions-central-plans-body-single .local-dimensions-central-plans-list-pane {
-    width: 100%;
-}
-
-/* Lift an open row-action menu above adjacent rows so a menu opening near a row's bottom
-   edge is not clipped by a following row. */
-.local-dimensions-central-plans [data-region='competency-items'] .dropdown-menu {
-    z-index: 1021;
-}
-
-.local-dimensions-central-plans-list-pane,
-.local-dimensions-central-plans-detail-pane {
-    min-height: 0;
-}
-
-.local-dimensions-central-plans-body.resizing {
-    cursor: col-resize;
-    user-select: none;
-}
-
-.local-dimensions-central-plans-list-pane,
-.local-dimensions-central-plans-detail-pane {
-    min-width: 0;
-}
-
-/* The competency / learning-plan descriptions render inside the reusable
-   collapsible container (local_dimensions/collapsible_description). The hero's
-   30vh default is too tall for these compact metadata areas, so cap the
-   collapsed height lower; the toggle still reveals the full body on demand. */
-.local-dimensions-central-plans-description .local-dimensions-collapsible {
-    --local-dimensions-collapsible-max-vh: 7rem;
-}
-
-/* Bound the expanded description and scroll it internally, so a long body never pushes the
-   detail card open indefinitely AND the max-height transition animates smoothly on
-   expand/collapse (an expand to max-height:none cannot animate). */
-.local-dimensions-central-plans-description .local-dimensions-collapsible.is-expanded .local-dimensions-collapsible-content {
-    max-height: calc(60vh * 0.4);
-    overflow-y: auto;
-}
-
-/* The Learning plans tab's divider: a 22px hit area whose grip is pinned to the middle of the viewport
-   (position: sticky) so it stays reachable however far the panels scroll. The ::before is a
-   full-height guide line that only paints on hover/focus. touch-action: none keeps a touch drag
-   on the divider from being taken over as a page pan, which would cancel the pointer mid-resize. */
-.local-dimensions-central-plans-resizer {
-    position: relative;
-    flex: none;
-    align-self: stretch;
-    width: 22px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: col-resize;
-    touch-action: none;
-}
-
-.local-dimensions-central-plans-resizer::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 2px;
-    background: transparent;
-    transform: translateX(-50%);
-}
-
-.local-dimensions-central-plans-resizer:hover::before,
-.local-dimensions-central-plans-resizer:focus-visible::before {
-    background: var(--local-dimensions-brand-edge);
-}
-
-/* The tinted hairline above is the pointer affordance and disappears under forced-colors;
-   the separator is 22px wide, so the ring is drawn inside it. */
-.local-dimensions-central-plans-resizer:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-.local-dimensions-central-plans-resizer-grip {
-    position: sticky;
-    top: calc(50vh - 20px);
-    width: 4px;
-    height: 2.5rem;
-    margin: 0 auto;
-    border-radius: 999px;
-    background: var(--local-dimensions-ink-muted);
-    pointer-events: none;
-    box-shadow: 0 0 0 4px var(--local-dimensions-surface);
-}
-
-/* Sticky-footer action buttons follow core's raw pattern (btn py-0 d-flex flex-column):
-   the icon sits above a centred label, no colour variant. The row is centred; if the actions
-   do not all fit it falls back to start-aligned and scrolls horizontally (safe center), so
-   none are cut off — the id selector beats boost's overflow:hidden on .sticky-footer-content. */
-#sticky-footer .local-dimensions-central-footer-actions {
-    justify-content: safe center;
-    overflow-x: auto;
-}
-
-.local-dimensions-central-footer-actions .btn {
-    flex-shrink: 0;
-}
-
-.local-dimensions-central-footer-actions .btn i {
-    font-size: 1.1rem;
-}
-
-/* A disabled action (the competency rule, for a competency without children) keeps Bootstrap's
-   muted opacity, but not its pointer-events: none, which Bootstrap 5 adds and which would stop the
-   title saying why from showing on hover. A disabled button still fires no click. */
-.local-dimensions-central-footer-actions .btn:disabled {
-    pointer-events: auto;
-    cursor: not-allowed;
-}
-
-/* On narrow screens the actions collapse to icon-only (the action-bar pattern), so the row
-   fits without overflowing. The label is hidden visually but kept in the accessibility tree
-   (sr-only technique) — the icons are aria-hidden, so the label is the button's only name. */
-@media (max-width: 767.98px) {
-    .local-dimensions-central-footer-actions .btn span {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-        border: 0;
-    }
-}
-
 /* ============================================
-      LEARNING PLANS TAB — panels
+      THE SHOW-HIDDEN SWITCH
       ============================================ */
-
-/* Left "Templates" panel: a plain surface card with a soft double shadow. Rounded via
-   border-radius (no overflow: hidden, so the competency-filter autocomplete list is not
-   clipped); the row list carries the matching bottom rounding. */
-.local-dimensions-central-plans-panel {
-    display: flex;
-    flex-direction: column;
-    background: var(--local-dimensions-surface);
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 16px;
-    box-shadow: 0 1px 3px var(--local-dimensions-shadow), 0 10px 26px var(--local-dimensions-shadow);
-}
-
-.local-dimensions-central-plans-panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 18px 22px;
-    border-bottom: 1px solid var(--local-dimensions-line);
-}
-
-.local-dimensions-central-plans-panel-title {
-    margin: 0;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-}
-
-/* Gear button (collapse/expand the display options). Accent-coloured on the panel; inherits the
-   header text colour via the -onhead modifier on the coloured detail header. */
-.local-dimensions-central-plans-gear {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--local-dimensions-accent);
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-gear:hover {
-    background: var(--local-dimensions-brand-tint);
-}
-
-.local-dimensions-central-plans-panel-body {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding: 18px 22px;
-}
-
-/* Display-options group; JS toggles [hidden] on it via the gear. */
-.local-dimensions-central-plans-optgroup {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-/* Search + New template row. */
-.local-dimensions-central-plans-searchrow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-/* The search box reserves 220px before it will shrink, so the "New template" button is
-   pushed onto its own line once the master pane is ~400px or narrower (rather than only
-   near the 300px minimum). Raise/lower this to move that wrap point. */
-.local-dimensions-central-plans-search {
-    flex: 1 1 220px;
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 220px;
-    padding: 0 13px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 10px;
-    background: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-plans-search i {
-    flex: none;
-    font-size: 14px;
-}
-
-.local-dimensions-central-plans-search input {
-    flex: 1 1 auto;
-    width: 100%;
-    min-width: 0;
-    padding: 10px 0;
-    border: 0;
-    background: transparent;
-    color: var(--local-dimensions-ink);
-    font-size: 14px;
-}
-
-.local-dimensions-central-plans-search:focus-within {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.local-dimensions-central-plans-search input::placeholder {
-    color: var(--local-dimensions-ink-faint);
-    opacity: 1;
-}
-
-.local-dimensions-central-plans-new {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 10px 15px;
-    border: 0;
-    border-radius: 10px;
-    background: var(--local-dimensions-brand-fill);
-    color: var(--local-dimensions-on-brand-fill);
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-new:hover {
-    filter: brightness(0.9);
-}
-
-/* Competency filter. */
-.local-dimensions-central-plans-filter {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-}
-
-.local-dimensions-central-plans-filter-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.local-dimensions-central-plans-filter-label {
-    font-size: 13px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-plans-filter-clear {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--local-dimensions-accent);
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-filter-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
-.local-dimensions-central-plans-filter-add {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 9px 14px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 10px;
-    background: var(--local-dimensions-surface);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 13.5px;
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-filter-add:hover {
-    background: var(--local-dimensions-surface-alt);
-}
-
-/* Template rows: the container clips to the panel's bottom corners. */
-.local-dimensions-central-plans-tpl-list {
-    border-top: 1px solid var(--local-dimensions-line);
-    border-radius: 0 0 16px 16px;
-    overflow: hidden;
-}
-
-.local-dimensions-central-plans-tpl-row {
-    gap: 11px;
-    width: 100%;
-    padding: 13px 22px;
-    border: 0;
-    border-bottom: 1px solid var(--local-dimensions-line);
-    border-radius: 0;
-    background: var(--local-dimensions-surface);
-    text-align: left;
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-tpl-row:hover {
-    background: var(--local-dimensions-surface-alt);
-}
-
-.local-dimensions-central-plans-tpl-row.active {
-    background: var(--local-dimensions-brand-tint);
-    font-weight: 400;
-}
-
-.local-dimensions-central-plans-tpl-icon {
-    flex: none;
-    color: var(--local-dimensions-ink-muted);
-    font-size: 16px;
-}
-
-.local-dimensions-central-plans-tpl-body {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.local-dimensions-central-plans-tpl-nameline {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.local-dimensions-central-plans-tpl-name {
-    overflow: hidden;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--local-dimensions-ink);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.local-dimensions-central-plans-tpl-row.active .local-dimensions-central-plans-tpl-name {
-    color: var(--local-dimensions-brand-ink);
-}
-
-.local-dimensions-central-plans-tpl-id {
-    flex: none;
-    padding: 1px 7px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 6px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-family: Menlo, ui-monospace, monospace;
-    font-size: 11px;
-}
-
-.local-dimensions-central-plans-tpl-due {
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-plans-tpl-due i {
-    flex: none;
-    font-size: 12px;
-}
-
-.local-dimensions-central-plans-tpl-count {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 30px;
-    height: 23px;
-    padding: 0 9px;
-    border-radius: 999px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 12.5px;
-    font-weight: 700;
-}
-
-.local-dimensions-central-plans-tpl-count.is-selected {
-    background: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-brand-ink);
-}
-
-/* Right "Plan" panel: rounded 24px with a deep shadow. No overflow: hidden on the panel or
-   body so a competency row's actions menu is never clipped; the header clips its own glow. */
-.local-dimensions-central-plans-detail {
-    border-radius: 24px;
-    background: var(--local-dimensions-surface);
-    box-shadow: 0 3px 8px var(--local-dimensions-shadow), 0 22px 46px var(--local-dimensions-shadow);
-}
-
-/* Coloured header: a 140deg gradient from the template's background colour to progressively
-   darker stops (computed server-side into --ld-plans-hdr-*); text/icons take the custom text
-   colour. The glow child adds a soft top-left highlight; overflow: hidden clips it (and the
-   gradient) to the rounded top corners. */
-.local-dimensions-central-plans-detail-header {
-    position: relative;
-    z-index: 0;
-    overflow: hidden;
-    padding: 26px 30px 36px;
-    border-radius: 24px 24px 0 0;
-    background:
-        linear-gradient(
-            140deg,
-            var(--ld-plans-hdr-0, #0f6cbf) 0%,
-            var(--ld-plans-hdr-48, #0d5a9f) 48%,
-            var(--ld-plans-hdr-100, #0a4680) 100%
-        );
-}
-
-.local-dimensions-central-plans-detail-glow {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-}
-
-.local-dimensions-central-plans-detail-header-inner {
-    position: relative;
-    z-index: 1;
-}
-
-.local-dimensions-central-plans-detail-header-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-.local-dimensions-central-plans-detail-heading {
-    min-width: 0;
-}
-
-.local-dimensions-central-plans-detail-titlerow {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-plans-detail-title {
-    margin: 0;
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.015em;
-}
-
-.local-dimensions-central-plans-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 13px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 600;
-    box-shadow: 0 2px 6px var(--local-dimensions-shadow);
-}
-
-.local-dimensions-central-plans-status.is-enabled {
-    background: var(--local-dimensions-success-tint);
-    color: var(--local-dimensions-success-ink);
-}
-
-.local-dimensions-central-plans-status.is-disabled {
-    background: var(--local-dimensions-neutral-tint);
-    color: var(--local-dimensions-neutral-ink);
-}
-
-.local-dimensions-central-plans-detail-counts {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    margin-top: 15px;
-    font-size: 15px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-plans-count {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.local-dimensions-central-plans-count-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    height: 23px;
-    padding: 0 8px;
-    border-radius: 999px;
-    background: var(--local-dimensions-neutral-ink);
-    color: var(--local-dimensions-neutral-tint);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.local-dimensions-central-plans-count-sep {
-    opacity: 0.45;
-}
-
-/* Gear on the coloured header inherits the header text colour. */
-.local-dimensions-central-plans-gear-onhead {
-    flex: none;
-    width: auto;
-    height: auto;
-    padding: 5px;
-    color: inherit;
-    opacity: 0.92;
-}
-
-.local-dimensions-central-plans-gear-onhead:hover {
-    background: rgba(255, 255, 255, 0.12);
-    opacity: 1;
-}
-
-.local-dimensions-central-plans-gear-onhead i {
-    font-size: 18px;
-}
-
-/* Glass display-options panel on the header; JS toggles [hidden] via the gear. */
-.local-dimensions-central-plans-optpanel {
-    display: flex;
-    flex-direction: column;
-    max-width: 430px;
-    margin-top: 22px;
-    padding: 14px 18px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.12);
-}
-
-/* Metadata chips. */
-.local-dimensions-central-plans-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 18px;
-}
-
-.local-dimensions-central-plans-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 15px;
-    border-radius: 999px;
-    font-size: 13.5px;
-}
-
-.local-dimensions-central-plans-chip i {
-    flex: none;
-    font-size: 14px;
-}
-
-.local-dimensions-central-plans-chip-accent {
-    background: var(--local-dimensions-neutral-ink);
-    color: var(--local-dimensions-neutral-tint);
-    font-weight: 600;
-    box-shadow: 0 2px 8px var(--local-dimensions-shadow);
-}
-
-.local-dimensions-central-plans-chip-glass {
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.13);
-    color: inherit;
-}
-
-/* The surface body lifts over the header (negative margin); no overflow: hidden so the row actions
-   menu can escape. Bottom corners round to match the panel. */
-.local-dimensions-central-plans-detail-body {
-    position: relative;
-    z-index: 2;
-    margin-top: -16px;
-    padding: 24px 30px 28px;
-    border-radius: 22px 22px 24px 24px;
-    background: var(--local-dimensions-surface);
-}
-
-.local-dimensions-central-plans-detail-body .local-dimensions-central-plans-description {
-    margin-bottom: 4px;
-    font-size: 15px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-/* Competency list header (grip spacer · title · Structure · Actions). */
-.local-dimensions-central-plans-list-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 18px;
-    padding: 11px 8px;
-    border-bottom: 1px solid var(--local-dimensions-line);
-}
-
-.local-dimensions-central-plans-list-gripspace {
-    flex: none;
-    width: 10px;
-}
-
-.local-dimensions-central-plans-list-title {
-    flex: 1 1 auto;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--local-dimensions-ink);
-}
-
-.local-dimensions-central-plans-list-col {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-plans-list-col-actions {
-    flex: none;
-    width: 30px;
-    text-align: center;
-}
-
-/* Competency (module) rows. */
-.local-dimensions-central-plans-modules {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.local-dimensions-central-plans-module {
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 15px 8px;
-    border-bottom: 1px solid var(--local-dimensions-line);
-    cursor: default;
-    transition: background 0.12s ease;
-}
-
-.local-dimensions-central-plans-module-main {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.local-dimensions-central-plans-module-head {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-plans-module-name {
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 700;
-    line-height: inherit;
-    color: var(--local-dimensions-ink);
-    text-align: left;
-
-    /* A button that opens the competency detail modal, but kept looking like plain text:
-       the only hover affordance is the pointer cursor — no colour change, no underline. */
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-module-tax {
-    font-size: 15px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-plans-module-id {
-    padding: 1px 7px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 6px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-family: Menlo, ui-monospace, monospace;
-    font-size: 11px;
-}
-
-.local-dimensions-central-plans-module-path {
-    align-items: center;
-    gap: 6px;
-    margin-top: 4px;
-    font-size: 12.5px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-plans-module-path i {
-    flex: none;
-    font-size: 12px;
-}
-
-.local-dimensions-central-plans-module-struct {
-    flex: none;
-    max-width: 45%;
-    margin-top: 2px;
-    display: inline-flex;
-    align-items: center;
-    padding: 5px 13px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 999px;
-    background: var(--local-dimensions-surface-inset);
-    color: var(--local-dimensions-ink-muted);
-    font-size: 12.5px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-/* Row actions button (the dropdown menu itself keeps Bootstrap styling). */
-.local-dimensions-central-plans-module-actions {
-    flex: none;
-    margin-top: 2px;
-}
-
-.local-dimensions-central-plans-module-menu {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--local-dimensions-ink-muted);
-    cursor: pointer;
-}
-
-.local-dimensions-central-plans-module-menu:hover {
-    background: var(--local-dimensions-surface-inset);
-}
-
-/* Custom pill toggles. The real checkbox is visually hidden (absolute) but still drives
-   :checked / :focus-visible on the following track; the label wraps everything for a11y. */
-.local-dimensions-plans-switch {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin: 0;
-    color: var(--local-dimensions-ink);
-    font-size: 14.5px;
-    font-weight: 400;
-    cursor: pointer;
-}
 
 .local-dimensions-plans-switch-input {
     position: absolute;
@@ -7467,33 +6603,8 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
     outline-offset: 2px;
 }
 
-/* Dark variant on the coloured header. */
-.local-dimensions-plans-switch-dark {
-    padding: 7px 0;
-    color: inherit;
-    font-size: 15px;
-}
-
-.local-dimensions-plans-switch-dark .local-dimensions-plans-switch-track {
-    background: rgba(255, 255, 255, 0.3);
-}
-
-.local-dimensions-plans-switch-dark .local-dimensions-plans-switch-knob {
-    box-shadow: 0 1px 3px var(--local-dimensions-shadow);
-}
-
-.local-dimensions-plans-switch-dark .local-dimensions-plans-switch-input:checked ~ .local-dimensions-plans-switch-track {
-    background: #0b427e;
-}
-
-.local-dimensions-plans-switch-dark .local-dimensions-plans-switch-input:focus-visible ~ .local-dimensions-plans-switch-track {
-    outline-color: var(--local-dimensions-on-brand-fill);
-}
-
-/* Standalone "show hidden rows" toggle, of the Learning plans tab and the context line (partial
-   local_dimensions/central/showhidden_toggle). Unlike the space-between display-option
-   switches above, the toggle sits first with the label to its right; it reuses the
-   local-dimensions-plans-switch-* track/knob mechanics. */
+/* Standalone "show hidden rows" toggle of the context line (partial local_dimensions/central/showhidden_toggle): the
+   toggle sits first with the label to its right, over the local-dimensions-plans-switch-* track and knob above. */
 .local-dimensions-central-showhidden {
     display: inline-flex;
     align-items: center;
@@ -7505,7 +6616,7 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 }
 
 /* ============================================
-      THE VIEW SWITCH, AND A COMPETENCY'S CARD
+      THE VIEW SWITCH
       ============================================ */
 
 /* The item of a row that holds a select: Moodle draws a select as wide as its longest option, and a flex item is
@@ -7554,259 +6665,6 @@ body.mtube-htmlframe-fullscreen-active .local-dimensions-return-fab {
 @media (pointer: coarse) {
     .local-dimensions-central-viewswitch .local-dimensions-central-viewswitch-cell {
         height: 2.25rem;
-    }
-}
-
-/* Detail header: white text on the reused brand gradient (Plans header fallback). */
-.local-dimensions-central-structure-detail-header {
-    color: var(--local-dimensions-on-brand-fill);
-}
-
-.local-dimensions-central-structure-detail-titlerow {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    flex-wrap: wrap;
-}
-
-/* Taxonomy badge (accent slate) beside the title. */
-.local-dimensions-central-structure-detail-tax {
-    margin-top: 4px;
-    display: inline-flex;
-    align-items: center;
-    padding: 5px 13px;
-    border-radius: 999px;
-    background: var(--local-dimensions-neutral-ink);
-    color: var(--local-dimensions-neutral-tint);
-    font-size: 12.5px;
-    font-weight: 600;
-    box-shadow: 0 2px 6px var(--local-dimensions-shadow);
-}
-
-.local-dimensions-central-structure-detail-idprefix {
-    opacity: 0.8;
-}
-
-/* Metric cards (courses / activities / plans) in the detail body. */
-.local-dimensions-central-structure-metrics {
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-}
-
-.local-dimensions-central-structure-metric {
-    flex: 1 1 150px;
-    padding: 15px 17px;
-    border: 1px solid var(--local-dimensions-line);
-    border-radius: 14px;
-    background: var(--local-dimensions-surface);
-}
-
-.local-dimensions-central-structure-metric-label {
-    font-size: 12.5px;
-    color: var(--local-dimensions-ink-muted);
-}
-
-.local-dimensions-central-structure-metric-value {
-    margin-top: 4px;
-    color: var(--local-dimensions-accent);
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.1;
-}
-
-.local-dimensions-central-structure-descwrap {
-    margin-top: 22px;
-}
-
-/* The dialogue that describes a competency: its card fills the dialog. The core modal header is
-   hidden, since the card carries its own gradient header and a close button. */
-.local-dimensions-related-modal .modal-dialog {
-    max-width: 620px;
-
-    /* core/modal focuses .modal-dialog (tabindex 0) on open; its focus outline hugs the
-       card exactly (the content/body add no padding), so round it to match the 24px card. */
-    border-radius: 24px;
-}
-
-.local-dimensions-related-modal .modal-header {
-    display: none;
-}
-
-.local-dimensions-related-modal .modal-content {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-}
-
-.local-dimensions-related-modal .modal-body {
-    padding: 0;
-}
-
-.local-dimensions-related-modal-card {
-    position: relative;
-    overflow: hidden;
-}
-
-.local-dimensions-related-modal-close {
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    z-index: 3;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.16);
-    color: var(--local-dimensions-on-brand-fill);
-    cursor: pointer;
-    transition: background 0.15s ease;
-}
-
-.local-dimensions-related-modal-close:hover,
-.local-dimensions-related-modal-close:focus {
-    background: rgba(255, 255, 255, 0.3);
-}
-
-/* currentcolor, not the focus-ring token: this button sits on the card's own gradient
-   header, which is the same colour in both modes. */
-.local-dimensions-related-modal-close:focus-visible {
-    outline: 2px solid currentcolor;
-    outline-offset: 2px;
-}
-
-/* Plan rows own their display here (no .d-flex utility in the markup — its !important
-   would force !important onto the visibility rules below, which Moodle's stylelint
-   forbids). Disabled (hidden) templates stay in the DOM; the show-disabled toggle
-   reveals them. The search-filter rule comes last with the highest specificity, so a
-   revealed row that misses the query still hides. */
-.local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-row {
-    display: flex;
-    align-items: center;
-}
-
-.local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-plan-hidden {
-    display: none;
-}
-
-.local-dimensions-central-plans [data-region='template-rows'].show-disabled .local-dimensions-central-plan-hidden {
-    display: flex;
-    opacity: 0.75;
-}
-
-/* The plan idnumber and due date sit inline on each list row, hidden by default and
-   revealed by the selector's display-options toggles. */
-.local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-plan-id,
-.local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-plan-duedate {
-    display: none;
-}
-
-.local-dimensions-central-plans [data-region='template-rows'].show-id .local-dimensions-central-plan-id {
-    display: inline-flex;
-}
-
-.local-dimensions-central-plans [data-region='template-rows'].show-duedate .local-dimensions-central-plan-duedate {
-    display: inline-flex;
-}
-
-.local-dimensions-central-plans [data-region='template-rows'] .local-dimensions-central-row.local-dimensions-central-plan-filtered {
-    display: none;
-}
-
-/* Accent chip (competency count, filter tags) and the tag-remove button inside it. */
-.local-dimensions-central-chip-accent {
-    display: inline-flex;
-    align-items: center;
-    background-color: var(--local-dimensions-brand-tint);
-    color: var(--local-dimensions-brand-ink);
-    font-weight: 500;
-}
-
-/* A chip of the plans filter holds a competency's name, whole: it wraps where Bootstrap's badge would not. */
-.local-dimensions-central-plans-filter-chips .local-dimensions-central-chip-accent {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: start;
-}
-
-.local-dimensions-central-chip-remove {
-    color: inherit;
-    line-height: 1;
-}
-
-/* Optional per-competency metadata on the plan detail (taxonomy / idnumber / path),
-   toggled by show-* classes on the list. */
-.local-dimensions-central-plans .local-dimensions-central-tax,
-.local-dimensions-central-plans .local-dimensions-central-id,
-.local-dimensions-central-plans .local-dimensions-central-path {
-    display: none;
-    font-weight: 400;
-}
-
-.local-dimensions-central-plans [data-region='competency-items'].show-tax .local-dimensions-central-tax,
-.local-dimensions-central-plans [data-region='competency-items'].show-id .local-dimensions-central-id {
-    display: inline-block;
-}
-
-.local-dimensions-central-plans [data-region='competency-items'].show-path .local-dimensions-central-path {
-    display: flex;
-}
-
-/* Drag-to-reorder: the grip only fades in while the row is hovered (file-tree style);
-   the dragged row dims until it is dropped. */
-/* The grip sits AFTER the row control in the DOM (its aria-label embeds the row name,
-   and Behat's name-based button clicks take the first document-order match) —
-   order: -1 still paints it at the left edge of the flex row. */
-.local-dimensions-central-plan-drag {
-    flex: none;
-    order: -1;
-    width: 1.25rem;
-    text-align: center;
-    color: var(--local-dimensions-ink-muted);
-    opacity: 0;
-    cursor: move;
-    transition: opacity 0.15s ease-in-out;
-}
-
-.local-dimensions-central-plans [data-region='competency-items'] > li:hover {
-    background-color: var(--local-dimensions-surface-alt);
-}
-
-.local-dimensions-central-plans [data-region='competency-items'] > li:hover .local-dimensions-central-plan-drag,
-.local-dimensions-central-plan-drag:focus-visible {
-    opacity: 1;
-}
-
-/* Revealing the grip is not a focus indicator - it is what makes the control visible at
-   all - so focus also draws the ring every other control in the hub draws. */
-.local-dimensions-central-plan-drag:focus-visible {
-    outline: 2px solid var(--local-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-.local-dimensions-central-plan-dragging {
-    opacity: 0.45;
-    background-color: var(--local-dimensions-surface-inset);
-    border-radius: 0.25rem;
-}
-
-@media (max-width: 991.98px) {
-    /* Stack the master-detail layouts into one content-height column and drop the divider. */
-    .local-dimensions-central-plans-body {
-        flex-direction: column;
-    }
-
-    .local-dimensions-central-plans-list-pane,
-    .local-dimensions-central-plans-detail-pane {
-        width: 100%;
-    }
-
-    .local-dimensions-central-plans-resizer {
-        display: none;
     }
 }
 
@@ -18038,6 +16896,873 @@ body.local-dimensions-hubv2-held {
         display: none;
     }
 }
+
+/* Learning plans: the workspace */
+
+/* The bar (Workspace.tsx, BarTools.tsx). Nothing stands between the search and the tools here, and a field of the whole line would
+   be read as a form's. */
+.local-dimensions-plans .local-dimensions-hubv2-bar-search {
+    max-width: 35rem;
+}
+
+.local-dimensions-plans .local-dimensions-hubv2-bartools,
+.local-dimensions-plans .local-dimensions-plans-baroptions {
+    margin-inline-start: auto;
+}
+
+/* It stands at the end, as the tools do, and a tooltip that began where it does would be counted in the bar's width. */
+.local-dimensions-plans .local-dimensions-plans-baroptions.local-dimensions-tip::after {
+    inset-inline: auto 0;
+}
+
+/* On a narrow page the search has the room of the word that says that everything is shown: the icon says it, and the button's name.
+   The name of a context stays, since nothing else there tells which. */
+.local-dimensions-hubv2-stacked.local-dimensions-plans-whole .local-dimensions-hubv2-bar-contextname {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A narrow page that is turned to one template has the way back in the bar's place. The bar stays in the page: what waits for the
+   workspace asks for it, and what is typed in its search is there again. */
+.local-dimensions-plans-turned > .local-dimensions-hubv2-bar {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-plans .local-dimensions-plans-baroptions {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+/* Learning plans: the workspace ends */
+
+/* Learning plans: the list */
+
+/* The list of templates (js/esm/src/plans: List, ListHead, Row, EmptyPlans, PlanSearch, PlaceQuestion). Its pane, a row's ground
+   and ring, the toolbar, the menus and the search's field are the workspace's own, above. */
+
+/* The head: how many there are, with what acts on the list at its end, under it where a narrow list has no room for both. */
+.local-dimensions-plans-head {
+    flex: none;
+    padding: 0.5rem 0.75rem 0;
+}
+
+.local-dimensions-plans-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+.local-dimensions-plans-count {
+    flex: 1 1 auto;
+    min-height: 1.25rem;
+    margin: 0;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-plans-count > span {
+    white-space: nowrap;
+}
+
+.local-dimensions-plans-counthidden {
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-counthidden::before {
+    margin-inline-end: 0.25rem;
+    content: "·";
+}
+
+.local-dimensions-plans-headtools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: auto;
+}
+
+.local-dimensions-hubv2-barbtn.local-dimensions-plans-new {
+    height: 2rem;
+    font-weight: 500;
+}
+
+.local-dimensions-hubv2-iconbtn.local-dimensions-plans-options {
+    gap: 0.5rem;
+}
+
+/* The options stand near the pane's end, which would cut a centred tooltip. */
+.local-dimensions-plans-options.local-dimensions-tip::after {
+    right: auto;
+    left: auto;
+    inset-inline-end: 0;
+    transform: none;
+}
+
+/* What the list is filtered by: the Design System's chip. A name wraps, since two competencies may differ in their last word. */
+.local-dimensions-plans-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    padding-top: 0.5rem;
+}
+
+.local-dimensions-plans-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    max-width: 100%;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.375rem 0.125rem 0.5rem;
+    border: 1px solid var(--local-dimensions-brand-edge);
+    border-radius: var(--local-dimensions-radius-sm);
+    background-color: var(--local-dimensions-brand-tint);
+    color: var(--local-dimensions-brand-ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-align: start;
+}
+
+.local-dimensions-plans-chipname {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-plans-chip > .fa {
+    flex: none;
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-chip:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+/* A context over its templates. Its path is whole: cut at its end, it would lose the very category. */
+.local-dimensions-plans-place {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+[role="group"] + [role="group"] > .local-dimensions-plans-place {
+    margin-top: 0.5rem;
+}
+
+.local-dimensions-plans-place > .fa {
+    flex: none;
+    width: 1rem;
+    text-align: center;
+}
+
+.local-dimensions-plans-placename {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-placecount {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A template has two lines. */
+.local-dimensions-hubv2-orow.local-dimensions-plans-row {
+    min-height: 3.25rem;
+    padding-inline: 0.25rem 0.5rem;
+}
+
+/* The open one: as heavy as what takes core's shadow off an item with the focus, and later. */
+:root .local-dimensions-hubv2-tree .local-dimensions-plans-row.local-dimensions-plans-row-open {
+    background-color: var(--local-dimensions-brand-tint);
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
+}
+
+/* The colour somebody chose, or its room alone: the names stay in line without it. */
+.local-dimensions-plans-band {
+    flex: none;
+    width: 0.25rem;
+    height: 1.75rem;
+    margin-inline-end: 0.5rem;
+    border-radius: var(--local-dimensions-radius-xs);
+}
+
+.local-dimensions-plans-text {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.local-dimensions-plans-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-weight: 600;
+    line-height: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Cut at its own end, as in the other tree. */
+    text-align: left;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-plans-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 1.125rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-plans-line > .local-dimensions-hubv2-status {
+    flex: none;
+    padding: 0 0.375rem;
+    line-height: 1.25;
+}
+
+.local-dimensions-plans-line > .spinner-border {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-width: 0.125rem;
+}
+
+/* Each fact whole or not at all, as what stands at the end of a row of the other tree (-oend): they wrap, one line is seen, and the
+   first of them stands last and goes last. The empty item in front is what lets that one wrap. */
+.local-dimensions-plans-facts {
+    display: flex;
+    flex: 1 1 0;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    height: 1.125rem;
+    overflow: hidden;
+    line-height: 1.125rem;
+}
+
+.local-dimensions-plans-facts::before {
+    flex: none;
+    width: 0;
+    height: 1.125rem;
+    content: "";
+}
+
+.local-dimensions-plans-fact {
+    flex: none;
+    white-space: nowrap;
+}
+
+.local-dimensions-plans-fact:not(:first-child) {
+    margin-inline-end: 0.5rem;
+}
+
+.local-dimensions-plans-late,
+.local-dimensions-plans-fact-late {
+    color: var(--local-dimensions-warning-ink);
+    font-weight: 600;
+}
+
+.local-dimensions-plans-late {
+    flex: none;
+    margin-inline-end: -0.25rem;
+}
+
+/* What stands for the rows while the first of them are read. */
+.local-dimensions-plans-greyrow {
+    display: flex;
+    align-items: center;
+    height: 3.25rem;
+    padding-inline: 0.25rem 0.5rem;
+}
+
+.local-dimensions-plans-greyname {
+    width: 60%;
+    height: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.local-dimensions-plans-greyfacts {
+    width: 36%;
+    height: 0.625rem;
+}
+
+.local-dimensions-plans-greyrow:nth-child(even) .local-dimensions-plans-greyname {
+    width: 48%;
+}
+
+.local-dimensions-plans-greyrow:nth-child(3n) .local-dimensions-plans-greyname {
+    width: 72%;
+}
+
+/* The next page, after the last row. */
+.local-dimensions-plans-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 0.25rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-more > p {
+    margin: 0;
+    padding-inline-start: 0.5rem;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+}
+
+/* That there is nothing. Over the whole workspace it stands in the middle of what is under the bar. */
+.local-dimensions-plans-empty .local-dimensions-hubv2-emptyways {
+    margin-top: 0.5rem;
+}
+
+.local-dimensions-plans-empty .local-dimensions-hubv2-emptyways:empty {
+    display: none;
+}
+
+.local-dimensions-plans-empty > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.local-dimensions-hubv2-layout > .local-dimensions-plans-empty,
+.local-dimensions-hubv2-body > .local-dimensions-plans-empty {
+    flex: 1 1 auto;
+    justify-content: center;
+}
+
+/* The results of the search: two groups, each row with its colour, its name and what tells it at the end. */
+.local-dimensions-hubv2-search-results.local-dimensions-plans-results {
+    padding: 0.25rem 0;
+}
+
+.local-dimensions-plans-hitshead {
+    margin: 0;
+    padding: 0.375rem 0.75rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.local-dimensions-hubv2-search-hit.local-dimensions-plans-hit {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.125rem 0.5rem;
+    min-height: 2.5rem;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-plans-hit > .local-dimensions-plans-band {
+    margin-inline-end: 0;
+}
+
+.local-dimensions-plans-hiticon {
+    flex: none;
+    width: 1rem;
+    color: var(--local-dimensions-ink-muted);
+    text-align: center;
+}
+
+.local-dimensions-plans-hitname {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-hit > .local-dimensions-hubv2-status {
+    flex: none;
+}
+
+.local-dimensions-plans-hitnote {
+    flex: none;
+    max-width: 100%;
+    margin-inline-start: auto;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    text-align: end;
+}
+
+/* Both groups at once, in a window that is as tall. */
+@media (min-height: 45rem) {
+    .local-dimensions-hubv2-bar .local-dimensions-plans-results {
+        max-height: 28rem;
+    }
+}
+
+/* Where a template is to live: what is asked, over the search of the places. */
+.local-dimensions-plans-where {
+    padding: 0.375rem 0.5rem 0.5rem;
+}
+
+.local-dimensions-plans-wheretitle,
+.local-dimensions-plans-wherenote {
+    margin: 0;
+}
+
+.local-dimensions-plans-wheretitle {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.local-dimensions-plans-wherenote {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-hubv2-barbtn.local-dimensions-plans-new,
+    .local-dimensions-plans-chip,
+    .local-dimensions-plans-chips > .local-dimensions-hubv2-quiet,
+    .local-dimensions-plans-more > .local-dimensions-hubv2-quiet,
+    .local-dimensions-plans-empty > a,
+    .local-dimensions-plans-empty .btn,
+    .local-dimensions-hubv2-search-hit.local-dimensions-plans-hit {
+        height: auto;
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-orow.local-dimensions-plans-row,
+    .local-dimensions-plans-greyrow {
+        min-height: 3.75rem;
+    }
+}
+
+/* A ground alone tells the open one, which forced colours do not paint. */
+@media (forced-colors: active) {
+    .local-dimensions-hubv2-tree div.local-dimensions-plans-row.local-dimensions-plans-row-open {
+        outline: 2px solid highlight;
+        outline-offset: -2px;
+    }
+}
+
+/* Learning plans: the list ends */
+
+/* Learning plans: the middle and the panel */
+
+/* The open template (Work.tsx): its title, the heading of its competencies and their rows, which scroll under both. */
+.local-dimensions-plans-work {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    height: var(--local-dimensions-hubv2-height);
+    min-height: var(--local-dimensions-hubv2-least);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-plans-work {
+    height: auto;
+    min-height: 0;
+}
+
+.local-dimensions-plans-title {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem 0.5rem;
+}
+
+/* The narrowest middle has the buttons on a line of their own: beside them a long name would take a line for each of its words. */
+.local-dimensions-plans-titlehead {
+    display: flex;
+    flex: 1 1 11rem;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.local-dimensions-plans-titlealone {
+    flex: none;
+    padding: 1rem 0.5rem 0;
+}
+
+.local-dimensions-plans-titlewords {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+    min-height: 2rem;
+}
+
+/* A name is read whole here, on as many lines as it takes. */
+.local-dimensions-plans-tname {
+    min-width: 0;
+    margin: 0;
+    color: var(--local-dimensions-ink);
+    cursor: pointer;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-plans-tname:focus-visible,
+.local-dimensions-plans-kicker:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-plans-statuses {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.local-dimensions-hubv2-mark.local-dimensions-plans-tband {
+    width: 0.375rem;
+    height: 1.5rem;
+    margin-block-start: 0.25rem;
+    margin-inline-end: 0.125rem;
+}
+
+.local-dimensions-plans-titletools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+/* As dark as the words beside them: core's grey reads as a button that cannot be pressed. */
+.local-dimensions-plans-work .btn-outline-secondary {
+    --bs-btn-color: var(--local-dimensions-ink);
+
+    min-height: 2rem;
+}
+
+.local-dimensions-plans-work .btn[aria-disabled="true"],
+.local-dimensions-plans-work .local-dimensions-hubv2-iconbtn[aria-disabled="true"] {
+    cursor: progress;
+}
+
+/* As tall as the strip of tabs that is to stand here. */
+.local-dimensions-plans-heading {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 0.25rem;
+    min-height: 3.0625rem;
+    padding-inline: 1.25rem 0.5rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-plans-headingwords {
+    margin: 0;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.local-dimensions-plans-headingwords > .local-dimensions-hubv2-count {
+    margin-inline-start: 0.125rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-adds {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    padding: 0.75rem 1.25rem 0.25rem;
+}
+
+.local-dimensions-plans-stale {
+    padding: 0.25rem 1.25rem;
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-rows {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.25rem 0.75rem 0.75rem;
+    overflow: hidden auto;
+    scroll-padding-block: 0.5rem;
+}
+
+/* A competency (CompetencyRow.tsx), 52 px. Its line is the next one's edge, so the ground of the chosen one covers it. */
+.local-dimensions-plans-crow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--local-dimensions-radius-md);
+    color: var(--local-dimensions-ink);
+    cursor: pointer;
+    font-size: 0.875rem;
+    user-select: none;
+}
+
+.local-dimensions-plans-crow::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    content: "";
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    .local-dimensions-plans-crow:hover {
+        background-color: var(--local-dimensions-hover);
+    }
+}
+
+/* Core rings an item however it took the focus. This one is ringed for the keyboard, inside the list that would cut it. */
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus {
+    box-shadow: none;
+}
+
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow--selected,
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow--selected:focus {
+    background-color: var(--local-dimensions-brand-tint);
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
+}
+
+.local-dimensions-plans-crow--selected::after {
+    border-color: transparent;
+}
+
+.local-dimensions-plans-cplace {
+    flex: none;
+    min-width: 1.5rem;
+    color: var(--local-dimensions-ink-muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.local-dimensions-hubv2-mark.local-dimensions-plans-cband {
+    height: 1.75rem;
+    margin-inline: 0.5rem;
+}
+
+.local-dimensions-plans-cwords {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+/* Cut at their own end, whatever language the page is in, and whole in their titles and in the panel. */
+.local-dimensions-plans-cname,
+.local-dimensions-plans-cfacts {
+    max-width: 100%;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+.local-dimensions-plans-cname {
+    font-weight: 600;
+}
+
+.local-dimensions-plans-cfacts {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-crow > .local-dimensions-hubv2-tools {
+    margin-inline-start: 0.5rem;
+}
+
+/* What stands for a template while it is read, in its shape. */
+.local-dimensions-plans-worksk {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+}
+
+.local-dimensions-plans-worksk > .local-dimensions-hubv2-sk-line {
+    width: 7.5rem;
+}
+
+.local-dimensions-plans-worksk > .local-dimensions-hubv2-sk-line:first-child {
+    width: 13rem;
+    height: 1.25rem;
+    margin-block-end: 0.75rem;
+}
+
+.local-dimensions-plans-workskrow {
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+}
+
+.local-dimensions-plans-panelsk {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.5rem 1.25rem;
+}
+
+.local-dimensions-plans-panelsk > .local-dimensions-sk-block:nth-child(2) {
+    height: 3.875rem;
+    border-radius: var(--local-dimensions-radius-md);
+}
+
+/* The panel's parts that the other tab's has not. */
+.local-dimensions-plans-lives {
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-latefact {
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    margin-inline-start: 1.25rem;
+    padding: 0.25rem 1.25rem 1rem;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-plans-lines dt {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.local-dimensions-plans-lines dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A narrow page: the page scrolls past the rows, and the foot sticks to the window's. */
+.local-dimensions-hubv2-stacked .local-dimensions-plans-work {
+    height: auto;
+    min-height: var(--local-dimensions-hubv2-mapheight);
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-rows {
+    overflow: visible;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-title {
+    padding-inline: 0.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-heading,
+.local-dimensions-hubv2-stacked .local-dimensions-plans-adds {
+    padding-inline: 1rem;
+}
+
+/* What the keyboard comes to stops over the foot. */
+.local-dimensions-hubv2-stacked .local-dimensions-plans-crow {
+    scroll-margin-block: 0.5rem calc(var(--local-dimensions-hubv2-coverroom) + 0.5rem);
+}
+
+/* Two lines, and no kind over them: lower than the other tab's. */
+.local-dimensions-hubv2-main .local-dimensions-hubv2-peek.local-dimensions-plans-foot {
+    min-height: 4.5rem;
+}
+
+/* Over the cover that makes the whole of the foot one button. */
+.local-dimensions-hubv2-peek .local-dimensions-plans-footmenu {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+/* In a low window the title and the headings would leave no row in sight: all of it scrolls. */
+@media (max-height: 30rem) {
+    .local-dimensions-plans-work {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-plans-work > .local-dimensions-plans-rows {
+        flex: none;
+        overflow: visible;
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-plans-work {
+        overflow: visible;
+    }
+
+    .local-dimensions-hubv2-main .local-dimensions-hubv2-peek.local-dimensions-plans-foot {
+        min-height: 3rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-plans-crow {
+        min-height: 3.75rem;
+    }
+
+    .local-dimensions-plans-title .btn,
+    .local-dimensions-plans-adds .btn,
+    .local-dimensions-plans-work > .local-dimensions-hubv2-oempty .btn,
+    .local-dimensions-hubv2-layout .local-dimensions-plans-work .local-dimensions-hubv2-quiet {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-plans-titlewords {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-mark.local-dimensions-plans-tband {
+        margin-block-start: 0.5rem;
+    }
+}
+
+/* Forced colours paint no ground: the chosen row has an outline, which the ring of the focus takes the place of. */
+@media (forced-colors: active) {
+    .local-dimensions-plans-rows .local-dimensions-plans-crow.local-dimensions-plans-crow--selected {
+        outline: 2px solid highlight;
+        outline-offset: -2px;
+    }
+}
+
+/* Learning plans: the middle and the panel end */
+
 /* ============================================
    PLAN OVERVIEW: JOURNEY
    The third view of the overview (local_dimensions/plan_journey): the plan's evidence by month, newest
@@ -18278,13 +18003,10 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
    not one of them and keeps core's underline, so every selector names the plugin's own region or class.
    Weight: core's dark mode underlines a `.btn-link` of #region-main at (1,8,1) (`button.btn-link` at (1,7,1)) and
    Bootstrap underlines every `.btn-link` on hover at (0,2,0). The page's controls sit under two ids; a dialogue is
-   appended to `body`, outside both core's regions, so its controls hang from `.modal`. A control that carries
-   `text-danger` keeps that colour (an `!important` utility) and loses its underline only. The controls that carry
+   appended to `body`, outside both core's regions, so its controls hang from `.modal`. The controls that carry
    `text-decoration-none` already have none and are not listed.
    {@see \local_dimensions\local\link_buttons_css_test}, which lists every `.btn-link` the tree draws and holds the
    weights. */
-#page-wrapper #page .local-dimensions-central-chip-remove,
-#page-wrapper #page .local-dimensions-central-plan-drag,
 #page-wrapper #page .local-dimensions-enrol .btn-link,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link,
 .modal .local-dimensions-cb-scroll .btn-link,
@@ -18292,10 +18014,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
     text-decoration: none;
 }
 
-#page-wrapper #page .local-dimensions-central-chip-remove:hover,
-#page-wrapper #page .local-dimensions-central-chip-remove:focus,
-#page-wrapper #page .local-dimensions-central-plan-drag:hover,
-#page-wrapper #page .local-dimensions-central-plan-drag:focus,
 #page-wrapper #page .local-dimensions-enrol .btn-link:hover,
 #page-wrapper #page .local-dimensions-enrol .btn-link:focus,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:hover,

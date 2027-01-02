@@ -15,7 +15,8 @@
 
 /**
  * Shared view-state store for the Competency hub. Holds the user's last-visited navigation
- * (tab / context / category / selected framework / template) and the display-toggle choices in
+ * (tab / context / category / selected framework / template / whether the Learning plans tab shows
+ * the whole site) and the display-toggle choices in
  * memory, seeded once from the server on page load, and persists changes to Moodle user
  * preferences (debounced) so the hub is restored on the next visit, across sessions and
  * devices.
@@ -54,12 +55,18 @@ const STRUCTURE_ARRANGEMENTS = ['columns', 'board'];
  * otherwise).
  */
 const CHOSEN_ONLY = ['lens', 'arrangement', 'outlinewidth', 'panelwidth', 'panelhidden'];
+/** @type {String[]} The orders of the Learning plans tab's list (template_list::SORTS); an unknown one is none saved (''). */
+const PLANS_SORTS = ['name', 'due'];
+/** @type {String[]} The members of the plans section, each of which a write carries as it does those of CHOSEN_ONLY. */
+const PLANS_CHOSEN = ['sort', 'outlinewidth', 'panelwidth', 'panelhidden'];
+/** @type {Object} Those members, by their section. */
+const CHOSEN = {structure: CHOSEN_ONLY, plans: PLANS_CHOSEN};
 /** @type {Number} Debounce (ms) before a change is written to the server. */
 const SAVE_DELAY = 400;
 
 /** @type {Object} Default navigation state. */
 const NAV_DEFAULTS = {
-    tab: 'structure', contexttype: 'system', categoryid: 0, frameworkid: 0, templateid: 0, showhiddencats: false,
+    tab: 'structure', contexttype: 'system', categoryid: 0, frameworkid: 0, templateid: 0, wholesite: true, showhiddencats: false,
 };
 /** @type {Object} Default display state. */
 const DISPLAY_DEFAULTS = {
@@ -67,9 +74,8 @@ const DISPLAY_DEFAULTS = {
         tax: false, id: false, rule: true, showhidden: false, view: '', lens: '', arrangement: '',
         outlinewidth: 0, panelwidth: 0, panelhidden: false,
     },
-    planslist: {id: false, duedate: false},
-    plansdetail: {tax: false, path: false, id: false},
-    panels: {planslist: true, plansdetail: true},
+    // A panel nobody hid nor showed is neither.
+    plans: {sort: '', outlinewidth: 0, panelwidth: 0, panelhidden: null},
     plansshowdisabled: false,
     modalexpanded: false,
 };
@@ -92,8 +98,9 @@ let initialised = false;
 const timers = {};
 /**
  * The context the viewer had saved before this visit, when the page is locked to the course
- * category it was entered from; saveNav() writes it in place of the locked context, so the entry
- * context wins for the visit but is never remembered. Null when the page is not locked.
+ * category it was entered from, and whether the Learning plans tab showed the whole site; saveNav()
+ * writes them in place of the locked ones, so the entry context wins for the visit but is never
+ * remembered. Null when the page is not locked.
  *
  * @type {Object|null}
  */
@@ -147,18 +154,20 @@ const scheduleSave = (name, value) => {
     }, SAVE_DELAY);
 };
 
-/** @type {Set} The members of CHOSEN_ONLY chosen since the last write. */
+/** @type {Set} The members of CHOSEN chosen since the last write, each with its section. */
 const chosen = new Set();
 
 /**
- * The display state as one write sends it: each member of CHOSEN_ONLY only when it was chosen since the last write, so a
+ * The display state as one write sends it: each member of CHOSEN only when it was chosen since the last write, so a
  * page left open never writes the lens, the arrangement or the widths it loaded with over ones chosen since in another.
  *
  * @return {Object}
  */
 const displayPayload = () => {
     const payload = clone(display);
-    CHOSEN_ONLY.filter((member) => !chosen.has(member)).forEach((member) => delete payload.structure[member]);
+    Object.entries(CHOSEN).forEach(([section, members]) => {
+        members.filter((member) => !chosen.has(`${section}.${member}`)).forEach((member) => delete payload[section][member]);
+    });
     chosen.clear();
     return payload;
 };
@@ -177,6 +186,7 @@ export const init = (state) => {
         pinnedcontext = {
             contexttype: seed.storedcontext.contexttype === 'coursecat' ? 'coursecat' : 'system',
             categoryid: Number(seed.storedcontext.categoryid) || 0,
+            wholesite: seed.storedcontext.wholesite !== false,
         };
     }
     const incoming = seed.display || {};
@@ -191,11 +201,13 @@ export const init = (state) => {
     if (!STRUCTURE_ARRANGEMENTS.includes(structure.arrangement)) {
         structure.arrangement = '';
     }
+    const plans = {...DISPLAY_DEFAULTS.plans, ...(incoming.plans || {})};
+    if (!PLANS_SORTS.includes(plans.sort)) {
+        plans.sort = '';
+    }
     display = {
         structure,
-        planslist: {...DISPLAY_DEFAULTS.planslist, ...(incoming.planslist || {})},
-        plansdetail: {...DISPLAY_DEFAULTS.plansdetail, ...(incoming.plansdetail || {})},
-        panels: {...DISPLAY_DEFAULTS.panels, ...(incoming.panels || {})},
+        plans,
         plansshowdisabled: Boolean(incoming.plansshowdisabled),
         modalexpanded: Boolean(incoming.modalexpanded),
     };
@@ -235,17 +247,17 @@ export const saveNav = (partial) => {
 /**
  * Merge a partial display change (one level deep for the nested sections) and persist it.
  *
- * The lens, the map's arrangement and the panes are written only by the write that follows their choice (displayPayload()); every
- * other write leaves the stored ones. The store is not told of the upgrade's mark that the classic view is gone (`classicgone`):
- * the workspace, which draws the line about it, names it false once that is closed, and the server then drops it
- * (hub_map::clean_display()).
+ * The lens, the map's arrangement, the panes and the order of the templates are written only by the write that follows their
+ * choice (displayPayload()); every other write leaves the stored ones. The store is not told of the upgrade's mark that the
+ * classic view is gone (`classicgone`): the workspace, which draws the line about it, names it false once that is closed, and the
+ * server then drops it (hub_map::clean_display()).
  *
  * @param {Object} partial e.g. {structure: {tax: true}} or {plansshowdisabled: true}.
  */
 export const saveDisplay = (partial) => {
-    if (partial.structure && typeof partial.structure === 'object') {
-        CHOSEN_ONLY.filter((member) => member in partial.structure).forEach((member) => chosen.add(member));
-    }
+    Object.entries(CHOSEN).forEach(([section, members]) => {
+        members.filter((member) => member in (partial[section] || {})).forEach((member) => chosen.add(`${section}.${member}`));
+    });
     Object.keys(partial).forEach((key) => {
         const value = partial[key];
         if (value && typeof value === 'object' && display[key] && typeof display[key] === 'object') {

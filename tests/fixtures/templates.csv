@@ -1,0 +1,4 @@
+rowtype,template_idnumber,shortname,description,descriptionformat,visible,duedate,sourcecontext,framework_idnumber,framework_shortname,competency_idnumber,competency_shortname,sortorder
+template,IMPLP,Imported plan,<p>Made by the export.</p>,1,1,,,,,,,
+link,IMPLP,,,,,,,BF1,Behat framework,AC1,Alpha competency,0
+template,IMPLP2,Left out plan,,1,1,,,,,,,

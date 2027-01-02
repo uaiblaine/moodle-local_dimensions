@@ -61,12 +61,15 @@ final class template_list {
      *
      * @param \context|null $place The context asked for, null for every context.
      * @param bool $children Whether what is below the place is listed too.
+     * @param bool $empty Whether nothing at all is listed.
      */
     private function __construct(
         /** @var \context|null The context asked for, null for every context. */
         private readonly ?\context $place,
         /** @var bool Whether what is below the place is listed too. */
         private readonly bool $children,
+        /** @var bool Whether nothing at all is listed. */
+        private readonly bool $empty = false,
     ) {
     }
 
@@ -88,6 +91,26 @@ final class template_list {
      */
     public static function within(\context $context, bool $children): self {
         return new self($context, $children);
+    }
+
+    /**
+     * A list of nothing, for whoever has no place: it holds, opens and offers to make no template.
+     *
+     * @return self
+     */
+    public static function nowhere(): self {
+        return new self(null, false, true);
+    }
+
+    /**
+     * The first context the list reads templates of, in the order of the site's tree.
+     *
+     * @return \context|null Null where it has none.
+     */
+    public function first_context(): ?\context {
+        $contexts = $this->contexts();
+        $first = reset($contexts);
+        return $first ? $first['context'] : null;
     }
 
     /**
@@ -123,6 +146,21 @@ final class template_list {
                 || helper::holds_anywhere('moodle/competency:templatemanage');
         }
         return template::can_read_context($this->place) || $this->contexts() !== [];
+    }
+
+    /**
+     * Whether the viewer may make a template in the place, or somewhere, over the whole site: asked of the roles and not of the
+     * list, since a category with no template yet is where the first one is made.
+     *
+     * @return bool
+     */
+    public function can_create(): bool {
+        if ($this->empty) {
+            return false;
+        }
+        return $this->place
+            ? template::can_manage_context($this->place)
+            : helper::holds_anywhere('moodle/competency:templatemanage');
     }
 
     /**
@@ -408,6 +446,9 @@ final class template_list {
             return $this->contexts;
         }
         api::require_enabled();
+        if ($this->empty) {
+            return $this->contexts = [];
+        }
         $scope = '';
         $params = ['categorylevel' => CONTEXT_COURSECAT, 'systemlevel' => CONTEXT_SYSTEM, 'systemfirst' => CONTEXT_SYSTEM];
         if ($this->place) {
@@ -466,6 +507,9 @@ final class template_list {
      * @return bool
      */
     private function reaches(\context $context): bool {
+        if ($this->empty) {
+            return false;
+        }
         return $this->place === null
             || (int) $context->id === (int) $this->place->id
             || ($this->children && str_starts_with($context->path, $this->place->path . '/'));

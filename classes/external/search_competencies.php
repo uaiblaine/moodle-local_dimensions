@@ -128,7 +128,7 @@ class search_competencies extends external_api {
         }
         $breadcrumbs = helper::competency_breadcrumbs($pathsbyid, $context);
 
-        // Plain spelling: competency_datasource escapes each part once as it builds the label.
+        // Plain spelling: the fields are PARAM_TEXT, and whoever draws them escapes for its own sink.
         $items = [];
         foreach ($records as $record) {
             $crumbs = $breadcrumbs[(int) $record->id] ?? ['path' => ''];

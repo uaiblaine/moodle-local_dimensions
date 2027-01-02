@@ -1,0 +1,1 @@
+s/!manager \|\| canmanage/true/

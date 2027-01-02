@@ -155,6 +155,8 @@ export type ContextListProps = {
     onChoose: (choice: ContextChoice) => void,
     // The list's name, when it is not for where the hub is.
     title?: string,
+    // What is said over the search, when the name alone would not be seen.
+    intro?: ReactNode,
 } & ContextRowsOptions;
 
 /** A row: the site, or a category, or everything at once, which is no place (null); the one shown has the tick. */
@@ -218,7 +220,7 @@ export const contextRows = (labels: Labels, context: HubContext, query: string, 
  * @returns {ReactNode} The list, in a popover.
  */
 export const ContextList = (props: ContextListProps): ReactNode => {
-    const {labels, context, id, anchor, rtl, onClose, onChoose, whole, noun, offers,
+    const {labels, context, id, anchor, rtl, onClose, onChoose, whole, noun, offers, intro,
         title = labels.managecompetencies_context} = props;
     const [text, setText] = useState('');
     const [withhidden, setWithhidden] = useState<boolean | null>(null);
@@ -345,7 +347,8 @@ export const ContextList = (props: ContextListProps): ReactNode => {
 
     return (
         <Popover label={title} region="context-picker" id={id} anchor={anchor} width={LIST_WIDTH}
-            listroom={LIST_ROOM} initialFocus={field} rtl={rtl} head={head} foot={foot} onClose={onClose}>
+            listroom={LIST_ROOM} initialFocus={field} rtl={rtl} foot={foot} onClose={onClose}
+            head={intro ? <>{intro}{head}</> : head}>
             <div className="visually-hidden" aria-live="polite">
                 {answered && query !== '' ? fillCount(labels, 'hubv2_searchresults', rows.length) : ''}
             </div>

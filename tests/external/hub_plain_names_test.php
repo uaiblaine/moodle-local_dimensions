@@ -302,7 +302,8 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
-     * The Plans tab sends template, competency, path, label and filter names plain and renders them once.
+     * The Learning plans tab hands its workspace every name plain, and the page it stands in holds none of them but in the props,
+     * where they are inert.
      *
      * @param int $striptags The site's formatstringstriptags.
      * @return void
@@ -314,34 +315,30 @@ final class hub_plain_names_test extends \advanced_testcase {
         $this->set_striptags($striptags);
         $f = $this->create_fixture();
 
-        $tab = new plans([
-            'contexttype' => 'system',
-            'templateid' => $f['templateid'],
-            'competencyids' => (string) $f['childid'],
+        $data = (new plans(['templateid' => $f['templateid']]))->export_for_template($PAGE->get_renderer('core'));
+        $props = json_decode($data['plansprops'], true);
+        $template = $this->item($props['start']['page']['items'], 'id', $f['templateid']);
+        $this->assertSame([self::NAME, self::NAME], [$template['shortname'], $template['idnumber']]);
+        $competency = $this->item($props['start']['detail']['competencies'], 'id', $f['childid']);
+        $this->assertSame([self::NAME, self::NAME, self::NAME], [
+            $competency['shortname'], $competency['path'], $competency['frameworkname'],
         ]);
-        $data = $tab->export_for_template($PAGE->get_renderer('core'));
-
-        $this->assertSame(self::NAME, $this->item($data['competencyfilters'], 'id', $f['childid'])['label']);
-        $template = $this->item($data['templates'], 'id', $f['templateid']);
-        $this->assertSame(self::NAME, $template['name']);
-        $this->assertSame(self::NAME, $template['idnumber']);
-        // The search haystack must match what the user types, not an escaped form of it.
-        $this->assertSame(\core_text::strtolower(self::NAME . ' ' . self::NAME), $template['search']);
-
-        $competency = $this->item($data['competencies'], 'id', $f['childid']);
-        $this->assertSame(self::NAME, $competency['shortname']);
-        $this->assertSame(self::NAME, $competency['path']);
-        $this->assertSame(self::NAME, $competency['frameworktag']);
-
-        $this->assertSame(self::NAME, $data['selectedtemplatename']);
-        $this->assertSame(self::NAME, $data['selectedtemplateidnumber']);
-        $this->assertSame(self::NAME, $data['selectedtemplatetype']);
-        $this->assertSame(self::NAME, $data['selectedtemplatetag1']);
-        $this->assertSame(self::NAME, $data['selectedtemplatetag2']);
+        foreach (['shortname', 'idnumber', 'type', 'tag1', 'tag2'] as $key) {
+            $this->assertSame(self::NAME, $props['start']['detail']['template'][$key], $key);
+        }
 
         $html = $OUTPUT->render_from_template('local_dimensions/central/plans', $data);
+        $this->assertStringContainsString('R\\u0026D', $html, 'Control: the names are there');
+        $this->assertStringNotContainsString(self::NAME, $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+
+        // In a category of that name, the frame that stands there until the workspace comes has it once, escaped.
+        $category = $this->getDataGenerator()->create_category(['name' => self::NAME]);
+        $data = (new plans(['contexttype' => 'coursecat', 'categoryid' => (int) $category->id, 'wholesite' => 0]))
+            ->export_for_template($PAGE->get_renderer('core'));
+        $html = $OUTPUT->render_from_template('local_dimensions/central/plans', $data);
         $this->assert_escaped_once($html);
-        $this->assertStringContainsString('data-templatename="' . self::NAME_HTML . '"', $html);
+        $this->assertSame(1, substr_count($html, self::NAME_HTML));
     }
 
     /**
@@ -721,17 +718,11 @@ final class hub_plain_names_test extends \advanced_testcase {
     public function test_hub_javascript_escapes_plain_names_at_html_sinks(): void {
         $sites = [
             'category_datasource' => ['/label: \x60\$\{escapeHtml\(item\.name\)\} \(/'],
-            // The competency search sends plain names, and the user search raw ones: these escapes are the only ones before
-            // core/form-autocomplete's HTML label.
-            'competency_datasource' => [
-                '/<span class="fw-medium">\$\{escapeHtml\(competency\.shortname\)\}<\/span>/',
-                '/<div class="small text-muted">\$\{escapeHtml\(trail\)\}<\/div>/',
-            ],
+            // The user search sends raw names: these escapes are the only ones before core/form-autocomplete's HTML label.
             'user_datasource' => [
                 '/let label = escapeHtml\(user\.fullname\);/',
                 '/\+ \x60\$\{escapeHtml\(user\.identity\)\}<\/span>\x60;/',
             ],
-            'competency_detail' => ['/title: escapeHtml\(data\.name\),/'],
             'plans_windows' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',

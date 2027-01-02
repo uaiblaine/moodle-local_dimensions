@@ -72,6 +72,7 @@ class legacy_repair {
         'enrollmentfilter' => 'sync_enrollmentfilter_options',
         'rbtemplateextras' => 'move_template_customfield_report_elements',
         'classichub' => 'forget_classic_hub',
+        'planstabdisplay' => 'forget_plans_tab_display',
     ];
 
     /**
@@ -245,23 +246,53 @@ class legacy_repair {
      * its description names none of that any more.
      *
      * Whoever had the classic view on is left a mark, `classicgone`, by which the workspace says once where its things are now;
-     * closing that line takes the mark away (hub_map::clean_display()). A value that is no preference of the hub's is left
-     * alone. The rows are found by the preference's name, which core indexes, and rewritten through core, whose caches of a
-     * person's preferences follow.
+     * closing that line takes the mark away (hub_map::clean_display()).
      *
      * @return int The number of preferences rewritten.
      */
     public static function forget_classic_hub(): int {
+        return self::rewrite_display(['classic', 'frameworksshowhidden'], static function (array $stored): array {
+            $display = hub_map::without_retired($stored);
+            if (!empty($stored['classic'])) {
+                $display['classicgone'] = true;
+            }
+            return $display;
+        });
+    }
+
+    /**
+     * Take what the Learning plans tab read before it had a workspace, its display switches and whether their panels were open, out
+     * of everybody's display preference.
+     *
+     * @return int The number of preferences rewritten.
+     */
+    public static function forget_plans_tab_display(): int {
+        return self::rewrite_display(['planslist', 'plansdetail', 'panels'], hub_map::without_retired(...));
+    }
+
+    /**
+     * Rewrite the display preference of everybody whose stored value names one of some members.
+     *
+     * A value that is no preference of the hub's is left alone. The rows are found by the preference's name, which core indexes,
+     * and rewritten through core, whose caches of a person's preferences follow.
+     *
+     * @param string[] $members The members, at least one.
+     * @param callable $rewrite Given a preference, decoded, answers what it becomes.
+     * @return int The number of preferences rewritten.
+     */
+    private static function rewrite_display(array $members, callable $rewrite): int {
         global $DB;
 
+        $named = [];
+        $params = ['name' => constants::PREF_CENTRAL_DISPLAY];
+        foreach ($members as $member) {
+            $named[] = $DB->sql_like('value', ":{$member}");
+            $params[$member] = '%"' . $member . '"%';
+        }
         $rows = $DB->get_recordset_select(
             'user_preferences',
-            'name = :name AND (' . $DB->sql_like('value', ':classic') . ' OR ' . $DB->sql_like('value', ':showhidden') . ')',
-            [
-                'name' => constants::PREF_CENTRAL_DISPLAY,
-                'classic' => '%"classic"%',
-                'showhidden' => '%"frameworksshowhidden"%',
-            ],
+            'name = :name AND (' . implode(' OR ', $named) . ')',
+            $params,
             'id',
             'id, userid, value'
         );
@@ -271,10 +302,7 @@ class legacy_repair {
             if (!is_array($stored)) {
                 continue;
             }
-            $display = hub_map::without_retired($stored);
-            if (!empty($stored['classic'])) {
-                $display['classicgone'] = true;
-            }
+            $display = $rewrite($stored);
             if ($display !== $stored) {
                 set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode($display), (int) $row->userid);
                 $changed++;

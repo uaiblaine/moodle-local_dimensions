@@ -69,4 +69,24 @@ describe('the divider', () => {
         draw({label: 'Other'});
         expect(fireEvent.keyDown(screen.getByRole('separator', {name: 'Other'}), {key: 'Enter'})).toBe(true);
     });
+
+    // A touch the browser turns into a pan fires pointercancel and never pointerup: a drag left open would go on resizing
+    // under any later pointer.
+    it.each([
+        ['the browser cancels', 'pointercancel'],
+        ['something else takes', 'lostpointercapture'],
+    ])('ends a drag that %s the pointer of, at the width it last showed', (_, type) => {
+        const {onWidth} = draw();
+        const divider = screen.getByRole('separator');
+        divider.setPointerCapture = jest.fn();
+        const pointer = (name: string, clientX: number): boolean =>
+            fireEvent(divider, new MouseEvent(name, {bubbles: true, clientX}));
+        pointer('pointerdown', 100);
+        pointer('pointermove', 80);
+        expect(onWidth.mock.calls).toEqual([[380, false]]);
+        // Its own coordinates are no drop point.
+        pointer(type, 0);
+        pointer('pointermove', 40);
+        expect(onWidth.mock.calls).toEqual([[380, false], [380, true]]);
+    });
 });

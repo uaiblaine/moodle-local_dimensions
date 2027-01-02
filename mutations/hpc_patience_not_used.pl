@@ -1,0 +1,1 @@
+s/import \{call\} from '\.\.\/hubv2\/repository';/import {load} from '..\/hubv2\/amd';\nconst call = <T>(methodname: string, args: Record<string, unknown>): Promise<T> =>\n    load('core\/ajax').then((ajax) => ajax.call([{methodname, args}])[0] as Promise<T>);/;

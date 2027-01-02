@@ -17,7 +17,6 @@
 namespace local_dimensions\external;
 
 use core_competency\api;
-use core_competency\template;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
@@ -135,11 +134,8 @@ class list_templates extends external_api {
         if ($place) {
             template_list::require_place($place);
             $list = template_list::within($place, $params['children']);
-            $cancreate = template::can_manage_context($place);
         } else {
             $list = template_list::whole();
-            // Asked of the roles and not of the list: a category with no template yet is where the first one is made.
-            $cancreate = helper::holds_anywhere('moodle/competency:templatemanage');
         }
 
         return $list->page(
@@ -150,7 +146,7 @@ class list_templates extends external_api {
             max(0, $params['currentid']),
             max(0, $params['limitfrom']),
             $params['limitnum'] > 0 ? min($params['limitnum'], self::MAX_LIMIT) : self::PAGE_SIZE
-        ) + ['cancreate' => $cancreate];
+        ) + ['cancreate' => $list->can_create()];
     }
 
     /**

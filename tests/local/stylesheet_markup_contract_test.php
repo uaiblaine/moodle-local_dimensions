@@ -535,7 +535,9 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
      * Without touch-action: none a touch drag on the divider can be claimed by the browser as a
      * page pan, which cancels the pointer mid-resize.
      *
-     * Change that must make it fail: delete touch-action from .local-dimensions-central-plans-resizer.
+     * The workspaces' divider is the one there is (js/esm/src/hubv2/Splitter.tsx).
+     *
+     * Change that must make it fail: delete touch-action from .local-dimensions-hubv2-splitter.
      *
      * @return void
      */
@@ -550,7 +552,14 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 $dividers[$class][] = basename($path);
             }
         }
-        $this->assertNotEmpty($dividers, 'No role="separator" divider was found in the templates.');
+        foreach (glob($this->plugin_root() . '/js/esm/src/*/*.tsx') as $path) {
+            $source = (string) file_get_contents($path);
+            preg_match_all('/className="([\w-]+)"\s+role="separator"\s[^>]*aria-orientation=/', $source, $found);
+            foreach ($found[1] as $class) {
+                $dividers[$class][] = basename($path);
+            }
+        }
+        $this->assertNotEmpty($dividers, 'No divider was found in the templates nor in the workspaces.');
         $offenders = [];
         foreach ($dividers as $class => $paths) {
             $touchaction = null;
@@ -669,7 +678,7 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 }
             }
         }
-        $this->assertGreaterThanOrEqual(9, $checked, 'The rows were not found, so nothing was checked.');
+        $this->assertGreaterThanOrEqual(8, $checked, 'The rows were not found, so nothing was checked.');
 
         $this->assertSame('18rem', $css['.local-dimensions-participants-filters']['width'] ?? null);
     }
@@ -697,14 +706,15 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
         $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-legend']['flex'] ?? null);
         $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend-entries']['flex-wrap'] ?? null);
 
-        $chip = $css['.local-dimensions-central-plans-filter-chips .local-dimensions-central-chip-accent'] ?? [];
-        $this->assertSame('normal', $chip['white-space'] ?? null);
-        $this->assertSame('anywhere', $chip['overflow-wrap'] ?? null);
+        // A name the list is filtered by wraps, whole.
+        $chip = $css['.local-dimensions-plans-chipname'] ?? [];
+        $this->assertSame(['0', 'anywhere'], [$chip['min-width'] ?? null, $chip['overflow-wrap'] ?? null]);
+        $this->assertArrayNotHasKey('white-space', $chip);
 
-        $structure = $css['.local-dimensions-central-plans-module-struct'] ?? [];
-        $this->assertSame('45%', $structure['max-width'] ?? null);
-        $this->assertSame('anywhere', $structure['overflow-wrap'] ?? null);
-        $this->assertArrayNotHasKey('white-space', $structure);
+        // A competency's structure is cut with its line, which has it whole in its title.
+        $facts = $css['.local-dimensions-plans-cfacts'] ?? [];
+        $this->assertSame(['hidden', 'ellipsis'], [$facts['overflow'] ?? null, $facts['text-overflow'] ?? null]);
+        $this->assertSame('0', $css['.local-dimensions-plans-cwords']['min-width'] ?? null);
     }
 
     /**

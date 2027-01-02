@@ -1,1 +1,1 @@
-s/\$editable\[\$fwid\] = \$framework\n                        && has_capability\('moodle\/competency:competencymanage', \$framework->get_context\(\)\);/\$editable[\$fwid] = true;/;
+s/\$place && competency_framework::can_manage_context\(\$place\)/true/;

@@ -14,15 +14,19 @@ Feature: Manage a learning plan template's participants in the Competency hub
       | shortname   |
       | Skills plan |
     And I log in as "admin"
+    # With less the panel stays hidden until it is asked for.
+    And I change window size to "1800x1000"
 
   Scenario: Assign a template to an individual user
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    And I press "Manage participants"
-    And I click on "Users" "button"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    And I click on "People and cohorts…" "button" in the "[data-region='template']" "css_element"
+    And I click on "Users" "button" in the "Manage participants" "dialogue"
     And I set the field "Assign to user" to "Dana Scully"
-    Then I should see "Dana Scully"
+    Then I should see "Dana Scully" in the "Manage participants" "dialogue"
+    And I click on "Close" "button" in the "Manage participants" "dialogue"
+    And I should see "1 Active plan" in the "[data-region='template-numbers']" "css_element"
 
   Scenario: Give a role over the cohort to someone who already has a plan of the template
     Given the following "cohorts" exist:
@@ -35,9 +39,9 @@ Feature: Manage a learning plan template's participants in the Competency hub
       | template    | user     |
       | Skills plan | learner1 |
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    And I press "Manage participants"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    And I click on "People and cohorts…" "button" in the "[data-region='template']" "css_element"
     And I set the field "Add cohort" to "Marketing"
     And I should see "Marketing" in the "Manage participants" "dialogue"
     And I click on "Assign roles" "button" in the "Manage participants" "dialogue"
