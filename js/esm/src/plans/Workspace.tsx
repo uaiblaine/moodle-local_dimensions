@@ -62,6 +62,7 @@ import type {PanelActions} from './Panel';
 import {usePlaceQuestion} from './PlaceQuestion';
 import PlanSearch from './PlanSearch';
 import type {PlansProps} from './props';
+import {orderOf} from './RowDrag';
 import {drawnDetail} from './store';
 import type {TemplateDetail} from './types';
 import {useActs} from './useacts';
@@ -482,7 +483,8 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
     const workPane = (): ReactNode => (
         <Work labels={labels} state={state} plans={plans} stop={work} pane={workRef} name={name}
             menu={layer?.kind === 'work' ? layer.menu : null} stacked={stacked} coarse={coarse} rtl={rtl}
-            actions={{template: actOnOpen, competency: acts.competency, menu: openMenu, out}} />
+            actions={{template: actOnOpen, competency: acts.competency, menu: openMenu, out}}
+            order={orderOf({plans, writes, working, covered, say})} />
     );
 
     /**

@@ -138,7 +138,9 @@ const Parts = (props: Drawing): ReactNode => {
         <div onKeyDown={(event) => note('page', event.key)}>
             <Work labels={LABELS} state={state} plans={{describe, retry: () => note('retry')}} stop={stop} pane={pane} name={name}
                 menu={menu} stacked={stacked} coarse={coarse} rtl={rtl}
-                actions={{template: note, competency: note, menu: setMenu, out: () => note('out')}} />
+                actions={{template: note, competency: note, menu: setMenu, out: () => note('out')}}
+                order={{covered: () => false, working: false, held: () => false, place: (...ids) => note('place', ...ids),
+                    say: () => undefined}} />
             {stacked ? (
                 <Foot labels={LABELS} state={state} menuopen={menu !== null} openRef={open} onOpen={() => setSheet(true)}
                     onMenu={setMenu} onRoom={() => undefined} />

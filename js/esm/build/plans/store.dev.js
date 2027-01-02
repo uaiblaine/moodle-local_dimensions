@@ -7,7 +7,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * A row acted on stays, even one the server would no longer list, until the next reading: what undoes it is on it, and so is the
  * focus. So the rows are not a prefix of the server's list, and the next page starts from what the server would list of them. A
  * visibility being written lies over the rows (`flying`) and is not written into them: a reading that was on its way as it was
- * pressed cannot undo it.
+ * pressed cannot undo it. So does the order a competency was dropped in (`ordering`), until core's is read.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -95,6 +95,19 @@ const describedIn = /* @__PURE__ */ __name(({ competency, detail: { detail: old 
 }, "describedIn");
 const without = /* @__PURE__ */ __name((flying, id, serial) => flying[id]?.serial === serial ? Object.fromEntries(Object.entries(flying).filter(([key]) => key !== String(id))) : flying, "without");
 const seen = /* @__PURE__ */ __name((detail, id, visible) => detail?.template.id === id && detail.template.visible !== visible ? { ...detail, template: { ...detail.template, visible } } : detail, "seen");
+const inOrder = /* @__PURE__ */ __name((detail, order) => {
+  const places = new Map(order.map((id, index) => [id, index]));
+  return { ...detail, competencies: [...detail.competencies].sort((a, b) => (places.get(a.id) ?? order.length) - (places.get(b.id) ?? order.length)) };
+}, "inOrder");
+const orderEnded = /* @__PURE__ */ __name(({ ordering, ...state }, id, order) => {
+  const { detail } = state;
+  const late = order && detail.detail?.template.id === id && detail.status !== "ready" ? inOrder(detail.detail, order) : null;
+  return {
+    ...state,
+    ordering: Object.fromEntries(Object.entries(ordering).filter(([key]) => key !== String(id))),
+    detail: late ? { ...detail, detail: late } : detail
+  };
+}, "orderEnded");
 const reduce = /* @__PURE__ */ __name((state, action) => {
   const { list, detail } = state;
   switch (action.type) {
@@ -126,6 +139,10 @@ const reduce = /* @__PURE__ */ __name((state, action) => {
       return { ...state, list: action.list };
     case "flies":
       return { ...state, flying: { ...state.flying, [action.id]: { visible: action.visible, serial: action.serial } } };
+    case "orders":
+      return { ...state, ordering: { ...state.ordering, [action.id]: action.order } };
+    case "ordered":
+      return orderEnded(state, action.id, action.order);
     default:
       return { ...state, flying: without(state.flying, action.id, action.serial), ...action.visible === null ? {} : {
         list: changed(list, action.id, { visible: action.visible }),
@@ -148,7 +165,8 @@ const begun = /* @__PURE__ */ __name(({ asked, page, detail }) => ({
   detail: { id: detail?.template.id ?? NONE, serial: 0, status: "ready", detail },
   competency: null,
   serial: 0,
-  flying: {}
+  flying: {},
+  ordering: {}
 }), "begun");
 const firstOf = /* @__PURE__ */ __name(({ rows }) => (rows.find(({ visible }) => visible) ?? rows[0])?.id ?? NONE, "firstOf");
 const openIn = /* @__PURE__ */ __name(({ list, detail }) => {
@@ -166,10 +184,12 @@ const groupsOf = /* @__PURE__ */ __name((state) => {
   }
   return state.list.groups.map((group) => ({ group, rows: rows.filter(({ contextid }) => contextid === group.contextid) })).filter((part) => part.rows.length > 0);
 }, "groupsOf");
-const drawnDetail = /* @__PURE__ */ __name(({ detail: { id, detail }, flying }) => {
-  if (!detail) {
+const drawnDetail = /* @__PURE__ */ __name(({ detail: { id, detail: read }, flying, ordering }) => {
+  if (!read) {
     return null;
   }
+  const order = ordering[read.template.id];
+  const detail = order ? inOrder(read, order) : read;
   const flight = flying[detail.template.id];
   return {
     detail: flight ? seen(detail, detail.template.id, flight.visible) ?? detail : detail,

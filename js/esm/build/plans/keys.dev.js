@@ -25,6 +25,7 @@ const OTHER = {
     { id: "out", words: "hubplans_keys_out", heard: "keyCommand", turns: true, chords: [{ key: "ArrowLeft" }, { key: "Escape" }] }
   ],
   item: [
+    { id: "drag", words: "hubplans_keys_drag", heard: "pointer", manager: true, chords: [{ gesture: "drag" }] },
     {
       id: "menu",
       words: "hubv2_keys_menu",

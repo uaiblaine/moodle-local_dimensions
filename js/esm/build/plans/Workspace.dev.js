@@ -41,6 +41,7 @@ import List, { LIST_ID, rowIds } from "./List";
 import Panel, { PANEL_ID, Rail } from "./Panel";
 import { usePlaceQuestion } from "./PlaceQuestion";
 import PlanSearch from "./PlanSearch";
+import { orderOf } from "./RowDrag";
 import { drawnDetail } from "./store";
 import { useActs } from "./useacts";
 import { useChanges } from "./usechanges";
@@ -264,18 +265,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 332,
+        lineNumber: 333,
         columnNumber: 9
       }
     )
   ) : null;
   const standing = /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-treestand", children: /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-messageslot", children: message }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 338,
+    lineNumber: 339,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 337,
+    lineNumber: 338,
     columnNumber: 9
   });
   const onNew = /* @__PURE__ */ __name((button) => where.ask("new", button), "onNew");
@@ -348,7 +349,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 413,
+      lineNumber: 414,
       columnNumber: 9
     }
   ), "panel");
@@ -372,18 +373,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 426,
+        lineNumber: 427,
         columnNumber: 13
       }
     ),
     panel()
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 425,
+    lineNumber: 426,
     columnNumber: 9
   }) : /* @__PURE__ */ jsxDEV(Rail, { labels, buttonRef: panes.refs.rail, onShow: () => panes.show(true) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 432,
+    lineNumber: 433,
     columnNumber: 9
   }), "side");
   const listPane = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV(
@@ -419,7 +420,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 440,
+      lineNumber: 441,
       columnNumber: 9
     }
   ), "listPane");
@@ -443,13 +444,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       stacked,
       coarse,
       rtl,
-      actions: { template: actOnOpen, competency: acts.competency, menu: openMenu, out }
+      actions: { template: actOnOpen, competency: acts.competency, menu: openMenu, out },
+      order: orderOf({ plans, writes, working, covered, say })
     },
     void 0,
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 483,
+      lineNumber: 484,
       columnNumber: 9
     }
   ), "workPane");
@@ -468,7 +470,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 496,
+      lineNumber: 498,
       columnNumber: 9
     }
   ), "search");
@@ -489,7 +491,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 507,
+        lineNumber: 509,
         columnNumber: 13
       }
     ),
@@ -508,7 +510,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 511,
+        lineNumber: 513,
         columnNumber: 17
       }
     ) : null,
@@ -526,7 +528,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 515,
+        lineNumber: 517,
         columnNumber: 17
       }
     ) : null,
@@ -550,13 +552,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 519,
+        lineNumber: 521,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 506,
+    lineNumber: 508,
     columnNumber: 9
   }), "overlays");
   return /* @__PURE__ */ jsxDEV("div", { ref: root, ...look, ...held, onKeyDown, children: [
@@ -597,7 +599,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-            lineNumber: 544,
+            lineNumber: 546,
             columnNumber: 17
           }
         )
@@ -606,7 +608,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 532,
+        lineNumber: 534,
         columnNumber: 13
       }
     ),
@@ -629,14 +631,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 551,
+          lineNumber: 553,
           columnNumber: 21
         }
       ),
       standing
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 550,
+      lineNumber: 552,
       columnNumber: 17
     }) : /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-body", children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-main", children: [
@@ -658,14 +660,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-              lineNumber: 562,
+              lineNumber: 564,
               columnNumber: 33
             }
           ),
           stacked && !narrow.turned ? null : workPane()
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 559,
+          lineNumber: 561,
           columnNumber: 25
         }),
         narrow.turned ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -685,35 +687,35 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-              lineNumber: 571,
+              lineNumber: 573,
               columnNumber: 33
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 569,
+          lineNumber: 571,
           columnNumber: 29
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 558,
+        lineNumber: 560,
         columnNumber: 21
       }),
       stacked ? null : side()
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 557,
+      lineNumber: 559,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: words }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 580,
+      lineNumber: 582,
       columnNumber: 13
     }),
     overlays()
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 531,
+    lineNumber: 533,
     columnNumber: 9
   });
 }, "Workspace");

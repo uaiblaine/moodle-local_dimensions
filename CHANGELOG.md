@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: dragging a competency in the Learning plans tab
+
+Version `2026100593`.
+
+- A competency is dragged by its row to another place of the template, with the mouse. It is shown there at once, and goes back if the site refuses. *Move up*,
+  *Move down* and *Move to position* go on doing the same by key and by touch.
+
 ### Changed: the Learning plans tab has a workspace
 
 Version `2026100592`.
@@ -18,7 +25,6 @@ Version `2026100592`.
 - What acts on a template or a competency is in its own menu (the three dots, the right button, Shift+F10), and nothing at the page's foot. *Hide* and *Show* are
   done at once and can be undone. A new template over the whole site asks first where it lives, since it cannot be moved later.
 - The address names the place and the open template, so that it can be copied; a template it names that is not here is told once.
-- The competencies of a template are moved by *Move up*, *Move down* and *Move to position*; dragging them comes back in a later version.
 - The five switches that said what the old tab showed, and whether its panels were folded, are gone, and what was stored of them is taken out on the upgrade.
 
 ### Added: what the new Learning plans tab stands on
