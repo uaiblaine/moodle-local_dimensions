@@ -59,6 +59,9 @@ const DISPLAY_CLASSES = {tax: 'show-tax', path: 'show-path', id: 'show-id'};
 /** @type {Object} Map of plan-list display-toggle key to the CSS class it controls on the rows. */
 const LISTDISPLAY_CLASSES = {id: 'show-id', duedate: 'show-duedate'};
 
+/** @type {String} The class of a template's row that the search leaves out. */
+const FILTERED_CLASS = 'local-dimensions-central-plan-filtered';
+
 const SELECTORS = {
     region: '[data-region="plans"]',
     templateList: '[data-region="template-list"]',
@@ -79,35 +82,77 @@ const SELECTORS = {
     listDisplayGear: '[data-action="list-display-options"]',
     listDisplayToggle: '[data-list-toggle]',
     competencyItems: '[data-region="competency-items"]',
+    competencyMenu: '.local-dimensions-central-plans-module-menu',
     competencyList: '[data-region="competency-list"]',
     dragHandle: '[data-region="drag-handle"]',
     compName: '[data-region="comp-name"]',
 };
 
 /**
- * Reload the pane, restoring the scroll position of the given scroll regions so a
- * refresh does not jump long lists back to the top.
+ * How to find again, once the pane is drawn anew, the control that has the focus: the search box, a template of the list or the
+ * menu of a competency. Anything else is left to the pane.
+ *
+ * @param {HTMLElement} pane
+ * @return {String} A selector, empty when nothing of the pane that will be there again has the focus.
+ */
+const focusedControl = (pane) => {
+    const active = document.activeElement;
+    if (!pane.contains(active)) {
+        return '';
+    }
+    if (active.matches(SELECTORS.planSearch)) {
+        return SELECTORS.planSearch;
+    }
+    const template = active.closest(SELECTORS.templateRow);
+    if (template) {
+        return `${SELECTORS.templateRow}[data-id="${template.dataset.id}"]`;
+    }
+    const competency = active.closest('[data-competency]');
+    return competency ? `[data-competency="${competency.dataset.competency}"] ${SELECTORS.competencyMenu}` : '';
+};
+
+/**
+ * Reload the pane and leave it as the person had it: the scroll of the given regions, so a refresh does not jump long lists back to
+ * the top, what is typed in the list's search with what it leaves in the list, and the focus where its control is there again.
+ *
+ * What is kept is read right before the pane is drawn, never as the request leaves: the person goes on typing meanwhile.
  *
  * @param {HTMLElement} pane
  * @param {String[]} [selectors] Scroll containers to preserve; defaults to both lists.
+ * @param {Boolean} [quiet] Whether the pane is left uncovered while it is read.
  * @return {Promise<void>}
  */
-const reloadKeepingScroll = async(pane, selectors) => {
+const reloadKeepingPlace = async(pane, selectors, quiet = true) => {
     const regions = selectors || [SELECTORS.templateRows, SELECTORS.competencyList];
-    const positions = {};
-    regions.forEach((selector) => {
+    let kept = null;
+    await reloadPane(pane, undefined, {
+        quiet: quiet,
+        commit: () => {
+            kept = {
+                positions: regions.map((selector) => pane.querySelector(selector)?.scrollTop ?? 0),
+                text: pane.querySelector(SELECTORS.planSearch)?.value ?? '',
+                focus: focusedControl(pane),
+            };
+        },
+    });
+    // A newer reload took this one over, and nothing was drawn.
+    if (!kept) {
+        return;
+    }
+    const search = pane.querySelector(SELECTORS.planSearch);
+    if (search && kept.text) {
+        search.value = kept.text;
+        applyPlanSearch(pane);
+    }
+    regions.forEach((selector, index) => {
         const el = pane.querySelector(selector);
-        if (el) {
-            positions[selector] = el.scrollTop;
+        if (el && kept.positions[index]) {
+            el.scrollTop = kept.positions[index];
         }
     });
-    await reloadPane(pane, undefined, {quiet: true});
-    regions.forEach((selector) => {
-        const el = pane.querySelector(selector);
-        if (el && positions[selector]) {
-            el.scrollTop = positions[selector];
-        }
-    });
+    if (kept.focus) {
+        pane.querySelector(kept.focus)?.focus({preventScroll: true});
+    }
 };
 
 /**
@@ -156,7 +201,7 @@ const applyPlanSearch = (region) => {
     let visible = 0;
     region.querySelectorAll(SELECTORS.templateRow).forEach((row) => {
         const match = !query || (row.dataset.search || '').indexOf(query) !== -1;
-        row.classList.toggle('local-dimensions-central-plan-filtered', !match);
+        row.classList.toggle(FILTERED_CLASS, !match);
         const disabled = row.classList.contains('local-dimensions-central-plan-hidden');
         if (match && (showdisabled || !disabled)) {
             visible++;
@@ -191,6 +236,42 @@ const initShowDisabled = (region) => {
 };
 
 /**
+ * Show a template that was just made, new or a copy: it is the tab's current one from now on, as if it had been chosen in the list.
+ *
+ * A search that does not match it goes, or it would be open and not listed.
+ *
+ * @param {HTMLElement} pane
+ * @param {Number} templateid
+ * @return {Promise<void>}
+ */
+const showMade = async(pane, templateid) => {
+    pane.dataset.templateid = templateid;
+    Preferences.saveNav({templateid: templateid});
+    await reloadKeepingPlace(pane, [SELECTORS.templateRows]);
+    const row = pane.querySelector(`${SELECTORS.templateRow}[data-id="${templateid}"]`);
+    if (!row) {
+        return;
+    }
+    if (row.classList.contains(FILTERED_CLASS)) {
+        pane.querySelector(SELECTORS.planSearch).value = '';
+        applyPlanSearch(pane);
+    }
+    row.scrollIntoView({block: 'nearest'});
+};
+
+/**
+ * Show the template that was just created. A filter by competency goes, since it has none yet.
+ *
+ * @param {HTMLElement} pane
+ * @param {Object} saved What the form answered, with the template's id.
+ * @return {Promise<void>}
+ */
+const showCreated = (pane, saved) => {
+    pane.dataset.competencyids = '';
+    return showMade(pane, Number(saved.templateid));
+};
+
+/**
  * Open a modal form (template or competency) and refresh the tab on success.
  *
  * @param {HTMLElement} pane
@@ -198,14 +279,15 @@ const initShowDisabled = (region) => {
  * @param {Object} args
  * @param {String} titlekey
  * @param {String} titlecomponent
+ * @param {Function} [onsaved] Draws the tab after the save, given the pane and the form's answer.
  */
-const openForm = async(pane, formclass, args, titlekey, titlecomponent) => {
+const openForm = async(pane, formclass, args, titlekey, titlecomponent, onsaved = (tab) => reloadKeepingPlace(tab)) => {
     const form = new ModalForm({
         formClass: formclass,
         args,
         modalConfig: {title: await getString(titlekey, titlecomponent)},
     });
-    form.addEventListener(form.events.FORM_SUBMITTED, () => reloadKeepingScroll(pane).catch(notifyError));
+    form.addEventListener(form.events.FORM_SUBMITTED, (event) => onsaved(pane, event.detail).catch(notifyError));
     form.show();
 };
 
@@ -348,7 +430,7 @@ const removeCompetency = async(pane, id, name) => {
         methodname: 'core_competency_remove_competency_from_template',
         args: {templateid: Number(pane.dataset.templateid), competencyid: competencyid},
     }])[0];
-    reloadKeepingScroll(pane).catch(notifyError);
+    reloadKeepingPlace(pane).catch(notifyError);
 };
 
 /**
@@ -584,7 +666,7 @@ const initDragReorder = (region, pane) => {
             notifyError(error);
             // Restoring the server's order from a failure handler is intentional.
             // eslint-disable-next-line promise/no-nesting
-            reloadKeepingScroll(pane).catch(() => null);
+            reloadKeepingPlace(pane).catch(() => null);
         });
     });
 };
@@ -656,7 +738,7 @@ const moveCompetencyTo = async(pane, region, target) => {
             notifyError(error);
             // Restoring the server's order from a failure handler is intentional.
             // eslint-disable-next-line promise/no-nesting
-            reloadKeepingScroll(pane).catch(() => null);
+            reloadKeepingPlace(pane).catch(() => null);
         });
     });
 };
@@ -676,7 +758,8 @@ const duplicateTemplate = async(pane, id) => {
         args: {templateid: Number(id)},
     }])[0];
     if (newtemplate && newtemplate.id) {
-        pane.dataset.templateid = newtemplate.id;
+        await showMade(pane, Number(newtemplate.id));
+        return;
     }
     await reloadPane(pane);
 };
@@ -727,7 +810,7 @@ const ACTION_HANDLERS = {
         pane.dataset.templateid = target.dataset.id;
         Preferences.saveNav({templateid: Number(target.dataset.id) || 0});
         // Keep the plan-list scroll; the detail shows new content so its scroll resets.
-        reloadKeepingScroll(pane, [SELECTORS.templateRows]).catch(notifyError);
+        reloadKeepingPlace(pane, [SELECTORS.templateRows]).catch(notifyError);
     },
     'clear-competency': (pane) => {
         pane.dataset.competencyids = '';
@@ -775,7 +858,11 @@ const ACTION_HANDLERS = {
         target.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
         Preferences.saveDisplay({panels: {planslist: !panel.hidden}});
     },
-    'browse-frameworks': (pane, region) => showCompetencyBrowser(pane, region).catch(notifyError),
+    'browse-frameworks': (pane, region) => showCompetencyBrowser(
+        pane,
+        region,
+        () => reloadKeepingPlace(pane, undefined, false)
+    ).catch(notifyError),
     'export-templates': (pane, region) => openExportModal(region).catch(notifyError),
     'import-templates': (pane, region) => openImportModal(pane, region).catch(notifyError),
     'manage-participants': (pane, region) => showParticipants(pane, region).catch(notifyError),
@@ -784,7 +871,8 @@ const ACTION_HANDLERS = {
         FORM_CLASS,
         {id: 0, contextid: region.dataset.contextid || 0},
         'managetemplates_addtemplate',
-        'local_dimensions'
+        'local_dimensions',
+        showCreated
     ),
     'edit-template': (pane, region, target) => openForm(
         pane,
@@ -901,6 +989,10 @@ export const init = () => {
     }
 
     initShowDisabled(region);
+    // A text that a reload brought back before this ran was counted without the hidden templates.
+    if (searchinput && searchinput.value) {
+        applyPlanSearch(region);
+    }
     initDisplayOptions(region);
     initListDisplayOptions(region);
     initDragReorder(region, pane);

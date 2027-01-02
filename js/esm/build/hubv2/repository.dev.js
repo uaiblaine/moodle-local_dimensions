@@ -9,6 +9,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { load } from "./amd";
 import { plainText } from "./html";
+import { courseChoice } from "./linkables";
 import { PAGE_MAX } from "./movesteps";
 import { ROOT } from "./tree";
 const PATIENCE = 9e4;
@@ -92,10 +93,7 @@ const linkableCourses = /* @__PURE__ */ __name((competencyid, query, exclude, li
   query,
   excludecourseids: exclude.join(","),
   limitnum: limit
-}).then(({ items, total }) => ({
-  items: items.map(({ id, fullname, shortname }) => ({ id, name: fullname, code: shortname })),
-  total
-})), "linkableCourses");
+}).then(({ items, total }) => ({ items: items.map((row) => courseChoice(row, window.location.origin)), total })), "linkableCourses");
 const linkCourse = /* @__PURE__ */ __name((competencyid, courseid) => call("local_dimensions_link_competency_course", { competencyid, courseid }), "linkCourse");
 const unlinkCourse = /* @__PURE__ */ __name((competencyid, courseid) => call("local_dimensions_unlink_competency_course", { competencyid, courseid }).then(({ success }) => success), "unlinkCourse");
 const setCourseOutcome = /* @__PURE__ */ __name((competencyid, courseid, ruleoutcome) => call("local_dimensions_set_course_link_outcome", { competencyid, courseid, ruleoutcome }).then(({ success }) => success), "setCourseOutcome");

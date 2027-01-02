@@ -39,6 +39,8 @@ import {iconButton} from 'local_dimensions/central/action_button';
 
 const PAGE_COMPETENCIES = 20;
 const PAGE_COURSES = 25;
+// A group that is selected is read whole, in pages as large as the service gives (list_enrol_courses::MAX_LIMIT).
+const PAGE_WHOLE = 100;
 const POLL_MS = 5000;
 
 const SELECTORS = {
@@ -556,14 +558,15 @@ const loadCompetencies = async(state, offset, preloaded = null) => {
 };
 
 /**
- * Fetch and append one page of course rows into a competency group.
+ * Fetch and append one page of course rows into a competency group, which notes where the next one begins.
  *
  * @param {Object} state Tab state.
  * @param {Number} competencyid Competency id.
  * @param {Number} offset Pagination offset.
+ * @param {Number} limit How many courses the page asks for.
  * @return {Promise<void>}
  */
-const loadCourses = async(state, competencyid, offset) => {
+const loadCourses = async(state, competencyid, offset, limit) => {
     const token = state.loadtoken;
     const data = await Ajax.call([{
         methodname: 'local_dimensions_list_enrol_courses',
@@ -574,7 +577,7 @@ const loadCourses = async(state, competencyid, offset) => {
             categoryid: state.categoryid,
             includehidden: state.showhidden,
             limitfrom: offset,
-            limitnum: PAGE_COURSES,
+            limitnum: limit,
         },
     }])[0];
     // After a reload the group of that id, if any, is a new one built for another cohort or filter.
@@ -600,11 +603,78 @@ const loadCourses = async(state, competencyid, offset) => {
         }
     });
     const shown = offset + data.items.length;
-    if (shown < data.total) {
-        children.appendChild(makeLoadMore(state, 'enrol-morecourses', {competencyid: competencyid, offset: shown}));
+    const more = data.items.length > 0 && shown < data.total;
+    children.dataset.next = more ? String(shown) : 'none';
+    children.querySelectorAll('[data-action="enrol-morecourses"]').forEach((button) => button.remove());
+    if (more) {
+        children.appendChild(makeLoadMore(state, 'enrol-morecourses', {competencyid: competencyid}));
     }
     updateFooter(state);
     ensurePolling(state);
+};
+
+/**
+ * Read a group's courses from where its reading stands: the next page, or all that is left.
+ *
+ * One reading of a group at a time: opening it, "Load more" and its checkbox may all ask while another is on its way, and two that
+ * began at the same place would bring the same rows.
+ *
+ * @param {Object} state Tab state.
+ * @param {Number} competencyid Competency id.
+ * @param {Boolean} whole Whether to read all that is left.
+ * @return {Promise<void>}
+ */
+const readCourses = (state, competencyid, whole) => {
+    const token = state.loadtoken;
+    const children = state.root.querySelector(`[data-children="${competencyid}"]`);
+    const read = async() => {
+        let pages = whole ? Infinity : 1;
+        while (pages > 0 && token === state.loadtoken && children.dataset.next !== 'none') {
+            pages -= 1;
+            await loadCourses(state, competencyid, Number(children.dataset.next || 0), whole ? PAGE_WHOLE : PAGE_COURSES);
+        }
+    };
+    // How the one before ended was told to whoever asked for it.
+    const reading = (state.reads.get(competencyid) || Promise.resolve()).catch(() => null).then(read);
+    state.reads.set(competencyid, reading);
+    return reading;
+};
+
+/**
+ * Select or unselect every course of a group that may be selected, which a group that was not opened, or not to its end, has
+ * read first: what is selected is then what the checkbox names, never the part that happened to be here.
+ *
+ * Nothing is selected by a reading that fails, which takes the tick away, nor by one that ends after the tick was taken away or
+ * the tree was loaded again for another cohort or filter.
+ *
+ * @param {Object} state Tab state.
+ * @param {HTMLInputElement} check The group's checkbox, as the person left it.
+ * @return {Promise<void>}
+ */
+const selectGroup = async(state, check) => {
+    const competencyid = Number(check.dataset.groupcheck);
+    const selected = check.checked;
+    if (selected) {
+        const token = state.loadtoken;
+        try {
+            await readCourses(state, competencyid, true);
+        } catch (error) {
+            if (token !== state.loadtoken) {
+                return;
+            }
+            check.checked = false;
+            throw error;
+        }
+        if (token !== state.loadtoken || !check.checked) {
+            return;
+        }
+    }
+    state.root.querySelectorAll(`[data-children="${competencyid}"] ${SELECTORS.row}`).forEach((row) => {
+        if (rowStatus(state, row) !== 'processing') {
+            setCourseSelected(state, Number(row.dataset.courseid), selected);
+        }
+    });
+    updateFooter(state);
 };
 
 /**
@@ -629,7 +699,7 @@ const toggleGroup = async(state, button) => {
     if (children.dataset.loaded !== '1') {
         children.dataset.loaded = '1';
         try {
-            await loadCourses(state, competencyid, 0);
+            await readCourses(state, competencyid, false);
         } catch (error) {
             children.dataset.loaded = '0';
             throw error;
@@ -873,6 +943,7 @@ const reload = async(state) => {
     stopPolling(state);
     state.pending.clear();
     state.selected.clear();
+    state.reads.clear();
     state.root.querySelector(SELECTORS.tree).textContent = '';
     updateFooter(state);
     await loadCompetencies(state, 0);
@@ -1002,6 +1073,7 @@ const init = async(state) => {
     stopPolling(state);
     state.pending.clear();
     state.selected.clear();
+    state.reads.clear();
     state.root.querySelector(SELECTORS.tree).textContent = '';
     const error = state.root.querySelector(SELECTORS.error);
     let cohortdata;
@@ -1125,8 +1197,7 @@ const wireEvents = (state) => {
         const morecourses = event.target.closest('[data-action="enrol-morecourses"]');
         if (morecourses) {
             morecourses.remove();
-            loadCourses(state, Number(morecourses.dataset.competencyid), Number(morecourses.dataset.offset))
-                .catch(notifyError);
+            readCourses(state, Number(morecourses.dataset.competencyid), false).catch(notifyError);
             return;
         }
         const methodbutton = event.target.closest(`${SELECTORS.methodgroup} button[data-method]`);
@@ -1174,13 +1245,7 @@ const wireEvents = (state) => {
             setCourseSelected(state, Number(row.dataset.courseid), target.checked);
             updateFooter(state);
         } else if (target.matches('input[data-groupcheck]')) {
-            const children = state.root.querySelector(`[data-children="${target.dataset.groupcheck}"]`);
-            children.querySelectorAll(SELECTORS.row).forEach((row) => {
-                if (rowStatus(state, row) !== 'processing') {
-                    setCourseSelected(state, Number(row.dataset.courseid), target.checked);
-                }
-            });
-            updateFooter(state);
+            selectGroup(state, target).catch(notifyError);
         }
     });
 };
@@ -1211,6 +1276,8 @@ export const mount = async(container, opts) => {
         searchtimer: null,
         selected: new Set(),
         pending: new Set(),
+        // The last reading of each group's courses, by competency: the next one waits for it.
+        reads: new Map(),
         polltimer: null,
         // Bumped by every reload and refresh, so an answer that arrives later can tell it is stale.
         loadtoken: 0,

@@ -53,3 +53,29 @@ Feature: Bulk-configure enrolment methods from the Competency hub
     When I click on "Alpha competency" "button" in the "Manage participants" "dialogue"
     Then I should see "LINK1" in the "Manage participants" "dialogue"
     And I should see "Not configured" in the "Manage participants" "dialogue"
+
+  Scenario: The box of a group that was never opened selects its courses
+    Given the following "cohorts" exist:
+      | name      | idnumber |
+      | Marketing | C1       |
+    And the following "courses" exist:
+      | fullname     | shortname |
+      | Other course | LINK2     |
+    And the following "core_competency > course_competencies" exist:
+      | course | competency |
+      | LINK2  | AC1        |
+    When I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link"
+    And I click on "Skills plan" "button"
+    And I press "Manage participants"
+    And I set the field "Add cohort" to "Marketing"
+    And I should see "Marketing" in the "Manage participants" "dialogue"
+    And I click on "Enrolment methods" "button" in the "Manage participants" "dialogue"
+    And I should see "2 courses" in the "Manage participants" "dialogue"
+    And the "[data-action='enrol-apply']" "css_element" should be disabled
+    And I click on "//input[@aria-label='Select all courses of Alpha competency']" "xpath_element"
+    Then I should see "2 selected" in the "Manage participants" "dialogue"
+    And the "[data-action='enrol-apply']" "css_element" should be enabled
+    When I click on "//input[@aria-label='Select all courses of Alpha competency']" "xpath_element"
+    Then I should see "0 selected" in the "Manage participants" "dialogue"
+    And the "[data-action='enrol-apply']" "css_element" should be disabled

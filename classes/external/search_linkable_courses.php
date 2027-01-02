@@ -33,6 +33,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\plaintext;
+use moodle_url;
 
 /**
  * Web service: paginated search of courses linkable to a competency.
@@ -76,7 +77,7 @@ class search_linkable_courses extends external_api {
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @param string $excludecourseids Comma-separated course ids already shown, omitted from the page.
-     * @return array Keys: items (list of {id, fullname, shortname}), total (int).
+     * @return array Keys: items (list of {id, fullname, shortname, courseurl}), total (int).
      * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
@@ -159,6 +160,7 @@ class search_linkable_courses extends external_api {
                 'id' => (int) $record->id,
                 'fullname' => plaintext::format($record->fullname, $coursecontext),
                 'shortname' => plaintext::format($record->shortname, $coursecontext),
+                'courseurl' => (new moodle_url('/course/view.php', ['id' => (int) $record->id]))->out(false),
             ];
         }
 
@@ -198,6 +200,7 @@ class search_linkable_courses extends external_api {
                 'id' => new external_value(PARAM_INT, 'Course id'),
                 'fullname' => new external_value(PARAM_RAW, 'Course full name'),
                 'shortname' => new external_value(PARAM_RAW, 'Course short name'),
+                'courseurl' => new external_value(PARAM_URL, 'URL of the course page'),
             ])),
             'total' => new external_value(PARAM_INT, 'Total matches'),
         ]);

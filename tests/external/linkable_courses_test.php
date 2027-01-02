@@ -16,6 +16,7 @@
 
 namespace local_dimensions\external;
 
+use core_external\external_api;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -96,6 +97,29 @@ final class linkable_courses_test extends \advanced_testcase {
         $byidnumber = search_linkable_courses::execute($competencyid, 'EXT-77', 0, 25);
         $ids = array_map(static fn($item): int => (int) $item['id'], $byidnumber['items']);
         $this->assertContains((int) $course->id, $ids);
+    }
+
+    /**
+     * Each course comes with its address, in the plain spelling that the page reads as an address of its own.
+     *
+     * @return void
+     */
+    public function test_a_course_comes_with_its_address(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $framework = $ccg->create_framework();
+        $competency = $ccg->create_competency(['competencyframeworkid' => $framework->get('id')]);
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'Addressed']);
+
+        $result = external_api::clean_returnvalue(
+            search_linkable_courses::execute_returns(),
+            search_linkable_courses::execute((int) $competency->get('id'), 'Addressed')
+        );
+        $this->assertSame(
+            [(new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false)],
+            array_column($result['items'], 'courseurl')
+        );
     }
 
     /**

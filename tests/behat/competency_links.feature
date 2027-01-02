@@ -51,6 +51,7 @@ Feature: Link a competency to courses and activities in the Competency hub's wor
     Then the focused element is "//h2[.='Courses and activities: Alpha competency']" "xpath_element"
     And I should see "Linked course" in the "Courses and activities: Alpha competency" "dialogue"
     And I should see "Showing 1 of 1. Each change is saved at once." in the "Courses and activities: Alpha competency" "dialogue"
+    And "//li[@data-course]//a[@target='_blank'][contains(@href, '/course/view.php?id=')][starts-with(normalize-space(.), 'Linked course')]" "xpath_element" should exist
     # What reads again, the cross, and the tabs, which are one stop: an arrow goes to the other list.
     When I press the tab key
     And I press the tab key
@@ -58,9 +59,11 @@ Feature: Link a competency to courses and activities in the Competency hub's wor
     And I press the right key
     Then the focused element is "//button[@role='tab'][normalize-space(.)='Link courses']" "xpath_element"
     And I should see "Free course" in the "Courses and activities: Alpha competency" "dialogue"
-    # The search, the list, the first course that can be linked.
+    # The search, the list, the name of the first course that can be linked, which leads to it, and its button.
     When I press the tab key
     And I press the tab key
+    And I press the tab key
+    And the focused element is "//li[@data-choice]//a[@target='_blank'][starts-with(normalize-space(.), 'Free course')]" "xpath_element"
     And I press the tab key
     And the focused element is "Link “Free course”" "button" in the "Courses and activities: Alpha competency" "dialogue"
     And I press the enter key

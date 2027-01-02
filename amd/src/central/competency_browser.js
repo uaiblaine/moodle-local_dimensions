@@ -32,7 +32,6 @@ import Templates from 'core/templates';
 import {decodeEntities} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 import {applyMode, destroyBrowser, getCheckedIds, initBrowser} from 'local_dimensions/central/competency_tree_browser';
-import {reloadPane} from 'local_dimensions/central/tabs';
 
 const SELECTORS = {
     framework: '[data-region="framework"]',
@@ -67,7 +66,7 @@ const addSelected = (state, event) => {
         event.preventDefault();
         return;
     }
-    Promise.all(Ajax.call(calls)).then(() => reloadPane(state.pane)).catch(notifyError);
+    Promise.all(Ajax.call(calls)).then(() => state.onadded()).catch(notifyError);
 };
 
 /**
@@ -75,9 +74,10 @@ const addSelected = (state, event) => {
  *
  * @param {HTMLElement} pane The tab pane.
  * @param {HTMLElement} region The plans region (contextid + the exclusion list of ids already on the plan).
+ * @param {Function} onadded Draws the pane again once competencies were added; returns a promise.
  * @return {Promise<void>}
  */
-export const show = async(pane, region) => {
+export const show = async(pane, region, onadded) => {
     const raw = region.dataset.excludeids || '';
     const [addedlabel, loadmorelabel, emptylabel] = await Promise.all([
         getString('central_browseframeworks_alreadyadded', 'local_dimensions'),
@@ -121,6 +121,7 @@ export const show = async(pane, region) => {
         loadmorelabel: loadmorelabel,
         emptylabel: emptylabel,
         pane: pane,
+        onadded: onadded,
         root: root,
         listEl: root.querySelector(SELECTORS.list),
     };

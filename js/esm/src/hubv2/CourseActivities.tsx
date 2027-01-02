@@ -15,8 +15,8 @@
 
 
 /**
- * What a linked course shows once it is open: what it lacks for its outcome to happen, the way to it, its linked activities with
- * what completing each does, and the ones that can be linked.
+ * What a linked course shows once it is open: what it lacks for its outcome to happen, its linked activities with what completing
+ * each does, and the ones that can be linked.
  *
  * The search of the activities is in the page: all of a course's are here. Escape closes it before the window, which does it by
  * its button (LinksWindow.tsx). An activity that is linked goes up into the list, and the focus to the next that can be. The list
@@ -71,6 +71,16 @@ const OutLink = ({labels, href, onFollow, children}: {
         <span className="visually-hidden"> {labels['core:opensinnewwindow']}</span>
     </a>
 );
+
+/**
+ * A course's name, which opens the course in another tab: its two names alone do not tell one course from another. It is text
+ * where the page was given no address of this site.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The name.
+ */
+export const CourseName = ({labels, name, url}: {labels: Labels, name: string, url: string}): ReactNode => (url === ''
+    ? <bdi>{name}</bdi> : <OutLink labels={labels} href={url}><bdi>{name}</bdi></OutLink>);
 
 /**
  * That an outcome can never happen, with the way to mend it for whoever may.
@@ -294,10 +304,7 @@ const CourseActivities = ({labels, id, course, warning, opened, writes, outcomes
             {course.canmanage ? null : <p className="local-dimensions-hubv2-linkfact">{labels.hubv2_links_locked}</p>}
             {warning !== undefined
                 ? <Never labels={labels} id={warning} url={course.completionurl} onFollow={actions.onFollow} /> : null}
-            <p className="local-dimensions-hubv2-linkfact">
-                {course.completes ? <span>{labels.hubv2_links_ruleset}</span> : null}
-                {course.url ? <OutLink labels={labels} href={course.url}>{labels.hubv2_links_open}</OutLink> : null}
-            </p>
+            {course.completes ? <p className="local-dimensions-hubv2-linkfact">{labels.hubv2_links_ruleset}</p> : null}
             {opened.status === 'loading' ? (
                 <p className="local-dimensions-hubv2-linkfact">
                     <span className="spinner-border spinner-border-sm" aria-hidden="true" />{labels['core:loading']}
