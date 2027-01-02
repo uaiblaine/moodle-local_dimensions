@@ -12,14 +12,14 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import Hub from "./hubv2/Hub";
 import PlansHub from "./plans/PlansHub";
-const Entry = /* @__PURE__ */ __name((props) => props.app === "plans" ? /* @__PURE__ */ jsxDEV(PlansHub, {}, void 0, false, {
+const Entry = /* @__PURE__ */ __name((props) => props.app === "plans" ? /* @__PURE__ */ jsxDEV(PlansHub, { ...props }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/Entry.tsx",
   lineNumber: 39,
   columnNumber: 74
 }) : /* @__PURE__ */ jsxDEV(Hub, { ...props }, void 0, false, {
   fileName: "public/local/dimensions/js/esm/src/Entry.tsx",
   lineNumber: 39,
-  columnNumber: 89
+  columnNumber: 100
 }), "Entry");
 var Entry_default = Entry;
 export {

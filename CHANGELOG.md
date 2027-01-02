@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: the Learning plans tab has a workspace
+
+Version `2026100592`.
+
+- The tab opens on the templates of the whole site, grouped by where they live, and no longer on one context. A context is chosen in the bar, as in the
+  Competencies tab, and the two tabs keep a place of their own. The entry from a course category stays in it, as before.
+- Three panes: the list, the open template with its competencies, and a panel that tells of either. The dividers move by mouse and by keys, and the panel may be
+  hidden. On a phone it is one view at a time, with the panel in a sheet.
+- One search finds templates, by name or ID number, and the competencies they hold; choosing a competency leaves the templates that use it in the list.
+- What acts on a template or a competency is in its own menu (the three dots, the right button, Shift+F10), and nothing at the page's foot. *Hide* and *Show* are
+  done at once and can be undone. A new template over the whole site asks first where it lives, since it cannot be moved later.
+- The address names the place and the open template, so that it can be copied; a template it names that is not here is told once.
+- The competencies of a template are moved by *Move up*, *Move down* and *Move to position*; dragging them comes back in a later version.
+- The five switches that said what the old tab showed, and whether its panels were folded, are gone, and what was stored of them is taken out on the upgrade.
+
 ### Added: what the new Learning plans tab stands on
 
 Version `2026100591`. Only the last two are seen yet.

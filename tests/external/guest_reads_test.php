@@ -197,8 +197,9 @@ final class guest_reads_test extends \advanced_testcase {
     public function test_neither_tab_is_drawn_for_a_guest(): void {
         $f = $this->fixture();
         $user = $this->getDataGenerator()->create_user();
-        $data = json_encode(['contexttype' => 'coursecat', 'categoryid' => $f['categoryid'], 'locked' => 1]);
-        foreach ([structure::class, plans::class] as $tab) {
+        $category = json_encode(['contexttype' => 'coursecat', 'categoryid' => $f['categoryid'], 'locked' => 1]);
+        $whole = json_encode(['wholesite' => 1]);
+        foreach ([[structure::class, $category], [plans::class, $category], [plans::class, $whole]] as [$tab, $data]) {
             $this->setUser($user);
             $this->assertSame('', $this->refusal('core_dynamic_tabs_get_content', ['tab' => $tab, 'jsondata' => $data]), $tab);
             $this->setGuestUser();

@@ -40,8 +40,8 @@ import {Floor} from './UsageWindow';
 export type PanelUsageProps = {
     labels: Labels,
     state: UsageState,
-    // The courses' number in the tree, painted until the service confirms it.
-    coursecount: number,
+    // The courses' number in the tree, painted until the service confirms it, null where nothing counted them.
+    coursecount: number | null,
     // The kind whose list was opened last, on this competency or on one before.
     chosen: UsageKind | null,
     onChoose: (kind: UsageKind | null) => void,

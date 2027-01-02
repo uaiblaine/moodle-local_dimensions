@@ -1,0 +1,15 @@
+import{useCallback as o,useLayoutEffect as I,useMemo as N,useRef as c,useState as j}from"react";import{stayedPut as h}from"../hubv2/focusreturn";import{isModified as B,isTypeAheadKey as C,typeAhead as U}from"../hubv2/keynav";import{nearest as $}from"./store";/**
+ * The one Tab stop of a pane of the Learning plans tab, its list or its competencies, and where the focus goes as its rows change.
+ *
+ * Every row is in the page, so nothing is waited for longer than the next draw. A row is `role="treeitem"` with its id in
+ * `data-key`. The stop is the row that has the focus, and while none has it the chosen one. Walking moves the focus and chooses
+ * nothing, so it asks the server for nothing.
+ *
+ * The focus is given only to somebody who is still where they asked: whoever went on to the search keeps it. A row that goes with
+ * the focus on it leaves it on the page's body, where no key is heard: it goes to the nearest row then. One the person let go of,
+ * by a press on nothing, is not taken back.
+ *
+ * @module     local_dimensions/plans/usestop
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const q=500,w='[role="treeitem"]',R=()=>h(null,document.activeElement),G=(r,i,b)=>{const u=r.indexOf(i??-1),p={ArrowDown:u+1,ArrowUp:u-1,Home:0,End:r.length-1};return r[p[b]]},J=r=>{const{ids:i,selected:b}=r,u=c(r),[p,P]=j(null),s=c(null),T=c(null),E=c(null),H=c(i),y=c(null),v=c({text:"",when:0}),m=o((e,n)=>{s.current=e,T.current=n,P(e)},[]),d=o(e=>u.current.pane.current?.querySelector(`${w}[data-key="${e}"]`)??null,[]),l=o(e=>{const n=d(e);return n?.focus(),n!==null},[d]),f=o(()=>{const{ids:e,selected:n}=u.current;return[s.current,n].find(t=>t!==null&&e.includes(t))??e[0]??null},[]),g=o(e=>{y.current=e()?null:e},[]);I(()=>{u.current=r;const e=H.current;H.current=r.ids;const n=y.current;if(y.current=null,n?.(),s.current===null||T.current?.isConnected)return;const t=r.ids.includes(s.current)?s.current:$(e,r.ids,s.current);(t===null||!R()||!l(t))&&m(null,null)});const L=o((e,n)=>g(()=>{const t=d(e);return t?.scrollIntoView({block:"nearest"}),t&&h(n,document.activeElement)&&t.focus({preventScroll:!0}),t!==null}),[d,g]),M=o(()=>{const e=u.current.ids.find(n=>n===E.current)??f();e!==null&&R()&&l(e)},[f,l]),k=o(e=>{const{ids:n,nameOf:t}=u.current,A=f();if(!B(e)&&["ArrowDown","ArrowUp","Home","End"].includes(e.key)){e.preventDefault();const a=G(n,A,e.key);return a!==void 0&&l(a),!0}if(!C(e)||e.key==="?")return!1;const O=Date.now(),D=O-v.current.when>q?e.key:v.current.text+e.key;v.current={text:D,when:O};const K=U(n.map(a=>({key:String(a),name:t(a)})),String(A),D);return K!==null&&l(Number(K)),!0},[f,l]),x=o(e=>{const n=e.target.closest(w);n&&e.currentTarget.contains(n)&&(E.current=Number(n.dataset.key),m(E.current,n))},[m]),S=o(e=>{const n=e.relatedTarget;document.activeElement!==e.target&&!(n&&e.currentTarget.contains(n)&&n.closest(w))&&m(null,null)},[m]),F=[p,b].find(e=>e!==null&&i.includes(e))??i[0]??null;return N(()=>({active:F,focus:l,bring:L,rescue:M,walk:k,onFocus:x,onBlur:S}),[F,l,L,M,k,x,S])};export{q as TYPING,J as useStop};

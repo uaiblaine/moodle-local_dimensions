@@ -15,7 +15,7 @@
 
 /**
  * Tests for the page's script round the workspace (amd/src/central/structure.js, with preferences.js and deeplink.js as they
- * are): the footer, the view and the place. The page's tabs and its context line are in pagetabs.test.ts.
+ * are): the view and the place. The page's tabs and its context line are in pagetabs.test.ts.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -26,7 +26,6 @@ import {amdPage} from './amdpage';
 
 const call = jest.fn();
 const reloadPane = jest.fn();
-const hide = jest.fn();
 const watchWorkspace = jest.fn();
 
 const amd = amdPage({
@@ -39,7 +38,6 @@ const amd = amdPage({
         reloadPane,
         paneArgs: (pane: HTMLElement) => ({...pane.dataset}),
     },
-    'local_dimensions/central/action_footer': {hide},
     'local_dimensions/central/context': {watchWorkspace},
 });
 
@@ -84,7 +82,7 @@ const written = (): unknown[] => {
 
 beforeEach(() => {
     jest.useFakeTimers();
-    [call, reloadPane, hide, watchWorkspace].forEach((mock) => mock.mockReset());
+    [call, reloadPane, watchWorkspace].forEach((mock) => mock.mockReset());
     call.mockResolvedValue(null);
     window.history.replaceState(null, '', PAGE);
     seed({display: {structure: {view: 'both', lens: 'rules', showhidden: true}, panels: {planslist: false}}});
@@ -92,15 +90,6 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('the tab as it is drawn', () => {
-    it('hides the footer, which has a learning plan\'s actions, unless the person has left it for that plan', () => {
-        tab();
-        init();
-        expect(hide).toHaveBeenCalledTimes(1);
-        tab('');
-        init();
-        expect(hide).toHaveBeenCalledTimes(1);
-    });
-
     it('takes the framework and the view that the server settled on, and writes the place in the address', () => {
         tab();
         init();
@@ -159,7 +148,7 @@ describe('a write of the display', () => {
         saveDisplay({structure: {showhidden: false}});
         const [sent] = written() as Record<string, Record<string, unknown>>[];
         expect(sent.structure).toEqual({tax: false, id: false, rule: true, showhidden: false, view: 'both'});
-        expect(sent.panels).toEqual({planslist: false, plansdetail: true});
+        expect(sent).not.toHaveProperty('panels');
         expect(Object.keys(sent)).not.toEqual(expect.arrayContaining(['classic']));
         expect(sent).not.toHaveProperty('frameworksshowhidden');
         // Nobody has closed the line about the classic view: the server keeps its mark.

@@ -1,0 +1,1 @@
+s~\[\.\.\.facts\]\.reverse\(\)~[...facts]~;

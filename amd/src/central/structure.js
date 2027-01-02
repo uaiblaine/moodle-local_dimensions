@@ -24,7 +24,6 @@
  */
 
 import {paneArgs, reloadPane} from 'local_dimensions/central/tabs';
-import * as ActionFooter from 'local_dimensions/central/action_footer';
 import * as Preferences from 'local_dimensions/central/preferences';
 import {setUrlParams} from 'local_dimensions/central/deeplink';
 import {watchWorkspace} from 'local_dimensions/central/context';
@@ -144,12 +143,6 @@ export const init = () => {
     }
     const pane = region.closest('[data-tab-content]');
     activePane = pane;
-    // The page's sticky footer is the Learning plans tab's: a plan's actions would lie over the workspace. Only when this tab
-    // is the active one: dynamic tabs re-run init from an async load, and a late one for a tab that was left must not wipe
-    // the footer of the tab shown.
-    if (region.closest('.tab-pane.active')) {
-        ActionFooter.hide();
-    }
 
     shownView = region.dataset.view;
     if (pane) {

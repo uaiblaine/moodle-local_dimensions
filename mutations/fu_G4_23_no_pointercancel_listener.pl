@@ -1,1 +1,1 @@
-s/    resizer\.addEventListener\('pointercancel', cancelDrag\);\n//;
+s/ +onPointerCancel=\{onPointerEnd\}\n//;

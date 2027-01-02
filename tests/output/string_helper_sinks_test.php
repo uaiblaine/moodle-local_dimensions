@@ -17,13 +17,8 @@
 namespace local_dimensions\output;
 
 use core_competency\plan;
-use local_dimensions\constants;
-use local_dimensions\customfield\lp_handler;
-use local_dimensions\helper;
 use local_dimensions\local\template_import_plan;
 use local_dimensions\output\central\template_import_preview;
-use local_dimensions\output\dynamictabs\plans;
-use local_dimensions\template_metadata_cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -40,7 +35,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversClass(plans::class)]
 #[CoversClass(template_import_preview::class)]
 #[CoversClass(view_plan_summary_page::class)]
 final class string_helper_sinks_test extends \advanced_testcase {
@@ -73,72 +67,6 @@ final class string_helper_sinks_test extends \advanced_testcase {
         $this->assertStringNotContainsString('&amp;quot;', $html);
         $this->assertStringNotContainsString('&amp;lt;', $html);
         $this->assertStringNotContainsString('<i>', $html);
-    }
-
-    /**
-     * The Plans tab's filter chip, type chip, list title and display chip are its own lang strings, escaped once.
-     *
-     * @return void
-     */
-    public function test_plans_tab_builds_its_sentences_from_plain_values(): void {
-        global $DB, $OUTPUT, $PAGE;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        set_config('enabled', 1, 'core_competency');
-        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
-
-        $framework = $ccg->create_framework();
-        $competencyid = (int) $ccg->create_competency([
-            'competencyframeworkid' => $framework->get('id'),
-            'shortname' => self::VALUE,
-        ])->get('id');
-        $templateid = (int) $ccg->create_template(['shortname' => 'Induction'])->get('id');
-        $ccg->create_template_competency(['templateid' => $templateid, 'competencyid' => $competencyid]);
-
-        // The template's type label is the option the select stores at index 1.
-        helper::ensure_custom_fields_exist(helper::AREA_LP);
-        $fieldid = (int) helper::find_field_by_shortname(constants::CFIELD_TYPE, helper::AREA_LP)->get('id');
-        $config = json_decode((string) $DB->get_field('customfield_field', 'configdata', ['id' => $fieldid]), true);
-        $config['options'] = self::VALUE . "\nOther";
-        $DB->set_field('customfield_field', 'configdata', json_encode($config), ['id' => $fieldid]);
-        lp_handler::create()->instance_form_save((object) [
-            'id' => $templateid,
-            'customfield_' . constants::CFIELD_TYPE => 1,
-        ], true);
-        template_metadata_cache::purge_all();
-
-        $data = (new plans([
-            'contexttype' => 'system',
-            'templateid' => $templateid,
-            'competencyids' => (string) $competencyid,
-        ]))->export_for_template($PAGE->get_renderer('core'));
-        // The values the sentences are built from are the plain spellings.
-        $this->assertSame(self::VALUE, $data['competencyfilters'][0]['label']);
-        $this->assertSame(self::VALUE, $data['selectedtemplatetype']);
-        $this->assertNotSame('', $data['selectedtemplatedisplaymode']);
-
-        $html = $OUTPUT->render_from_template('local_dimensions/central/plans', $data);
-
-        $this->assertSame(
-            s(get_string('central_plans_removefilter', 'local_dimensions', self::VALUE)),
-            $this->capture('~data-action="remove-filter-competency" data-id="' . $competencyid
-                . '"\s+aria-label="([^"]*)"~', $html)
-        );
-        $this->assertSame(
-            s(get_string('central_plans_labelchip', 'local_dimensions', self::VALUE)),
-            $this->capture('~local-dimensions-central-plans-chip-glass">\s*<i class="fa fa-tag" aria-hidden="true"></i>'
-                . '([^<]*?)\s*</span>~', $html)
-        );
-        $this->assertSame(
-            s(get_string('central_plans_competencylistlabelled', 'local_dimensions', self::VALUE)),
-            $this->capture('~local-dimensions-central-plans-list-title">\s*([^<]*?)\s*</span>~', $html)
-        );
-        $this->assertSame(
-            s(get_string('central_plans_displayformat', 'local_dimensions', $data['selectedtemplatedisplaymode'])),
-            $this->capture('~local-dimensions-central-plans-chip-accent">\s*<i class="fa fa-eye" aria-hidden="true"></i>'
-                . '([^<]*?)\s*</span>~', $html)
-        );
-        $this->assert_escaped_once($html);
     }
 
     /**

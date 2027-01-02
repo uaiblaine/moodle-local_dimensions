@@ -453,7 +453,7 @@ final class colour_tokens_test extends \basic_testcase {
      * The filter line's hovered "Clear all" is one (design system D176, brand ink under the pointer): a link
      * button paints no ground, and neither does the row it sits on.
      */
-    private const UNRESOLVED_BUDGET = 16;
+    private const UNRESOLVED_BUDGET = 13;
 
     /**
      * @var array Rules painted with an admin-chosen colour, inside which no mode token may appear.
@@ -461,19 +461,13 @@ final class colour_tokens_test extends \basic_testcase {
      * The boundary is the element carrying the admin colour. Inside it contrast is relative to that
      * colour, not to the page, so a mode token there would measure against the wrong ground; the
      * island stays as it is when the page goes dark, because the admin's colour does not change.
-     * The glass chips are listed because they are alpha over the admin's own fill, and so is the
+     * So is the
      * hero's due-date card with everything in it (its calendar icon among them), whose class names
      * do not name the hero.
      */
     private const ISLAND_ROOTS = [
         '.local-dimensions-hero',
         '.local-dimensions-duedate',
-        '.local-dimensions-central-plans-detail-header',
-        '.local-dimensions-central-plans-optpanel',
-        '.local-dimensions-central-plans-chip-glass',
-        '.local-dimensions-central-plans-gear-onhead',
-        '.local-dimensions-plans-switch-dark',
-        '.local-dimensions-related-modal-close',
         '.local-dimensions-return-fab',
         '.local-dimensions-learnmore-btn',
     ];
@@ -484,9 +478,6 @@ final class colour_tokens_test extends \basic_testcase {
         '--dimension-customtextcolor',
         '--hero-bg-image',
         '--hero-overlay-color',
-        '--ld-plans-hdr-0',
-        '--ld-plans-hdr-48',
-        '--ld-plans-hdr-100',
         '--local-dimensions-fab-color',
     ];
 
@@ -494,14 +485,13 @@ final class colour_tokens_test extends \basic_testcase {
      * @var array Custom properties the stylesheet reads but deliberately never declares.
      *
      * Each is set on the element rather than in the sheet: admin instance data emitted
-     * inline by a template (return_button.mustache), a width written by an AMD module at
-     * runtime, and the height of the window, which the workspace writes on each layer over the
-     * page (visibleheight.ts, Menu.tsx) and the sheet reads with a fallback. None is a design token,
+     * inline by a template (return_button.mustache), and the height of the window, which the
+     * workspace writes on each layer over the page (visibleheight.ts, Menu.tsx) and the sheet reads
+     * with a fallback. None is a design token,
      * but each has to be named here or test_every_token_read_is_declared would report it as a typo.
      */
     private const INLINE_DECLARED = [
         '--local-dimensions-fab-color',
-        '--local-dimensions-plans-master-width',
         '--local-dimensions-hubv2-window',
     ];
 
@@ -645,84 +635,6 @@ final class colour_tokens_test extends \basic_testcase {
             'property' => '--local-dimensions-tabs-mask-color-right',
             'value' => 'black',
             'why' => 'A mask-image alpha stop, not a colour: it decides where the platter fades, never a shade.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-detail-header',
-            'property' => 'background',
-            'value' => '#0f6cbf',
-            'why' => 'Gradient stop fallback for --ld-plans-hdr-0, which helper::darken_hex derives from the admin.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-detail-header',
-            'property' => 'background',
-            'value' => '#0d5a9f',
-            'why' => 'Gradient stop fallback for --ld-plans-hdr-48, which helper::darken_hex derives from the admin.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-detail-header',
-            'property' => 'background',
-            'value' => '#0a4680',
-            'why' => 'Gradient stop fallback for --ld-plans-hdr-100, which helper::darken_hex derives from the admin.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-gear-onhead:hover',
-            'property' => 'background',
-            'value' => 'rgba(255, 255, 255, 0.12)',
-            'why' => 'Glass on the plans header island, composited over the admin\'s own gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-optpanel',
-            'property' => 'border',
-            'value' => 'rgba(255, 255, 255, 0.18)',
-            'why' => 'Glass on the plans header island, composited over the admin\'s own gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-optpanel',
-            'property' => 'background',
-            'value' => 'rgba(255, 255, 255, 0.12)',
-            'why' => 'Glass on the plans header island, composited over the admin\'s own gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-chip-glass',
-            'property' => 'border',
-            'value' => 'rgba(255, 255, 255, 0.2)',
-            'why' => 'Glass on the plans header island, composited over the admin\'s own gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-central-plans-chip-glass',
-            'property' => 'background',
-            'value' => 'rgba(255, 255, 255, 0.13)',
-            'why' => 'Glass on the plans header island, composited over the admin\'s own gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-plans-switch-dark',
-            'property' => 'background',
-            'value' => 'rgba(255, 255, 255, 0.3)',
-            'why' => 'The switch track on the plans header island, composited over the admin\'s own gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-plans-switch-dark',
-            'property' => 'background',
-            'value' => '#0b427e',
-            'why' => 'The checked switch on the plans header island, a darkening of the same admin gradient.',
-        ],
-        [
-            'selector' => '.local-dimensions-related-modal-close',
-            'property' => 'border',
-            'value' => 'rgba(255, 255, 255, 0.28)',
-            'why' => 'Glass on the referenced-competency modal\'s gradient header island.',
-        ],
-        [
-            'selector' => '.local-dimensions-related-modal-close',
-            'property' => 'background',
-            'value' => 'rgba(255, 255, 255, 0.16)',
-            'why' => 'Glass on the referenced-competency modal\'s gradient header island.',
-        ],
-        [
-            'selector' => '.local-dimensions-related-modal-close:hover',
-            'property' => 'background',
-            'value' => 'rgba(255, 255, 255, 0.3)',
-            'why' => 'Glass on the referenced-competency modal\'s gradient header island.',
         ],
     ];
 

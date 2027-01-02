@@ -34,61 +34,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class hub_javascript_guards_test extends \basic_testcase {
     /**
-     * A competency whose node tells no number of activities has them counted by the service behind their list, and says
-     * so when more courses are left to read. An answer for a competency no longer shown writes nothing. The answer's word
-     * is read before its zeros: a viewer without access gets a dash for the courses and the activities, whose word is one,
-     * and nothing more is asked on the page.
-     *
-     * @return void
-     */
-    public function test_the_card_counts_the_activities_its_list_names(): void {
-        $source = $this->source('competency_detail');
-        $this->assertStringContainsString(
-            "activities: node.activitycount === null ? '' : String(node.activitycount),",
-            $this->code($source)
-        );
-        $this->assertStringNotContainsString("data.activities || '0'", $source);
-        $this->assert_in_order($this->body($source, 'populateDetailBody'), [
-            "if (data.activities === '') {",
-            'countActivities(content, Number(data.id), isactive);',
-        ]);
-        $this->assert_in_order($this->body($source, 'countActivities'), [
-            "if (noaccess) {\n        sayNoAccess(content);\n        return;",
-            'window.setTimeout(',
-            'if (!isactive()) {',
-            "args: {competencyid, kind: 'activities', limitnum: 1},",
-            'const {access, total, coursesread, coursestotal} = summary.activities;',
-            "noaccess = access === 'none';",
-            'if (!isactive()) {',
-            "if (noaccess) {\n                sayNoAccess(content);\n            } else {",
-            'target.textContent = coursesread < coursestotal ?',
-        ]);
-        $this->assert_in_order($this->body($source, 'sayNoAccess'), [
-            "content.querySelector(SELECTORS.detailCourses).textContent = '-';",
-            "content.querySelector(SELECTORS.detailActivities).textContent = '-';",
-        ]);
-    }
-
-    /**
-     * The Competencies tab drawn hides the page's footer, which has a learning plan's actions and would lie over the workspace:
-     * while it is the tab shown, and not when it comes late, over the tab that the person has gone to.
-     *
-     * What it does is Jest's (pagescript.test.ts); here, that the Learning plans tab is the one that shows the footer.
-     *
-     * @return void
-     */
-    public function test_the_footer_is_the_learning_plans_tabs(): void {
-        $shows = [];
-        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
-            if (str_contains($this->code((string) file_get_contents($path)), 'ActionFooter.show(')) {
-                $shows[] = basename($path, '.js');
-            }
-        }
-        $this->assertSame(['plans'], $shows);
-        $this->assertStringContainsString('ActionFooter.hide();', $this->body($this->source('structure'), 'init'));
-    }
-
-    /**
      * A tree browser page that answers after a mode, query or framework switch is dropped.
      *
      * @return void
@@ -215,14 +160,13 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         $this->assert_in_order($this->body($source, 'displayPayload'), [
             'const payload = clone(display);',
-            'CHOSEN_ONLY.filter((member) => !chosen.has(member)).forEach((member) => delete payload.structure[member]);',
+            'Object.entries(CHOSEN).forEach(([section, members]) => {',
+            'members.filter((member) => !chosen.has(',
+            'forEach((member) => delete payload[section][member]);',
             'chosen.clear();',
             'return payload;',
         ]);
-        $this->assertStringContainsString(
-            'CHOSEN_ONLY.filter((member) => member in partial.structure).forEach((member) => chosen.add(member));',
-            $this->body($source, 'saveDisplay')
-        );
+        $this->assertStringContainsString('.forEach((member) => chosen.add(', $this->body($source, 'saveDisplay'));
     }
 
     /**
@@ -311,31 +255,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
             (string) file_get_contents(__DIR__ . '/../../amd/src/central/errors.js'),
             'The stale jQuery errorThrown mechanism is described again.'
         );
-    }
-
-    /**
-     * A pane drag the browser cancels ends the drag, as a pointerup would.
-     *
-     * A touch the browser turns into a pan fires pointercancel and never pointerup; a drag left open
-     * keeps resizing on any later hover over the divider.
-     *
-     * @return void
-     */
-    public function test_a_cancelled_pane_drag_ends(): void {
-        $source = $this->source('pane_resizer');
-        foreach (['pointercancel', 'lostpointercapture'] as $event) {
-            $this->assertSame(
-                1,
-                preg_match("/resizer\.addEventListener\('{$event}', (\w+)\);/", $source, $match),
-                "No {$event} listener on the divider."
-            );
-            $handler = $this->body($source, $match[1], '    ');
-            $this->assertStringContainsString("body.classList.remove('resizing');", $handler, $event);
-            // The width the divider last showed survives a reload; a cancelled event's coordinates are not a drop point.
-            $this->assertStringContainsString('persist(lastwidth);', $handler, $event);
-            $this->assertStringNotContainsString('clientX', $handler, $event);
-        }
-        $this->assertStringContainsString('lastwidth = applyWidth(startwidth + event.clientX - startx);', $source);
     }
 
     /**
@@ -628,11 +547,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
                 $this->assertStringContainsString($fragment, $this->source($module), $module);
             }
         }
-        // The window of a removal rejects, and the tab that opened it says so.
-        $this->assertMatchesRegularExpression(
-            '/Windows\.removeCompetency\(\{[^}]*\}\)\.catch\(notifyError\)/',
-            $this->source('plans')
-        );
+        // The window of a removal rejects, and the workspace that asked for it says so: wiring.test.tsx of js/esm/tests/plans.
     }
 
     /**
@@ -1859,10 +1774,14 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $context = $this->source('context');
         $doors = [
             [$structure, 'showFramework', ['Object.assign(pane.dataset, place);', 'setUrlParams(', 'Preferences.saveNav(']],
-            [$context, 'showContext', ['drawContext(', 'applyContextToPanes(', 'Preferences.saveNav(']],
+            [$context, 'showContext', ['keepContext(contexttype, category)']],
         ];
+        // What writes the whole of a context down.
+        $this->assert_in_order($this->body($context, 'keepContext'), [
+            'drawContext(', 'applyContextToPanes(', 'Preferences.saveNav(',
+        ]);
         foreach ($doors as [$source, $door, $writes]) {
-            [$before, $commit] = explode('commit: () => {', $this->body($source, $door)) + [1 => ''];
+            [$before, $commit] = explode('commit: () =>', $this->body($source, $door)) + [1 => ''];
             $this->assertStringContainsString('reloadPane(pane, {...paneArgs(pane), ...place', $before);
             foreach ($writes as $write) {
                 $this->assertStringNotContainsString($write, $before);
@@ -1900,8 +1819,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The page's context line is drawn covered for the workspace, which has a bar of its own, and stands under the tabs, which so
-     * never move. When it comes back is in js/esm/tests/hubv2/pagetabs.test.ts.
+     * The page's context line is drawn covered for the workspace of either tab, which has a bar of its own, and stands under
+     * the tabs, which so never move. When it comes back is in js/esm/tests/hubv2/pagetabs.test.ts.
      *
      * Changes that must make it fail: leave the line over the strip; draw it over the workspace.
      *
@@ -1914,7 +1833,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('data-region="hub-bar"', $this->workspace_source('Bar.tsx'));
 
         $page = (string) file_get_contents(dirname(__DIR__, 2) . '/central.php');
-        $this->assertStringContainsString("\$contextbar->cover(\$activetab === 'structure');", $page);
+        $this->assertStringContainsString("\$contextbar->cover(true);", $page);
     }
 
     /**

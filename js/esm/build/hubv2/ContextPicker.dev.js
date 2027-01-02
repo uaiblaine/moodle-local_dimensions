@@ -1,6 +1,6 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-import { jsxDEV } from "react/jsx-dev-runtime";
+import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 /**
  * Where the hub is, in the workspace's bar: a button that opens the list of the places it can go to, or plain text where the
  * hub was entered from a category and stays in it.
@@ -174,6 +174,7 @@ const ContextList = /* @__PURE__ */ __name((props) => {
     whole,
     noun,
     offers,
+    intro,
     title = labels.managecompetencies_context
   } = props;
   const [text, setText] = useState("");
@@ -254,7 +255,7 @@ const ContextList = /* @__PURE__ */ __name((props) => {
   const head = /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popsearch", children: [
     /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-      lineNumber: 330,
+      lineNumber: 332,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -276,13 +277,13 @@ const ContextList = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-        lineNumber: 331,
+        lineNumber: 333,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-    lineNumber: 329,
+    lineNumber: 331,
     columnNumber: 9
   });
   const foot = context.offershidden ? /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-popitem", children: [
@@ -298,14 +299,14 @@ const ContextList = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-        lineNumber: 340,
+        lineNumber: 342,
         columnNumber: 13
       }
     ),
     labels.central_bar_showhiddencategories
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-    lineNumber: 339,
+    lineNumber: 341,
     columnNumber: 9
   }) : null;
   return /* @__PURE__ */ jsxDEV(
@@ -319,13 +320,20 @@ const ContextList = /* @__PURE__ */ __name((props) => {
       listroom: LIST_ROOM,
       initialFocus: field,
       rtl,
-      head,
       foot,
       onClose,
+      head: intro ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
+        intro,
+        head
+      ] }, void 0, true, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
+        lineNumber: 351,
+        columnNumber: 27
+      }) : head,
       children: [
         /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: answered && query !== "" ? fillCount(labels, "hubv2_searchresults", rows.length) : "" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 349,
+          lineNumber: 352,
           columnNumber: 13
         }),
         rows.length > 0 ? /* @__PURE__ */ jsxDEV(
@@ -344,7 +352,7 @@ const ContextList = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-            lineNumber: 353,
+            lineNumber: 356,
             columnNumber: 17
           }
         ) : null,
@@ -356,22 +364,22 @@ const ContextList = /* @__PURE__ */ __name((props) => {
             setTries((count) => count + 1);
           }, children: labels.hubv2_insights_retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-            lineNumber: 359,
+            lineNumber: 362,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 357,
+          lineNumber: 360,
           columnNumber: 17
         }) : null,
         !failed && answered && rows.length === 0 && found.items.length < CATEGORY_PAGE ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: labels.hubv2_context_none }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 367,
+          lineNumber: 370,
           columnNumber: 17
         }) : null,
         answered && found.items.length >= CATEGORY_PAGE ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: labels.hubv2_context_more }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 370,
+          lineNumber: 373,
           columnNumber: 17
         }) : null
       ]
@@ -380,7 +388,7 @@ const ContextList = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-      lineNumber: 347,
+      lineNumber: 349,
       columnNumber: 9
     }
   );

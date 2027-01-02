@@ -108,6 +108,16 @@ export type ContextModule = {
     follow: () => void,
 };
 
+/**
+ * Local_dimensions/central/plans: where the Learning plans tab is, kept in the pane, the address and the saved preference once its
+ * workspace is there. Without `whole` or a context, only the open template has changed.
+ */
+export type PlansTabModule = {
+    keepPlace: (place: {templateid: number, whole?: undefined, contexttype?: undefined, category?: undefined}
+        | {templateid: number, whole: true, contexttype?: undefined, category?: undefined}
+        | {templateid: number, whole?: false, contexttype: 'system' | 'coursecat', category: CategoryHit | null}) => void,
+};
+
 /** Local_dimensions/central/tabs: a tab's pane is read and drawn again. It rejects when it could not be read. */
 export type TabsModule = {
     reloadPane: (pane: HTMLElement, args?: object | null, options?: {quiet?: boolean, uncovered?: boolean}) => Promise<void>,
@@ -149,6 +159,7 @@ export interface Modules {
     'local_dimensions/central/structure': StructureTabModule,
     'local_dimensions/central/context': ContextModule,
     'local_dimensions/central/tabs': TabsModule,
+    'local_dimensions/central/plans': PlansTabModule,
     'local_dimensions/central/plans_windows': PlansWindowsModule,
     'local_dimensions/central/toast': ToastModule,
 }
