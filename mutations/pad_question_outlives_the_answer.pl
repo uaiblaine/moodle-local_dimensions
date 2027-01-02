@@ -1,0 +1,1 @@
+s/            if \(!done\.current\.left\) \{\n                await latest\.current\.answered\(\);\n            \}\n/            if (!done.current.left) {\n                await new Promise(() => undefined);\n            }\n/;
