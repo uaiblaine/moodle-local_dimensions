@@ -73,6 +73,7 @@ class list_template_participants extends external_api {
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @return array Keys: items (list), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $templateid,
@@ -92,6 +93,7 @@ class list_template_participants extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
         $template = template::get_record(['id' => $params['templateid']]);
         if (!$template) {
             return ['items' => [], 'total' => 0];

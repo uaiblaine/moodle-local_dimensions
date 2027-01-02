@@ -58,9 +58,11 @@ class list_related_competencies extends external_api {
      *
      * @param int $competencyid Competency id.
      * @return array Keys: items (list of related competency records with ancestor path).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(int $competencyid): array {
         $params = self::validate_parameters(self::execute_parameters(), ['competencyid' => $competencyid]);
+        helper::require_no_guest();
 
         $competency = new competency($params['competencyid']);
         $context = $competency->get_context();
