@@ -706,14 +706,15 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
         $this->assertSame('0 1 auto', $css['.local-dimensions-hubv2-legend']['flex'] ?? null);
         $this->assertSame('wrap', $css['.local-dimensions-hubv2-legend-entries']['flex-wrap'] ?? null);
 
-        $chip = $css['.local-dimensions-central-plans-filter-chips .local-dimensions-central-chip-accent'] ?? [];
-        $this->assertSame('normal', $chip['white-space'] ?? null);
-        $this->assertSame('anywhere', $chip['overflow-wrap'] ?? null);
+        // A name the list is filtered by wraps, whole.
+        $chip = $css['.local-dimensions-plans-chipname'] ?? [];
+        $this->assertSame(['0', 'anywhere'], [$chip['min-width'] ?? null, $chip['overflow-wrap'] ?? null]);
+        $this->assertArrayNotHasKey('white-space', $chip);
 
-        $structure = $css['.local-dimensions-central-plans-module-struct'] ?? [];
-        $this->assertSame('45%', $structure['max-width'] ?? null);
-        $this->assertSame('anywhere', $structure['overflow-wrap'] ?? null);
-        $this->assertArrayNotHasKey('white-space', $structure);
+        // A competency's structure is cut with its line, which has it whole in its title.
+        $facts = $css['.local-dimensions-plans-cfacts'] ?? [];
+        $this->assertSame(['hidden', 'ellipsis'], [$facts['overflow'] ?? null, $facts['text-overflow'] ?? null]);
+        $this->assertSame('0', $css['.local-dimensions-plans-cwords']['min-width'] ?? null);
     }
 
     /**

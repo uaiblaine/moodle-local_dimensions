@@ -120,8 +120,7 @@ final class selector_cost_test extends \basic_testcase {
      * Every modal the plugin creates gets a marker class on its root, and the chip keys on it.
      *
      * The marker is added right after the factory resolves: .local-dimensions-modal takes the
-     * close-button chip, .local-dimensions-related-modal (the referenced-competency modal, whose
-     * header is hidden) keeps its own button. A new modal without either loses the chip outside the
+     * close-button chip. A new modal without it loses the chip outside the
      * plugin's pages; on them, every modal wears it through the page's body class, core's confirm
      * dialogues included.
      *
@@ -159,10 +158,10 @@ final class selector_cost_test extends \basic_testcase {
                 $sites[basename($file->getPathname()) . ':' . $line] = substr($source, $i, 200);
             }
         }
-        $this->assertGreaterThanOrEqual(12, count($sites));
+        $this->assertGreaterThanOrEqual(11, count($sites));
         foreach ($sites as $site => $after) {
             $this->assertMatchesRegularExpression(
-                "/addClass\('local-dimensions-(related-)?modal'\)|classList\.add\('local-dimensions-modal'\)/",
+                "/addClass\('local-dimensions-modal'\)|classList\.add\('local-dimensions-modal'\)/",
                 $after,
                 "$site: add .local-dimensions-modal to the modal root right after it is created"
             );
@@ -173,7 +172,7 @@ final class selector_cost_test extends \basic_testcase {
         $this->assertStringContainsString(".modal.local-dimensions-modal .modal-header .btn-close::before,\n", $css);
         foreach (['central-page', 'viewplan', 'viewcompetency'] as $page) {
             $this->assertStringContainsString(
-                ".local-dimensions-$page .modal:not(.local-dimensions-related-modal) .modal-header .btn-close::before",
+                ".local-dimensions-$page .modal .modal-header .btn-close::before",
                 $css
             );
         }

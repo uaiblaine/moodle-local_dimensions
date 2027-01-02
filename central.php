@@ -189,8 +189,6 @@ $PAGE->requires->js_call_amd('local_dimensions/central/preferences', 'init', [$p
 $contextbar = new contextbar($contexttype, $categoryid, (bool) $nav['showhiddencats'], $locked);
 $contextbar->cover(true);
 $PAGE->requires->js_call_amd('local_dimensions/central/context', 'init');
-// The page-level sticky footer is shared by every tab; init its coordinator once.
-$PAGE->requires->js_call_amd('local_dimensions/central/action_footer', 'init');
 
 $tablabels = [
     'structure' => get_string('managecompetencies_structure', 'local_dimensions'),
@@ -261,11 +259,5 @@ echo $OUTPUT->render_from_template('local_dimensions/central/tab_hash', ['active
 
 // What says that one of them is being read again.
 echo $OUTPUT->render_from_template('local_dimensions/central/tab_status', []);
-
-// One page-level sticky footer shared by every tab; rendered disabled so it
-// stays hidden until a tab enables it on selection.
-$stickyfooter = new \core\output\sticky_footer();
-$stickyfooter->set_auto_enable(false);
-echo $OUTPUT->render($stickyfooter);
 
 echo $OUTPUT->footer();

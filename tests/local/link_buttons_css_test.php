@@ -54,8 +54,6 @@ final class link_buttons_css_test extends \advanced_testcase {
     private static function covered(): array {
         return [
             [
-                'local-dimensions-central-chip-remove' => self::PAGE . ' .local-dimensions-central-chip-remove',
-                'local-dimensions-central-plan-drag' => self::PAGE . ' .local-dimensions-central-plan-drag',
                 // An action drawn with text-decoration-none (an !important utility) has no underline already.
                 'text-decoration-none' => 'text-decoration-none',
             ],
@@ -86,8 +84,8 @@ final class link_buttons_css_test extends \advanced_testcase {
      * @return array [selectors, rest body, hover selectors, hover body].
      */
     private function rule(): array {
-        $pattern = '~\n(' . preg_quote(self::PAGE, '~') . ' \.local-dimensions-central-chip-remove,\n[^{]*)\{\n([^}]*)\}\n+'
-            . '(' . preg_quote(self::PAGE, '~') . ' \.local-dimensions-central-chip-remove:hover,\n[^{]*)\{\n([^}]*)\}\s*$~';
+        $pattern = '~\n(' . preg_quote(self::PAGE, '~') . ' \.local-dimensions-enrol \.btn-link,\n[^{]*)\{\n([^}]*)\}\n+'
+            . '(' . preg_quote(self::PAGE, '~') . ' \.local-dimensions-enrol \.btn-link:hover,\n[^{]*)\{\n([^}]*)\}\s*$~';
         $this->assertSame(1, preg_match($pattern, $this->css(), $match), 'The link buttons\' rules end styles.css.');
         $selectors = array_map('trim', explode(",\n", trim($match[1])));
         $hovers = array_map('trim', explode(",\n", trim($match[3])));
@@ -189,7 +187,7 @@ final class link_buttons_css_test extends \advanced_testcase {
                 "{$selector} outweighs the hover."
             );
         }
-        $this->assertSame(4, $page, 'Precondition: the four selectors under #page.');
+        $this->assertSame(2, $page, 'Precondition: the two selectors under #page.');
         $this->assertSame(2, $modal, 'Precondition: the two selectors of a dialogue.');
     }
 

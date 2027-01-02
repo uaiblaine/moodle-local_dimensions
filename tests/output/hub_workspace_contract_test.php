@@ -1094,13 +1094,16 @@ final class hub_workspace_contract_test extends \basic_testcase {
         // It is drawn at that width from the first, by the frame that stood in its place: no map is made for one frame alone.
         $this->assertStringContainsString('setRoom(place.current?.clientWidth ?? 0);', $hub);
         $this->assertStringContainsString('useStackedRoom(rootRef, props.room);', $hub);
-        // The control: there are such blocks in the sheet.
-        $blocks = preg_split('/\n(?=@media)/', $css);
-        $wide = array_filter($blocks, static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)'));
-        $this->assertNotEmpty($wide);
-        foreach ($wide as $block) {
-            $this->assertStringNotContainsString('hubv2', substr($block, 0, (int) strpos($block, "\n}")));
-        }
+        // No block of the window's width holds a rule of the workspace.
+        $wide = static fn(string $sheet): array => array_values(array_filter(array_map(
+            static fn(string $block): string => substr($block, 0, (int) strpos($block, "\n}")),
+            preg_split('/\n(?=@media)/', $sheet)
+        ), static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)')
+            && str_contains($block, 'hubv2')));
+        $this->assertSame([], $wide($css));
+        // The control: such a block would be found.
+        $made = "\n@media (max-width: 991.98px) {\n    .local-dimensions-hubv2-panes {\n        display: block;\n    }\n}\n";
+        $this->assertCount(1, $wide($css . $made));
     }
 
     /**

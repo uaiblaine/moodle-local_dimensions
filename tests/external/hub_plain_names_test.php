@@ -718,17 +718,11 @@ final class hub_plain_names_test extends \advanced_testcase {
     public function test_hub_javascript_escapes_plain_names_at_html_sinks(): void {
         $sites = [
             'category_datasource' => ['/label: \x60\$\{escapeHtml\(item\.name\)\} \(/'],
-            // The competency search sends plain names, and the user search raw ones: these escapes are the only ones before
-            // core/form-autocomplete's HTML label.
-            'competency_datasource' => [
-                '/<span class="fw-medium">\$\{escapeHtml\(competency\.shortname\)\}<\/span>/',
-                '/<div class="small text-muted">\$\{escapeHtml\(trail\)\}<\/div>/',
-            ],
+            // The user search sends raw names: these escapes are the only ones before core/form-autocomplete's HTML label.
             'user_datasource' => [
                 '/let label = escapeHtml\(user\.fullname\);/',
                 '/\+ \x60\$\{escapeHtml\(user\.identity\)\}<\/span>\x60;/',
             ],
-            'competency_detail' => ['/title: escapeHtml\(data\.name\),/'],
             'plans_windows' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',

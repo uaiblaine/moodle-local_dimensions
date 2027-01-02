@@ -1,1 +1,1 @@
-s/    resizer\.addEventListener\('lostpointercapture', cancelDrag\);\n//;
+s/ +onLostPointerCapture=\{onPointerEnd\}\n//;
