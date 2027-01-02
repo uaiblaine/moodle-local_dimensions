@@ -26,6 +26,7 @@ import { BAR_TIP, SEARCH_STEP } from "./barfit";
 import { ContextButton, ContextList } from "./ContextPicker";
 import Popover from "./Popover";
 import Search from "./Search";
+import { TAB_REGION } from "./tabregion";
 import { useBarFit } from "./usebarfit";
 const SEARCH_WIDTH = 360;
 const SEARCH_ROOM = 160;
@@ -46,6 +47,9 @@ const Bar = /* @__PURE__ */ __name((props) => {
     onLayer,
     onContext,
     search,
+    searchslot,
+    noun,
+    whole,
     structure,
     views,
     options,
@@ -59,6 +63,24 @@ const Bar = /* @__PURE__ */ __name((props) => {
   const [small, setSmall] = useState(false);
   const id = useId();
   const searchid = `${id}-search`;
+  const finder = searchslot ?? (search && {
+    label: labels.hubv2_search,
+    /**
+     * The search for a competency.
+     *
+     * @param {object} fieldRef Takes its field.
+     * @param {Function} done Told of a choice.
+     * @returns {ReactNode} The search.
+     */
+    draw: /* @__PURE__ */ __name((fieldRef, done) => /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: search.frameworkid, fieldRef, onChoose: (item) => {
+      done();
+      search.onChoose(item);
+    } }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
+      lineNumber: 136,
+      columnNumber: 13
+    }), "draw")
+  });
   useBarFit(bar, {
     stacked,
     weight,
@@ -79,14 +101,14 @@ const Bar = /* @__PURE__ */ __name((props) => {
       setSmall(next);
     }, "onStep")
   });
-  const searching = layer === "search" && small && search !== void 0;
+  const searching = layer === "search" && small && finder !== void 0;
   useEffect(() => {
     if (layer === "search" && !small) {
       onLayer(null);
     }
   }, [layer, small, onLayer]);
   useEffect(() => {
-    const region = bar.current?.closest('[data-region="structure"]');
+    const region = bar.current?.closest(TAB_REGION);
     if (region?.dataset.stalled) {
       delete region.dataset.stalled;
       load("local_dimensions/central/context").then((page) => page.follow()).catch(notifyError);
@@ -94,30 +116,26 @@ const Bar = /* @__PURE__ */ __name((props) => {
   }, []);
   const parts = {
     views,
-    field: search ? /* @__PURE__ */ jsxDEV("div", { ref: inline, className: "local-dimensions-hubv2-bar-search", children: /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: search.frameworkid, onChoose: search.onChoose, fieldRef: field }, void 0, false, {
+    field: finder ? /* @__PURE__ */ jsxDEV("div", { ref: inline, className: "local-dimensions-hubv2-bar-search", children: finder.draw(field, () => void 0) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-      lineNumber: 157,
-      columnNumber: 17
-    }) }, void 0, false, {
-      fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-      lineNumber: 156,
+      lineNumber: 184,
       columnNumber: 13
     }) : null,
-    find: search ? /* @__PURE__ */ jsxDEV(
+    find: finder ? /* @__PURE__ */ jsxDEV(
       "button",
       {
         ref: searchbutton,
         type: "button",
         className: `${BAR_TIP} local-dimensions-hubv2-barbtn local-dimensions-hubv2-bar-find`,
-        "data-dim-tip": labels.hubv2_search,
-        "aria-label": labels.hubv2_search,
+        "data-dim-tip": finder.label,
+        "aria-label": finder.label,
         "aria-haspopup": "dialog",
         "aria-expanded": searching,
         "aria-controls": searching ? searchid : void 0,
         onClick: () => onLayer(layer === "search" ? null : "search"),
         children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-          lineNumber: 172,
+          lineNumber: 198,
           columnNumber: 17
         })
       },
@@ -125,12 +143,28 @@ const Bar = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-        lineNumber: 161,
+        lineNumber: 187,
         columnNumber: 13
       }
     ) : null
   };
   const contextfrom = buttons.context.current ?? buttons.view.current;
+  const leaveContext = /* @__PURE__ */ __name(() => {
+    contextfrom?.focus();
+    onLayer(null);
+  }, "leaveContext");
+  const wholerow = whole && {
+    ...whole,
+    /**
+     * Show everything.
+     *
+     * @returns {void}
+     */
+    onChoose: /* @__PURE__ */ __name(() => {
+      leaveContext();
+      whole.onChoose();
+    }, "onChoose")
+  };
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -146,27 +180,28 @@ const Bar = /* @__PURE__ */ __name((props) => {
             open: layer === "context",
             listid: `${id}-context`,
             buttonRef: buttons.context,
+            whole,
             onPress: () => onLayer(layer === "context" ? null : "context")
           },
           void 0,
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 183,
+            lineNumber: 230,
             columnNumber: 17
           }
         ),
         structure,
         (options ? ["field", "views", "find"] : ["field", "find", "views"]).map((part) => /* @__PURE__ */ jsxDEV(Fragment, { children: parts[part] }, part, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-          lineNumber: 188,
+          lineNumber: 236,
           columnNumber: 17
         })),
         options ?? children,
         searching && searchbutton.current ? /* @__PURE__ */ jsxDEV(
           Popover,
           {
-            label: labels.hubv2_search,
+            label: finder.label,
             region: "bar-search",
             id: searchid,
             anchor: searchbutton.current,
@@ -176,20 +211,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
             rtl,
             onClose: () => onLayer(null),
             head: null,
-            children: /* @__PURE__ */ jsxDEV(Search, { labels, frameworkid: search.frameworkid, fieldRef: popfield, onChoose: (item) => {
-              onLayer(null);
-              search.onChoose(item);
-            } }, void 0, false, {
-              fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-              lineNumber: 195,
-              columnNumber: 21
-            })
+            children: finder.draw(popfield, () => onLayer(null))
           },
           void 0,
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 192,
+            lineNumber: 240,
             columnNumber: 17
           }
         ) : null,
@@ -201,10 +229,11 @@ const Bar = /* @__PURE__ */ __name((props) => {
             id: `${id}-context`,
             anchor: contextfrom,
             rtl,
+            noun,
+            whole: wholerow,
             onClose: () => onLayer(null),
             onChoose: (choice) => {
-              contextfrom.focus();
-              onLayer(null);
+              leaveContext();
               onContext(choice);
             }
           },
@@ -212,7 +241,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-            lineNumber: 202,
+            lineNumber: 247,
             columnNumber: 17
           }
         ) : null
@@ -222,7 +251,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Bar.tsx",
-      lineNumber: 180,
+      lineNumber: 227,
       columnNumber: 9
     }
   );

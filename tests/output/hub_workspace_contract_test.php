@@ -107,7 +107,7 @@ final class hub_workspace_contract_test extends \basic_testcase {
     public function test_both_frames_are_one(): void {
         global $PAGE;
         ['wayout' => $wayout, 'pages' => $pages] = json_decode($this->source('tests/fixtures/hub_frames.json'), true);
-        $this->assertCount(4, $pages);
+        $this->assertCount(5, $pages);
         $renderer = $PAGE->get_renderer('core');
         $site = ['type' => 'system', 'name' => '', 'needscategory' => false];
         $facts = array_keys(hub_map::frame(null, $site, 'both', []));

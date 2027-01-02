@@ -23,6 +23,9 @@
  * The page's props give the first paint. After it the page's own store has the word (amd/src/central/preferences.js): the
  * tab may have been drawn again before the server heard of the last choice.
  *
+ * A panel nobody hid nor showed may start hidden where the workspace is narrower than a width it is given (`hidesbelow`). That is
+ * no choice, so nothing of it is saved, and the first one made ends it.
+ *
  * On a workspace too narrow for them side by side the panel is a sheet (usesheet.ts), which none of these choices says anything of.
  *
  * @module     local_dimensions/hubv2/usepanes
@@ -33,7 +36,8 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import {load, notifyError} from './amd';
-import {OUTLINE_WIDTH, outlineBounds, takeStoredWidth} from './outlinewidth';
+import type {PreferencesModule} from './amd';
+import {OUTLINE_WIDTH, outlineBounds, takeStoredWidth as takeOutlineWidth} from './outlinewidth';
 import {panelDrawn, showsSelection} from './panelstate';
 import type {Content} from './panelstate';
 import {isStacked, openingWidth, panelBounds} from './panelwidth';
@@ -51,9 +55,49 @@ type Place = 'rail' | 'button' | 'divider' | 'name';
 /** What the viewer chooses: a width, 0 for the first one, and whether the panel is hidden. */
 type Choice = {outlinewidth?: number, panelwidth?: number, panelhidden?: boolean};
 
+/** The section of the display choices that keeps the panes: each tab has its own. */
+type Section = 'structure' | 'plans';
+
+/** The page's store as the panes read and write it. */
+type PaneStore = Pick<PreferencesModule, 'isInitialised'> & {
+    getDisplay: () => {structure: Record<string, unknown>},
+    saveDisplay: (partial: {structure: Choice}) => void,
+};
+
+/**
+ * The store over a section, which is read and written as `structure` whichever it is.
+ *
+ * @param {object} preferences The page's store.
+ * @param {string} section The section.
+ * @returns {object} The store.
+ */
+const storeOf = (preferences: PreferencesModule, section: Section): PaneStore => (section === 'structure' ? preferences : {
+    isInitialised: preferences.isInitialised,
+    /**
+     * The section, with a panel nobody chose anything of where it says nothing.
+     *
+     * @returns {object} It.
+     */
+    getDisplay: () => ({structure: {outlinewidth: 0, panelwidth: 0, panelhidden: null, ...preferences.getDisplay()[section]}}),
+    /**
+     * Keep a choice in the section.
+     *
+     * @param {object} partial The choice.
+     * @returns {void}
+     */
+    saveDisplay: ({structure}) => preferences.saveDisplay({[section]: structure}),
+});
+
 /** What the hook needs of the workspace. */
 export type PanesOptions = {
-    saved: HubProps['panes'],
+    // `panelhidden` is null where nobody hid the panel nor showed it.
+    saved: Omit<HubProps['panes'], 'panelhidden'> & {panelhidden: boolean | null},
+    // Where the choices are kept, the same for as long as the workspace lives; the Competencies tab's when not said.
+    section?: Section,
+    // Takes, once, a width of the outline that this browser kept; the Competencies tab's when not said.
+    takeStored?: () => number,
+    // The width of the workspace under which a panel nobody chose anything of starts hidden; none when not said.
+    hidesbelow?: number,
     // The view chosen on a page wide enough, which the bounds are of; and the workspace's own width.
     layout: Layout,
     workspace: number,
@@ -100,11 +144,14 @@ export type Panes = {
  * @returns {object} The panes.
  */
 export const usePanes = (options: PanesOptions): Panes => {
-    const {saved, layout, workspace, sheet, content, panes, fallback, onHide} = options;
+    const {saved, layout, workspace, sheet, content, panes, fallback, onHide, section = 'structure',
+        takeStored: takeStoredWidth = takeOutlineWidth, hidesbelow = 0} = options;
     // 0 for a width nobody chose.
     const [outlinechosen, setOutline] = useState(saved.outline);
     const [panelchosen, setPanel] = useState(saved.panel);
-    const [hidden, setHidden] = useState(saved.panelhidden);
+    const [hiddenchosen, setHidden] = useState(saved.panelhidden === true);
+    const [unchosen, setUnchosen] = useState(saved.panelhidden === null);
+    const hidden = unchosen ? workspace > 0 && workspace < hidesbelow : hiddenchosen;
     // The width of the panes' box, 0 until it is measured.
     const [room, setRoom] = useState(0);
     // What was chosen since the workspace mounted: of that, the store read after it has nothing to say.
@@ -118,7 +165,8 @@ export const usePanes = (options: PanesOptions): Panes => {
     const name = useRef<HTMLHeadingElement>(null);
 
     useEffect(() => {
-        load('local_dimensions/central/preferences').then((preferences) => {
+        load('local_dimensions/central/preferences').then((store) => {
+            const preferences = storeOf(store, section);
             // Without a store there is nowhere to keep a choice, and what this browser kept waits for the next visit.
             if (!preferences.isInitialised()) {
                 return null;
@@ -130,6 +178,7 @@ export const usePanes = (options: PanesOptions): Panes => {
             const stored = chosen.current.outlinewidth === undefined ? kept : 0;
             setPanel(Number(choice.panelwidth));
             setHidden(choice.panelhidden === true);
+            setUnchosen(choice.panelhidden === null);
             setOutline(outline || stored);
             if (outline === 0 && stored > 0) {
                 // The width this browser kept becomes the viewer's.
@@ -180,7 +229,7 @@ export const usePanes = (options: PanesOptions): Panes => {
     const save = (choice: Choice): void => {
         chosen.current = {...chosen.current, ...choice};
         load('local_dimensions/central/preferences').then((preferences) => {
-            preferences.saveDisplay({structure: choice});
+            storeOf(preferences, section).saveDisplay({structure: choice});
             return null;
         }).catch(notifyError);
     };
@@ -198,6 +247,7 @@ export const usePanes = (options: PanesOptions): Panes => {
         onHide();
         if (!hidden) {
             setHidden(true);
+            setUnchosen(false);
             save({panelhidden: true});
         }
     };
@@ -212,6 +262,7 @@ export const usePanes = (options: PanesOptions): Panes => {
         if (hidden) {
             focus.current = take ? hiddenby.current : null;
             setHidden(false);
+            setUnchosen(false);
             save({panelhidden: false});
         }
     };

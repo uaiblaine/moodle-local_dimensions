@@ -20,8 +20,9 @@ import { loadPageAgain } from "./deeplink";
 import Fallen from "./Fallen";
 import { track } from "./pending";
 import Skeleton from "./Skeleton";
+import { TAB_REGION } from "./tabregion";
 const endWait = /* @__PURE__ */ __name((within, onLine = () => void 0) => {
-  const region = within?.closest('[data-region="structure"]');
+  const region = within?.closest(TAB_REGION);
   if (region) {
     region.dataset.stalled = "1";
     load("local_dimensions/central/context").then((page) => {
@@ -42,11 +43,11 @@ const WordsLost = /* @__PURE__ */ __name(({ wayout, frame }) => {
   useEffect(() => endWait(place.current, () => keepInSight(button.current)), []);
   return /* @__PURE__ */ jsxDEV(Skeleton, { wayout, frame, place, children: /* @__PURE__ */ jsxDEV(Fallen, { title: wayout.lost, button: wayout.reload, buttonRef: button, onPress: loadPageAgain }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 87,
+    lineNumber: 88,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-    lineNumber: 86,
+    lineNumber: 87,
     columnNumber: 9
   });
 }, "WordsLost");
@@ -130,17 +131,17 @@ class Boundary extends Component {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-        lineNumber: 171,
+        lineNumber: 172,
         columnNumber: 25
       },
       this
     ) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 170,
+      lineNumber: 171,
       columnNumber: 21
     }, this) : children }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/Boundary.tsx",
-      lineNumber: 168,
+      lineNumber: 169,
       columnNumber: 13
     }, this);
   }
