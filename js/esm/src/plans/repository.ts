@@ -21,13 +21,14 @@
  */
 
 import {call} from '../hubv2/repository';
+import type {BrowsedItem, FoundItem, Page, Structure} from './addlists';
 import type {
     AddAnswer, DetailAnswer, DuplicateAnswer, ListPage, ListRequest, PlaceAnswer, RemoveAnswer, SearchAnswer, SearchRequest, Spot,
     VisibilityAnswer,
 } from './types';
 
-// The places a template may live in are the other tab's to search.
-export {CATEGORY_PAGE, searchCategories} from '../hubv2/repository';
+// The places a template may live in are the other tab's to search, and where a competency is used is told to both alike.
+export {CATEGORY_PAGE, readUsage, searchCategories} from '../hubv2/repository';
 
 /**
  * A page of the templates.
@@ -89,14 +90,24 @@ Promise<PlaceAnswer> => call('local_dimensions_place_template_competency',
     {templateid, competencyid, afterid: after, beforeid: before, expected: expected.join()});
 
 /**
- * Take a competency out of a template.
+ * Take competencies out of a template.
  *
  * @param {number} templateid The template.
- * @param {number} competencyid The competency.
- * @returns {Promise} Resolves with where it was, and the order.
+ * @param {Array} competencyids The competencies, 100 at the most.
+ * @returns {Promise} Resolves with where each was, and the order.
  */
-export const removeCompetency = (templateid: number, competencyid: number): Promise<RemoveAnswer> =>
-    call('local_dimensions_remove_template_competencies', {templateid, competencyids: [competencyid]});
+export const removeCompetencies = (templateid: number, competencyids: number[]): Promise<RemoveAnswer> =>
+    call('local_dimensions_remove_template_competencies', {templateid, competencyids});
+
+/**
+ * Add competencies to a template, at the end of its order.
+ *
+ * @param {number} templateid The template.
+ * @param {Array} competencyids The competencies, 100 at the most.
+ * @returns {Promise} Resolves with what became of each, and the order.
+ */
+export const addCompetencies = (templateid: number, competencyids: number[]): Promise<AddAnswer> =>
+    call('local_dimensions_add_template_competencies', {templateid, competencyids});
 
 /**
  * Put a competency back into a template.
@@ -109,3 +120,32 @@ export const removeCompetency = (templateid: number, competencyid: number): Prom
 export const putBackCompetency = (templateid: number, competencyid: number, {after, before}: Spot): Promise<AddAnswer> =>
     call('local_dimensions_add_template_competencies',
         {templateid, competencyids: [competencyid], afterid: after, beforeid: before});
+
+/**
+ * The structures a template may take competencies from.
+ *
+ * @param {number} templateid The template.
+ * @returns {Promise} Resolves with them.
+ */
+export const listStructures = (templateid: number): Promise<{items: Structure[]}> =>
+    call('local_dimensions_list_template_structures', {templateid});
+
+/**
+ * A page of a level of a structure, or of what a text finds in it.
+ *
+ * @param {object} request What is asked.
+ * @returns {Promise} Resolves with the page.
+ */
+export const browseCompetencies = (request: {
+    frameworkid: number, parentid: number, query: string, limitfrom: number, limitnum: number,
+}): Promise<Page<BrowsedItem>> => call('local_dimensions_browse_competencies', request);
+
+/**
+ * A page of what a text finds in every structure a template may take from.
+ *
+ * @param {object} request What is asked.
+ * @returns {Promise} Resolves with the page.
+ */
+export const searchCompetencies = (request: {
+    templateid: number, query: string, limitfrom: number, limitnum: number,
+}): Promise<Page<FoundItem>> => call('local_dimensions_search_competencies', request);

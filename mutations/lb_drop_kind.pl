@@ -1,1 +1,1 @@
-s/\n\.modal \.local-dimensions-cb-scroll \.btn-link,//;
+s/,\n\.modal \.local-dimensions-modal-footer-links \.btn-link \{/ {/;

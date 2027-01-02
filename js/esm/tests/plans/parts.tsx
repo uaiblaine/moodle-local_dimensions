@@ -35,7 +35,8 @@ import Panel from '../../src/plans/Panel';
 import {begun, drawnDetail, reduce} from '../../src/plans/store';
 import type {Action} from '../../src/plans/store';
 import type {State, TemplateDetail} from '../../src/plans/types';
-import {useStop} from '../../src/plans/usestop';
+import type {CourseList, RowsBy} from '../../src/plans/types';
+import {useWorkStop} from '../../src/plans/useworkstop';
 import Work from '../../src/plans/Work';
 import type {MenuAsk} from '../../src/plans/Work';
 import {strictLabels} from './labels';
@@ -55,7 +56,8 @@ export const asked: string[] = [];
 
 /** What a test says of the template: of itself, of its numbers, and which competencies it has. */
 export type Facts = {
-    template?: Partial<TemplateDetail['template']>, counts?: Partial<TemplateDetail['counts']>,
+    courseaccess?: TemplateDetail['courseaccess'], template?: Partial<TemplateDetail['template']>,
+    counts?: Partial<TemplateDetail['counts']>,
     competencies?: Partial<TemplateDetail['competencies'][number]>[],
 };
 
@@ -74,7 +76,8 @@ export const detailWith = (facts: Facts = {}): TemplateDetail => {
         throw new Error('The template is not there');
     }
     const [one] = answer.competencies;
-    return {...answer, template: {...answer.template, ...facts.template}, counts: {...answer.counts, ...facts.counts},
+    return {...answer, courseaccess: facts.courseaccess ?? answer.courseaccess,
+        template: {...answer.template, ...facts.template}, counts: {...answer.counts, ...facts.counts},
         competencies: facts.competencies?.map((own, index) => ({...one, id: 501 + index, shortname: `C${501 + index}`, ...own}))
             ?? answer.competencies};
 };
@@ -83,6 +86,8 @@ export const detailWith = (facts: Facts = {}): TemplateDetail => {
 export type Drawing = {
     detail?: TemplateDetail | null, before?: Action[], stacked?: boolean, coarse?: boolean, rtl?: boolean, usage?: UsageState,
     narrowpanel?: boolean,
+    // How the competencies are drawn, which of them are open, and the courses that were read.
+    by?: RowsBy, opened?: number[], lists?: Record<number, CourseList>,
 };
 
 /** What changes the store that is drawn. */
@@ -103,7 +108,9 @@ const note = (...words: (string | number | null)[]): void => {
  */
 const Parts = (props: Drawing): ReactNode => {
     const {detail = detailWith(), before = [], stacked = false, coarse = false, rtl = false, usage = UNREAD,
-        narrowpanel = false} = props;
+        narrowpanel = false, lists = {}} = props;
+    const [by, setBy] = useState<RowsBy>(props.by ?? 'plan');
+    const [opened, setOpened] = useState(props.opened ?? []);
     const [state, send] = useReducer(reduce, null, (): State => before.reduce(reduce, begun({asked: WHOLE, page: null, detail})));
     change.store = (...actions) => act(() => actions.forEach((action) => send(action)));
     const [menu, setMenu] = useState<MenuAsk | null>(null);
@@ -115,9 +122,7 @@ const Parts = (props: Drawing): ReactNode => {
     const open = useRef<HTMLButtonElement>(null);
     const [panelname, hide] = [useRef<HTMLHeadingElement>(null), useRef<HTMLButtonElement>(null)];
     const drawn = drawnDetail(state)?.detail ?? null;
-    const rows = drawn?.competencies ?? [];
-    const stop = useStop({ids: rows.map(({id}) => id), selected: state.competency, pane,
-        nameOf: (id) => rows.find((row) => row.id === id)?.shortname ?? ''});
+    const {keys} = useWorkStop(state, pane, by, {opened, lists});
     /**
      * Describe something in the panel, and note that it was asked for.
      *
@@ -136,9 +141,15 @@ const Parts = (props: Drawing): ReactNode => {
     );
     return (
         <div onKeyDown={(event) => note('page', event.key)}>
-            <Work labels={LABELS} state={state} plans={{describe, retry: () => note('retry')}} stop={stop} pane={pane} name={name}
+            <Work labels={LABELS} state={state} plans={{describe, retry: () => note('retry')}} stop={keys} pane={pane} name={name}
                 menu={menu} stacked={stacked} coarse={coarse} rtl={rtl}
-                actions={{template: note, competency: note, menu: setMenu, out: () => note('out')}}
+                actions={{template: note, competency: note, menu: setMenu, out: () => note('out'), uses: (id) => note('uses', id),
+                    notinplan: () => note('notinplan')}}
+                by={by} onBy={setBy} courses={{opened, lists, retry: (id) => note('retrycourses', id), forget: () => undefined,
+                    take: () => undefined, toggle: (id, open = !opened.includes(id)) => {
+                        note('courses', id, String(open));
+                        setOpened(open ? [...opened, id] : opened.filter((one) => one !== id));
+                    }}}
                 order={{covered: () => false, working: false, held: () => false,
                     place: (id, {after, before}) => note('place', id, after, before), say: () => undefined}}
                 onGoing={() => undefined} />
@@ -153,7 +164,7 @@ const Parts = (props: Drawing): ReactNode => {
             {menu && drawn ? (
                 <Menu label="menu" anchor={menu.anchor} at={menu.at} pane={null} rtl={rtl} mac={false}
                     items={menuItems(LABELS, menu.kind === 'template' ? templateItem(drawn.template, drawn)
-                        : competencyItem(drawn, menu.id))}
+                        : competencyItem(drawn, menu.id, by))}
                     onRun={(id) => {
                         note(menu.kind, id, menu.id);
                         setMenu(null);

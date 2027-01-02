@@ -23,11 +23,11 @@ const TYPING = 500;
 const ROW = '[role="treeitem"]';
 const isLoose = /* @__PURE__ */ __name(() => stayedPut(null, document.activeElement), "isLoose");
 const stepTo = /* @__PURE__ */ __name((ids, from, key) => {
-  const at = ids.indexOf(from ?? -1);
+  const at = from === null ? -1 : ids.indexOf(from);
   const places = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: ids.length - 1 };
   return ids[places[key]];
 }, "stepTo");
-const useStop = /* @__PURE__ */ __name((host) => {
+const useStop = /* @__PURE__ */ __name((host, readKey = Number) => {
   const { ids, selected } = host;
   const latest = useRef(host);
   const [inside, setInside] = useState(null);
@@ -65,7 +65,8 @@ const useStop = /* @__PURE__ */ __name((host) => {
     if (at.current === null || element.current?.isConnected) {
       return;
     }
-    const next = host.ids.includes(at.current) ? at.current : nearest(before, host.ids, at.current);
+    const over = host.above?.(at.current) ?? null;
+    const next = [at.current, over].find((id) => id !== null && host.ids.includes(id)) ?? nearest(before, host.ids, at.current);
     if (next === null || !isLoose() || !focus(next)) {
       stand(null, null);
     }
@@ -107,17 +108,17 @@ const useStop = /* @__PURE__ */ __name((host) => {
     typed.current = { text, when: now };
     const to = typeAhead(rows.map((id) => ({ key: String(id), name: nameOf(id) })), String(from), text);
     if (to !== null) {
-      focus(Number(to));
+      focus(readKey(to));
     }
     return true;
-  }, [entry, focus]);
+  }, [entry, focus, readKey]);
   const onFocus = useCallback((event) => {
     const row = event.target.closest(ROW);
     if (row && event.currentTarget.contains(row)) {
-      last.current = Number(row.dataset.key);
+      last.current = readKey(row.dataset.key ?? "");
       stand(last.current, row);
     }
-  }, [stand]);
+  }, [stand, readKey]);
   const onBlur = useCallback((event) => {
     const next = event.relatedTarget;
     if (document.activeElement !== event.target && !(next && event.currentTarget.contains(next) && next.closest(ROW))) {

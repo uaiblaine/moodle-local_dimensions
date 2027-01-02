@@ -27,8 +27,9 @@ import type {Facts} from './parts';
 
 jest.mock('../../src/hubv2/amd', () => jest.requireActual('./server').amd);
 
-/** One the viewer reads and no more. */
-const READ: Facts = {template: {canmanage: false}, competencies: [{canedit: false}, {canedit: false}, {canedit: false}]};
+/** One the viewer reads and no more; they are told of no course. */
+const READ: Facts = {courseaccess: 'none', template: {canmanage: false},
+    competencies: [{canedit: false}, {canedit: false}, {canedit: false}]};
 
 const title = (): HTMLElement => screen.getByRole('heading', {level: 3, name: 'Nursing'});
 const tools = (id: number): HTMLElement | null => within(row(id)).queryByRole('toolbar');
@@ -49,14 +50,14 @@ describe('the title', () => {
         expect(asked).toEqual(['edit 7', 'template duplicate 7', 'people 7', 'addcompetencies 7']);
         unmount();
         draw({detail: detailWith(READ)});
-        expect(names(section())).toEqual(['actionsof Nursing']);
+        expect(names(section())).toEqual(['actionsof Nursing', 'order_plan {$a}', 'order_structure {$a}']);
         fireEvent.click(screen.getByRole('button', {name: 'actionsof Nursing'}));
         expect(items()).toEqual(['exportone {$a}']);
     });
 
     it('has no menu for who could do nothing by it', () => {
         draw({detail: detailWith({...READ, template: {canmanage: false, canread: false}})});
-        expect(names(section())).toEqual([]);
+        expect(names(section())).toEqual(['order_plan {$a}', 'order_structure {$a}']);
     });
 
     it.each([
@@ -91,7 +92,8 @@ describe('the title', () => {
 
 describe('the competencies', () => {
     it('are a tree of one level with one Tab stop, each named by itself and described by what is under its name', () => {
-        draw({detail: detailWith({competencies: [{idnumber: 'A-1', frameworkid: 1, frameworkname: 'One'}, {frameworkid: 1},
+        draw({detail: detailWith({courseaccess: 'none', competencies: [
+            {idnumber: 'A-1', frameworkid: 1, frameworkname: 'One'}, {frameworkid: 1},
             {idnumber: 'B-1', frameworkid: 2, frameworkname: 'Two'}]}), before: [{type: 'described', competency: 503}]});
         const tree = screen.getByRole('tree', {name: 'competencies Nursing'});
         const rows = within(tree).getAllByRole('treeitem');
@@ -155,7 +157,7 @@ describe('the competencies', () => {
     });
 
     it.each([
-        ['who manages them', {}, ['moveup', 'movedown', 'movetoposition', 'editcompetency', 'using', 'removenow']],
+        ['who manages them', {}, ['moveup', 'movedown', 'movetoposition', 'links', 'editcompetency', 'using', 'removenow']],
         ['a reader', READ, ['using']],
     ] as [string, Facts, string[]][])('have the same menu by key, by right click and by its button, for %s', (_, facts, all) => {
         draw({detail: detailWith(facts)});

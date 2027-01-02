@@ -736,10 +736,6 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/getString\(toastkey, \'local_dimensions\', escapeHtml\(row\.dataset\.shortname\)\)/',
                 '/Modal\.create\(\{title: escapeHtml\(data\.fullname\), body: html, large: true\}\)/',
             ],
-            'competency_browser' => [
-                '/shortname: decodeEntities\(framework\.shortname\),/',
-                '/addToast\(.\$\{escapeHtml\(stopped\.join\(\', \'\)\)\}: /',
-            ],
         ];
         foreach ($sites as $module => $patterns) {
             $source = $this->js_source($module);
@@ -758,8 +754,8 @@ final class hub_plain_names_test extends \advanced_testcase {
     }
 
     /**
-     * Core returns the names that competency_browser.js and repository.ts (scaleValues()) decode already escaped: the decode is
-     * what keeps a double stash, and React, from escaping them twice.
+     * Core returns the names that repository.ts (scaleValues()) decodes already escaped: the decode is what keeps React from
+     * escaping them twice.
      *
      * @return void
      */
@@ -767,19 +763,9 @@ final class hub_plain_names_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $scale = $this->getDataGenerator()->create_scale(['name' => 'Scale', 'scale' => self::NAME . ',High']);
-        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
-        $ccg->create_framework(['shortname' => self::NAME, 'scaleid' => $scale->id]);
 
         $values = $this->call_service('core_competency_get_scale_values', ['scaleid' => (int) $scale->id]);
         $this->assert_escaped_spelling($values[0]['name']);
-
-        $frameworks = $this->call_service('core_competency_list_competency_frameworks', [
-            'sort' => 'shortname',
-            'context' => ['contextid' => \context_system::instance()->id],
-            'includes' => 'parents',
-        ]);
-        $this->assertCount(1, $frameworks);
-        $this->assert_escaped_spelling($frameworks[0]['shortname']);
     }
 
     /**

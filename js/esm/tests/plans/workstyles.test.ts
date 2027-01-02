@@ -54,6 +54,8 @@ it('cuts a text at its own end, whatever language the page is in', () => {
 it('rings the row that has the focus for the keyboard, over what core draws, and tells the chosen one under forced colours', () => {
     expect(saying(':root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus-visible')).toContain('outline: var(');
     expect(saying(':root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus')).toContain('box-shadow: none');
+    // Of an open one core rings the number.
+    expect(saying('crow[aria-expanded="true"]:focus > :first-child')).toContain('box-shadow: none');
     expect(saying('crow--selected', 'forced-colors: active')).toContain('outline: 2px solid highlight');
 });
 
@@ -61,4 +63,10 @@ it('gives a finger 44 pixels of each button, and brings no row under the foot', 
     ['title .btn', 'adds .btn', 'hubv2-oempty .btn', 'hubv2-quiet'].forEach((button) =>
         expect(saying(button, 'pointer: coarse')).toContain('min-height: 2.75rem'));
     expect(saying('stacked .local-dimensions-plans-crow')).toContain('--local-dimensions-hubv2-coverroom');
+    expect(saying('plans-cend', 'pointer: coarse')).toContain('min-height: 2.75rem');
+});
+
+it('brings no row under the message that stands on the foot, and has room for the last one over it', () => {
+    expect(saying('stacked .local-dimensions-plans-crow')).toContain('(var(--local-dimensions-hubv2-coverroom) + 5rem)');
+    expect(saying('stacked .local-dimensions-plans-rows::after')).toContain('block-size: 4.5rem');
 });

@@ -35,6 +35,7 @@ const COMPETENCY_ACTIONS = [
     shortcut: { key: "ArrowDown", alt: true }
   },
   { id: "moveto", scope: "node", group: 1, label: "hubplans_movetoposition", icon: "fa-arrow-down-1-9" },
+  { id: "links", scope: "node", group: 2, label: "hubplans_links", icon: "fa-link" },
   {
     id: "editcompetency",
     scope: "node",
@@ -47,6 +48,7 @@ const COMPETENCY_ACTIONS = [
   { id: "remove", scope: "node", group: 3, label: "hubplans_removenow", icon: "fa-xmark", shortcut: { key: "Delete" } }
 ];
 const FOR_GOOD = { label: "hubplans_remove", danger: true };
+const STEPS = ["moveup", "movedown"];
 const TOOLS = ["edit", "people", "moveto", "remove"];
 const templateItem = /* @__PURE__ */ __name((row, detail) => ({
   kind: "template",
@@ -54,7 +56,7 @@ const templateItem = /* @__PURE__ */ __name((row, detail) => ({
   canmanage: row.canmanage,
   canread: detail?.template.id === row.id ? detail.template.canread : void 0
 }), "templateItem");
-const competencyItem = /* @__PURE__ */ __name(({ template, competencies }, id) => {
+const competencyItem = /* @__PURE__ */ __name(({ template, competencies, courseaccess }, id, by = "plan") => {
   const at = competencies.findIndex((competency) => competency.id === id);
   return {
     kind: "competency",
@@ -62,7 +64,9 @@ const competencyItem = /* @__PURE__ */ __name(({ template, competencies }, id) =
     canedit: competencies[at]?.canedit ?? false,
     at,
     count: competencies.length,
-    putback: competencies[at]?.canputback ?? true
+    inplan: by === "plan",
+    putback: competencies[at]?.canputback ?? true,
+    courses: courseaccess
   };
 }, "competencyItem");
 const offersTemplate = /* @__PURE__ */ __name((id, { visible, canmanage, canread }) => {
@@ -81,10 +85,13 @@ const actionState = /* @__PURE__ */ __name((id, item) => {
   if (id === "using") {
     return "enabled";
   }
+  if (id === "links") {
+    return item.courses === "none" ? "hidden" : "enabled";
+  }
   if (!(id === "editcompetency" ? item.canedit : item.canmanage)) {
     return "hidden";
   }
-  const off = id === "moveup" && item.at <= 0 || id === "movedown" && item.at >= item.count - 1 || id === "moveto" && item.count < 2;
+  const off = !item.inplan && STEPS.includes(id) || id === "moveup" && item.at <= 0 || id === "movedown" && item.at >= item.count - 1 || id === "moveto" && item.count < 2;
   return off ? "disabled" : "enabled";
 }, "actionState");
 const specsOf = /* @__PURE__ */ __name((item) => {
@@ -119,7 +126,6 @@ const optionItems = /* @__PURE__ */ __name((labels, { sort, withhidden, hidden, 
   ...cancreate ? [{ id: "import", label: labels.hubplans_import, icon: "fa-upload", separator: true }] : [],
   ...total > 0 ? [{ id: "exportlist", label: labels.hubplans_exportlist, icon: "fa-download", separator: !cancreate }] : []
 ], "optionItems");
-const REPEATS = ["moveup", "movedown"];
 const EDITS = { list: "edit", competencies: "editcompetency" };
 const chordOf = /* @__PURE__ */ __name(({ key, altKey, ctrlKey, metaKey, shiftKey }) => [
   ctrlKey || metaKey ? "mod" : "",
@@ -127,35 +133,35 @@ const chordOf = /* @__PURE__ */ __name(({ key, altKey, ctrlKey, metaKey, shiftKe
   shiftKey && key !== "?" ? "shift" : "",
   key === "Z" ? "z" : key
 ].filter((part) => part !== "").join("+"), "chordOf");
+const CHOOSES = { "Enter": "select", " ": "select" };
+const MENU = { "shift+F10": "menu", "ContextMenu": "menu" };
 const keyCommand = /* @__PURE__ */ __name((key, pane, rtl) => {
-  const sides = {
-    list: [rtl ? "ArrowLeft" : "ArrowRight", "into"],
-    competencies: [rtl ? "ArrowRight" : "ArrowLeft", "out"]
-  };
-  const [side, leads] = sides[pane];
-  const commands = {
-    "Enter": "select",
-    " ": "select",
-    "alt+Enter": EDITS[pane],
-    "Delete": pane === "list" ? "delete" : "remove",
-    "shift+F10": "menu",
-    "ContextMenu": "menu",
-    "mod+z": "undo",
-    "?": "keys",
-    [side]: leads,
-    ...pane === "competencies" ? {
+  const [onward, back] = rtl ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+  const heard = {
+    list: { ...CHOOSES, ...MENU, "alt+Enter": EDITS.list, "Delete": "delete", [onward]: "into" },
+    competencies: {
+      ...CHOOSES,
+      ...MENU,
+      "alt+Enter": EDITS.competencies,
+      "Delete": "remove",
       "Escape": "out",
       "alt+ArrowUp": "moveup",
-      "alt+ArrowDown": "movedown"
-    } : {}
+      "alt+ArrowDown": "movedown",
+      [onward]: "courses",
+      [back]: "back"
+    },
+    // A menu of a link is the browser's own.
+    courses: { "Enter": "follow", " ": "follow", "Escape": "out", [back]: "back" }
   };
+  const commands = { ...heard[pane], "mod+z": "undo", "?": "keys" };
   const command = commands[chordOf(key)] ?? null;
-  return command !== null && key.repeat && !REPEATS.includes(command) ? "held" : command;
+  return command !== null && key.repeat && !STEPS.includes(command) ? "held" : command;
 }, "keyCommand");
 const takesUndo = /* @__PURE__ */ __name((target, layeropen) => !layeropen && (target === null || !isTextField(target)), "takesUndo");
 export {
   COMPETENCY_ACTIONS,
   EDITS,
+  STEPS,
   TEMPLATE_ACTIONS,
   actionState,
   competencyItem,

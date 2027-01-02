@@ -85,7 +85,7 @@ const over = (competencies: TemplateCompetency[], laid: Laid): TemplateCompetenc
     const there = competencies.find(({id}) => id === laid.id);
     const rest = competencies.filter((one) => one !== there);
     if (laid.does === 'remove') {
-        return rest;
+        return rest.filter(({id}) => !laid.others?.includes(id));
     }
     const at = slotOf(rest.map(({id}) => id), laid);
     if (laid.does === 'put') {

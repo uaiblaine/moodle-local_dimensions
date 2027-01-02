@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {HubContext, UsageAccess} from '../hubv2/types';
+import type {AccessWord, HubContext} from '../hubv2/types';
 
 /** The orders of the list (template_list::SORTS). */
 export type Sort = 'name' | 'due';
@@ -146,7 +146,7 @@ export type TemplateDetail = {
     },
     counts: {active: number, complete: number, other: number, cohorts: number},
     // What the viewer is told of the courses (local\usage_access).
-    courseaccess: UsageAccess['courses'],
+    courseaccess: AccessWord,
     competencies: TemplateCompetency[],
     links: {canassignroles: boolean, cancohortpage: boolean, canuserpage: boolean, canenrolpage: boolean},
 };
@@ -164,8 +164,23 @@ export type DuplicateAnswer = {id: number, duedatecleared: boolean};
  */
 export type Spot = {after: number | null, before: number | null};
 
-/** What is done to a competency of a template: it goes elsewhere, leaves, or comes back. */
-export type Change = ({does: 'place'} & Spot) | {does: 'remove'} | ({does: 'put', competency: TemplateCompetency} & Spot);
+/** How the competencies are drawn: in the plan's order, or under their structures. */
+export type RowsBy = 'plan' | 'structure';
+
+/** A course of a competency, its address '' when that is not of this site. */
+export type CourseRow = {id: number, name: string, code: string, url: string, hidden: boolean};
+
+/** The courses of a competency, as far as they were read. `rows` are those of before while they are read again. */
+export type CourseList = {status: 'reading' | 'again' | 'ready' | 'failed', rows: CourseRow[], total: number};
+
+/** What the end of a competency's row says of its courses; null for a viewer who is told of none. */
+export type CourseEnd = {kind: 'some', count: number}
+    // None, in which words, and whether that is worth an alert.
+    | {kind: 'none', words: string, alert: boolean} | null;
+
+/** What is done to a competency of a template: it goes elsewhere, leaves, with the others that are named, or comes back. */
+export type Change = ({does: 'place'} & Spot) | {does: 'remove', others?: number[]}
+    | ({does: 'put', competency: TemplateCompetency} & Spot);
 
 /** A change of a template's competencies that is being written, by its number. */
 export type Laid = {serial: number, id: number} & Change;
@@ -173,7 +188,7 @@ export type Laid = {serial: number, id: number} & Change;
 /** What the services that change a template's competencies answer (local\template_order). `order` is what is stored by then. */
 export type PlaceAnswer = {status: 'placed' | 'same' | 'gone' | 'changed', order: number[]};
 export type RemoveAnswer = {removed: {id: number, afterid: number, beforeid: number | null}[], order: number[]};
-export type AddAnswer = {results: {id: number, status: 'added' | 'already' | 'hidden' | 'gone'}[], order: number[]};
+export type {AddAnswer} from './addlists';
 
 /** Where the list is of: the whole site, one context, or the category the hub was entered from and stays in. */
 export type Scope = {kind: 'whole'}
@@ -226,7 +241,7 @@ export type Start = {asked: Asked, page: ListPage | null, detail: TemplateDetail
 
 /** What a window of the page's script changed (the document's event local_dimensions:plans-changed). */
 export type PlansChange = {
-    what: 'saved' | 'deleted' | 'competencies' | 'competency' | 'people' | 'imported',
+    what: 'saved' | 'deleted' | 'competency' | 'people' | 'imported',
     templateid: number,
     created: boolean,
     token: number | null,

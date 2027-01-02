@@ -26,7 +26,7 @@ const createActs = /* @__PURE__ */ __name((at) => {
     });
   }, "people");
   const act = /* @__PURE__ */ __name((action, detail, competency) => {
-    const { plans, windows, order, onPosition, onFilter } = at();
+    const { plans, windows, order, onPosition, onLinks, onFilter } = at();
     const { id: competencyid, shortname: name, frameworkid } = competency;
     const templateid = detail.template.id;
     switch (action) {
@@ -36,6 +36,9 @@ const createActs = /* @__PURE__ */ __name((at) => {
         return;
       case "moveto":
         onPosition({ templateid, id: competencyid, name });
+        return;
+      case "links":
+        onLinks(competency);
         return;
       case "editcompetency":
         windows.open(`competency ${competencyid}`, (page) => page.openCompetency({ templateid, competencyid, frameworkid })).catch(notifyError);
@@ -66,13 +69,7 @@ const createActs = /* @__PURE__ */ __name((at) => {
           return;
         }
         case "addcompetencies":
-          windows.withTemplate(id, ({ template: { contextid }, competencies }) => {
-            windows.open(`add ${id}`, (page) => page.addCompetencies({
-              templateid: id,
-              contextid,
-              excludeids: competencies.map((one) => one.id)
-            })).catch(notifyError);
-          });
+          windows.withTemplate(id, at().onAdd);
           return;
         case "people":
         case "courses":

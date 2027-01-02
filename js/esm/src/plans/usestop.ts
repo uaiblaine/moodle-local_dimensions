@@ -41,27 +41,32 @@ export const TYPING = 500;
 /** A row of a pane. */
 const ROW = '[role="treeitem"]';
 
+/** What a row goes by: a template's or a competency's own number, or a key where rows of two kinds stand in one pane. */
+type Id = number | string;
+
 /** The pane. */
-export type StopHost = {
+export type StopHost<K extends Id = number> = {
     // The rows, in the order they are drawn, and the chosen one, null for none.
-    ids: number[],
-    selected: number | null,
+    ids: K[],
+    selected: K | null,
     pane: RefObject<HTMLElement | null>,
-    nameOf: (id: number) => string,
+    nameOf: (id: K) => string,
+    // The row one stands under, null for none: it takes the focus of what goes from under it.
+    above?: (id: K) => K | null,
 };
 
 /** The stop. */
-export type Stop = {
+export type Stop<K extends Id = number> = {
     // The row whose tabindex is 0, null for a pane with no row.
-    active: number | null,
+    active: K | null,
     // Give a row the focus, by a key or a press; whether it is there.
-    focus: (id: number) => boolean,
+    focus: (id: K) => boolean,
     // Bring a row into sight once it is drawn, and give it the focus if the person still is where they were: on `had`, or on
     // nothing.
-    bring: (id: number, had: Element | null) => void,
+    bring: (id: K, had: Element | null) => void,
     // The same for a row that is about to be drawn in another place: the focus it has stays with it, and only one that is on
     // nothing goes there.
-    follow: (id: number) => void,
+    follow: (id: K) => void,
     // Give a focus that is on nothing to the row that had it last, whose going takes it to the nearest; else to the stop's.
     rescue: () => void,
     // Walk by a key (arrows, Home, End, letters); whether it was one of them. The caller asks the commands first (commands.ts).
@@ -86,8 +91,8 @@ const isLoose = (): boolean => stayedPut(null, document.activeElement);
  * @param {string} key The key.
  * @returns {number|undefined} The row; undefined when it is no such key, or leads nowhere.
  */
-const stepTo = (ids: number[], from: number | null, key: string): number | undefined => {
-    const at = ids.indexOf(from ?? -1);
+const stepTo = <K extends Id>(ids: K[], from: K | null, key: string): K | undefined => {
+    const at = from === null ? -1 : ids.indexOf(from);
     const places: Record<string, number> = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: ids.length - 1};
     return ids[places[key]];
 };
@@ -96,22 +101,23 @@ const stepTo = (ids: number[], from: number | null, key: string): number | undef
  * The stop of a pane.
  *
  * @param {object} host The pane.
+ * @param {Function} readKey Makes a row's id of its `data-key`.
  * @returns {object} The stop.
  */
-export const useStop = (host: StopHost): Stop => {
+export const useStop = <K extends Id = number>(host: StopHost<K>, readKey: (key: string) => K = Number as never): Stop<K> => {
     const {ids, selected} = host;
     const latest = useRef(host);
     // The row that has the focus, null while none has; its element; and the one that had it last.
-    const [inside, setInside] = useState<number | null>(null);
-    const at = useRef<number | null>(null);
+    const [inside, setInside] = useState<K | null>(null);
+    const at = useRef<K | null>(null);
     const element = useRef<HTMLElement | null>(null);
-    const last = useRef<number | null>(null);
+    const last = useRef<K | null>(null);
     const drawn = useRef(ids);
     // What waits for the next draw.
     const waiting = useRef<(() => boolean) | null>(null);
     const typed = useRef({text: '', when: 0});
 
-    const stand = useCallback((id: number | null, row: HTMLElement | null): void => {
+    const stand = useCallback((id: K | null, row: HTMLElement | null): void => {
         at.current = id;
         element.current = row;
         setInside(id);
@@ -123,10 +129,10 @@ export const useStop = (host: StopHost): Stop => {
      * @param {number} id The row.
      * @returns {Element|null} It, null while it is not drawn.
      */
-    const find = useCallback((id: number): HTMLElement | null =>
+    const find = useCallback((id: K): HTMLElement | null =>
         latest.current.pane.current?.querySelector<HTMLElement>(`${ROW}[data-key="${id}"]`) ?? null, []);
 
-    const focus = useCallback((id: number): boolean => {
+    const focus = useCallback((id: K): boolean => {
         const row = find(id);
         row?.focus();
         return row !== null;
@@ -137,7 +143,7 @@ export const useStop = (host: StopHost): Stop => {
      *
      * @returns {number|null} It.
      */
-    const entry = useCallback((): number | null => {
+    const entry = useCallback((): K | null => {
         const {ids: rows, selected: chosen} = latest.current;
         return [at.current, chosen].find((id) => id !== null && rows.includes(id)) ?? rows[0] ?? null;
     }, []);
@@ -163,7 +169,9 @@ export const useStop = (host: StopHost): Stop => {
             return;
         }
         // The row that had the focus went, or is drawn in another place.
-        const next = host.ids.includes(at.current) ? at.current : nearest(before, host.ids, at.current);
+        const over = host.above?.(at.current) ?? null;
+        const next = [at.current, over].find((id) => id !== null && host.ids.includes(id))
+            ?? nearest(before, host.ids, at.current);
         if (next === null || !isLoose() || !focus(next)) {
             stand(null, null);
         }
@@ -176,7 +184,7 @@ export const useStop = (host: StopHost): Stop => {
      * @param {Element|null} had Where they were, null for on nothing.
      * @returns {boolean} Whether the row is there.
      */
-    const show = useCallback((id: number, had: Element | null): boolean => {
+    const show = useCallback((id: K, had: Element | null): boolean => {
         const row = find(id);
         row?.scrollIntoView({block: 'nearest'});
         if (row && stayedPut(had, document.activeElement)) {
@@ -185,9 +193,9 @@ export const useStop = (host: StopHost): Stop => {
         return row !== null;
     }, [find]);
 
-    const bring = useCallback((id: number, had: Element | null): void => soon(() => show(id, had)), [show, soon]);
+    const bring = useCallback((id: K, had: Element | null): void => soon(() => show(id, had)), [show, soon]);
 
-    const follow = useCallback((id: number): void => {
+    const follow = useCallback((id: K): void => {
         waiting.current = show.bind(null, id, null);
     }, [show]);
 
@@ -217,18 +225,18 @@ export const useStop = (host: StopHost): Stop => {
         typed.current = {text, when: now};
         const to = typeAhead(rows.map((id) => ({key: String(id), name: nameOf(id)})), String(from), text);
         if (to !== null) {
-            focus(Number(to));
+            focus(readKey(to));
         }
         return true;
-    }, [entry, focus]);
+    }, [entry, focus, readKey]);
 
     const onFocus = useCallback((event: FocusEvent<HTMLElement>): void => {
         const row = (event.target as HTMLElement).closest<HTMLElement>(ROW);
         if (row && event.currentTarget.contains(row)) {
-            last.current = Number(row.dataset.key);
+            last.current = readKey(row.dataset.key ?? '');
             stand(last.current, row);
         }
-    }, [stand]);
+    }, [stand, readKey]);
 
     const onBlur = useCallback((event: FocusEvent<HTMLElement>): void => {
         const next = event.relatedTarget as HTMLElement | null;

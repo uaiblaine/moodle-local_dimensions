@@ -1,1 +1,1 @@
-s/\$framework && !\$framework->get\('visible'\)/false/;
+s/\$standing === template_order::HIDDEN/false/;

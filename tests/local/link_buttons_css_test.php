@@ -58,7 +58,6 @@ final class link_buttons_css_test extends \advanced_testcase {
                 'text-decoration-none' => 'text-decoration-none',
             ],
             [
-                'central/competency_tree_browser' => '.modal .local-dimensions-cb-scroll .btn-link',
                 'central/enrol_methods' => self::PAGE . ' .local-dimensions-enrol .btn-link',
                 'central/participants_manager' => '.modal .local-dimensions-modal-footer-links .btn-link',
                 'js/esm/src/hubv2/' => self::PAGE . ' .local-dimensions-hubv2 .btn-link',
@@ -188,7 +187,7 @@ final class link_buttons_css_test extends \advanced_testcase {
             );
         }
         $this->assertSame(2, $page, 'Precondition: the two selectors under #page.');
-        $this->assertSame(2, $modal, 'Precondition: the two selectors of a dialogue.');
+        $this->assertSame(1, $modal, 'Precondition: the selector of a dialogue.');
     }
 
     /**

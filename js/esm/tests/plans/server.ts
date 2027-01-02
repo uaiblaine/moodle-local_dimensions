@@ -16,7 +16,8 @@
  * A server of the Learning plans tab for the tests: its services answer as the PHP ones do (classes/external/list_templates.php,
  * search_templates.php, get_template.php, set_template_visibility.php, duplicate_template.php and the three that change a
  * template's competencies, over classes/local/template_list.php, template_detail.php and template_order.php), codes of
- * refusal included, from one small site that they write in.
+ * refusal included, from one small site that they write in. So do the one that tells where a competency is used
+ * (competency_usage.php) and those of its links, which fakelinks.ts answers over what is linked to each here.
  *
  * It answers at once. hold() keeps the answers of a service back, each made as its request came, for a test to let them come in any
  * order, be lost or never come. A request that is lost rejects as core/ajax does for a proxy that gave up: an Error with no code.
@@ -26,9 +27,12 @@
  */
 
 import type {AjaxRequest} from '../../src/hubv2/amd';
+import type {AccessWord, Usage} from '../../src/hubv2/types';
+import {MOST} from '../../src/plans/addlists';
 import type {
     AddAnswer, DetailAnswer, Group, ListPage, PlaceAnswer, RemoveAnswer, SearchAnswer, TemplateRow,
 } from '../../src/plans/types';
+import {course, linksServer} from '../hubv2/fakelinks';
 
 /** A context, with what the viewer may do in it. */
 export type Place = {
@@ -52,10 +56,18 @@ const SERVICES = {
     place: 'local_dimensions_place_template_competency',
     remove: 'local_dimensions_remove_template_competencies',
     add: 'local_dimensions_add_template_competencies',
+    usage: 'local_dimensions_competency_usage',
 } as const;
 
+/** The services of a competency's links, which are one here: its first argument is the service. */
+const LINKS = new RegExp('^local_dimensions_(get_competency_(module_)?links|search_linkable_courses|(un)?link_competency_\\w+'
+    + '|set_\\w+_link_outcome)$');
+
 /** One of them. */
-export type Service = keyof typeof SERVICES;
+export type Service = keyof typeof SERVICES | 'links';
+
+/** A course; the viewer is told of those they manage. */
+export type Course = {id: number, name: string, code: string, hidden?: boolean, manages?: boolean};
 
 /** A request that came. */
 export type Request = {service: Service, args: Record<string, unknown>};
@@ -64,7 +76,7 @@ export type Request = {service: Service, args: Record<string, unknown>};
 type Held = Request & {give: () => void, lose: () => void};
 
 /** What each service takes, as its execute_parameters() has it: any other is refused. */
-const TAKES: Record<Service, string[]> = {
+const TAKES: Record<Exclude<Service, 'links'>, string[]> = {
     list: ['contextid', 'children', 'query', 'competencyids', 'showhidden', 'sort', 'currentid', 'limitfrom', 'limitnum'],
     search: ['contextid', 'children', 'query', 'showhidden'],
     get: ['templateid', 'contextid'],
@@ -73,6 +85,7 @@ const TAKES: Record<Service, string[]> = {
     place: ['templateid', 'competencyid', 'afterid', 'beforeid', 'expected'],
     remove: ['templateid', 'competencyids'],
     add: ['templateid', 'competencyids', 'afterid', 'beforeid'],
+    usage: ['competencyid', 'kind', 'query', 'descending', 'limitfrom', 'limitnum', 'coursefrom'],
 };
 
 /** The clock of the server. */
@@ -93,8 +106,14 @@ const lost = (): Error => new Error('HTTP 504: Gateway Timeout');
 export const site = {
     places: [] as Place[],
     templates: [] as Template[],
-    // Competencies, whether the viewer may read their structure, and whether that is hidden.
-    competencies: {} as Record<number, {name: string, readable: boolean, hidden?: boolean}>,
+    // Competencies, whether the viewer may read their structure, and whether that is hidden; whether a rule completes one; and
+    // where it stands, in the one structure where nothing is said.
+    competencies: {} as Record<number, {name: string, readable: boolean, hidden?: boolean, byrule?: boolean,
+        place?: {frameworkid: number, frameworkname: string, parentid: number, path: string}}>,
+    // The courses, and what completing each does for the competencies it is linked to. What the viewer is told of any of them.
+    courses: [] as Course[],
+    links: {} as Record<number, Record<number, number>>,
+    access: 'all' as AccessWord,
 };
 
 /** The requests so far, in their order. */
@@ -126,6 +145,9 @@ export const resetServer = (): void => {
     ];
     site.templates = [];
     site.competencies = {};
+    site.courses = [];
+    site.links = {};
+    site.access = 'all';
     for (let id = 501; id <= 512; id++) {
         site.competencies[id] = {name: `C${id}`, readable: true};
     }
@@ -216,6 +238,43 @@ const search = ({contextid = 0, children = false, query = '', showhidden = false
     };
 };
 
+/** The courses of a competency that the viewer is told of, by their names (helper::manageable_course_constraint()). */
+const coursesOf = (competency: number): Course[] => site.courses
+    .filter(({id, manages = true}) => manages && site.links[competency]?.[id] !== undefined)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+
+/** Where a competency is used: its courses, and the visible templates that have it. No activity is linked here. */
+const usage = ({competencyid, kind, limitfrom = 0, limitnum = 100}: Record<string, never>): Usage => {
+    const {origin} = window.location;
+    const none = {courses: [], activities: [], templates: []};
+    const access = kind === 'templates' ? 'all' : site.access;
+    if (access === 'none') {
+        return {...none, summary: {[kind]: {access, total: 0, matching: 0}}};
+    }
+    const courses = coursesOf(competencyid).map(({id, name, code, hidden = false}) =>
+        ({id, name, shortname: code, url: `${origin}/course/view.php?id=${id}`, hidden}));
+    const templates = site.templates.filter(({visible, competencies}) => visible && competencies.includes(competencyid))
+        .map(({id, shortname}) => ({id, name: shortname, visible: true}));
+    const all: Record<string, unknown[]> = {...none, courses, templates};
+    const {length} = all[kind];
+    return {...none, [kind]: all[kind].slice(limitfrom, limitfrom + Math.min(limitnum, 100)),
+        summary: {[kind]: {access, total: length, matching: length}}};
+};
+
+/** A service of a competency's links, over what is linked to it here. */
+const linking = (methodname: string, args: Record<string, unknown>): Promise<unknown> => {
+    const competency = args.competencyid as number;
+    const linked = site.links[competency] ?? {};
+    const server = linksServer(site.courses.map(({id, name, code, hidden = false, manages = true}) => course(id, {
+        fullname: name, shortname: code, visible: !hidden, manages, edits: manages, outcome: linked[id] ?? null,
+    })), window.location.origin);
+    server.state.canlink = !site.competencies[competency]?.hidden;
+    return server.serve(methodname, args).finally(() => {
+        site.links[competency] = Object.fromEntries(server.state.courses
+            .flatMap(({id, outcome}) => (outcome === null ? [] : [[id, outcome]])));
+    });
+};
+
 /** A template as it is opened from a place; not found alike for each reason (get_template.php). */
 export const detailOf = (templateid: number, contextid: number = 0): DetailAnswer => {
     const one = templateBy(templateid);
@@ -234,12 +293,14 @@ export const detailOf = (templateid: number, contextid: number = 0): DetailAnswe
             behaviours: [],
         },
         counts: {...one.plans, cohorts: one.cohorts},
-        courseaccess: 'all',
+        courseaccess: site.access,
         competencies: one.competencies.map((id) => ({
             id, shortname: site.competencies[id].name, idnumber: '', frameworkid: 9, frameworkname: 'F', path: '',
-            taxonomy: 'Competency', bgcolor: '', canedit: place.manages, parentid: 0,
+            taxonomy: 'Competency', bgcolor: '', canedit: place.manages, parentid: 0, ...site.competencies[id].place,
             structurehidden: site.competencies[id].hidden ?? false,
-            canputback: site.competencies[id].readable && !site.competencies[id].hidden, coursecount: 0, byrule: false,
+            canputback: site.competencies[id].readable && !site.competencies[id].hidden,
+            coursecount: site.access === 'none' ? null : coursesOf(id).length,
+            byrule: site.competencies[id].byrule ?? false,
         })),
         links: {canassignroles: false, cancohortpage: false, canuserpage: false, canenrolpage: false},
     };
@@ -283,7 +344,15 @@ const place = ({templateid, competencyid, afterid = null, beforeid = null, expec
     return {status: one.competencies.join() === order.join() ? 'same' : 'placed', order: one.competencies};
 };
 
+/** Refuse more than one request takes, as both services do (template_order::MOST). */
+const most = (ids: number[]): void => {
+    if (ids.length === 0 || ids.length > MOST) {
+        throw refusal('invalidparameter');
+    }
+};
+
 const remove = ({templateid, competencyids}: {templateid: number, competencyids: number[]}): RemoveAnswer => {
+    most(competencyids);
     const one = written(templateid, 'template_gone');
     const order = one.competencies;
     one.competencies = order.filter((id) => !competencyids.includes(id));
@@ -293,6 +362,7 @@ const remove = ({templateid, competencyids}: {templateid: number, competencyids:
 
 const add = ({templateid, competencyids, afterid = null, beforeid = null}: {templateid: number, competencyids: number[],
     afterid?: number | null, beforeid?: number | null}): AddAnswer => {
+    most(competencyids);
     const one = written(templateid, 'template_gone');
     const results: AddAnswer['results'] = competencyids.map((id) => {
         const {readable = false, hidden = false} = site.competencies[id] ?? {};
@@ -308,7 +378,7 @@ const add = ({templateid, competencyids, afterid = null, beforeid = null}: {temp
 };
 
 /** What each service does. */
-const DOES: Record<Service, (args: Record<string, never>) => unknown> = {
+const DOES: Record<Exclude<Service, 'links'>, (args: Record<string, never>) => unknown> = {
     list,
     search,
     get: ({templateid, contextid = 0}) => detailOf(templateid, contextid),
@@ -324,19 +394,38 @@ const DOES: Record<Service, (args: Record<string, never>) => unknown> = {
             plans: {active: 0, complete: 0, other: 0}, duedate: duedatecleared ? 0 : one.duedate}));
         return {id, duedatecleared};
     },
+    usage,
     place,
     remove: (args) => remove(args as never),
     add: (args) => add(args as never),
 };
 
+/** Give an answer now, or when the test says so. */
+const later = (service: Service, args: Record<string, unknown>, answer: Promise<unknown>): Promise<unknown> => {
+    if (!holding.includes(service)) {
+        return answer;
+    }
+    // Nobody hears of a refusal that is kept back until it is given.
+    answer.catch(() => undefined);
+    return new Promise((resolve, reject) => {
+        held.push({service, args, give: () => {
+            answer.then(resolve, reject);
+        }, lose: () => reject(lost())});
+    });
+};
+
 /** Answer one request: made now, given now or when the test says so. */
 const serve = ({methodname, args}: AjaxRequest): Promise<unknown> => {
-    const service = (Object.keys(SERVICES) as Service[]).find((name) => SERVICES[name] === methodname);
+    if (LINKS.test(methodname)) {
+        requests.push({service: 'links', args: {methodname, ...args}});
+        return later('links', args, refused.links ? Promise.reject(refusal(refused.links)) : linking(methodname, args));
+    }
+    const service = (Object.keys(SERVICES) as (keyof typeof SERVICES)[]).find((name) => SERVICES[name] === methodname);
     if (!service) {
         return Promise.reject(refusal('servicenotavailable'));
     }
     requests.push({service, args});
-    let answer: () => Promise<unknown>;
+    let answer: Promise<unknown>;
     try {
         if (Object.keys(args).some((name) => !TAKES[service].includes(name))) {
             throw refusal('invalidparameter');
@@ -346,18 +435,11 @@ const serve = ({methodname, args}: AjaxRequest): Promise<unknown> => {
             throw refusal(code);
         }
         const made = JSON.parse(JSON.stringify(DOES[service](args as Record<string, never>)));
-        answer = () => Promise.resolve(made);
+        answer = Promise.resolve(made);
     } catch (error) {
-        answer = () => Promise.reject(error);
+        answer = Promise.reject(error);
     }
-    if (!holding.includes(service)) {
-        return answer();
-    }
-    return new Promise((resolve, reject) => {
-        held.push({service, args, give: () => {
-            answer().then(resolve, reject);
-        }, lose: () => reject(lost())});
-    });
+    return later(service, args, answer);
 };
 
 /** Keep the answers of some services back from now on, and let those of the others come. */

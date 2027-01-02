@@ -19,9 +19,9 @@
  *
  * A window of core's outlives what opened it, so none answers to its caller: each ends by one event of the document,
  * CHANGED_EVENT, which this module alone sends and whatever draws the tab by then hears. Its detail is {what, templateid,
- * created, token}. What is 'saved' (a template), 'deleted', 'competencies' (added), 'competency' (edited), 'people' (the
- * participants' window was closed) or 'imported', whose templateid is 0; created says that the saved template is a new one, and
- * token is the one openTemplate() was given. The export changes nothing, and ends by no event.
+ * created, token}. What is 'saved' (a template), 'deleted', 'competency' (edited), 'people' (the participants' window was closed)
+ * or 'imported', whose templateid is 0; created says that the saved template is a new one, and token is the one openTemplate()
+ * was given. The export changes nothing, and ends by no event.
  *
  * Each promise rejects when its window could not be opened, or its change was refused: the caller reports it.
  *
@@ -40,7 +40,6 @@ import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {openExportModal, openImportModal} from 'local_dimensions/central/plans_transfer';
-import {show as showCompetencyBrowser} from 'local_dimensions/central/competency_browser';
 import {show as showParticipants} from 'local_dimensions/central/participants_manager';
 
 const FORM_CLASS = 'local_dimensions\\form\\template_dynamic_form';
@@ -234,22 +233,6 @@ export const deleteTemplate = oneAtATime(async({templateid, name}) => {
         return;
     }
     await remove(false);
-});
-
-/**
- * Open the browser that adds competencies to a template.
- *
- * @param {Object} args
- * @param {Number} args.templateid
- * @param {Number} args.contextid The template's own context, whose structures are offered.
- * @param {Array} args.excludeids The competencies it has already.
- * @return {Promise<void>}
- */
-export const addCompetencies = ({templateid, contextid, excludeids}) => showCompetencyBrowser({
-    templateid,
-    contextid,
-    excludeids,
-    onadded: () => tell('competencies', templateid),
 });
 
 /**

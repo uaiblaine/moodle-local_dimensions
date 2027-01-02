@@ -16,8 +16,9 @@
  * The middle of the Learning plans tab: the open template's title with what can be done to it, and its competencies in the plan's
  * order.
  *
- * It decides nothing: what is offered is asked of commands.ts, for the title's buttons, the rows' toolbars and the keys alike, and
- * what was asked for is told to the workspace, which has the menus and the windows. Only what the panel describes is changed here.
+ * The rows are Competencies.tsx's. It decides nothing: what is offered is asked of commands.ts, for the title's buttons as for the
+ * rows' toolbars and the keys, and what was asked for is told to the workspace, which has the menus and the windows. Only what the
+ * panel describes is changed here.
  *
  * While another template is on its way the last one read stays drawn, and nothing is done to it: the store knows the other one as
  * the open one already. On a narrow page, which was turned for the other one, grey blocks stand for it. One that did not come says
@@ -31,21 +32,22 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {Fragment, useId, useState} from 'react';
-import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
-import {DropLine} from '../hubv2/DragLayer';
+import {useId, useState} from 'react';
+import type {MouseEvent, ReactNode, RefObject} from 'react';
 import {useHeldFocus} from '../hubv2/heldfocus';
 import {fill} from '../hubv2/strings';
 import type {Labels} from '../hubv2/strings';
 import {useSlowly} from '../hubv2/useslowly';
-import {EDITS, actionState, competencyItem, keyCommand, menuItems, templateItem} from './commands';
-import type {CompetencyAction, PlanAction, PlanItem, TemplateAction} from './commands';
-import CompetencyRow, {bandOf, mainStructure} from './CompetencyRow';
-import {useRowDrag} from './RowDrag';
+import {actionState, menuItems, templateItem} from './commands';
+import type {CompetencyAction, PlanItem, TemplateAction} from './commands';
+import Competencies from './Competencies';
+import {bandOf} from './CompetencyRow';
+import OrderSwitch from './OrderSwitch';
 import type {RowOrder} from './RowDrag';
 import {NONE, drawnDetail} from './store';
 import type {DrawnDetail} from './store';
-import type {State} from './types';
+import type {RowsBy, State} from './types';
+import type {Courses} from './usecourses';
 import type {Plans} from './useplans';
 import type {Stop} from './usestop';
 
@@ -60,6 +62,10 @@ export type WorkActions = {
     menu: (ask: MenuAsk) => void,
     // Back to the template's row in the list.
     out: () => void,
+    // Open the window of a competency's uses, on its courses.
+    uses: (competency: number) => void,
+    // The keys that order were pressed where the list is not in the plan's order.
+    notinplan: () => void,
 };
 
 /** The middle's props. */
@@ -67,8 +73,8 @@ export type WorkProps = {
     labels: Labels,
     state: State,
     plans: Pick<Plans, 'describe' | 'retry'>,
-    // The competencies' Tab stop (usestop.ts), over the ids of the template that is drawn, and the element around the rows.
-    stop: Stop,
+    // The competencies' Tab stop, with the courses under them (useworkstop.ts), and the element around the rows.
+    stop: Stop<string>,
     pane: RefObject<HTMLDivElement | null>,
     // The template's name, for whoever gives it the focus.
     name: RefObject<HTMLHeadingElement | null>,
@@ -81,17 +87,12 @@ export type WorkProps = {
     actions: WorkActions,
     // What the drag of a competency asks for.
     order: RowOrder,
+    // How the competencies are drawn, and the courses that are shown under them.
+    by: RowsBy,
+    onBy: (by: RowsBy) => void,
+    courses: Courses,
     // Told of a press on what goes with it, so that its second click is not for what comes under the pointer (usesecondclick.ts).
     onGoing: (event: MouseEvent) => void,
-};
-
-/** Where the line of a drop begins: with the number's column. */
-const LINE_FROM = '0.5rem';
-
-/** The list's classes, while a row is dragged and else. */
-const ROWS = {
-    still: 'local-dimensions-plans-rows',
-    dragging: 'local-dimensions-plans-rows local-dimensions-plans-rows--dragging',
 };
 
 /**
@@ -193,7 +194,7 @@ const Statuses = ({labels, drawn: {detail, busy}}: {labels: Labels, drawn: Drawn
 };
 
 /** What the parts under the title are given. */
-type PartProps = WorkProps & {
+export type PartProps = WorkProps & {
     drawn: DrawnDetail,
     // What can be done to the template, and what does it: nothing while another is on its way.
     item: PlanItem,
@@ -254,17 +255,18 @@ const Title = (props: PartProps & {titleid: string}): ReactNode => {
 };
 
 /**
- * The heading of the competencies, with the way to the template's people and cohorts, and under it the way to add some.
+ * The heading of the competencies, with the way to the template's people and cohorts, and under it how they are drawn, for whoever
+ * sees two of them, and the way to add some.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The two rows, the second only over some competencies: none has the same button in its own words.
  */
-const Heading = ({labels, drawn: {detail, waiting}, item, run}: PartProps): ReactNode => (
+const Heading = ({labels, drawn: {detail: {competencies: {length}}, waiting}, item, run, by, onBy}: PartProps): ReactNode => (
     <>
         <div className="local-dimensions-plans-heading">
             <h4 className="local-dimensions-plans-headingwords">
                 {labels['core_competency:competencies']}{' '}
-                <span className="local-dimensions-hubv2-count">{detail.competencies.length}</span>
+                <span className="local-dimensions-hubv2-count">{length}</span>
             </h4>
             {actionState('people', item) === 'enabled' ? (
                 <button type="button" className="local-dimensions-hubv2-quiet" data-action="people" aria-haspopup="dialog"
@@ -273,12 +275,15 @@ const Heading = ({labels, drawn: {detail, waiting}, item, run}: PartProps): Reac
                 </button>
             ) : null}
         </div>
-        {detail.competencies.length > 0 && actionState('addcompetencies', item) === 'enabled' ? (
+        {length > 1 || (length > 0 && actionState('addcompetencies', item) === 'enabled') ? (
             <div className="local-dimensions-plans-adds">
-                <button type="button" className="btn btn-outline-secondary btn-sm" data-action="add-competencies"
-                    aria-haspopup="dialog" aria-disabled={waiting ? true : undefined} onClick={() => run('addcompetencies')}>
-                    <i className="fa fa-plus me-1" aria-hidden="true" />{labels.hubplans_add}
-                </button>
+                {length > 1 ? <OrderSwitch labels={labels} by={by} onBy={onBy} /> : null}
+                {actionState('addcompetencies', item) === 'enabled' ? (
+                    <button type="button" className="btn btn-outline-secondary btn-sm" data-action="add-competencies"
+                        aria-haspopup="dialog" aria-disabled={waiting ? true : undefined} onClick={() => run('addcompetencies')}>
+                        <i className="fa fa-plus me-1" aria-hidden="true" />{labels.hubplans_add}
+                    </button>
+                ) : null}
             </div>
         ) : null}
     </>
@@ -302,130 +307,6 @@ const Empty = ({labels, drawn: {waiting}, item, run}: PartProps): ReactNode => (
         ) : null}
     </div>
 );
-
-/**
- * The competencies, as a tree of one level: a listbox's option may hold no button.
- *
- * @param {object} props The props.
- * @returns {ReactNode} The rows.
- */
-const Competencies = (props: PartProps): ReactNode => {
-    const {labels, state, plans, stop, pane, menu, coarse, rtl, actions, order, onGoing, drawn} = props;
-    const {detail, waiting} = drawn;
-    const main = mainStructure(detail.competencies);
-    /**
-     * Do something to a competency, if its menu would.
-     *
-     * @param {string} action The action.
-     * @param {number} id The competency.
-     * @returns {void}
-     */
-    const act = (action: PlanAction, id: number): void => {
-        if (!waiting && actionState(action, competencyItem(detail, id)) === 'enabled') {
-            actions.competency(action as CompetencyAction, id);
-        }
-    };
-    /**
-     * Have the panel describe a competency. By the time another template comes this one is none of its own.
-     *
-     * @param {number} id The competency.
-     * @returns {void}
-     */
-    const describe = (id: number): void => {
-        if (!waiting) {
-            plans.describe(id);
-        }
-    };
-    const drag = useRowDrag({labels, drawn, pane, rtl, order, describe});
-    const dragging = drag.dragged !== null;
-    const line = <DropLine indent={LINE_FROM} boxed={false} />;
-    /**
-     * Ask for a competency's menu.
-     *
-     * @param {number} id The competency.
-     * @param {HTMLElement} anchor What it hangs from.
-     * @param {object} at Where a right click was on that.
-     * @returns {void}
-     */
-    const ask = (id: number, anchor: HTMLElement, at?: MenuAsk['at']): void => {
-        if (!waiting) {
-            actions.menu({kind: 'competency', id, anchor, ...(at ? {at} : {})});
-        }
-    };
-    /**
-     * Take a key on a row. What is the whole tab's, the undo and the list of the keys, goes on to it.
-     *
-     * @param {object} event The key.
-     * @returns {void}
-     */
-    const onKey = (event: KeyboardEvent<HTMLElement>): void => {
-        const row = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]');
-        const command = keyCommand(event, 'competencies', rtl);
-        if (!row || command === 'undo' || command === 'keys') {
-            return;
-        }
-        if (command === null) {
-            stop.walk(event);
-            return;
-        }
-        event.preventDefault();
-        const id = Number(row.dataset.key);
-        if (command === 'select') {
-            describe(id);
-        } else if (command === 'menu') {
-            ask(id, row);
-        } else if (command === 'out') {
-            if (event.key === 'Escape') {
-                // Nobody else gives something back by the same key.
-                event.stopPropagation();
-                plans.describe(null);
-            }
-            actions.out();
-        } else if (command !== 'held' && command !== 'into') {
-            act(command, id);
-        }
-    };
-    const rows = (
-        <div ref={pane} role="tree" aria-label={fill(labels.hubplans_competencies, detail.template.shortname)}
-            className={ROWS[dragging ? 'dragging' : 'still']}
-            onFocus={stop.onFocus} onBlur={stop.onBlur} onKeyDown={onKey}>
-            {drag.line === -1 ? line : null}
-            {detail.competencies.map((competency, index) => {
-                const {id} = competency;
-                return (
-                    <Fragment key={id}>
-                        <CompetencyRow labels={labels} competency={competency} foreign={competency.frameworkid !== main}
-                            item={competencyItem(detail, id) as PlanItem & {kind: 'competency'}}
-                            selected={state.competency === id} active={stop.active === id} usable={!waiting}
-                            menuopen={menu?.kind === 'competency' && menu.id === id} coarse={coarse} rtl={rtl}
-                            grips={drag.offered} dragging={dragging} inhand={drag.dragged === id} onGrab={drag.press}
-                            onPress={describe} onDouble={() => act(EDITS.competencies, id)}
-                            onContext={(key, event: MouseEvent<HTMLElement>) => {
-                                event.preventDefault();
-                                const {left, top} = event.currentTarget.getBoundingClientRect();
-                                event.currentTarget.focus({preventScroll: true});
-                                ask(key, event.currentTarget, {x: event.clientX - left, y: event.clientY - top});
-                            }}
-                            onTool={(key, action, event) => {
-                                // The row has the focus before anything opens: the button may be gone as that closes.
-                                event.currentTarget.closest<HTMLElement>('[role="treeitem"]')?.focus({preventScroll: true});
-                                if (action === 'menu') {
-                                    ask(key, event.currentTarget);
-                                } else {
-                                    if (action === 'remove') {
-                                        onGoing(event);
-                                    }
-                                    act(action, key);
-                                }
-                            }} />
-                        {drag.line === index ? line : null}
-                    </Fragment>
-                );
-            })}
-        </div>
-    );
-    return <>{rows}{drag.layer}</>;
-};
 
 /**
  * The middle.

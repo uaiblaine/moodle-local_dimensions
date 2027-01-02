@@ -156,7 +156,10 @@ class get_template extends external_api {
                 'bgcolor' => new external_value(PARAM_TEXT, 'Its colour, as #rrggbb or #rgb, empty for none'),
                 'canedit' => new external_value(PARAM_BOOL, 'Whether the caller manages competencies where its framework lives'),
                 'parentid' => new external_value(PARAM_INT, 'The competency right above it in the framework, 0 for none'),
-                'structurehidden' => new external_value(PARAM_BOOL, 'Whether its framework is hidden'),
+                'structurehidden' => new external_value(
+                    PARAM_BOOL,
+                    'Whether its framework is hidden, which is not told of one the caller may not read or know of'
+                ),
                 'canputback' => new external_value(
                     PARAM_BOOL,
                     'Whether its framework is visible and one the caller reads, so that it can be added again once it is removed'

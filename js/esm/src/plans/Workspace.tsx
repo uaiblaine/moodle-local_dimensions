@@ -38,7 +38,7 @@ import {isMac} from '../hubv2/commands';
 import MoveToast from '../hubv2/MoveToast';
 import {takeStoredWidth} from '../hubv2/outlinewidth';
 import {coreDialogueOpen, oldDialogueOpen} from '../hubv2/overlay';
-import {PLAIN, toggleFold} from '../hubv2/panelstate';
+import {PLAIN} from '../hubv2/panelstate';
 import {boxesAsRows, isStacked, listAsTable} from '../hubv2/panelwidth';
 import Splitter from '../hubv2/Splitter';
 import type {Labels} from '../hubv2/strings';
@@ -55,19 +55,22 @@ import type {PlanViewer} from './keys';
 import List, {LIST_ID, rowIds} from './List';
 import Overlays from './Overlays';
 import Panel, {PANEL_ID, Rail} from './Panel';
-import type {PanelActions} from './Panel';
+import {panelActionsOf} from './panelactions';
 import {usePlaceQuestion} from './PlaceQuestion';
 import PlanSearch from './PlanSearch';
 import type {PlansProps} from './props';
 import {orderOf} from './RowDrag';
 import {drawnDetail} from './store';
-import type {TemplateDetail} from './types';
+import type {DrawnDetail} from './store';
 import {useActs} from './useacts';
+import {useAdding} from './useadding';
 import {useChanges} from './usechanges';
+import {useCourses} from './usecourses';
 import {useExport} from './useexport';
 import {useFirstSight} from './usefirstsight';
 import {useFocusHome} from './usefocushome';
 import {useLayers} from './uselayers';
+import {useLinksWindow} from './uselinkswindow';
 import {useLook} from './uselook';
 import {useNarrow} from './usenarrow';
 import {useNotice} from './usenotice';
@@ -75,6 +78,7 @@ import {useOpened} from './useopened';
 import {useOrder} from './useorder';
 import {usePlace} from './useplace';
 import {usePlans} from './useplans';
+import {useRowsBy} from './userowsby';
 import {useStop} from './usestop';
 import {useTabKeys} from './usetabkeys';
 import {useUnderPage} from './useunderpage';
@@ -82,6 +86,7 @@ import {useUses} from './useuses';
 import {useVisibility} from './usevisibility';
 import {useWindows} from './usewindows';
 import {useWorking} from './useworking';
+import {useWorkStop} from './useworkstop';
 import {useWrites} from './usewrites';
 import Work from './Work';
 import type {MenuAsk} from './Work';
@@ -99,9 +104,6 @@ const PANEL_FROM = 1180;
  */
 const takeListWidth = (): number => takeStoredWidth('local_dimensions_plans_master_width');
 
-/** No competency. */
-const NOTHING: TemplateDetail['competencies'] = [];
-
 /**
  * Do nothing.
  *
@@ -117,6 +119,16 @@ const nothing = (): void => undefined;
  */
 const named = (rows: {id: number, shortname: string}[]) => (id: number): string =>
     rows.find((row) => row.id === id)?.shortname ?? '';
+
+/**
+ * What the open template says of who looks at it.
+ *
+ * @param {object|null} drawn The template, null for none.
+ * @returns {object} Whether they manage one of its competencies, and what they are told of courses.
+ */
+const toldIn = (drawn: DrawnDetail | null): Pick<PlanViewer, 'canedit' | 'courses'> => ({
+    canedit: drawn?.detail.competencies.some(({canedit}) => canedit) ?? false, courses: drawn?.detail.courseaccess ?? 'none',
+});
 
 /**
  * The workspace.
@@ -152,15 +164,12 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
     const {list: {asked, cancreate, rows}, detail: {id: open}} = state;
     const {scope} = asked;
     const drawn = drawnDetail(state);
-    const competencies = drawn?.detail.competencies ?? NOTHING;
     const {lost, again} = useLost(state.list.status);
     const alone = standsAlone(state, lost);
 
     // Where the focus is in each of the two lists, and which of them a narrow page shows.
     const ids = useMemo(() => rowIds(state), [state]);
     const list = useStop({ids, selected: open, pane: listRef, nameOf: named(rows)});
-    const work = useStop({ids: useMemo(() => competencies.map(({id}) => id), [competencies]), selected: state.competency,
-        pane: workRef, nameOf: named(competencies)});
     useFirstSight({list: listRef, open, rows: rows.length});
     const narrow = useNarrow({stacked, open, list, root, name});
     const panes = usePanes({
@@ -168,6 +177,9 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
         sheet: narrow.sheet, content: PLAIN, panes: panesRef, fallback: name, onHide: nothing,
     });
     const uses = useUses(props.usageaccess, state, panes.describes);
+    const courses = useCourses({labels, plans, uses, say});
+    const [by, setBy] = useRowsBy();
+    const {keys, competencies: work} = useWorkStop(state, workRef, by, courses);
 
     /**
      * Give the focus to what the person would go on from: the open template's name on its own page, else the list's stop.
@@ -199,7 +211,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
      * @returns {void}
      */
     const toCompetency = (id: number | null): void => {
-        if ((id === null || !work.focus(id)) && (work.active === null || !work.focus(work.active))) {
+        if ((id === null || !work.focus(id)) && (keys.active === null || !keys.focus(keys.active))) {
             toHome();
         }
     };
@@ -246,8 +258,8 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
      *
      * @returns {boolean} Whether it does.
      */
-    const covered = (): boolean => layers.isOpen() || where.open || loss.open() || narrow.sheet || coreDialogueOpen()
-        || oldDialogueOpen();
+    const covered = (): boolean => layers.isOpen() || where.open || loss.open() || links.open() || adding.open()
+        || narrow.sheet || coreDialogueOpen() || oldDialogueOpen();
 
     // What is done.
     const {working, busy, hold} = useWorking();
@@ -255,6 +267,8 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
     const writes = useWrites({labels, plans, notice, list, hold});
     const order = useOrder({labels, plans, notice, stop: work, back: toCompetency, ask: loss.ask, hold});
     const windows = useWindows({labels, plans, notice});
+    const links = useLinksWindow({labels, plans, notice, courses});
+    const adding = useAdding({labels, plans, notice, order, stop: work, back: toCompetency, hold});
     const exports = useExport({labels, plans, notice, windows, say});
     const acts = useActs({
         plans, windows, exports, writes, order, setVisible, onFilter: narrow.toList,
@@ -265,6 +279,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
          * @returns {void}
          */
         onPosition: (of) => layers.open({kind: 'position', ...of}),
+        onLinks: links.show, onAdd: adding.show,
     });
     useChanges({labels, plans, notice, list, competencies: work});
     const opened = useOpened({labels, plans, list, competencies: work, name, say, onChosen: narrow.toTemplate});
@@ -324,9 +339,19 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
          *
          * @returns {boolean} Whether it would.
          */
-        busy: () => layers.isOpen() || where.open || loss.open() || narrow.sheet || busy(),
-    }, [layer, where.open, loss.layer, narrow.sheet, working]);
+        busy: () => layers.isOpen() || where.open || loss.open() || links.open() || links.busy() || adding.open()
+            || narrow.sheet || busy(),
+    }, [layer, where.open, loss.layer, links.layer, links.working, adding.layer === null, narrow.sheet, working]);
 
+    /**
+     * Read everything again.
+     *
+     * @returns {void}
+     */
+    const refresh = (): void => {
+        plans.refresh();
+        courses.forget();
+    };
     /**
      * Cover the page, or give it back.
      *
@@ -372,47 +397,10 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
      * @returns {void}
      */
     const onImport = (button: HTMLElement): void => where.ask('import', button);
-    const viewer: PlanViewer = {
-        canmanage: cancreate || rows.some(({canmanage}) => canmanage), canedit: competencies.some(({canedit}) => canedit),
-        mac, rtl, pointer: !coarse,
-    };
+    const viewer: PlanViewer = {...toldIn(drawn), canmanage: cancreate || rows.some(({canmanage}) => canmanage), mac, rtl,
+        pointer: !coarse};
 
-    const panelActions: PanelActions = {
-        template: actOnOpen, retryUsage: uses.retry,
-        /**
-         * Hide the panel.
-         *
-         * @returns {void}
-         */
-        hide: () => panes.hide('button'),
-        /**
-         * Open a section, or fold it.
-         *
-         * @param {string} key The section.
-         * @returns {void}
-         */
-        fold: (key) => keep({folds: toggleFold(folds, key)}),
-        /**
-         * Open a list of uses, or close it.
-         *
-         * @param {string|null} next Of which kind, null to close it.
-         * @returns {void}
-         */
-        list: (next) => keep({list: next}),
-        /**
-         * Open the window of the uses.
-         *
-         * @param {string} of On which kind.
-         * @returns {void}
-         */
-        window: (of) => layers.open({kind: 'usage', of}),
-        /**
-         * Describe the template again.
-         *
-         * @returns {void}
-         */
-        about: () => plans.describe(null),
-    };
+    const panelActions = panelActionsOf({template: actOnOpen, uses, panes, folds, keep, layers, plans});
     /**
      * Choose a template in the list.
      *
@@ -483,6 +471,22 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
      */
     const openMenu = (menu: MenuAsk): void => layers.open({kind: 'work', menu});
     /**
+     * Say where the order is changed.
+     *
+     * @returns {void}
+     */
+    const notinplan = (): number => notice.tell({text: labels.hubplans_move_inplan});
+    /**
+     * Open the window of a competency's uses on its courses. It is of the one the panel describes.
+     *
+     * @param {number} id The competency.
+     * @returns {void}
+     */
+    const openCourses = (id: number): void => {
+        plans.describe(id);
+        layers.open({kind: 'usage', of: 'courses'});
+    };
+    /**
      * Go back to the template's row, or to the list where that has none of it.
      *
      * @returns {void}
@@ -500,9 +504,10 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
      * @returns {ReactNode} It.
      */
     const workPane = (): ReactNode => (
-        <Work labels={labels} state={state} plans={plans} stop={work} pane={workRef} name={name}
+        <Work labels={labels} state={state} plans={plans} stop={keys} pane={workRef} name={name}
             menu={layer?.kind === 'work' ? layer.menu : null} stacked={stacked} coarse={coarse} rtl={rtl}
-            actions={{template: actOnOpen, competency: acts.competency, menu: openMenu, out}}
+            by={by} onBy={setBy} courses={courses}
+            actions={{template: actOnOpen, competency: acts.competency, menu: openMenu, out, uses: openCourses, notinplan}}
             order={orderOf({plans, order, working, covered, say})} onGoing={pressed} />
     );
 
@@ -535,7 +540,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
                 <BarTools labels={labels} stacked={stacked} expanded={expanded} buttonRef={toolsbutton} rtl={rtl} mac={mac}
                     open={layer?.kind === 'bar' && layer.bar === 'view'}
                     onOpen={(on) => (on ? layers.open({kind: 'bar', bar: 'view'}) : layers.close('bar'))}
-                    run={{refresh: plans.refresh, keys: showKeys, expand}} />
+                    run={{refresh, keys: showKeys, expand}} />
             </Bar>
             {alone ? (
                 <>
@@ -571,7 +576,8 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
             )}
             <div className="visually-hidden" aria-live="polite">{words}</div>
             <Overlays labels={labels} state={state} layers={layers} viewer={viewer} notice={notice} stop={work} order={order}
-                uses={uses} actions={{template: actOnOpen, competency: acts.competency}} sheet={narrow.sheet ? panel() : null}
+                by={by} uses={uses} courses={courses} links={links} adding={adding} outcomes={props} back={toCompetency}
+                actions={{template: actOnOpen, competency: acts.competency}} sheet={narrow.sheet ? panel() : null}
                 onSheetClose={() => narrow.setSheet(false)}
                 onSheetReturn={() => (footbutton.current ?? panes.refs.name.current ?? name.current)?.focus()}
                 panelname={panes.refs.name} toHome={toHome} questions={<>{where.layer}{loss.layer}</>} />

@@ -357,6 +357,24 @@ final class hub_plans_test extends \advanced_testcase {
     }
 
     /**
+     * The window of a competency's links is given what completing a course, and an activity, may do, as the other tab gives it.
+     *
+     * @return void
+     */
+    public function test_the_window_of_the_links_has_its_outcomes(): void {
+        $this->template('One', $this->category('Arts'));
+        $props = $this->tab()['props'];
+        $outcomes = [
+            'courseoutcomes' => helper::course_outcome_options(),
+            'moduleoutcomes' => helper::module_outcome_options(),
+        ];
+        foreach ($outcomes as $key => $own) {
+            $this->assertNotEmpty($own, $key);
+            $this->assertSame(json_decode(json_encode($own), true), $props[$key], $key);
+        }
+    }
+
+    /**
      * The way out is core's own page of the templates: of the place, and for the whole site of the system where the viewer may open
      * it, else of the template that is shown.
      *

@@ -16,7 +16,7 @@ import Menu from "../hubv2/Menu";
 import { fill } from "../hubv2/strings";
 import { competencyItem, menuItems, templateItem } from "./commands";
 import { drawnDetail } from "./store";
-const WorkMenu = /* @__PURE__ */ __name(({ labels, state, menu, stop, rtl, mac, actions, onClose }) => {
+const WorkMenu = /* @__PURE__ */ __name(({ labels, state, menu, stop, by, rtl, mac, actions, onClose }) => {
   const drawn = drawnDetail(state);
   const detail = drawn && !drawn.waiting ? drawn.detail : null;
   const competency = menu?.kind === "competency" ? detail?.competencies.find(({ id: id2 }) => id2 === menu.id) : void 0;
@@ -46,7 +46,7 @@ const WorkMenu = /* @__PURE__ */ __name(({ labels, state, menu, stop, rtl, mac, 
       pane: null,
       rtl,
       mac,
-      items: menuItems(labels, kind === "template" ? templateItem(detail.template, detail) : competencyItem(detail, id)),
+      items: menuItems(labels, kind === "template" ? templateItem(detail.template, detail) : competencyItem(detail, id, by)),
       onClose: (outside) => {
         onClose();
         if (!outside) {
@@ -67,7 +67,7 @@ const WorkMenu = /* @__PURE__ */ __name(({ labels, state, menu, stop, rtl, mac, 
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/WorkMenu.tsx",
-      lineNumber: 83,
+      lineNumber: 84,
       columnNumber: 9
     }
   );

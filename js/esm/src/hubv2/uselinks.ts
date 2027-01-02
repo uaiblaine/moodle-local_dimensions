@@ -77,8 +77,9 @@ export type LinksState = {
 export type LinksSession = {
     state: () => LinksState,
     subscribe: (heard: () => void) => () => void,
-    // Read the beginning of the linked courses.
-    start: () => void,
+    // Read the beginning of the linked courses, and of what can be linked where the window opens on that. Only the list in sight
+    // is told.
+    start: (first?: LinksTab) => void,
     // Change the text of a list's search, and look for it once it has rested.
     type: (tab: LinksTab, text: string) => void,
     find: (tab: LinksTab) => void,
@@ -105,7 +106,7 @@ export type LinksSession = {
 };
 
 /** A window. */
-export type LinksLayer = {serial: number, id: number, name: string, session: LinksSession};
+export type LinksLayer = {serial: number, id: number, name: string, first: LinksTab, session: LinksSession};
 
 /** What it needs of the workspace, read when it is needed. */
 export type LinksHost = {
@@ -123,8 +124,8 @@ export type Links = {
     // Whether something is being written, as last drawn; busy() is the answer of this moment.
     working: boolean,
     busy: () => boolean,
-    // `visible` says whether the structure is, since a hidden one takes no new link.
-    ask: (node: StructureNode, visible: boolean) => void,
+    // `visible` says whether the structure is, since a hidden one takes no new link; `first`, the list the window is to open on.
+    ask: (node: Pick<StructureNode, 'id' | 'shortname'>, visible: boolean, first?: LinksTab) => void,
     close: () => void,
 };
 
@@ -717,12 +718,16 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
             return () => listeners.delete(heard);
         },
         /**
-         * Read the list's beginning.
+         * Read the list's beginning, and that of the other where the window opens on it.
          *
+         * @param {string} first The list it opens on.
          * @returns {void}
          */
-        start: () => {
-            track('links', readLinked('first')).catch(notifyError);
+        start: (first = 'linked') => {
+            track('links', readLinked('first', first === 'linked')).catch(notifyError);
+            if (first === 'add') {
+                track('links', readLinkable('first')).catch(notifyError);
+            }
         },
         /**
          * The window is gone. What is out goes on.
@@ -926,11 +931,11 @@ export const linksSession = (outside: Outside): LinksSession & {close: () => voi
  * The links of a workspace.
  *
  * @param {object} labels The labels.
- * @param {object} moves The moves, whose message tells what went wrong once a window is gone.
+ * @param {object} moves What ends the offer to undo, and tells what went wrong once a window is gone.
  * @param {object} host What they need; set before anything is pressed.
  * @returns {object} They.
  */
-export const useLinks = (labels: Labels, moves: Moves, host: RefObject<LinksHost | null>): Links => {
+export const useLinks = (labels: Labels, moves: Pick<Moves, 'wrote' | 'tell'>, host: RefObject<LinksHost | null>): Links => {
     const [layer, setLayer] = useState<LinksLayer | null>(null);
     const layerRef = useRef<LinksLayer | null>(null);
     const closing = useRef<(() => void) | null>(null);
@@ -972,9 +977,10 @@ export const useLinks = (labels: Labels, moves: Moves, host: RefObject<LinksHost
          *
          * @param {object} node The competency.
          * @param {boolean} visible Whether its structure is.
+         * @param {string} first The list it opens on.
          * @returns {void}
          */
-        ask: ({id, shortname: name}, visible) => {
+        ask: ({id, shortname: name}, visible, first = 'linked') => {
             if (layerRef.current) {
                 return;
             }
@@ -1027,7 +1033,7 @@ export const useLinks = (labels: Labels, moves: Moves, host: RefObject<LinksHost
                     (host.current as LinksHost).reread(id).catch(notifyError);
                 },
             });
-            layerRef.current = {serial: ++serial.current, id, name, session};
+            layerRef.current = {serial: ++serial.current, id, name, first, session};
             closing.current = session.close;
             setLayer(layerRef.current);
         },

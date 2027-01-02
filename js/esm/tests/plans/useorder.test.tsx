@@ -467,6 +467,20 @@ describe('the undo of a removal', () => {
     });
 });
 
+describe('the undo of an adding', () => {
+    it('takes back more than one request takes in two, and is told once', async() => {
+        const added = Array.from({length: 120}, (_, index) => 600 + index);
+        added.forEach((id) => {
+            site.competencies[id] = {name: `C${id}`, readable: true};
+        });
+        site.templates[0].competencies.push(...added);
+        said.length = 0;
+        await does(() => tab.order.takeBack(1, added));
+        expect(asked('remove').map(({competencyids}) => (competencyids as number[]).length)).toEqual([100, 20]);
+        expect([stored(), said]).toEqual([[501, 502, 503, 504], ['addundone 120']]);
+    });
+});
+
 describe('what is long on its way', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());

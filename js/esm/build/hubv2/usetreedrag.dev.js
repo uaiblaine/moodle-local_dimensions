@@ -60,12 +60,12 @@ const lookAt = /* @__PURE__ */ __name((list, { x, y }, rtl) => {
   if (!child) {
     return "below";
   }
-  const key = child.dataset.key;
+  const { key = child.dataset.after, after } = child.dataset;
   if (key === void 0) {
     return null;
   }
   const row = child.getBoundingClientRect();
-  return { key, ratio: Math.max(0, (y - row.top) / row.height), inset: rtl ? box.right - x : x - box.left };
+  return { key, ratio: after ? 1 : Math.max(0, (y - row.top) / row.height), inset: rtl ? box.right - x : x - box.left };
 }, "lookAt");
 const swallowClick = /* @__PURE__ */ __name(() => {
   const stop = /* @__PURE__ */ __name((event) => {

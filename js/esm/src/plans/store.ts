@@ -63,7 +63,9 @@ export type Action =
     // A change of a template's competencies is being written, or is another now; that ended, with the order the server answered,
     // null for what was before it.
     | {type: 'lays', id: number, laid: Laid}
-    | {type: 'ordered', id: number, serial: number, order: number[] | null};
+    | {type: 'ordered', id: number, serial: number, order: number[] | null}
+    // A list of a competency's courses told how many there are by now.
+    | {type: 'counted', id: number, competency: number, count: number};
 
 /**
  * The context a scope is of, as the services take it.
@@ -228,7 +230,7 @@ const rowOf = ({template, counts, competencies}: TemplateDetail): Partial<Templa
  * @param {number} lost It.
  * @returns {number|null} The nearest, null when nothing is left.
  */
-export const nearest = (before: number[], after: number[], lost: number): number | null => {
+export const nearest = <K>(before: K[], after: K[], lost: K): K | null => {
     const there = new Set(after);
     const at = before.indexOf(lost);
     return before.slice(at + 1).find((id) => there.has(id))
@@ -313,6 +315,19 @@ const orderEnded = ({ordering, ...state}: State, id: number, serial: number, ord
 };
 
 /**
+ * The open template with another number of courses of one of its competencies.
+ *
+ * @param {object|null} detail The open one.
+ * @param {number} id The one that was asked about.
+ * @param {number} competency Whose.
+ * @param {number} count How many.
+ * @returns {object|null} The open one.
+ */
+const counted = (detail: TemplateDetail | null, id: number, competency: number, count: number): TemplateDetail | null =>
+    (detail?.template.id === id ? {...detail, competencies: detail.competencies.map((one) =>
+        (one.id === competency && one.coursecount !== null ? {...one, coursecount: count} : one))} : detail);
+
+/**
  * The competencies of the open template as they are drawn.
  *
  * @param {object} state The store.
@@ -371,6 +386,8 @@ export const reduce = (state: State, action: Action): State => {
             return followed(state, laidOn(state, action.id, action.laid));
         case 'ordered':
             return followed(state, orderEnded(state, action.id, action.serial, action.order));
+        case 'counted':
+            return {...state, detail: {...detail, detail: counted(detail.detail, action.id, action.competency, action.count)}};
         default:
             return {...state, flying: without(state.flying, action.id, action.serial), ...(action.visible === null ? {} : {
                 list: changed(list, action.id, {visible: action.visible}),
@@ -423,8 +440,14 @@ export const openIn = ({list, detail}: State): 'there' | 'ask' | 'not' => {
 /** A row as it is drawn: with the visibility it is being given, and whether that is on its way. */
 export type DrawnRow = TemplateRow & {busy: boolean};
 
-/** What a change being written makes of how many competencies a template has. */
-const ADDS: Record<Laid['does'], number> = {place: 0, remove: -1, put: 1};
+/**
+ * What a change being written makes of how many competencies a template has.
+ *
+ * @param {object} laid The change.
+ * @returns {number} How many more.
+ */
+const adds = (laid: Laid): number =>
+    (laid.does === 'remove' ? -1 - (laid.others?.length ?? 0) : Number(laid.does === 'put'));
 
 /**
  * The rows as they are drawn, in the list's order.
@@ -434,7 +457,7 @@ const ADDS: Record<Laid['does'], number> = {place: 0, remove: -1, put: 1};
  */
 export const rowsOf = ({list, flying, ordering}: State): DrawnRow[] => list.rows.map((row) => ({
     ...row, visible: flying[row.id]?.visible ?? row.visible, busy: row.id in flying,
-    competencycount: (ordering[row.id] ?? []).reduce((count, {does}) => count + ADDS[does], row.competencycount),
+    competencycount: (ordering[row.id] ?? []).reduce((count, laid) => count + adds(laid), row.competencycount),
 }));
 
 /**

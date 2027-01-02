@@ -26,13 +26,17 @@ import type {RenderResult} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import type {AjaxRequest} from '../../src/hubv2/amd';
 import {keepView} from '../../src/hubv2/panelstate';
+import {FEW} from '../../src/hubv2/usage';
+import type {Outcomes} from '../../src/hubv2/OutcomeSelect';
 import type {HubContext} from '../../src/hubv2/types';
 import type {PlansProps} from '../../src/plans/props';
 import type {Asked, Scope} from '../../src/plans/types';
+import {keepRowsBy} from '../../src/plans/userowsby';
 import Workspace from '../../src/plans/Workspace';
 import {FRAME, WAY} from '../hubv2/frames';
 import {strictLabels} from './labels';
-import {amd as served, detailOf, requests, resetServer, saved, site, template} from './server';
+import {amd as served, asked, detailOf, requests, resetServer, saved, site, template} from './server';
+import {addRequests, adding} from './addserver';
 import {WHOLE, WHOLE_WORDS, settle} from './workspace';
 
 /** The strings that are given something. */
@@ -40,12 +44,16 @@ const FILLED = new RegExp('(_active|_count|_counthidden|_none_here|_search_(hidd
     + '|_loadmore|_outline_remaining|_searchresults|_removefilter|_until|_ended|_late|_nowhidden|_nowvisible|_created|_refused'
     + '|_exportlimit|_duplicated|_context_button|_sheet_open|_visibility_unknown|_removecompetency_confirm|_position_title'
     + '|_move_(changed|unknown)|_notin|_stillin|_isback|_putback|_putback_unknown|_remove_unknown|_removed|_removed_plans'
-    + '|_ifleaves_(active|done))(_one)?$');
+    + '|hubplans_add_(title|go|chosen|most|effect_plans)|hubplans_added|hubplans_addundone|hubplans_addundone_(stillin|unknown)'
+    + '|_ifleaves_(active|done)|_coursecount|_courses_open|_nocourse_of|hubv2_links_title|hubv2_links_link_of)(_one)?$');
 
 /** The labels: a string is its key without its prefix, and what it is given; one the page does not bring throws. */
 export const LABELS = strictLabels((key) => {
     if (key === 'hubplans_drag_at' || key === 'hubplans_position') {
         return `${key === 'hubplans_position' ? 'competency' : 'at'} {$a->at} of {$a->of}`;
+    }
+    if (key === 'hubplans_added_some') {
+        return 'added {$a->added} not {$a->not}';
     }
     if (key in WHOLE_WORDS) {
         return WHOLE_WORDS[key];
@@ -76,13 +84,28 @@ const categories = (): object => ({items: site.places.filter(({kind}) => kind ==
     contextid: place.id, managestemplates: place.manages,
 }))});
 
-/** The competencies whose uses were asked for. */
-export const usesOf: number[] = [];
-
-const uses = ({competencyid, kind}: Record<string, unknown>): object => {
-    usesOf.push(competencyid as number);
-    return {courses: [], activities: [], templates: [], summary: {[kind as string]: {access: 'all', total: 0, matching: 0}}};
+/** What the window that adds reads, over the structures and the competencies of the site (addserver.ts). */
+const READS: Record<string, (args: never) => Promise<unknown>> = {
+    'local_dimensions_list_template_structures': ({templateid}: {templateid: number}) => addRequests.structures(templateid),
+    'local_dimensions_browse_competencies': addRequests.browse,
+    'local_dimensions_search_competencies': addRequests.search,
 };
+const reading = ({methodname, args}: AjaxRequest): Promise<unknown> => {
+    const all = Object.entries(site.competencies).map(([id, one]) => ({id: Number(id), ...one,
+        place: one.place ?? {frameworkid: 9, frameworkname: 'F', parentid: 0, path: ''}}));
+    const structures = new Map(all.map(({place, hidden = false}) => [place.frameworkid, {
+        id: place.frameworkid, name: place.frameworkname, visible: !hidden}]));
+    Object.assign(adding, {
+        manages: true, told: site.access !== 'none', structures: [...structures.values()],
+        competencies: all.map(({id, name, place}) => ({id, name, idnumber: '', structure: place.frameworkid, parent: place.parentid,
+            colour: '', courses: Object.keys(site.links[id] ?? {}).length})),
+    });
+    return READS[methodname](args as never);
+};
+
+/** The competencies whose uses the panel asked for. */
+export const usesOf = (): unknown[] => asked('usage').filter(({limitnum}) => limitnum === FEW)
+    .map(({competencyid}) => competencyid);
 
 /** What stands for hubv2/amd.ts. */
 export const amd = {
@@ -95,8 +118,7 @@ export const amd = {
                     if (one.methodname === 'local_dimensions_search_categories') {
                         return Promise.resolve(categories());
                     }
-                    return one.methodname === 'local_dimensions_competency_usage' ? Promise.resolve(uses(one.args))
-                        : core.call([one])[0];
+                    return one.methodname in READS ? reading(one) : core.call([one])[0];
                 })};
             }
             case 'local_dimensions/central/plans_windows':
@@ -119,13 +141,14 @@ export const resetTab = (): void => {
         template(3, {shortname: 'Surgery', contextid: 20}),
         template(4, {shortname: 'Contracts', contextid: 30, competencies: [504]}),
         template(5, {shortname: 'Old law', contextid: 30, visible: false})];
-    [windows, page, saved, usesOf].forEach((list) => {
+    [windows, page, saved].forEach((list) => {
         list.length = 0;
     });
     Object.keys(answers).forEach((name) => delete answers[name]);
     window.sessionStorage.clear();
     window.localStorage.clear();
     keepView(null);
+    keepRowsBy('plan');
     // Jsdom has no layout, and so no such function.
     Element.prototype.scrollIntoView = jest.fn();
     watching = [];
@@ -152,11 +175,14 @@ export const CONTEXT: HubContext = {type: 'system', id: 0, name: '', path: '', h
 /** What a test says of the page. */
 export type Page = {open?: number, scope?: Scope, asked?: Partial<Asked>, props?: Partial<PlansProps>, unread?: boolean};
 
+/** What completing something linked may do. */
+const OUTCOMES: Outcomes = [{value: 0, label: 'nothing'}, {value: 1, label: 'evidence'}, {value: 3, label: 'completes'}];
+
 /** What the page hands the workspace: the list and the open template as the services answer them. */
 export const propsOf = async(what: Page): Promise<PlansProps> => {
-    const {open = 2, scope = {kind: 'whole'}, asked = {}, props = {}, unread = false} = what;
+    const {open = 2, scope = {kind: 'whole'}, asked: filter = {}, props = {}, unread = false} = what;
     const contextid = scope.kind === 'whole' ? 0 : scope.contextid;
-    const question: Asked = {...WHOLE, ...asked, scope};
+    const question: Asked = {...WHOLE, ...filter, scope};
     const core = await served.load('core/ajax') as {call: (calls: AjaxRequest[]) => Promise<unknown>[]};
     const args = {contextid, children: scope.kind === 'locked', showhidden: question.withhidden, sort: question.sort,
         currentid: open};
@@ -165,7 +191,8 @@ export const propsOf = async(what: Page): Promise<PlansProps> => {
     requests.length = 0;
     return {
         context: scope.kind === 'whole' ? CONTEXT : scope.context, sitecontextid: 1, managessite: true,
-        usageaccess: {courses: 'all', activities: 'all', templates: 'all'}, pagesize: 100, linkgone: false,
+        usageaccess: {courses: site.access, activities: site.access, templates: 'all'}, courseoutcomes: OUTCOMES,
+        moduleoutcomes: OUTCOMES, pagesize: 100, linkgone: false,
         panes: {outline: 0, panel: 0, panelhidden: null}, wayout: WAY, frame: {...FRAME, layout: 'plans', work: true}, rtl: false,
         start: {asked: question, page: unread ? null : list as PlansProps['start']['page'], detail: unread || !answer.found ? null
             : answer}, ...props,

@@ -31,7 +31,7 @@ import type {Labels} from '../hubv2/strings';
 import {competencyItem, menuItems, templateItem} from './commands';
 import type {CompetencyAction, TemplateAction} from './commands';
 import {drawnDetail} from './store';
-import type {State} from './types';
+import type {RowsBy, State} from './types';
 import type {Stop} from './usestop';
 import type {MenuAsk, WorkActions} from './Work';
 
@@ -42,6 +42,7 @@ export type WorkMenuProps = {
     menu: MenuAsk | null,
     // The competencies' Tab stop.
     stop: Stop,
+    by: RowsBy,
     rtl: boolean,
     mac: boolean,
     actions: Pick<WorkActions, 'template' | 'competency'>,
@@ -54,7 +55,7 @@ export type WorkMenuProps = {
  * @param {object} props The props.
  * @returns {ReactNode} It, nothing while none is open.
  */
-const WorkMenu = ({labels, state, menu, stop, rtl, mac, actions, onClose}: WorkMenuProps): ReactNode => {
+const WorkMenu = ({labels, state, menu, stop, by, rtl, mac, actions, onClose}: WorkMenuProps): ReactNode => {
     const drawn = drawnDetail(state);
     const detail = drawn && !drawn.waiting ? drawn.detail : null;
     const competency = menu?.kind === 'competency' ? detail?.competencies.find(({id}) => id === menu.id) : undefined;
@@ -82,7 +83,7 @@ const WorkMenu = ({labels, state, menu, stop, rtl, mac, actions, onClose}: WorkM
     return (
         <Menu label={fill(labels.hubv2_actionsof, of.shortname)} name="plans-work" anchor={anchor} at={at} pane={null} rtl={rtl}
             mac={mac} items={menuItems(labels, kind === 'template' ? templateItem(detail.template, detail)
-                : competencyItem(detail, id))}
+                : competencyItem(detail, id, by))}
             onClose={(outside) => {
                 onClose();
                 if (!outside) {

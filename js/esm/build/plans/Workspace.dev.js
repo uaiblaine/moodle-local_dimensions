@@ -23,7 +23,7 @@ import { isMac } from "../hubv2/commands";
 import MoveToast from "../hubv2/MoveToast";
 import { takeStoredWidth } from "../hubv2/outlinewidth";
 import { coreDialogueOpen, oldDialogueOpen } from "../hubv2/overlay";
-import { PLAIN, toggleFold } from "../hubv2/panelstate";
+import { PLAIN } from "../hubv2/panelstate";
 import { boxesAsRows, isStacked, listAsTable } from "../hubv2/panelwidth";
 import Splitter from "../hubv2/Splitter";
 import { useAnnouncer } from "../hubv2/useannouncer";
@@ -37,16 +37,20 @@ import Foot from "./Foot";
 import List, { LIST_ID, rowIds } from "./List";
 import Overlays from "./Overlays";
 import Panel, { PANEL_ID, Rail } from "./Panel";
+import { panelActionsOf } from "./panelactions";
 import { usePlaceQuestion } from "./PlaceQuestion";
 import PlanSearch from "./PlanSearch";
 import { orderOf } from "./RowDrag";
 import { drawnDetail } from "./store";
 import { useActs } from "./useacts";
+import { useAdding } from "./useadding";
 import { useChanges } from "./usechanges";
+import { useCourses } from "./usecourses";
 import { useExport } from "./useexport";
 import { useFirstSight } from "./usefirstsight";
 import { useFocusHome } from "./usefocushome";
 import { useLayers } from "./uselayers";
+import { useLinksWindow } from "./uselinkswindow";
 import { useLook } from "./uselook";
 import { useNarrow } from "./usenarrow";
 import { useNotice } from "./usenotice";
@@ -54,6 +58,7 @@ import { useOpened } from "./useopened";
 import { useOrder } from "./useorder";
 import { usePlace } from "./useplace";
 import { usePlans } from "./useplans";
+import { useRowsBy } from "./userowsby";
 import { useStop } from "./usestop";
 import { useTabKeys } from "./usetabkeys";
 import { useUnderPage } from "./useunderpage";
@@ -61,13 +66,17 @@ import { useUses } from "./useuses";
 import { useVisibility } from "./usevisibility";
 import { useWindows } from "./usewindows";
 import { useWorking } from "./useworking";
+import { useWorkStop } from "./useworkstop";
 import { useWrites } from "./usewrites";
 import Work from "./Work";
 const PANEL_FROM = 1180;
 const takeListWidth = /* @__PURE__ */ __name(() => takeStoredWidth("local_dimensions_plans_master_width"), "takeListWidth");
-const NOTHING = [];
 const nothing = /* @__PURE__ */ __name(() => void 0, "nothing");
 const named = /* @__PURE__ */ __name((rows) => (id) => rows.find((row) => row.id === id)?.shortname ?? "", "named");
+const toldIn = /* @__PURE__ */ __name((drawn) => ({
+  canedit: drawn?.detail.competencies.some(({ canedit }) => canedit) ?? false,
+  courses: drawn?.detail.courseaccess ?? "none"
+}), "toldIn");
 const Workspace = /* @__PURE__ */ __name((props) => {
   const { labels, context, sitecontextid, managessite, start, linkgone, rtl } = props;
   const root = useRef(null);
@@ -94,17 +103,10 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const { list: { asked, cancreate, rows }, detail: { id: open } } = state;
   const { scope } = asked;
   const drawn = drawnDetail(state);
-  const competencies = drawn?.detail.competencies ?? NOTHING;
   const { lost, again } = useLost(state.list.status);
   const alone = standsAlone(state, lost);
   const ids = useMemo(() => rowIds(state), [state]);
   const list = useStop({ ids, selected: open, pane: listRef, nameOf: named(rows) });
-  const work = useStop({
-    ids: useMemo(() => competencies.map(({ id }) => id), [competencies]),
-    selected: state.competency,
-    pane: workRef,
-    nameOf: named(competencies)
-  });
   useFirstSight({ list: listRef, open, rows: rows.length });
   const narrow = useNarrow({ stacked, open, list, root, name });
   const panes = usePanes({
@@ -121,6 +123,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     onHide: nothing
   });
   const uses = useUses(props.usageaccess, state, panes.describes);
+  const courses = useCourses({ labels, plans, uses, say });
+  const [by, setBy] = useRowsBy();
+  const { keys, competencies: work } = useWorkStop(state, workRef, by, courses);
   const toHome = /* @__PURE__ */ __name(() => {
     if (narrow.turned) {
       name.current?.focus();
@@ -134,7 +139,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     }
   }, "toRow");
   const toCompetency = /* @__PURE__ */ __name((id) => {
-    if ((id === null || !work.focus(id)) && (work.active === null || !work.focus(work.active))) {
+    if ((id === null || !work.focus(id)) && (keys.active === null || !keys.focus(keys.active))) {
       toHome();
     }
   }, "toCompetency");
@@ -174,12 +179,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
   const layers = useLayers(stacked, question);
   const { layer } = layers;
   const loss = useQuestion(labels, () => toCompetency(null));
-  const covered = /* @__PURE__ */ __name(() => layers.isOpen() || where.open || loss.open() || narrow.sheet || coreDialogueOpen() || oldDialogueOpen(), "covered");
+  const covered = /* @__PURE__ */ __name(() => layers.isOpen() || where.open || loss.open() || links.open() || adding.open() || narrow.sheet || coreDialogueOpen() || oldDialogueOpen(), "covered");
   const { working, busy, hold } = useWorking();
   const setVisible = useVisibility({ labels, plans, notice, back: toRow, hold });
   const writes = useWrites({ labels, plans, notice, list, hold });
   const order = useOrder({ labels, plans, notice, stop: work, back: toCompetency, ask: loss.ask, hold });
   const windows = useWindows({ labels, plans, notice });
+  const links = useLinksWindow({ labels, plans, notice, courses });
+  const adding = useAdding({ labels, plans, notice, order, stop: work, back: toCompetency, hold });
   const exports = useExport({ labels, plans, notice, windows, say });
   const acts = useActs({
     plans,
@@ -195,7 +202,9 @@ const Workspace = /* @__PURE__ */ __name((props) => {
      * @param {object} of Which one's.
      * @returns {void}
      */
-    onPosition: /* @__PURE__ */ __name((of) => layers.open({ kind: "position", ...of }), "onPosition")
+    onPosition: /* @__PURE__ */ __name((of) => layers.open({ kind: "position", ...of }), "onPosition"),
+    onLinks: links.show,
+    onAdd: adding.show
   });
   useChanges({ labels, plans, notice, list, competencies: work });
   const opened = useOpened({ labels, plans, list, competencies: work, name, say, onChosen: narrow.toTemplate });
@@ -248,8 +257,12 @@ const Workspace = /* @__PURE__ */ __name((props) => {
      *
      * @returns {boolean} Whether it would.
      */
-    busy: /* @__PURE__ */ __name(() => layers.isOpen() || where.open || loss.open() || narrow.sheet || busy(), "busy")
-  }, [layer, where.open, loss.layer, narrow.sheet, working]);
+    busy: /* @__PURE__ */ __name(() => layers.isOpen() || where.open || loss.open() || links.open() || links.busy() || adding.open() || narrow.sheet || busy(), "busy")
+  }, [layer, where.open, loss.layer, links.layer, links.working, adding.layer === null, narrow.sheet, working]);
+  const refresh = /* @__PURE__ */ __name(() => {
+    plans.refresh();
+    courses.forget();
+  }, "refresh");
   const expand = /* @__PURE__ */ __name(() => keep({ expanded: !expanded }), "expand");
   const toWhole = /* @__PURE__ */ __name(() => plans.goTo({ kind: "whole" }), "toWhole");
   const pressed = useSecondClick();
@@ -284,66 +297,30 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 352,
+        lineNumber: 377,
         columnNumber: 9
       }
     )
   ) : null;
   const standing = /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-treestand", children: /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-messageslot", children: message }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 358,
+    lineNumber: 383,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 357,
+    lineNumber: 382,
     columnNumber: 9
   });
   const onNew = /* @__PURE__ */ __name((button) => where.ask("new", button), "onNew");
   const onImport = /* @__PURE__ */ __name((button) => where.ask("import", button), "onImport");
   const viewer = {
+    ...toldIn(drawn),
     canmanage: cancreate || rows.some(({ canmanage }) => canmanage),
-    canedit: competencies.some(({ canedit }) => canedit),
     mac,
     rtl,
     pointer: !coarse
   };
-  const panelActions = {
-    template: actOnOpen,
-    retryUsage: uses.retry,
-    /**
-     * Hide the panel.
-     *
-     * @returns {void}
-     */
-    hide: /* @__PURE__ */ __name(() => panes.hide("button"), "hide"),
-    /**
-     * Open a section, or fold it.
-     *
-     * @param {string} key The section.
-     * @returns {void}
-     */
-    fold: /* @__PURE__ */ __name((key) => keep({ folds: toggleFold(folds, key) }), "fold"),
-    /**
-     * Open a list of uses, or close it.
-     *
-     * @param {string|null} next Of which kind, null to close it.
-     * @returns {void}
-     */
-    list: /* @__PURE__ */ __name((next) => keep({ list: next }), "list"),
-    /**
-     * Open the window of the uses.
-     *
-     * @param {string} of On which kind.
-     * @returns {void}
-     */
-    window: /* @__PURE__ */ __name((of) => layers.open({ kind: "usage", of }), "window"),
-    /**
-     * Describe the template again.
-     *
-     * @returns {void}
-     */
-    about: /* @__PURE__ */ __name(() => plans.describe(null), "about")
-  };
+  const panelActions = panelActionsOf({ template: actOnOpen, uses, panes, folds, keep, layers, plans });
   const select = /* @__PURE__ */ __name((id) => {
     plans.select(id);
     narrow.toTemplate(id);
@@ -368,7 +345,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 433,
+      lineNumber: 421,
       columnNumber: 9
     }
   ), "panel");
@@ -392,18 +369,18 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 446,
+        lineNumber: 434,
         columnNumber: 13
       }
     ),
     panel()
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 445,
+    lineNumber: 433,
     columnNumber: 9
   }) : /* @__PURE__ */ jsxDEV(Rail, { labels, buttonRef: panes.refs.rail, onShow: () => panes.show(true) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 452,
+    lineNumber: 440,
     columnNumber: 9
   }), "side");
   const listPane = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV(
@@ -439,11 +416,16 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 460,
+      lineNumber: 448,
       columnNumber: 9
     }
   ), "listPane");
   const openMenu = /* @__PURE__ */ __name((menu) => layers.open({ kind: "work", menu }), "openMenu");
+  const notinplan = /* @__PURE__ */ __name(() => notice.tell({ text: labels.hubplans_move_inplan }), "notinplan");
+  const openCourses = /* @__PURE__ */ __name((id) => {
+    plans.describe(id);
+    layers.open({ kind: "usage", of: "courses" });
+  }, "openCourses");
   const out = /* @__PURE__ */ __name(() => {
     narrow.toList();
     if (!stacked) {
@@ -456,14 +438,17 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       labels,
       state,
       plans,
-      stop: work,
+      stop: keys,
       pane: workRef,
       name,
       menu: layer?.kind === "work" ? layer.menu : null,
       stacked,
       coarse,
       rtl,
-      actions: { template: actOnOpen, competency: acts.competency, menu: openMenu, out },
+      by,
+      onBy: setBy,
+      courses,
+      actions: { template: actOnOpen, competency: acts.competency, menu: openMenu, out, uses: openCourses, notinplan },
       order: orderOf({ plans, order, working, covered, say }),
       onGoing: pressed
     },
@@ -471,7 +456,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 503,
+      lineNumber: 507,
       columnNumber: 9
     }
   ), "workPane");
@@ -490,7 +475,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 517,
+      lineNumber: 522,
       columnNumber: 9
     }
   ), "search");
@@ -526,13 +511,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             mac,
             open: layer?.kind === "bar" && layer.bar === "view",
             onOpen: (on) => on ? layers.open({ kind: "bar", bar: "view" }) : layers.close("bar"),
-            run: { refresh: plans.refresh, keys: showKeys, expand }
+            run: { refresh, keys: showKeys, expand }
           },
           void 0,
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-            lineNumber: 535,
+            lineNumber: 540,
             columnNumber: 17
           }
         )
@@ -541,7 +526,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 523,
+        lineNumber: 528,
         columnNumber: 13
       }
     ),
@@ -564,14 +549,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 542,
+          lineNumber: 547,
           columnNumber: 21
         }
       ),
       standing
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 541,
+      lineNumber: 546,
       columnNumber: 17
     }) : /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-body", children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-main", children: [
@@ -593,14 +578,14 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-              lineNumber: 553,
+              lineNumber: 558,
               columnNumber: 33
             }
           ),
           stacked && !narrow.turned ? null : workPane()
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 550,
+          lineNumber: 555,
           columnNumber: 25
         }),
         narrow.turned ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
@@ -621,29 +606,29 @@ const Workspace = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-              lineNumber: 562,
+              lineNumber: 567,
               columnNumber: 33
             }
           )
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 560,
+          lineNumber: 565,
           columnNumber: 29
         }) : null
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 549,
+        lineNumber: 554,
         columnNumber: 21
       }),
       stacked ? null : side()
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 548,
+      lineNumber: 553,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: words }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-      lineNumber: 572,
+      lineNumber: 577,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -656,7 +641,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
         notice,
         stop: work,
         order,
+        by,
         uses,
+        courses,
+        links,
+        adding,
+        outcomes: props,
+        back: toCompetency,
         actions: { template: actOnOpen, competency: acts.competency },
         sheet: narrow.sheet ? panel() : null,
         onSheetClose: () => narrow.setSheet(false),
@@ -668,7 +659,7 @@ const Workspace = /* @__PURE__ */ __name((props) => {
           loss.layer
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-          lineNumber: 577,
+          lineNumber: 583,
           columnNumber: 72
         })
       },
@@ -676,13 +667,13 @@ const Workspace = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-        lineNumber: 573,
+        lineNumber: 578,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Workspace.tsx",
-    lineNumber: 522,
+    lineNumber: 527,
     columnNumber: 9
   });
 }, "Workspace");

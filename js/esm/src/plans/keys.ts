@@ -27,11 +27,15 @@
 
 import type {Chord, Viewer} from '../hubv2/shortcuts';
 import type {KeysGroup} from '../hubv2/ShortcutsWindow';
+import type {AccessWord} from '../hubv2/types';
 import {COMPETENCY_ACTIONS, EDITS, TEMPLATE_ACTIONS, actionState} from './commands';
 import type {PlanItem} from './commands';
 
-/** For whom the list is. `canmanage` is whether they manage a template, and `canedit` a competency of one. */
-export type PlanViewer = Viewer & {canedit: boolean};
+/**
+ * For whom the list is. `canmanage` is whether they manage a template, and `canedit` a competency of one; `courses`
+ * is what they are told of courses.
+ */
+export type PlanViewer = Viewer & {canedit: boolean, courses: AccessWord};
 
 /** What hears a row: keyCommand() or the walk of a list, the whole page, a divider (keyWidth is its keys' too), or the pointer. */
 export type PlanHeard = 'keyCommand' | 'walk' | 'Splitter' | 'keyWidth' | 'pointer';
@@ -46,13 +50,17 @@ export const WHERE = 'hubplans_keys_where';
 const NOT_ON_A_MAC = ['ContextMenu'];
 
 /** The rows that are no action's, in their groups. */
-const OTHER: Record<'walk' | 'item' | 'panes', (PlanKeyRow & {manager?: boolean, turns?: boolean})[]> = {
+const OTHER: Record<'walk' | 'item' | 'panes', (PlanKeyRow & {manager?: boolean, told?: boolean, turns?: boolean})[]> = {
     walk: [
         {id: 'step', words: 'hubv2_keys_step', heard: 'walk', chords: [{key: 'ArrowUp'}, {key: 'ArrowDown'}]},
         {id: 'ends', words: 'hubv2_keys_ends', heard: 'walk', chords: [{key: 'Home'}, {key: 'End'}]},
         {id: 'letters', words: 'hubplans_keys_letters', heard: 'walk', chords: [{gesture: 'letters'}]},
         {id: 'show', words: 'hubplans_keys_show', heard: 'keyCommand', chords: [{key: 'Enter'}, {key: ' '}]},
         {id: 'into', words: 'hubplans_keys_into', heard: 'keyCommand', turns: true, chords: [{key: 'ArrowRight'}]},
+        {id: 'courses', words: 'hubplans_keys_courses', heard: 'keyCommand', told: true, turns: true,
+            chords: [{key: 'ArrowRight'}]},
+        {id: 'follow', words: 'hubplans_keys_follow', heard: 'keyCommand', told: true, chords: [{key: 'Enter'}, {key: ' '}]},
+        {id: 'back', words: 'hubplans_keys_back', heard: 'keyCommand', told: true, turns: true, chords: [{key: 'ArrowLeft'}]},
         {id: 'out', words: 'hubplans_keys_out', heard: 'keyCommand', turns: true, chords: [{key: 'ArrowLeft'}, {key: 'Escape'}]},
     ],
     item: [
@@ -79,9 +87,9 @@ const TURNED: Record<string, string> = {ArrowLeft: 'ArrowRight', ArrowRight: 'Ar
  * @param {object} viewer For whom.
  * @returns {Array} The rows.
  */
-const actionRows = ({canmanage, canedit}: PlanViewer): PlanKeyRow[] => {
+const actionRows = ({canmanage, canedit, courses}: PlanViewer): PlanKeyRow[] => {
     const items: PlanItem[] = [{kind: 'template', visible: true, canmanage},
-        {kind: 'competency', canmanage, canedit, at: 1, count: 3, putback: true}];
+        {kind: 'competency', canmanage, canedit, at: 1, count: 3, inplan: true, putback: true, courses}];
     return [TEMPLATE_ACTIONS, COMPETENCY_ACTIONS].flatMap((specs, index) => specs.flatMap((spec): PlanKeyRow[] =>
         (spec.shortcut && actionState(spec.id, items[index]) === 'enabled' ? [{
             id: spec.id, words: spec.label, heard: 'keyCommand',
@@ -96,7 +104,7 @@ const actionRows = ({canmanage, canedit}: PlanViewer): PlanKeyRow[] => {
  * @returns {Array} The groups, in the order they are read.
  */
 export const keyGroups = (viewer: PlanViewer): (KeysGroup & {rows: PlanKeyRow[]})[] => {
-    const {canmanage, mac, rtl, pointer} = viewer;
+    const {canmanage, courses, mac, rtl, pointer} = viewer;
     /**
      * A row with what this person can do of it: a gesture of the mouse's takes one, and a key a keyboard that has it.
      *
@@ -112,7 +120,8 @@ export const keyGroups = (viewer: PlanViewer): (KeysGroup & {rows: PlanKeyRow[]}
             .map((chord) => (turns && rtl && 'key' in chord ? {...chord, key: TURNED[chord.key] ?? chord.key} : chord)),
     });
     const other = Object.entries(OTHER).map(([id, rows]) => ({id,
-        rows: rows.filter(({manager}) => !manager || canmanage).map((row) => theirs(row, row.turns))}));
+        rows: rows.filter(({manager, told}) => (!manager || canmanage) && (!told || courses !== 'none'))
+            .map((row) => theirs(row, row.turns))}));
     return other.map(({id, rows}) => ({
         id, words: id === 'panes' ? 'hubplans_keys_panes' : `hubv2_keys_group_${id}`,
         rows: [...(id === 'item' ? actionRows(viewer).map((row) => theirs(row)) : []), ...rows]

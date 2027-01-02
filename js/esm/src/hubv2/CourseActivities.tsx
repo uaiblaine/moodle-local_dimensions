@@ -62,10 +62,11 @@ export type LinkActions = {
  * @param {object} props The props.
  * @returns {ReactNode} The link.
  */
-const OutLink = ({labels, href, onFollow, children}: {
-    labels: Labels, href: string, onFollow?: () => void, children: ReactNode,
+const OutLink = ({labels, href, tabIndex, onFollow, children}: {
+    labels: Labels, href: string, tabIndex?: number, onFollow?: () => void, children: ReactNode,
 }): ReactNode => (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="local-dimensions-hubv2-linkout" onClick={onFollow}>
+    <a href={href} target="_blank" rel="noopener noreferrer" tabIndex={tabIndex} className="local-dimensions-hubv2-linkout"
+        onClick={onFollow}>
         {children}
         <i className="fa fa-arrow-up-right-from-square local-dimensions-hubv2-newtab" aria-hidden="true" />
         <span className="visually-hidden"> {labels['core:opensinnewwindow']}</span>
@@ -74,13 +75,14 @@ const OutLink = ({labels, href, onFollow, children}: {
 
 /**
  * A course's name, which opens the course in another tab: its two names alone do not tell one course from another. It is text
- * where the page was given no address of this site.
+ * where the page was given no address of this site. In a list that is one stop of the Tab key it is none itself (`tabIndex`).
  *
  * @param {object} props The props.
  * @returns {ReactNode} The name.
  */
-export const CourseName = ({labels, name, url}: {labels: Labels, name: string, url: string}): ReactNode => (url === ''
-    ? <bdi>{name}</bdi> : <OutLink labels={labels} href={url}><bdi>{name}</bdi></OutLink>);
+export const CourseName = ({labels, name, url, tabIndex}: {labels: Labels, name: string, url: string, tabIndex?: number}):
+ReactNode => (url === ''
+    ? <bdi>{name}</bdi> : <OutLink labels={labels} href={url} tabIndex={tabIndex}><bdi>{name}</bdi></OutLink>);
 
 /**
  * That an outcome can never happen, with the way to mend it for whoever may.

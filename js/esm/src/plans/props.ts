@@ -25,6 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import type {Outcomes} from '../hubv2/OutcomeSelect';
 import type {FrameFacts, HubContext, UsageAccess, WayOut} from '../hubv2/types';
 import type {Start} from './types';
 
@@ -38,6 +39,9 @@ export type PlansProps = {
     managessite: boolean,
     /** What the viewer is told of where a competency is used. */
     usageaccess: UsageAccess,
+    /** What completing a linked course, and a linked activity, may do, for the window of the links. */
+    courseoutcomes: Outcomes,
+    moduleoutcomes: Outcomes,
     pagesize: number,
     /** Whether the address names a template that is not here; which way it is not is never told. */
     linkgone: boolean,

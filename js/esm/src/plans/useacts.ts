@@ -42,6 +42,10 @@ export type ActsHost = {
     order: Order,
     // Ask for a competency's new position (PositionWindow.tsx).
     onPosition: (of: {templateid: number, id: number, name: string}) => void,
+    // Open the window that adds competencies to a template (useadding.ts).
+    onAdd: (detail: TemplateDetail) => void,
+    // Open the window of a competency's links (uselinkswindow.ts).
+    onLinks: (competency: TemplateCompetency) => void,
     setVisible: (template: Named, visible: boolean) => void,
     // The list is filtered by a competency now: a narrow page shows it.
     onFilter: () => void,
@@ -90,7 +94,7 @@ const createActs = (at: () => ActsHost): Acts => {
      * @returns {void}
      */
     const act = (action: CompetencyAction, detail: TemplateDetail, competency: TemplateCompetency): void => {
-        const {plans, windows, order, onPosition, onFilter} = at();
+        const {plans, windows, order, onPosition, onLinks, onFilter} = at();
         const {id: competencyid, shortname: name, frameworkid} = competency;
         const templateid = detail.template.id;
         switch (action) {
@@ -100,6 +104,9 @@ const createActs = (at: () => ActsHost): Acts => {
                 return;
             case 'moveto':
                 onPosition({templateid, id: competencyid, name});
+                return;
+            case 'links':
+                onLinks(competency);
                 return;
             case 'editcompetency':
                 windows.open(`competency ${competencyid}`, (page) =>
@@ -132,10 +139,7 @@ const createActs = (at: () => ActsHost): Acts => {
                     return;
                 }
                 case 'addcompetencies':
-                    windows.withTemplate(id, ({template: {contextid}, competencies}) => {
-                        windows.open(`add ${id}`, (page) => page.addCompetencies({templateid: id, contextid,
-                            excludeids: competencies.map((one) => one.id)})).catch(notifyError);
-                    });
+                    windows.withTemplate(id, at().onAdd);
                     return;
                 case 'people':
                 case 'courses':

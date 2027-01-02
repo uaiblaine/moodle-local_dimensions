@@ -31,14 +31,15 @@ import type {ItemTools} from '../hubv2/itemtools';
 import type {KeyPress} from '../hubv2/keynav';
 import type {MenuItem} from '../hubv2/Menu';
 import type {Labels} from '../hubv2/strings';
-import type {Sort, TemplateCompetency, TemplateDetail, TemplateRow} from './types';
+import type {AccessWord} from '../hubv2/types';
+import type {RowsBy, Sort, TemplateCompetency, TemplateDetail, TemplateRow} from './types';
 
 /** What is done to a template. */
 export type TemplateAction = 'edit' | 'addcompetencies' | 'people' | 'courses' | 'hide' | 'show' | 'duplicate' | 'export'
     | 'delete';
 
 /** What is done to a competency of a template. */
-export type CompetencyAction = 'moveup' | 'movedown' | 'moveto' | 'editcompetency' | 'using' | 'remove';
+export type CompetencyAction = 'moveup' | 'movedown' | 'moveto' | 'links' | 'editcompetency' | 'using' | 'remove';
 
 /** Any of them. */
 export type PlanAction = TemplateAction | CompetencyAction;
@@ -58,8 +59,12 @@ export type PlanItem = {
     // Its place, from 0, among how many.
     at: number,
     count: number,
+    // Whether the list is in the plan's order: nowhere else are two that touch neighbours in the plan.
+    inplan: boolean,
     // Whether it could be added again once it was removed: what removes it asks first where it could not.
     putback: boolean,
+    // What the viewer is told of courses.
+    courses: AccessWord,
 };
 
 /** The actions of a template, in its menu's order. */
@@ -81,6 +86,7 @@ export const COMPETENCY_ACTIONS: ActionSpec<CompetencyAction>[] = [
     {id: 'movedown', scope: 'node', group: 1, label: 'hubv2_movedown', icon: 'fa-arrow-down',
         shortcut: {key: 'ArrowDown', alt: true}},
     {id: 'moveto', scope: 'node', group: 1, label: 'hubplans_movetoposition', icon: 'fa-arrow-down-1-9'},
+    {id: 'links', scope: 'node', group: 2, label: 'hubplans_links', icon: 'fa-link'},
     {id: 'editcompetency', scope: 'node', group: 2, label: 'hubplans_editcompetency', icon: 'fa-pen',
         shortcut: {key: 'Enter', alt: true}},
     {id: 'using', scope: 'node', group: 2, label: 'hubplans_using', icon: 'fa-filter'},
@@ -89,6 +95,9 @@ export const COMPETENCY_ACTIONS: ActionSpec<CompetencyAction>[] = [
 
 /** What a removal is that cannot be taken back: its words say that it asks. */
 const FOR_GOOD: Pick<ActionSpec, 'label' | 'danger'> = {label: 'hubplans_remove', danger: true};
+
+/** What moves a competency by one place of the plan. */
+export const STEPS: PlanKey[] = ['moveup', 'movedown'];
 
 /** What a row's toolbar holds before "More", which is its menu. */
 const TOOLS: PlanAction[] = ['edit', 'people', 'moveto', 'remove'];
@@ -110,12 +119,15 @@ export const templateItem = (row: Pick<TemplateRow, 'id' | 'visible' | 'canmanag
  *
  * @param {object} detail The template.
  * @param {number} id The competency.
+ * @param {string} by How the list is drawn. Only what changes the order by a place asks.
  * @returns {object} It.
  */
-export const competencyItem = ({template, competencies}: TemplateDetail, id: number): PlanItem => {
+export const competencyItem = ({template, competencies, courseaccess}: TemplateDetail, id: number, by: RowsBy = 'plan'):
+PlanItem => {
     const at = competencies.findIndex((competency: TemplateCompetency) => competency.id === id);
     return {kind: 'competency', canmanage: template.canmanage, canedit: competencies[at]?.canedit ?? false, at,
-        count: competencies.length, putback: competencies[at]?.canputback ?? true};
+        count: competencies.length, inplan: by === 'plan', putback: competencies[at]?.canputback ?? true,
+        courses: courseaccess};
 };
 
 /**
@@ -150,10 +162,15 @@ export const actionState = (id: PlanAction, item: PlanItem): ActionState => {
     if (id === 'using') {
         return 'enabled';
     }
+    if (id === 'links') {
+        // Whoever manages a course links it, whether or not the template is theirs. To others the window would only say no.
+        return item.courses === 'none' ? 'hidden' : 'enabled';
+    }
     if (!(id === 'editcompetency' ? item.canedit : item.canmanage)) {
         return 'hidden';
     }
-    const off = (id === 'moveup' && item.at <= 0) || (id === 'movedown' && item.at >= item.count - 1)
+    const off = (!item.inplan && STEPS.includes(id))
+        || (id === 'moveup' && item.at <= 0) || (id === 'movedown' && item.at >= item.count - 1)
         || (id === 'moveto' && item.count < 2);
     return off ? 'disabled' : 'enabled';
 };
@@ -230,22 +247,21 @@ export const optionItems = (labels: Labels, {sort, withhidden, hidden, cancreate
     ...(total > 0 ? [{id: 'exportlist', label: labels.hubplans_exportlist, icon: 'fa-download', separator: !cancreate}] : []),
 ];
 
-/** The two lists. */
-export type PlanPane = 'list' | 'competencies';
+/** The two lists, and what is open under a competency. */
+export type PlanPane = 'list' | 'competencies' | 'courses';
 
 /**
  * What a key asks for on a row: an action; 'select' for choosing it, the focus staying; 'into' for choosing it and going to its
- * first competency; 'out' for going back to the template's row; the menu; to undo the last thing done; the list of the keys.
+ * first competency; 'out' for going back to the template's row; 'courses' for opening those of a competency, and 'back' for closing
+ * them, or going from one of them to its competency; 'follow' for what one of them leads to; the menu; to undo the last thing done;
+ * the list of the keys.
  * 'held' is a key that is held down: it did its work once, and is taken from the page. What moves a competency by one place goes
  * on for as long as its key is held: walking one down the list is what it is held for.
  */
-export type PlanKey = PlanAction | 'select' | 'into' | 'out' | 'menu' | 'undo' | 'keys' | 'held';
-
-/** What goes on while its key is held. */
-const REPEATS: PlanKey[] = ['moveup', 'movedown'];
+export type PlanKey = PlanAction | 'select' | 'into' | 'out' | 'courses' | 'back' | 'follow' | 'menu' | 'undo' | 'keys' | 'held';
 
 /** What a double click does, as Alt+Enter: whoever may not is given nothing. */
-export const EDITS: Record<PlanPane, PlanAction> = {list: 'edit', competencies: 'editcompetency'};
+export const EDITS: Record<Exclude<PlanPane, 'courses'>, PlanAction> = {list: 'edit', competencies: 'editcompetency'};
 
 /**
  * The key with its modifiers, as one word. "?" has the Shift its keyboard needs.
@@ -257,6 +273,10 @@ const chordOf = ({key, altKey, ctrlKey, metaKey, shiftKey}: KeyPress): string =>
     ctrlKey || metaKey ? 'mod' : '', altKey ? 'alt' : '', shiftKey && key !== '?' ? 'shift' : '', key === 'Z' ? 'z' : key,
 ].filter((part) => part !== '').join('+');
 
+/** The keys that choose a row, and those of its menu. */
+const CHOOSES: Record<string, PlanKey> = {'Enter': 'select', ' ': 'select'};
+const MENU: Record<string, PlanKey> = {'shift+F10': 'menu', 'ContextMenu': 'menu'};
+
 /**
  * What a key asks for on a row. The keys that walk (usestop.ts walk()) ask for nothing here: null.
  *
@@ -266,19 +286,17 @@ const chordOf = ({key, altKey, ctrlKey, metaKey, shiftKey}: KeyPress): string =>
  * @returns {string|null} What.
  */
 export const keyCommand = (key: KeyPress & {repeat?: boolean}, pane: PlanPane, rtl: boolean): PlanKey | null => {
-    const sides: Record<PlanPane, [string, PlanKey]> = {
-        list: [rtl ? 'ArrowLeft' : 'ArrowRight', 'into'],
-        competencies: [rtl ? 'ArrowRight' : 'ArrowLeft', 'out'],
+    const [onward, back] = rtl ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+    const heard: Record<PlanPane, Record<string, PlanKey>> = {
+        list: {...CHOOSES, ...MENU, 'alt+Enter': EDITS.list, 'Delete': 'delete', [onward]: 'into'},
+        competencies: {...CHOOSES, ...MENU, 'alt+Enter': EDITS.competencies, 'Delete': 'remove', 'Escape': 'out',
+            'alt+ArrowUp': 'moveup', 'alt+ArrowDown': 'movedown', [onward]: 'courses', [back]: 'back'},
+        // A menu of a link is the browser's own.
+        courses: {'Enter': 'follow', ' ': 'follow', 'Escape': 'out', [back]: 'back'},
     };
-    const [side, leads] = sides[pane];
-    const commands: Record<string, PlanKey> = {
-        'Enter': 'select', ' ': 'select', 'alt+Enter': EDITS[pane], 'Delete': pane === 'list' ? 'delete' : 'remove',
-        'shift+F10': 'menu', 'ContextMenu': 'menu', 'mod+z': 'undo', '?': 'keys', [side]: leads,
-        ...(pane === 'competencies' ? {'Escape': 'out' as const, 'alt+ArrowUp': 'moveup' as const,
-            'alt+ArrowDown': 'movedown' as const} : {}),
-    };
+    const commands: Record<string, PlanKey> = {...heard[pane], 'mod+z': 'undo', '?': 'keys'};
     const command = commands[chordOf(key)] ?? null;
-    return command !== null && key.repeat && !REPEATS.includes(command) ? 'held' : command;
+    return command !== null && key.repeat && !STEPS.includes(command) ? 'held' : command;
 };
 
 /**

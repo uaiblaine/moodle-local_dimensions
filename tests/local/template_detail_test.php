@@ -283,6 +283,69 @@ final class template_detail_test extends \advanced_testcase {
     }
 
     /**
+     * That a structure is hidden is not told of one the viewer may not read, which they are told is hidden once they may.
+     *
+     * @return void
+     */
+    public function test_that_an_unread_structure_is_hidden_is_not_told(): void {
+        $category = $this->category('Arts');
+        $closed = $this->category('Closed');
+        $id = $this->template('Painter', $category);
+        $this->hold_hidden($id, ['read' => $this->site, 'unread' => $closed]);
+        $this->become([['competency:templatemanage', $category]]);
+        $this->assertSame(['read' => true, 'unread' => true], $this->hidden_told($id), 'Control: who reads both');
+
+        $user = $this->become([['competency:templatemanage', $category]]);
+        $roleid = (int) $this->getDataGenerator()->create_role();
+        assign_capability('moodle/competency:competencyview', CAP_PROHIBIT, $roleid, $closed->id);
+        role_assign($roleid, (int) $user->id, $closed->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($user);
+        $this->assertSame(['read' => true, 'unread' => false], $this->hidden_told($id));
+    }
+
+    /**
+     * Nor is it told of one in a category withheld by local_unlistedcourses.
+     *
+     * @return void
+     */
+    public function test_that_a_withheld_structure_is_hidden_is_not_told(): void {
+        $secret = $this->category('Secret');
+        $id = $this->template('Painter', $this->site);
+        $this->hold_hidden($id, ['read' => $this->site, 'withheld' => $secret]);
+        $this->unlist($secret);
+        $this->assertSame(['read' => true, 'withheld' => true], $this->hidden_told($id), 'Control: the administrator');
+        $this->become_unrelated('competency:templatemanage');
+        $this->assertSame(['read' => true, 'withheld' => false], $this->hidden_told($id));
+    }
+
+    /**
+     * Give a template a competency of a hidden structure in each of some places.
+     *
+     * @param int $templateid The template.
+     * @param array $places The competency's name => the structure's context.
+     * @return void
+     */
+    private function hold_hidden(int $templateid, array $places): void {
+        foreach ($places as $name => $context) {
+            $structure = ['contextid' => $context->id, 'visible' => 0];
+            $this->competency($name, [$templateid], (int) $this->competencies()->create_framework($structure)->get('id'));
+        }
+    }
+
+    /**
+     * Of each competency, whether its structure is told to be hidden. None of them can be put back.
+     *
+     * @param int $templateid The template.
+     * @return array Name => whether it is.
+     */
+    private function hidden_told(int $templateid): array {
+        $told = $this->told($templateid)['competencies'];
+        $this->assertSame([false], array_values(array_unique(array_column($told, 'canputback'))));
+        return array_column($told, 'structurehidden', 'shortname');
+    }
+
+    /**
      * A competency is completed by its rule when it has one whose outcome is to complete it, and by no other outcome.
      *
      * @return void
