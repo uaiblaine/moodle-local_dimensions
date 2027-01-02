@@ -133,9 +133,7 @@ describe('an action opens its window', () => {
     });
 
     it.each([
-        ['movetoposition', 'askPosition', {competencyid: 502, items: [501, 502, 503].map((id) => ({id, name: `C${id}`}))}],
         ['editcompetency', 'openCompetency', {templateid: 2, competencyid: 502, frameworkid: 9}],
-        ['remove', 'removeCompetency', {templateid: 2, competencyid: 502, name: 'C502'}],
     ])('of a competency: %s', async(item, name, given) => {
         await openTab();
         await choose(inWork(502), item);
@@ -163,20 +161,148 @@ describe('an action opens its window', () => {
         await press(edit);
         expect(windows).toHaveLength(2);
     });
+});
 
-    it('and moves to the place that was answered, unless another template is open by then', async() => {
-        answers.askPosition = () => Promise.resolve(501);
+const comps = (): number[] => [...document.querySelectorAll<HTMLElement>('[data-region="template"] [role="treeitem"]')]
+    .map((row) => Number(row.dataset.key));
+const dialog = (name: string): HTMLElement | null => screen.queryByRole('dialog', {name});
+const numbers = (): (string | null | undefined)[] => [
+    document.querySelector('[data-region="template"] .local-dimensions-hubv2-count')?.textContent,
+    inList(2).querySelector('.local-dimensions-plans-facts')?.textContent ?? inList(2).textContent,
+];
+
+describe('the order of the competencies', () => {
+    it('has one door for the keys, the menu and the window, each told and undone alike', async() => {
         await openTab();
+        act(() => inWork(501).focus());
+        await hit('ArrowDown', {altKey: true});
+        expect([comps(), focus(), message()]).toEqual([[502, 501, 503], 'competency 501', 'moved C501 2 of 3']);
+        await hit('ArrowDown', {altKey: true, repeat: true});
+        await choose(inWork(501), 'moveup');
+        await choose(inWork(501), 'movetoposition');
+        fireEvent.change(screen.getByLabelText('position_field'), {target: {value: '0'}});
+        await press(button('position_go'));
+        expect([comps(), focus(), dialog('position_title C501')]).toEqual([[501, 502, 503], 'competency 501', null]);
+        expect(asked('place').map(({afterid, beforeid}) => [afterid, beforeid])).toEqual([[502, 503], [503, null], [502, 503],
+            [0, 502]]);
+        await hit('z', {ctrlKey: true});
+        expect([comps(), focus(), message()]).toEqual([[502, 501, 503], 'competency 501', 'moved C501 2 of 3']);
+    });
+
+    it('is asked for in a window that has every place by who is there, and moves nothing until another is chosen', async() => {
+        await openTab();
+        await choose(inWork(502), 'movetoposition');
+        const field = screen.getByLabelText<HTMLSelectElement>('position_field');
+        expect([field.value, [...field.options].map(({text}) => text), button('position_go')])
+            .toEqual(['1', ['1. C501', '2. C502', '3. C503'], expect.objectContaining({disabled: true})]);
+        // The number chosen is the number it gets, over the order that was drawn as it opened.
+        fireEvent.change(field, {target: {value: '2'}});
+        expect(button('position_go')).toBeEnabled();
+        await press(button('core:cancel'));
+        expect([dialog('position_title C502'), asked('place'), focus()]).toEqual([null, [], 'competency 502']);
+        await choose(inWork(502), 'movetoposition');
+        fireEvent.change(screen.getByLabelText('position_field'), {target: {value: '2'}});
+        await press(button('position_go'));
+        expect([comps(), message()]).toEqual([[501, 503, 502], 'moved C502 3 of 3']);
+    });
+
+    it('closes that window with its competency, and says so, and without a word with its template', async() => {
+        await openTab();
+        await choose(inWork(502), 'movetoposition');
+        site.templates[1].competencies = [501, 503];
+        await answer(() => change('competencies', 2));
+        expect([dialog('position_title C502'), message()]).toEqual([null, 'notin C502']);
+        await press(button('core:closebuttontitle'));
         await choose(inWork(503), 'movetoposition');
-        expect(asked('order')).toEqual([{templateid: 2, competencyidfrom: 503, competencyidto: 501}]);
-        let take: (value: unknown) => void = () => undefined;
-        answers.askPosition = () => new Promise((resolve) => {
-            take = resolve;
+        site.templates.splice(1, 1);
+        await answer(() => change('deleted', 2));
+        expect([dialog('position_title C503'), message()]).toEqual([null, null]);
+    });
+
+    it('is no reader\'s by any key', async() => {
+        site.places[1].manages = false;
+        await openTab();
+        act(() => inWork(502).focus());
+        for (const [key, more] of [['ArrowDown', {altKey: true}], ['ArrowUp', {altKey: true}], ['Delete', {}]] as const) {
+            await hit(key, more);
+        }
+        expect([comps(), asked('place'), asked('remove')]).toEqual([[501, 502, 503], [], []]);
+        expect(document.querySelector('[data-region="if-leaves"]')).toBeNull();
+    });
+});
+
+describe('a removal', () => {
+    it('takes the numbers of the heading and of the list with it, and brings them back', async() => {
+        await openTab();
+        hold('remove');
+        act(() => inWork(502).focus());
+        await hit('Delete');
+        expect(numbers()).toEqual(['2', expect.stringContaining('competencies 2')]);
+        await answer(() => give('remove'));
+        expect([numbers()[0], message()]).toEqual(['2', 'removed_plans C502 2']);
+        hold();
+        await hit('z', {ctrlKey: true});
+        expect(numbers()).toEqual(['3', expect.stringContaining('competencies 3')]);
+    });
+
+    it('by the button of a row is one, though the next row comes under the pointer before the second click', async() => {
+        await openTab();
+        await press(inWork(501));
+        const cross = (id: number): HTMLElement => inWork(id).querySelector('[aria-label="removenow"]') as HTMLElement;
+        const at = {clientX: 9000, clientY: 90};
+        await act(async() => {
+            fireEvent.click(cross(501), {detail: 1, ...at});
         });
-        await choose(inWork(503), 'movetoposition');
-        await press(inList(1));
-        await answer(() => take(502));
-        expect(asked('order')).toHaveLength(1);
+        await settle();
+        expect(comps()).toEqual([502, 503]);
+        await act(async() => {
+            fireEvent.click(cross(502), {detail: 2, ...at});
+        });
+        await settle();
+        expect(comps()).toEqual([502, 503]);
+        // Control: elsewhere and later it is another press.
+        await act(async() => {
+            fireEvent.click(cross(502), {detail: 1, clientX: 200, clientY: 300});
+        });
+        await settle();
+        expect(comps()).toEqual([503]);
+    });
+
+    it('by the foot of a narrow page is one a press, and names the next', async() => {
+        await openTab({}, 390);
+        await press(inList(2));
+        await press(inWork(501));
+        const cross = (): HTMLElement => document.querySelector('[data-action="remove-competency"]') as HTMLElement;
+        const foot = (): string | null => document.querySelector('[data-region="peek"]')?.getAttribute('aria-label') ?? null;
+        act(() => cross().focus());
+        await press(cross());
+        await press(cross(), 2);
+        expect([comps(), foot(), focus()]).toEqual([[502, 503], 'C502', 'removenow']);
+        // A key that is still held presses nothing.
+        expect(fireEvent.keyDown(cross(), {key: 'Enter', repeat: true})).toBe(false);
+        await press(button('undo'));
+        expect([comps(), focus(), message()]).toEqual([[501, 502, 503], 'competency 501', 'putback C501']);
+    });
+
+    it('of the last one leaves the focus on the template\'s name', async() => {
+        await openTab({open: 4}, 390);
+        await press(inList(4));
+        await press(inWork(504));
+        await press(document.querySelector('[data-action="remove-competency"]'));
+        expect([comps(), focus()]).toEqual([[], 'Contracts']);
+    });
+
+    it('asks in the workspace\'s own question where it cannot be undone, and gives the focus on', async() => {
+        site.competencies[502].hidden = true;
+        await openTab();
+        await choose(inWork(502), 'remove');
+        expect(dialog('central_removecompetency')).toHaveTextContent('central_removecompetency_confirm C502 remove_forgood');
+        await hit('z', {ctrlKey: true});
+        await press(button('core:cancel'));
+        expect([comps(), focus()]).toEqual([[501, 502, 503], 'competency 502']);
+        await choose(inWork(502), 'remove');
+        await press(button('core:remove'));
+        expect([comps(), focus(), screen.queryByRole('button', {name: 'undo'})]).toEqual([[501, 503], 'competency 503', null]);
     });
 });
 
@@ -447,10 +573,15 @@ describe('the focus is not lost', () => {
 
     it('with a competency that was removed', async() => {
         await openTab();
-        await choose(inWork(502), 'remove');
-        site.templates[1].competencies = [501, 503];
-        await answer(() => change('competencies', 2));
+        await choose(inWork(502), 'removenow');
         expect(focus()).toBe('competency 503');
+        // And is on it again as that is undone, by the key or by the button.
+        await hit('z', {ctrlKey: true});
+        expect([focus(), message()]).toEqual(['competency 502', 'putback C502']);
+        await choose(inWork(503), 'removenow');
+        expect(focus()).toBe('competency 502');
+        await press(button('undo'));
+        expect([focus(), site.templates[1].competencies]).toEqual(['competency 503', [501, 502, 503]]);
     });
 });
 
@@ -703,18 +834,16 @@ it('starts with the panel hidden where there is little room, and nobody chose', 
 
 it('tells what a window could not open, or was refused', async() => {
     await openTab();
-    for (const name of ['removeCompetency', 'openTemplate', 'deleteTemplate', 'addCompetencies', 'manageParticipants',
-        'exportTemplates', 'openCompetency', 'askPosition']) {
+    for (const name of ['openTemplate', 'deleteTemplate', 'addCompetencies', 'manageParticipants', 'exportTemplates',
+        'openCompetency']) {
         answers[name] = () => Promise.reject(new Error(name));
     }
     errors.mockClear();
-    for (const item of ['remove', 'editcompetency', 'movetoposition']) {
-        await choose(inWork(502), item);
-    }
+    await choose(inWork(502), 'editcompetency');
     for (const item of ['edit', 'delete', 'addcompetencies', 'people', 'exportone']) {
         await choose(inList(2), item);
     }
-    expect(errors.mock.calls.map(([error]) => error.message)).toEqual(['removeCompetency', 'openCompetency', 'askPosition',
-        'openTemplate', 'deleteTemplate', 'addCompetencies', 'manageParticipants', 'exportTemplates']);
+    expect(errors.mock.calls.map(([error]) => error.message)).toEqual(['openCompetency', 'openTemplate', 'deleteTemplate',
+        'addCompetencies', 'manageParticipants', 'exportTemplates']);
     refuse('get', null);
 });

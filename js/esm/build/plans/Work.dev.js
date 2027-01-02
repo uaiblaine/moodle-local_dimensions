@@ -51,7 +51,7 @@ const Back = /* @__PURE__ */ __name(({ labels, onBack }) => /* @__PURE__ */ jsxD
     onClick: onBack,
     children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-arrow-left local-dimensions-hubv2-chevron", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 120,
+      lineNumber: 122,
       columnNumber: 9
     })
   },
@@ -59,66 +59,66 @@ const Back = /* @__PURE__ */ __name(({ labels, onBack }) => /* @__PURE__ */ jsxD
   false,
   {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 118,
+    lineNumber: 120,
     columnNumber: 5
   }
 ), "Back");
 const Waiting = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-plans-worksk local-dimensions-sk", "aria-hidden": "true", "aria-busy": "true", children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 131,
+    lineNumber: 133,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 132,
+    lineNumber: 134,
     columnNumber: 9
   }),
   Array.from({ length: 5 }, (_, index) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-plans-workskrow", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-mark" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 135,
+      lineNumber: 137,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-sk-block local-dimensions-hubv2-sk-line" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 136,
+      lineNumber: 138,
       columnNumber: 17
     })
   ] }, index, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 134,
+    lineNumber: 136,
     columnNumber: 13
   }))
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-  lineNumber: 130,
+  lineNumber: 132,
   columnNumber: 5
 }), "Waiting");
 const Lost = /* @__PURE__ */ __name(({ labels, asking, onRetry }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", "data-region": "template-failed", children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon local-dimensions-hubv2-oempty-icon--warning", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 151,
+    lineNumber: 153,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 150,
+    lineNumber: 152,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-emptysaid", role: "alert", children: [
     /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-title", children: labels.hubplans_templatefailed }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 154,
+      lineNumber: 156,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-text", children: labels.hubplans_failed_text }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 155,
+      lineNumber: 157,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 153,
+    lineNumber: 155,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV(
@@ -131,11 +131,11 @@ const Lost = /* @__PURE__ */ __name(({ labels, asking, onRetry }) => /* @__PURE_
       children: [
         asking ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm me-1", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 159,
+          lineNumber: 161,
           columnNumber: 23
         }) : /* @__PURE__ */ jsxDEV("i", { className: "fa fa-rotate-right me-1", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 160,
+          lineNumber: 162,
           columnNumber: 19
         }),
         labels.hubv2_insights_retry
@@ -145,13 +145,13 @@ const Lost = /* @__PURE__ */ __name(({ labels, asking, onRetry }) => /* @__PURE_
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 157,
+      lineNumber: 159,
       columnNumber: 9
     }
   )
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-  lineNumber: 149,
+  lineNumber: 151,
   columnNumber: 5
 }), "Lost");
 const Statuses = /* @__PURE__ */ __name(({ labels, drawn: { detail, busy } }) => {
@@ -161,40 +161,40 @@ const Statuses = /* @__PURE__ */ __name(({ labels, drawn: { detail, busy } }) =>
     visible ? null : /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-status", children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-eye-slash", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 179,
+        lineNumber: 181,
         columnNumber: 21
       }),
       labels.hubplans_hidden
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 178,
+      lineNumber: 180,
       columnNumber: 17
     }),
     past && !late ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-status", children: labels.hubplans_ended_label }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 182,
+      lineNumber: 184,
       columnNumber: 30
     }) : null,
     late ? /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-status local-dimensions-hubv2-status--warning", children: [
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 185,
+        lineNumber: 187,
         columnNumber: 21
       }),
       labels.hubplans_late_label
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 184,
+      lineNumber: 186,
       columnNumber: 17
     }) : null,
     busy ? /* @__PURE__ */ jsxDEV("span", { className: "spinner-border spinner-border-sm", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 188,
+      lineNumber: 190,
       columnNumber: 21
     }) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 176,
+    lineNumber: 178,
     columnNumber: 9
   });
 }, "Statuses");
@@ -207,12 +207,12 @@ const Title = /* @__PURE__ */ __name((props) => {
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-plans-titlehead", children: [
       stacked ? /* @__PURE__ */ jsxDEV(Back, { labels, onBack: actions.out }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 215,
+        lineNumber: 217,
         columnNumber: 28
       }) : null,
       band.style ? /* @__PURE__ */ jsxDEV("span", { className: `${band.className} local-dimensions-plans-tband`, style: band.style, "aria-hidden": "true" }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 217,
+        lineNumber: 219,
         columnNumber: 21
       }) : null,
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-plans-titlewords", children: [
@@ -222,22 +222,22 @@ const Title = /* @__PURE__ */ __name((props) => {
           }
         }, children: template.shortname }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 220,
+          lineNumber: 222,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV(Statuses, { labels, drawn }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 225,
+          lineNumber: 227,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 219,
+        lineNumber: 221,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 214,
+      lineNumber: 216,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-plans-titletools", children: [
@@ -252,7 +252,7 @@ const Title = /* @__PURE__ */ __name((props) => {
           children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-pen me-1", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-              lineNumber: 232,
+              lineNumber: 234,
               columnNumber: 25
             }),
             labels.hubplans_edit
@@ -262,7 +262,7 @@ const Title = /* @__PURE__ */ __name((props) => {
         true,
         {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 230,
+          lineNumber: 232,
           columnNumber: 21
         }
       ) : null,
@@ -284,7 +284,7 @@ const Title = /* @__PURE__ */ __name((props) => {
           },
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-ellipsis-vertical", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 246,
+            lineNumber: 248,
             columnNumber: 25
           })
         },
@@ -292,18 +292,18 @@ const Title = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 236,
+          lineNumber: 238,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 228,
+      lineNumber: 230,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 213,
+    lineNumber: 215,
     columnNumber: 9
   });
 }, "Title");
@@ -314,12 +314,12 @@ const Heading = /* @__PURE__ */ __name(({ labels, drawn: { detail, waiting }, it
       " ",
       /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-count", children: detail.competencies.length }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 265,
+        lineNumber: 267,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 263,
+      lineNumber: 265,
       columnNumber: 13
     }),
     actionState("people", item) === "enabled" ? /* @__PURE__ */ jsxDEV(
@@ -335,7 +335,7 @@ const Heading = /* @__PURE__ */ __name(({ labels, drawn: { detail, waiting }, it
           labels.hubplans_people,
           /* @__PURE__ */ jsxDEV("i", { className: "fa-regular fa-window-maximize", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 270,
+            lineNumber: 272,
             columnNumber: 45
           })
         ]
@@ -344,13 +344,13 @@ const Heading = /* @__PURE__ */ __name(({ labels, drawn: { detail, waiting }, it
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-        lineNumber: 268,
+        lineNumber: 270,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 262,
+    lineNumber: 264,
     columnNumber: 9
   }),
   detail.competencies.length > 0 && actionState("addcompetencies", item) === "enabled" ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-plans-adds", children: /* @__PURE__ */ jsxDEV(
@@ -365,7 +365,7 @@ const Heading = /* @__PURE__ */ __name(({ labels, drawn: { detail, waiting }, it
       children: [
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus me-1", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 278,
+          lineNumber: 280,
           columnNumber: 21
         }),
         labels.hubplans_add
@@ -375,32 +375,32 @@ const Heading = /* @__PURE__ */ __name(({ labels, drawn: { detail, waiting }, it
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 276,
+      lineNumber: 278,
       columnNumber: 17
     }
   ) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 275,
+    lineNumber: 277,
     columnNumber: 13
   }) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-  lineNumber: 261,
+  lineNumber: 263,
   columnNumber: 5
 }), "Heading");
 const Empty = /* @__PURE__ */ __name(({ labels, drawn: { waiting }, item, run }) => /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-oempty", "data-region": "template-empty", children: [
   /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-oempty-icon", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-list-check" }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 293,
+    lineNumber: 295,
     columnNumber: 81
   }) }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 293,
+    lineNumber: 295,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-oempty-title", children: labels.central_plans_nocompetencies }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 294,
+    lineNumber: 296,
     columnNumber: 9
   }),
   actionState("addcompetencies", item) === "enabled" ? /* @__PURE__ */ jsxDEV(
@@ -415,7 +415,7 @@ const Empty = /* @__PURE__ */ __name(({ labels, drawn: { waiting }, item, run })
       children: [
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus me-1", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 298,
+          lineNumber: 300,
           columnNumber: 17
         }),
         labels.hubplans_addcompetencies
@@ -425,17 +425,17 @@ const Empty = /* @__PURE__ */ __name(({ labels, drawn: { waiting }, item, run })
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 296,
+      lineNumber: 298,
       columnNumber: 13
     }
   ) : null
 ] }, void 0, true, {
   fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-  lineNumber: 292,
+  lineNumber: 294,
   columnNumber: 5
 }), "Empty");
 const Competencies = /* @__PURE__ */ __name((props) => {
-  const { labels, state, plans, stop, pane, menu, coarse, rtl, actions, order, drawn } = props;
+  const { labels, state, plans, stop, pane, menu, coarse, rtl, actions, order, onGoing, drawn } = props;
   const { detail, waiting } = drawn;
   const main = mainStructure(detail.competencies);
   const act = /* @__PURE__ */ __name((action, id) => {
@@ -452,7 +452,7 @@ const Competencies = /* @__PURE__ */ __name((props) => {
   const dragging = drag.dragged !== null;
   const line = /* @__PURE__ */ jsxDEV(DropLine, { indent: LINE_FROM, boxed: false }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 339,
+    lineNumber: 341,
     columnNumber: 18
   });
   const ask = /* @__PURE__ */ __name((id, anchor, at) => {
@@ -531,6 +531,9 @@ const Competencies = /* @__PURE__ */ __name((props) => {
                   if (action === "menu") {
                     ask(key, event.currentTarget);
                   } else {
+                    if (action === "remove") {
+                      onGoing(event);
+                    }
                     act(action, key);
                   }
                 }
@@ -539,14 +542,14 @@ const Competencies = /* @__PURE__ */ __name((props) => {
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-                lineNumber: 395,
+                lineNumber: 397,
                 columnNumber: 25
               }
             ),
             drag.line === index ? line : null
           ] }, id, true, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 394,
+            lineNumber: 396,
             columnNumber: 21
           });
         })
@@ -556,7 +559,7 @@ const Competencies = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 387,
+      lineNumber: 389,
       columnNumber: 9
     }
   );
@@ -565,7 +568,7 @@ const Competencies = /* @__PURE__ */ __name((props) => {
     drag.layer
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-    lineNumber: 422,
+    lineNumber: 427,
     columnNumber: 12
   });
 }, "Competencies");
@@ -595,72 +598,72 @@ const Work = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV("p", { className: "visually-hidden", role: "status", children: slow }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 456,
+          lineNumber: 461,
           columnNumber: 13
         }),
         part ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
           /* @__PURE__ */ jsxDEV(Title, { ...part, titleid }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 459,
+            lineNumber: 464,
             columnNumber: 21
           }),
           lost ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-failed local-dimensions-plans-stale", role: "status", children: [
             /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: labels.hubplans_templatefailed }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-              lineNumber: 462,
+              lineNumber: 467,
               columnNumber: 29
             }),
             /* @__PURE__ */ jsxDEV("button", { type: "button", className: "local-dimensions-hubv2-quiet", onClick: plans.retry, children: labels.hubv2_insights_retry }, void 0, false, {
               fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-              lineNumber: 463,
+              lineNumber: 468,
               columnNumber: 29
             })
           ] }, void 0, true, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 461,
+            lineNumber: 466,
             columnNumber: 25
           }) : null,
           /* @__PURE__ */ jsxDEV(Heading, { ...part }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 468,
+            lineNumber: 473,
             columnNumber: 21
           }),
           shown.detail.competencies.length > 0 ? /* @__PURE__ */ jsxDEV(Competencies, { ...part }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 469,
+            lineNumber: 474,
             columnNumber: 61
           }) : /* @__PURE__ */ jsxDEV(Empty, { ...part }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 469,
+            lineNumber: 474,
             columnNumber: 90
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 458,
+          lineNumber: 463,
           columnNumber: 17
         }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
           stacked ? /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-plans-titlehead local-dimensions-plans-titlealone", children: /* @__PURE__ */ jsxDEV(Back, { labels, onBack: actions.out }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 475,
+            lineNumber: 480,
             columnNumber: 29
           }) }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 474,
+            lineNumber: 479,
             columnNumber: 25
           }) : null,
           lost ? /* @__PURE__ */ jsxDEV(Lost, { labels, asking: reading, onRetry: plans.retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 478,
+            lineNumber: 483,
             columnNumber: 29
           }) : null,
           reading && !lost ? /* @__PURE__ */ jsxDEV(Waiting, {}, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-            lineNumber: 479,
+            lineNumber: 484,
             columnNumber: 41
           }) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-          lineNumber: 472,
+          lineNumber: 477,
           columnNumber: 17
         })
       ]
@@ -669,7 +672,7 @@ const Work = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Work.tsx",
-      lineNumber: 454,
+      lineNumber: 459,
       columnNumber: 9
     }
   );

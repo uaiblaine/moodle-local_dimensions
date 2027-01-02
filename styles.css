@@ -17688,6 +17688,13 @@ body.local-dimensions-hubv2-held {
     color: var(--local-dimensions-warning-ink);
 }
 
+/* What a removal does is read before its light line, and is no fact of the competency's. */
+.local-dimensions-plans-effect {
+    margin: 0;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+}
+
 .local-dimensions-plans-lines {
     display: flex;
     flex-direction: column;

@@ -15,7 +15,8 @@
 /**
  * The foot of a narrow page's template, and the sheet it opens: the panel has no side to stand at there.
  *
- * With nothing chosen it says what there is to read about the template; with a competency chosen it names it, and has its menu. It
+ * With nothing chosen it says what there is to read about the template; with a competency chosen it names it, and has its menu and,
+ * for who may, the button that removes it: the next one is named then, so a second click of the same press removes nothing. It
  * is in the page's flow and sticks to the window's foot, as the other tab's peek does, in the same classes. The whole of it is the
  * button's that opens the sheet, but for the menu's. It is not live: the focus is on the row, which says itself.
  *
@@ -26,11 +27,13 @@
 
 import {useRef} from 'react';
 import type {ReactNode, RefObject} from 'react';
+import {heldKey} from '../hubv2/gestures';
 import PanelSheet from '../hubv2/PanelSheet';
 import {fill, fillCount} from '../hubv2/strings';
 import type {Labels} from '../hubv2/strings';
 import {useRoom} from '../hubv2/useroom';
 import {useSheetDrag} from '../hubv2/usesheetdrag';
+import {actionState, competencyItem, menuItems} from './commands';
 import {drawnDetail} from './store';
 import type {State, TemplateDetail} from './types';
 import type {MenuAsk} from './Work';
@@ -45,6 +48,7 @@ export type FootProps = {
     openRef: RefObject<HTMLButtonElement | null>,
     onOpen: () => void,
     onMenu: (ask: MenuAsk) => void,
+    onRemove: (competency: number) => void,
     // Told how tall it is, in pixels, and 0 once it is gone.
     onRoom: (height: number) => void,
 };
@@ -68,8 +72,8 @@ export const footLine = (labels: Labels, {template: {duedate, duedatelong, past}
  * @param {object} props The props, with the template.
  * @returns {ReactNode} The foot.
  */
-const Drawn = ({labels, state, detail, menuopen, openRef, onOpen, onMenu, onRoom}: FootProps & {detail: TemplateDetail}):
-ReactNode => {
+const Drawn = ({labels, state, detail, menuopen, openRef, onOpen, onMenu, onRemove, onRoom}:
+FootProps & {detail: TemplateDetail}): ReactNode => {
     const box = useRef<HTMLElement>(null);
     useRoom(box, onRoom);
     const drag = useSheetDrag({
@@ -84,6 +88,10 @@ ReactNode => {
     });
     const competency = detail.competencies.find(({id}) => id === state.competency);
     const name = (competency ?? detail.template).shortname;
+    const item = competency ? competencyItem(detail, competency.id) : null;
+    // In the menu's own words, which say whether it asks.
+    const removal = item && actionState('remove', item) === 'enabled'
+        ? menuItems(labels, item).find(({id}) => id === 'remove') : null;
     return (
         <aside ref={box} data-region="peek" aria-label={name} className="local-dimensions-hubv2-peek local-dimensions-plans-foot"
             {...drag}>
@@ -103,6 +111,17 @@ ReactNode => {
                 aria-label={fill(labels.hubv2_sheet_open, name)} onClick={onOpen}>
                 <i className="fa fa-chevron-up" aria-hidden="true" />
             </button>
+            {competency && removal ? (
+                <button type="button" data-action="remove-competency"
+                    className="local-dimensions-hubv2-iconbtn local-dimensions-plans-footmenu" aria-label={removal.label}
+                    onKeyDown={heldKey} onClick={(event) => {
+                        if (event.detail < 2) {
+                            onRemove(competency.id);
+                        }
+                    }}>
+                    <i className={`fa ${removal.icon}`} aria-hidden="true" />
+                </button>
+            ) : null}
             {competency ? (
                 <button type="button" data-action="competency-menu" aria-haspopup="menu" aria-expanded={menuopen}
                     className="local-dimensions-hubv2-iconbtn local-dimensions-plans-footmenu"

@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
  * What the panel says of a competency of the open template: its place in the plan, where its structure has it, and where it is
- * used.
+ * used. And, for who may remove it, what that would do: it is done without a question.
  *
  * The numbers are the usage service's with their lists (PanelUsage.tsx), as on the Competencies tab: nothing here counts.
  *
@@ -25,8 +25,10 @@
 
 import type {ReactNode} from 'react';
 import PanelUsage from '../hubv2/PanelUsage';
-import {fillObject} from '../hubv2/strings';
+import {fillCount, fillObject} from '../hubv2/strings';
+import type {Labels} from '../hubv2/strings';
 import {offeredKinds} from '../hubv2/usage';
+import {actionState, competencyItem} from './commands';
 import type {PanelProps} from './Panel';
 import {HeadButtons} from './TemplatePanel';
 import type {TemplateDetail} from './types';
@@ -35,14 +37,35 @@ import type {TemplateDetail} from './types';
 export type CompetencyPanelProps = PanelProps & {detail: TemplateDetail, at: number};
 
 /**
+ * What becomes of the plans and of the ratings when it leaves the template. With no plan there is nothing it would leave.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The section, nothing where nothing would change.
+ */
+const IfLeaves = ({labels, active, complete, putback}: {labels: Labels, active: number, complete: number, putback: boolean}):
+ReactNode => {
+    const plans = [active > 0 ? fillCount(labels, 'hubplans_ifleaves_active', active) : '',
+        complete > 0 ? fillCount(labels, 'hubplans_ifleaves_done', complete) : ''].filter((line) => line !== '');
+    return plans.length === 0 ? null : (
+        <section className="local-dimensions-hubv2-sec" data-region="if-leaves">
+            <h4 className="local-dimensions-hubv2-sectitle">{labels.hubplans_ifleaves}</h4>
+            <p className="local-dimensions-plans-effect">{plans.join(' ')}</p>
+            <p className="local-dimensions-hubv2-subfact">{labels.hubplans_ifleaves_ratings}</p>
+            {putback ? null : <p className="local-dimensions-hubv2-subfact">{labels.hubplans_remove_forgood}</p>}
+        </section>
+    );
+};
+
+/**
  * What the panel says of a competency.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The sections.
  */
 const CompetencyPanel = (props: CompetencyPanelProps): ReactNode => {
-    const {labels, detail: {competencies}, at, usage, list, asrows, astable, nameRef, onClose, actions} = props;
-    const {shortname, idnumber, frameworkname, path} = competencies[at];
+    const {labels, detail, at, usage, list, asrows, astable, nameRef, onClose, actions} = props;
+    const {competencies, counts} = detail;
+    const {id, shortname, idnumber, frameworkname, path, canputback} = competencies[at];
     const place = [frameworkname, path].filter((part) => part !== '');
     return (
         <>
@@ -77,6 +100,9 @@ const CompetencyPanel = (props: CompetencyPanelProps): ReactNode => {
             </section>
             <PanelUsage labels={labels} state={usage} coursecount={null} chosen={list} onChoose={actions.list}
                 onWindow={actions.window} onRetry={actions.retryUsage} asrows={asrows} astable={astable} nameRef={nameRef} />
+            {actionState('remove', competencyItem(detail, id)) === 'enabled' ? (
+                <IfLeaves labels={labels} active={counts.active} complete={counts.complete} putback={canputback} />
+            ) : null}
         </>
     );
 };

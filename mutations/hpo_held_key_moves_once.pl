@@ -1,0 +1,1 @@
+s/ && !REPEATS\.includes\(command\)//;

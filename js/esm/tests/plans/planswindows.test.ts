@@ -40,6 +40,7 @@ const sent: Request[][] = [];
 /** What the windows told the page. */
 const heard: Record<string, unknown>[] = [];
 const notifyError = jest.fn();
+const toast = jest.fn();
 const mounts = {cohorts: jest.fn(), users: jest.fn(), roles: jest.fn(), enrol: jest.fn()};
 const triggerDownload = jest.fn();
 
@@ -69,7 +70,7 @@ const windows = amdPage({
     }},
     'local_dimensions/central/errors': {notifyError, inTime: (work: unknown) => work},
     'local_dimensions/central/flash': {flashRow: jest.fn()},
-    'local_dimensions/central/toast': {add: jest.fn(), addToastRegion: async() => undefined},
+    'local_dimensions/central/toast': {add: toast, addToastRegion: async() => undefined},
     'local_dimensions/central/download': {triggerDownload, makeSpinner: () => document.createElement('i')},
     'local_dimensions/learner_cues': {focusFirst: jest.fn(), focusWasLost: () => false},
     'local_dimensions/central/modal_expander': {attach: async() => undefined},
@@ -103,6 +104,7 @@ beforeEach(() => {
         list.length = 0;
     });
     notifyError.mockReset();
+    toast.mockReset();
     Object.values(mounts).forEach((mount) => mount.mockReset().mockResolvedValue({}));
     Element.prototype.scrollIntoView = jest.fn();
 });
@@ -203,76 +205,14 @@ describe('the deletion of a template', () => {
     });
 });
 
-describe('the removal of a competency', () => {
-    it('asks with the name as text, removes it from the template it was given, and tells it', async() => {
-        const done = windows.removeCompetency({templateid: 7, competencyid: 11, name: '<b>Alpha</b>'});
-        await settle();
-        expect(body('b')).toBeNull();
-        expect(last().root.textContent).toContain('central_removecompetency_confirm <b>Alpha</b>');
-        last().press('save');
-        await done;
-        expect(asked('core_competency_remove_competency_from_template')).toEqual([{templateid: 7, competencyid: 11}]);
-        expect(heard).toEqual([change('competencies')]);
-    });
-
-    it('does nothing when it is closed, and hands a refusal to its caller', async() => {
-        const closed = windows.removeCompetency({templateid: 7, competencyid: 11, name: 'Alpha'});
-        await settle();
-        last().close();
-        await closed;
-        expect(sent).toEqual([]);
-        serve('core_competency_remove_competency_from_template', () => Promise.reject(refusal('No')));
-        const refused = windows.removeCompetency({templateid: 7, competencyid: 11, name: 'Alpha'});
-        await settle();
-        last().press('save');
-        await expect(refused).rejects.toEqual(refusal('No'));
-        expect(heard).toEqual([]);
-    });
-});
-
-describe('the position of a competency', () => {
-    const items = [{id: 11, name: 'Alpha'}, {id: 12, name: '<b>Beta</b>'}, {id: 13, name: 'Gamma'}];
-    const places = (): HTMLSelectElement => body('select');
-
-    /** Open it for the second and press or close. */
-    const answer = async(end: () => void): Promise<number | null> => {
-        const given = windows.askPosition({items, competencyid: 12});
-        await settle();
-        expect([places().value, [...places().options].map(({text}) => text)])
-            .toEqual(['1', ['1. Alpha', '2. <b>Beta</b>', '3. Gamma']]);
-        end();
-        return given;
-    };
-
-    it('is the competency whose place was chosen, and is written by nobody here', async() => {
-        expect(await answer(() => {
-            places().value = '2';
-            last().press('save');
-        })).toBe(13);
-        expect([sent, heard]).toEqual([[], []]);
-    });
-
-    it('is none when it is its own, or when the window is closed', async() => {
-        expect(await answer(() => last().press('save'))).toBeNull();
-        expect(await answer(() => {
-            places().value = '2';
-            last().close();
-        })).toBeNull();
-    });
-
-    it('is not asked with nowhere to go', async() => {
-        expect(await windows.askPosition({items: items.slice(0, 1), competencyid: 11})).toBeNull();
-        expect(opened).toEqual([]);
-    });
-});
-
 describe('adding competencies', () => {
     /** Open the browser over a template that has one of them, and choose these. */
-    const choose = async(ids: number[]): Promise<void> => {
+    const choose = async(ids: number[], offered: number[] = [12, 13, 14, 15],
+        nameOf: (id: number) => string = (id) => `C${id}`): Promise<void> => {
         serve('core_competency_list_competency_frameworks', () => [{id: 2, shortname: 'A &amp; B'}]);
         serve('local_dimensions_browse_competencies', () => ({
-            total: 5,
-            items: [11, 12, 13, 14, 15].map((id) => ({id, shortname: `C${id}`, idnumber: '', haschildren: false, path: ''})),
+            total: offered.length + 1,
+            items: [11, ...offered].map((id) => ({id, shortname: nameOf(id), idnumber: '', haschildren: false, path: ''})),
         }));
         await windows.addCompetencies({templateid: 7, contextid: 31, excludeids: [11]});
         ids.forEach((id) => body<HTMLInputElement>(`input[value="${id}"]`).click());
@@ -282,46 +222,81 @@ describe('adding competencies', () => {
         last().press('save');
         await settle();
     };
-    const ADD = 'core_competency_add_competency_to_template';
+    const ADD = 'local_dimensions_add_template_competencies';
     /** The competencies of each request that was made to add them. */
-    const requests = (): unknown[] => sent.filter(([{methodname}]) => methodname === ADD)
-        .map((calls) => calls.map(({args}) => args.competencyid));
+    const requests = (): unknown[] => asked(ADD).map((args) => (args as {competencyids: number[]}).competencyids);
+    /** The service, which has something against some of them. */
+    const answers = (but: Record<number, string> = {}): void => serve(ADD, ({competencyids}) => ({
+        results: (competencyids as number[]).map((id) => ({id, status: but[id] ?? 'added'})), order: [],
+    }));
+    const said = (): unknown[] => toast.mock.calls.map(([words, options]) => [words, options.type]);
 
-    it('offers the structures of the context it was given, without what the template has', async() => {
+    it('offers the structures of the context it was given, without what the template has, and asks for all in one', async() => {
+        answers();
         await choose([12, 13]);
         expect(asked('core_competency_list_competency_frameworks')).toEqual([expect.objectContaining({context: {contextid: 31}})]);
         expect([...last().root.querySelectorAll<HTMLInputElement>('input[value]')].filter(({disabled}) => disabled)
             .map(({value}) => value)).toEqual(['11']);
         await add();
-        expect(asked(ADD)).toEqual([{templateid: 7, competencyid: 12}, {templateid: 7, competencyid: 13}]);
-        expect([heard, notifyError.mock.calls]).toEqual([[change('competencies')], []]);
+        expect(asked(ADD)).toEqual([{templateid: 7, competencyids: [12, 13]}]);
+        expect([heard, notifyError.mock.calls, said()]).toEqual([[change('competencies')], [], []]);
     });
 
-    it('goes on without one that fails, which is told, and has the others shown', async() => {
-        const refused = refusal('Hidden');
-        const added: unknown[] = [];
-        services[ADD] = ({competencyid}) => (competencyid === 13 || competencyid === 14
-            ? Promise.reject(refused) : added.push(competencyid));
+    it('says of those that were not added why, each reason once with their names, and has the others shown', async() => {
+        answers({'12': 'hidden', '13': 'gone', '14': 'hidden'});
         await choose([12, 13, 14, 15]);
         await add();
-        expect(added).toEqual([12, 15]);
-        expect(requests()).toEqual([[12, 13, 14, 15], [14, 15], [15]]);
-        // Two were refused for one reason, which is said once.
-        expect([notifyError.mock.calls, heard]).toEqual([[[refused]], [change('competencies')]]);
+        expect(said()).toEqual([['C12, C14: central_browseframeworks_hidden', 'warning'],
+            ['C13: central_browseframeworks_gone', 'warning']]);
+        expect([requests(), heard, notifyError.mock.calls]).toEqual([[[12, 13, 14, 15]], [change('competencies')], []]);
     });
 
-    it('says nothing of a change when all of them fail', async() => {
-        services[ADD] = ({competencyid}) => Promise.reject(refusal(`No ${competencyid}`));
+    it('says their names as text, since core prints the words of a toast as markup', async() => {
+        answers({'12': 'hidden'});
+        await choose([12], [12], (id) => `<img src=x onerror=a> & ${id}`);
+        await add();
+        expect(said()).toEqual([['&lt;img src=x onerror=a&gt; &amp; 12: central_browseframeworks_hidden', 'warning']]);
+    });
+
+    it('has one shown that somebody else added meanwhile', async() => {
+        answers({'12': 'already'});
+        await choose([12]);
+        await add();
+        expect([said(), heard]).toEqual([[['C12: central_browseframeworks_alreadyadded', 'warning']], [change('competencies')]]);
+    });
+
+    it('says nothing of a change when nothing was added', async() => {
+        answers({'12': 'hidden', '13': 'gone'});
         await choose([12, 13]);
         await add();
-        expect([notifyError.mock.calls, heard]).toEqual([[[refusal('No 12')], [refusal('No 13')]], []]);
+        expect([said().length, heard]).toEqual([2, []]);
+    });
+
+    it('hands a refusal to who reads it, and tells no change', async() => {
+        serve(ADD, () => Promise.reject(refusal('No')));
+        await choose([12, 13]);
+        await add();
+        expect([requests(), notifyError.mock.calls, heard]).toEqual([[[12, 13]], [[refusal('No')]], []]);
     });
 
     it('asks for no more once the connection was lost, and has the template read, which may have got some', async() => {
-        services[ADD] = () => Promise.reject(new TypeError('Failed to fetch'));
+        serve(ADD, () => Promise.reject(new TypeError('Failed to fetch')));
         await choose([12, 13]);
         await add();
         expect([requests(), notifyError.mock.calls.length, heard]).toEqual([[[12, 13]], 1, [change('competencies')]]);
+    });
+
+    it('asks for no more in one request than it takes, and for no second one after a failure', async() => {
+        const many = Array.from({length: 120}, (_, index) => 12 + index);
+        await choose(many, many);
+        answers();
+        await add();
+        expect(requests()).toEqual([many.slice(0, 100), many.slice(100)]);
+        sent.length = 0;
+        await choose(many, many);
+        serve(ADD, () => Promise.reject(refusal('No')));
+        await add();
+        expect(requests()).toEqual([many.slice(0, 100)]);
     });
 });
 

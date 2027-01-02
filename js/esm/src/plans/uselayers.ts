@@ -13,13 +13,13 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * What is open over the workspace and its own: a list of the bar, a menu, the list of the keys, or the window of where a
- * competency is used. One of them at a time: what opens closes the one before, and what closes closes itself alone, since another
- * may have been opened by the same press.
+ * What is open over the workspace and its own: a list of the bar, a menu, the list of the keys, the window of where a competency is
+ * used, or the one of its position. One of them at a time: what opens closes the one before, and what closes closes itself alone,
+ * since another may have been opened by the same press.
  *
  * A width that changes takes the menus and the lists of the bar away with what they hang from.
  *
- * The question about the place (PlaceQuestion.tsx) and a narrow page's sheet are layers besides these, each its own.
+ * The questions (PlaceQuestion.tsx, usequestion.ts) and a narrow page's sheet are layers besides these, each its own.
  *
  * @module     local_dimensions/plans/uselayers
  * @copyright  2026 Anderson Blaine
@@ -35,7 +35,9 @@ import type {MenuAsk} from './Work';
 
 /** What is open. */
 export type Layer = {kind: 'bar', bar: BarLayer} | {kind: 'list', menu: ListMenu} | {kind: 'work', menu: MenuAsk}
-    | {kind: 'keys'} | {kind: 'usage', of: UsageKind};
+    | {kind: 'keys'} | {kind: 'usage', of: UsageKind}
+    // Which competency of which template, and what it is called, for when it is gone.
+    | {kind: 'position', templateid: number, id: number, name: string};
 
 /** The layers. */
 export type Layers = {

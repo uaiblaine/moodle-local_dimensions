@@ -16,8 +16,8 @@
  * A competency of the open template dragged by its row to another place of the plan, with the mouse.
  *
  * How a press becomes a drag, what a release means and what the edges do are the tree's (usetreedrag.ts). What is this list's is
- * here: who may drag, which is asked of the command that *Move to position* is; what waits, which is a row while anything of its
- * template is being written; and that a place between two rows is asked for as that command asks: by the one whose place is taken.
+ * here: who may drag, which is asked of the command that *Change position* is; what waits, which is a row while anything of its
+ * template is being written; and that a drop is one more way to the one door of every move (useorder.ts).
  *
  * All that is drawn is for the eye, and the command is the way for whoever uses no mouse.
  *
@@ -30,7 +30,6 @@ import {useMemo, useRef} from 'react';
 import type {PointerEvent, ReactNode, RefObject} from 'react';
 import DragLayer from '../hubv2/DragLayer';
 import type {Target} from '../hubv2/droptarget';
-import type {Place} from '../hubv2/movesteps';
 import {fillObject} from '../hubv2/strings';
 import type {Labels} from '../hubv2/strings';
 import {useTreeDrag} from '../hubv2/usetreedrag';
@@ -38,8 +37,9 @@ import type {DragHost} from '../hubv2/usetreedrag';
 import {actionState, competencyItem} from './commands';
 import {bandOf} from './CompetencyRow';
 import type {DrawnDetail} from './store';
+import type {Spot} from './types';
+import type {Order} from './useorder';
 import type {Plans} from './useplans';
-import type {Writes} from './usewrites';
 
 /** What the drag asks of the workspace. */
 export type RowOrder = {
@@ -48,8 +48,8 @@ export type RowOrder = {
     // Whether anything of the open template is being written: as drawn, and as of this moment.
     working: boolean,
     held: () => boolean,
-    // Put a competency where another one is, drawn there at once.
-    place: (competency: number, other: number) => void,
+    // Put a competency between two others.
+    place: (competency: number, spot: Spot) => void,
     // Says something to a screen reader.
     say: (message: string) => void,
 };
@@ -58,28 +58,18 @@ export type RowOrder = {
  * What the drag asks, of the workspace's own parts. Something else may be on its way as the template's writes end, so the lane says
  * what is, each time the workspace is drawn for one that ended.
  *
- * @param {object} parts The store, what writes, whether anything does, what lies over the page and what speaks.
+ * @param {object} parts The store, what orders, whether anything does, what lies over the page and what speaks.
  * @returns {object} It.
  */
-export const orderOf = ({plans, writes, working, covered, say}: Pick<RowOrder, 'covered' | 'say'>
-    & {plans: Plans, writes: Writes, working: boolean}): RowOrder => {
+export const orderOf = ({plans, order, working, covered, say}: Pick<RowOrder, 'covered' | 'say'>
+    & {plans: Plans, order: Order, working: boolean}): RowOrder => {
     /**
      * Whether anything of the open template is being written.
      *
      * @returns {boolean} Whether it is.
      */
     const held = (): boolean => plans.laneOf(plans.now().detail.id).busy();
-    return {
-        covered, say, held, working: working && held(),
-        /**
-         * Put a competency where another one is.
-         *
-         * @param {number} competency The competency.
-         * @param {number} other The other one.
-         * @returns {void}
-         */
-        place: (competency, other) => writes.moveTo(competency, other, true),
-    };
+    return {covered, say, held, working: working && held(), place: order.place};
 };
 
 /** What the hook works with. */
@@ -115,19 +105,6 @@ const nothing = (): void => undefined;
 
 /** No row. */
 const NOBODY: number[] = [];
-
-/**
- * The one whose place a drop takes, as core counts: going down it is the one it lands after, going up the one it lands before.
- *
- * @param {Array} ids The competencies in their order.
- * @param {number} competency The one dropped.
- * @param {object} place Between which two.
- * @returns {number|null} It.
- */
-export const takenBy = (ids: number[], competency: number, {after, before}: Pick<Place, 'after' | 'before'>): number | null => {
-    const down = after !== null && ids.indexOf(after) > ids.indexOf(competency);
-    return down ? after : before;
-};
 
 /**
  * What is said beside the pointer of where the row would land.
@@ -188,9 +165,8 @@ export const useRowDrag = ({labels, drawn, pane, rtl, order, describe}: RowDragH
          * @returns {void}
          */
         drop: (id, where) => {
-            const other = takenBy(ids, id, where);
-            if (other !== null && !order.covered() && !order.held()) {
-                order.place(id, other);
+            if (!order.covered() && !order.held()) {
+                order.place(id, {after: where.after ?? 0, before: where.before});
             }
         },
         /**

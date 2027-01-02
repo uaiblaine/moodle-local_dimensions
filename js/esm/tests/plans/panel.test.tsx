@@ -166,6 +166,29 @@ describe('the panel\'s side', () => {
     });
 });
 
+describe('what a removal would do', () => {
+    const section = (): HTMLElement | null => document.querySelector('[data-region="if-leaves"]');
+    const lines = (facts: Facts): string[] => {
+        const {unmount} = draw({detail: detailWith(facts), before: [{type: 'described', competency: 502}]});
+        const words = [...section()?.querySelectorAll('h4, p') ?? []].map((line) => line.textContent ?? '');
+        unmount();
+        return words;
+    };
+
+    it('is said to who may remove it, by the numbers of the plans, and only what is so', () => {
+        const ratings = 'ifleaves_ratings {$a}';
+        expect(lines({counts: {active: 7, complete: 2}})).toEqual(['ifleaves {$a}', 'ifleaves_active 7 ifleaves_done 2', ratings]);
+        expect(lines({counts: {active: 1, complete: 0}})).toEqual(['ifleaves {$a}', 'ifleaves_active_one 1', ratings]);
+        expect(lines({counts: {active: 0, complete: 1}})).toEqual(['ifleaves {$a}', 'ifleaves_done_one 1', ratings]);
+        expect(lines({counts: {active: 0, complete: 0}})).toEqual([]);
+        expect(lines({template: {canmanage: false}})).toEqual([]);
+    });
+
+    it('says that it could not come back where that is so', () => {
+        expect(lines({competencies: [{}, {canputback: false}, {}]}).at(-1)).toBe('remove_forgood {$a}');
+    });
+});
+
 describe('a narrow page\'s foot', () => {
     it('says what there is to read of the template, and raises the sheet, which gives the focus back', () => {
         draw({stacked: true, detail: detailWith({template: {duedate: 9, duedatelong: 'May 1'}})});
@@ -191,6 +214,18 @@ describe('a narrow page\'s foot', () => {
         expect(asked).toEqual(['competency moveup 502']);
         fireEvent.click(within(foot).getByRole('button', {name: 'sheet_open C502'}));
         expect(screen.getByRole('dialog', {name: 'C502'})).toBeInTheDocument();
+    });
+
+    it('removes the competency it names, for who may', () => {
+        const before = [{type: 'described' as const, competency: 502}];
+        const {unmount} = draw({stacked: true, before});
+        const foot = (): HTMLElement => screen.getByRole('complementary', {name: 'C502'});
+        fireEvent.click(within(foot()).getByRole('button', {name: 'removenow {$a}'}));
+        expect(asked).toEqual(['competency remove 502']);
+        unmount();
+        draw({stacked: true, before, detail: detailWith({template: {canmanage: false}})});
+        expect(within(foot()).getByRole('button', {name: 'actionsof C502'})).toBeInTheDocument();
+        expect(within(foot()).queryByRole('button', {name: /^remove/})).toBeNull();
     });
 
     it('is not there while another template is on its way', () => {

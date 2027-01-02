@@ -16,8 +16,8 @@
 /**
  * "Browse frameworks" modal for the Competency hub Plans tab: a framework selector on top of
  * the shared framework-competency browser (central/competency_tree_browser — debounced search,
- * lazy tree, checkbox rows, infinite scroll). Selected competencies are added with
- * core_competency_add_competency_to_template, and the caller is told.
+ * lazy tree, checkbox rows, infinite scroll). Selected competencies are added by the plugin's own
+ * service, under the lock of the template's order, and the caller is told.
  *
  * @module     local_dimensions/central/competency_browser
  * @copyright  2026 Anderson Blaine
@@ -29,13 +29,24 @@ import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
-import {decodeEntities} from 'local_dimensions/central/escape';
+import {decodeEntities, escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
+import {add as addToast} from 'local_dimensions/central/toast';
 import {applyMode, destroyBrowser, getCheckedIds, initBrowser} from 'local_dimensions/central/competency_tree_browser';
 
 const SELECTORS = {
     framework: '[data-region="framework"]',
     list: '[data-region="competency-list"]',
+};
+
+/** @type {Number} The most competencies one request names (template_order::MOST). */
+const MOST = 100;
+
+/** @type {Object} What is said of those that were not added, by what the service answered of each. */
+const REASONS = {
+    already: 'central_browseframeworks_alreadyadded',
+    hidden: 'central_browseframeworks_hidden',
+    gone: 'central_browseframeworks_gone',
 };
 
 /**
@@ -50,47 +61,27 @@ const updateAddButton = (modal, state) => {
 };
 
 /**
- * Add competencies to a template, each on its own account.
+ * Say why some were not added: each reason once, with the names of those it stopped. Core prints a toast's words as HTML.
  *
- * Core runs the calls of one request in order and stops at the first it refuses, and those after it, which never ran, end as
- * it did: they are asked for again without it. After a failure that is not the service's own refusal, such as a lost
- * connection, nothing more is asked, and nobody knows what was added: the answer alone may have been lost.
- *
- * @param {Number} templateid The template.
- * @param {Number[]} competencyids What to add.
- * @return {Promise<Object>} How many were added as far as is known, whether there may be more, and what the others failed of:
- *     {added, unknown, errors}.
+ * @param {Object[]} results What the service answered of each: {id, status}.
+ * @param {Map} names What the chosen ones are called, by their ids.
+ * @return {Promise<void>}
  */
-const addEach = async(templateid, competencyids) => {
-    const errors = [];
-    let added = 0;
-    let unknown = false;
-    let waiting = competencyids;
-    while (waiting.length > 0) {
-        // One request after another: each begins at what the one before it left.
-        const outcomes = await Promise.allSettled(Ajax.call(waiting.map((competencyid) => ({
-            methodname: 'core_competency_add_competency_to_template',
-            args: {templateid: templateid, competencyid: competencyid},
-        }))));
-        const failed = outcomes.findIndex(({status}) => status === 'rejected');
-        if (failed === -1) {
-            added += waiting.length;
-            break;
+const tellRefused = async(results, names) => {
+    for (const [status, key] of Object.entries(REASONS)) {
+        const stopped = results.filter((result) => result.status === status).map(({id}) => names.get(id) ?? String(id));
+        if (stopped.length > 0) {
+            const words = await getString(key, 'local_dimensions');
+            await addToast(`${escapeHtml(stopped.join(', '))}: ${words}`, {type: 'warning'});
         }
-        added += failed;
-        const {reason} = outcomes[failed];
-        errors.push(reason);
-        if (!reason?.errorcode) {
-            unknown = true;
-            break;
-        }
-        waiting = waiting.slice(failed + 1);
     }
-    return {added, unknown, errors};
 };
 
 /**
- * Add the checked-and-enabled competencies to the template, tell of those that failed and have the template read again.
+ * Add the checked-and-enabled competencies to the template, tell of those that were not and have the template read again.
+ *
+ * A request is whole or not at all, but for those the service names a reason of. After one that failed no other is made. Where it
+ * was not the service's own refusal, such as a lost connection, nobody knows what was added: the answer alone may have been lost.
  *
  * @param {Object} state Browser state.
  * @param {Event} event The modal save event.
@@ -103,12 +94,26 @@ const addSelected = async(state, event) => {
         event.preventDefault();
         return;
     }
-    const {added, unknown, errors} = await addEach(state.templateid, competencyids);
-    // One dialogue for each reason, however many it stopped.
-    new Map(errors.map((error) => [error?.message, error])).forEach((error) => notifyError(error));
-    if (added > 0 || unknown) {
-        await state.onadded();
+    const names = new Map(competencyids.map((id) => [id, state.names.get(String(id))]));
+    const results = [];
+    let unknown = false;
+    try {
+        for (let from = 0; from < competencyids.length; from += MOST) {
+            const answer = await Ajax.call([{
+                methodname: 'local_dimensions_add_template_competencies',
+                args: {templateid: state.templateid, competencyids: competencyids.slice(from, from + MOST)},
+            }])[0];
+            results.push(...answer.results);
+        }
+    } catch (error) {
+        unknown = !error?.errorcode;
+        notifyError(error);
     }
+    // One that is there already came from somebody else, and the page does not show it.
+    if (unknown || results.some(({status}) => status === 'added' || status === 'already')) {
+        state.onadded();
+    }
+    await tellRefused(results, names);
 };
 
 /**
@@ -159,6 +164,7 @@ export const show = async({templateid, contextid, excludeids, onadded}) => {
     const state = {
         frameworkid: frameworks.length ? Number(frameworks[0].id) : 0,
         checked: new Set(),
+        names: new Map(),
         excluded: new Set(excludeids.map(String)),
         excludedsuffix: () => addedlabel,
         loadmorelabel: loadmorelabel,

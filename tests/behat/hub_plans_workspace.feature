@@ -190,8 +190,8 @@ Feature: Work on the learning plan templates of the whole site in the Competency
     And I hover "Alpha" "local_dimensions > Template competency"
     And I click on "Actions of Alpha" "button" in the "Alpha" "local_dimensions > Template competency"
     Then "Show the templates that use it" "button" should exist in the "Actions of Alpha" "local_dimensions > Hub menu"
-    And "Move to position…" "button" should not exist in the "Actions of Alpha" "local_dimensions > Hub menu"
-    And "Remove from the template…" "button" should not exist in the "Actions of Alpha" "local_dimensions > Hub menu"
+    And "Change position…" "button" should not exist in the "Actions of Alpha" "local_dimensions > Hub menu"
+    And "Remove from the template" "button" should not exist in the "Actions of Alpha" "local_dimensions > Hub menu"
     # The control: the same entry, for who manages it.
     When I log out
     And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "sitemanager"

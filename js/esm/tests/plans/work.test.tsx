@@ -129,7 +129,7 @@ describe('the competencies', () => {
         draw();
         expect([501, 502, 503].map((id) => tools(id) !== null)).toEqual([false, false, false]);
         fireEvent.mouseEnter(row(501));
-        expect(names(tools(501) as HTMLElement)).toEqual(['movetoposition {$a}', 'actionsof C501']);
+        expect(names(tools(501) as HTMLElement)).toEqual(['movetoposition {$a}', 'removenow {$a}', 'actionsof C501']);
         fireEvent.click(within(row(501)).getByRole('button', {name: /^movetoposition/}));
         // Neither the row's press nor the button's own focus: what opens gives it back to the row.
         expect(asked).toEqual(['moveto 501']);
@@ -155,7 +155,7 @@ describe('the competencies', () => {
     });
 
     it.each([
-        ['who manages them', {}, ['moveup', 'movedown', 'movetoposition', 'editcompetency', 'using', 'remove']],
+        ['who manages them', {}, ['moveup', 'movedown', 'movetoposition', 'editcompetency', 'using', 'removenow']],
         ['a reader', READ, ['using']],
     ] as [string, Facts, string[]][])('have the same menu by key, by right click and by its button, for %s', (_, facts, all) => {
         draw({detail: detailWith(facts)});
@@ -182,6 +182,8 @@ describe('the competencies', () => {
         ['the space bar', {key: ' '}, ['describe 502']],
         ['Alt+Enter', {key: 'Enter', altKey: true}, ['editcompetency 502']],
         ['Delete', {key: 'Delete'}, ['remove 502']],
+        ['Alt+up', {key: 'ArrowUp', altKey: true}, ['moveup 502']],
+        ['Alt+down', {key: 'ArrowDown', altKey: true, repeat: true}, ['movedown 502']],
         ['the arrow back', {key: 'ArrowLeft'}, ['out']],
         ['Escape', {key: 'Escape'}, ['describe ', 'out']],
         ['a key held down', {key: 'Delete', repeat: true}, []],
@@ -221,6 +223,7 @@ describe('the competencies', () => {
     it('give a reader nothing by the keys and the double click that change something, and a manager all of it', () => {
         const changes = (): string[] => {
             fireEvent.keyDown(row(502), {key: 'Delete'});
+            fireEvent.keyDown(row(502), {key: 'ArrowDown', altKey: true});
             fireEvent.keyDown(row(502), {key: 'Enter', altKey: true});
             fireEvent.doubleClick(row(502));
             return asked.filter((one) => !one.startsWith('page'));
@@ -229,7 +232,7 @@ describe('the competencies', () => {
         expect(changes()).toEqual([]);
         unmount();
         draw();
-        expect(changes()).toEqual(['remove 502', 'editcompetency 502', 'editcompetency 502']);
+        expect(changes()).toEqual(['remove 502', 'movedown 502', 'editcompetency 502', 'editcompetency 502']);
     });
 
     it('are none, said with the way to add some to whoever may', () => {

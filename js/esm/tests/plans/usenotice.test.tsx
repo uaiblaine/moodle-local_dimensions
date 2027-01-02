@@ -103,3 +103,33 @@ it('leaves what went wrong over what is told after it, until it is closed', () =
     does('close');
     expect(result.current.toast).toBeNull();
 });
+
+it('takes a message away once who told it knows more, from wherever it stands', () => {
+    let first = 0;
+    act(() => {
+        first = result.current.tell({text: 'Not known.', failed: true});
+    });
+    tell({text: 'Hidden.', undo: jest.fn()});
+    act(() => result.current.forget(first));
+    expect(result.current.toast).toMatchObject({text: 'Hidden.', standing: []});
+    act(() => {
+        first = result.current.tell({text: 'Not known.', failed: true});
+    });
+    act(() => result.current.forget(first - 1));
+    expect(result.current.toast?.text).toBe('Not known.');
+    act(() => result.current.forget(first));
+    expect(result.current.toast).toBeNull();
+});
+
+it('says what is long on its way for as long as it is, over what went wrong before', () => {
+    tell({text: 'Not known.', failed: true});
+    act(() => result.current.wait('Saving…'));
+    expect(result.current.toast).toMatchObject({text: 'Saving…', going: true, undo: false, standing: [{text: 'Not known.'}]});
+    does('waited');
+    expect(result.current.toast).toMatchObject({text: 'Not known.', failed: true, standing: []});
+    does('close');
+    act(() => result.current.wait('Saving…'));
+    tell({text: 'Hidden.', undo: jest.fn()});
+    does('waited');
+    expect(result.current.toast).toMatchObject({text: 'Hidden.', undo: true, standing: []});
+});

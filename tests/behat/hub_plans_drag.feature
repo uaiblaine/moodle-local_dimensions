@@ -34,13 +34,13 @@ Feature: Drag a competency to another place of a learning plan template in the C
     Then I should see "Position 2 of 3" in the "[data-region='drag-layer']" "css_element"
     And I let go of the competency row
     And "[data-region='drag-layer']" "css_element" should not exist
-    And I should see "Competency 2 of 3" in the ".local-dimensions-plans > [aria-live='polite']" "css_element"
+    And I should see "“Alpha competency” is now 2 of 3." in the ".local-dimensions-plans > [aria-live='polite']" "css_element"
     And the focused element is "//div[@role='treeitem'][@aria-posinset='2'][.//span[.='Alpha competency']]" "xpath_element"
     # And upwards, over the first one.
     When I drag the template competency "Gamma competency" over the "top" of "Beta competency"
     Then I should see "Position 1 of 3" in the "[data-region='drag-layer']" "css_element"
     And I let go of the competency row
-    And I should see "Competency 1 of 3" in the ".local-dimensions-plans > [aria-live='polite']" "css_element"
+    And I should see "“Gamma competency” is now 1 of 3." in the ".local-dimensions-plans > [aria-live='polite']" "css_element"
     And I reload the page
     And "//div[@role='treeitem'][@aria-posinset='1'][.//span[.='Gamma competency']]" "xpath_element" should exist
     And "//div[@role='treeitem'][@aria-posinset='2'][.//span[.='Beta competency']]" "xpath_element" should exist

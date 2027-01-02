@@ -540,14 +540,12 @@ final class hub_javascript_guards_test extends \basic_testcase {
             'cohort_manager' => ['removeCohort(state, row).catch(notifyError);', 'if (!await askSave('],
             'roles_manager' => ['onRemove(state, row).catch(notifyError);', 'if (!await askSave('],
             'enrol_methods' => ["queueAction(state, 'remove').catch(notifyError);", 'if (!await askSave('],
-            'plans_windows' => ['if (!await askSave('],
         ];
         foreach ($callers as $module => $fragments) {
             foreach ($fragments as $fragment) {
                 $this->assertStringContainsString($fragment, $this->source($module), $module);
             }
         }
-        // The window of a removal rejects, and the workspace that asked for it says so: wiring.test.tsx of js/esm/tests/plans.
     }
 
     /**

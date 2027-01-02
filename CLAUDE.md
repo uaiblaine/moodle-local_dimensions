@@ -942,9 +942,12 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   outlive the workspace that opened them. Every call of it is caught and told. `people` comes at each closing, changed or not.
 - **What a template or a competency may have done to it is `plans/commands.ts`'s**, for the menu, the toolbar, the keys and the title; the toolbar has nothing that
   the menu lacks.
-- **A list with no levels drags by `usetreedrag.ts`' `flat`**, never by a copy. In the plans tab its drop is `usewrites.moveTo()`, and who drags is asked of *Move to
-  position* (`RowDrag.tsx`). An order being written lies over the detail (`State.ordering`, drawn by `drawnDetail()`): the competencies are read through that,
-  never from `state.detail.detail`. Gates: `mutations/hub_plans_competencies.conf`.
+- **A list with no levels drags by `usetreedrag.ts`' `flat`**, never by a copy; who drags is asked of the order's own action (`RowDrag.tsx`).
+- **Every change of a template's competencies in the tab is `useorder.ts`'s**: a drop, a key, the menu, the window, a removal and each Undo. A place is its two
+  neighbours (`order.ts`, pure); what is pending lies over the detail (`State.ordering`, drawn by `drawnDetail()`), so the competencies are read through that and never
+  from `state.detail.detail`; the order in the answer is what is drawn. No JavaScript names core's three services (`template_order_doors_test`). Gates:
+  `mutations/hub_plans_competencies.conf`.
+- **A button that removes a row counts one press**: the next row comes under the pointer. **Core's toast prints HTML**: a name that goes in one is escaped.
 - **The whole site is a place of its own** (`wholesite` in the pane, the address and `nav`): the locked entry never is it and never writes it. An address of this
   tab that names a context and says nothing of it means the context. `keepPlace()` writes the three, after the answer.
 - **A `form-select` in a row**: every flex item around it says `min-width: 0`
