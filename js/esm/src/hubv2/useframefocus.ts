@@ -28,6 +28,7 @@
 
 import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import type {RefObject} from 'react';
+import {TAB_REGION} from './tabregion';
 
 /** The way out, and what is in the frame's place once its words are lost. */
 const WAY = '.local-dimensions-hubv2-frameway';
@@ -88,6 +89,6 @@ export const useFrameFocus = (place: RefObject<HTMLElement | null>, stage: Stage
     }, [place, stage]);
     return useCallback(() => {
         stood.current = onWayOut() && (place.current?.contains(document.activeElement) ?? false);
-        region.current = place.current?.closest<HTMLElement>('[data-region="structure"]') ?? null;
+        region.current = place.current?.closest<HTMLElement>(TAB_REGION) ?? null;
     }, [place]);
 };

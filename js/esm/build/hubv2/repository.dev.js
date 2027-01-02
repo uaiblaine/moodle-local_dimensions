@@ -169,6 +169,8 @@ export {
   PATIENCE,
   browse,
   browseMany,
+  call,
+  callMany,
   childrenOf,
   countCompetencies,
   courseLinks,

@@ -62,6 +62,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(\local_dimensions\external\list_template_cohort_roles::class)]
 #[CoversClass(\local_dimensions\external\list_template_cohorts::class)]
 #[CoversClass(\local_dimensions\external\list_template_participants::class)]
+#[CoversClass(\local_dimensions\external\list_templates::class)]
+#[CoversClass(\local_dimensions\external\search_templates::class)]
+#[CoversClass(\local_dimensions\external\get_template::class)]
 #[CoversClass(\local_dimensions\external\search_competencies::class)]
 #[CoversClass(\local_dimensions\external\search_linkable_courses::class)]
 #[CoversClass(\local_dimensions\external\search_structure::class)]
@@ -339,6 +342,51 @@ final class hub_plain_names_test extends \advanced_testcase {
         $html = $OUTPUT->render_from_template('local_dimensions/central/plans', $data);
         $this->assert_escaped_once($html);
         $this->assertStringContainsString('data-templatename="' . self::NAME_HTML . '"', $html);
+    }
+
+    /**
+     * The services of the Learning plans tab send names, places, labels and ID numbers plain.
+     *
+     * @param int $striptags The site's formatstringstriptags.
+     * @return void
+     */
+    #[DataProvider('striptags_provider')]
+    public function test_template_services_send_plain_names(int $striptags): void {
+        $this->resetAfterTest();
+        $this->set_striptags($striptags);
+        $f = $this->create_fixture();
+        $above = $this->getDataGenerator()->create_category(['name' => self::NAME]);
+        $category = $this->getDataGenerator()->create_category(['name' => self::NAME, 'parent' => $above->id]);
+        $inside = (int) $this->getDataGenerator()->get_plugin_generator('core_competency')->create_template([
+            'shortname' => self::NAME,
+            'contextid' => \context_coursecat::instance($category->id)->id,
+        ])->get('id');
+
+        $list = $this->call_service('local_dimensions_list_templates', ['query' => 'R&D']);
+        $row = $this->item($list['items'], 'id', $f['templateid']);
+        $this->assertSame([self::NAME, self::NAME], [$row['shortname'], $row['idnumber']]);
+        $place = $this->item($list['groups'], 'categoryid', (int) $category->id);
+        $this->assertSame([self::NAME, self::NAME . ' / ' . self::NAME], [$place['name'], $place['path']]);
+        $list = $this->call_service('local_dimensions_list_templates', ['competencyids' => (string) $f['childid']]);
+        $this->assertSame(self::NAME, $this->item($list['filters'], 'id', $f['childid'])['shortname']);
+
+        $search = $this->call_service('local_dimensions_search_templates', ['query' => 'R&D']);
+        $hit = $this->item($search['templates'], 'id', $f['templateid']);
+        $this->assertSame([self::NAME, self::NAME], [$hit['shortname'], $hit['idnumber']]);
+        $this->assertSame(self::NAME, $this->item($search['competencies'], 'id', $f['childid'])['shortname']);
+
+        $told = $this->call_service('local_dimensions_get_template', ['templateid' => $f['templateid']]);
+        foreach (['shortname', 'idnumber', 'type', 'tag1', 'tag2'] as $key) {
+            $this->assertSame(self::NAME, $told['template'][$key], $key);
+        }
+        foreach (['shortname', 'path', 'frameworkname'] as $key) {
+            $this->assertSame(self::NAME, $told['competencies'][0][$key], $key);
+        }
+        $told = $this->call_service('local_dimensions_get_template', ['templateid' => $inside]);
+        $this->assertSame(
+            [self::NAME, self::NAME . ' / ' . self::NAME],
+            [$told['template']['contextname'], $told['template']['contextpath']]
+        );
     }
 
     /**
@@ -684,7 +732,7 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/\+ \x60\$\{escapeHtml\(user\.identity\)\}<\/span>\x60;/',
             ],
             'competency_detail' => ['/title: escapeHtml\(data\.name\),/'],
-            'plans' => [
+            'plans_windows' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',
             ],

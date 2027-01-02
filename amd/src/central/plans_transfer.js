@@ -16,9 +16,8 @@
 /**
  * Learning plans tab: CSV transfer of learning plan templates.
  *
- * The export modal offers the templates the tab currently lists (its select is built from the
- * rendered rows, so the offering can never exceed what is on screen) and downloads the CSV the
- * local_dimensions_export_templates web service returns.
+ * The export modal offers the templates it is given and downloads the CSV the local_dimensions_export_templates
+ * web service returns, which asks for the right over each of them.
  *
  * Import is two steps: an upload-only dynamic form, then a preview modal showing what the file
  * would do to this site. The preview's header refresh button re-fetches it, so frameworks imported
@@ -39,7 +38,6 @@ import Templates from 'core/templates';
 import {getString} from 'core/str';
 import {flashRow} from 'local_dimensions/central/flash';
 import {notifyError} from 'local_dimensions/central/errors';
-import {reloadPane} from 'local_dimensions/central/tabs';
 import {focusFirst, focusWasLost} from 'local_dimensions/learner_cues';
 import {add as addToast, addToastRegion} from 'local_dimensions/central/toast';
 import {makeSpinner, triggerDownload} from 'local_dimensions/central/download';
@@ -51,7 +49,6 @@ const IMPORT_FORM_CLASS = 'local_dimensions\\form\\import_templates_dynamic_form
 const WRITTEN = ['created', 'updated'];
 
 const SELECTORS = {
-    templateRow: '[data-region="template-row"]',
     select: '[data-region="export-select"]',
     selectAll: '[data-action="export-selectall"]',
     download: '[data-action="download"]',
@@ -72,26 +69,23 @@ const SELECTORS = {
 };
 
 /**
- * Populate the export select from the tab's rendered template rows, pre-selecting the template
- * the tab currently shows in its detail pane.
+ * Populate the export select.
  *
  * @param {HTMLElement} body The modal body.
- * @param {HTMLElement} region The plans region (holds the rows and the selected template id).
+ * @param {Array} templates The templates to offer, see openExportModal().
+ * @param {Number[]} selectedids Those chosen beforehand.
  * @return {void}
  */
-const fillTemplateSelect = (body, region) => {
+const fillTemplateSelect = (body, templates, selectedids) => {
     const select = body.querySelector(SELECTORS.select);
     if (!select) {
         return;
     }
-    const selectedid = region.dataset.templateid || '';
-    region.querySelectorAll(SELECTORS.templateRow).forEach((row) => {
+    templates.forEach(({id, name, idnumber}) => {
         const option = document.createElement('option');
-        option.value = row.dataset.id;
-        option.textContent = row.dataset.idnumber
-            ? `${row.dataset.name} (${row.dataset.idnumber})`
-            : row.dataset.name;
-        option.selected = row.dataset.id === selectedid;
+        option.value = id;
+        option.textContent = idnumber ? `${name} (${idnumber})` : name;
+        option.selected = selectedids.includes(id);
         select.append(option);
     });
 };
@@ -170,10 +164,10 @@ const downloadFramework = async(button) => {
  * Fetch the selected templates as CSV and hand the file to the browser, with a loader.
  *
  * @param {Modal} modal The export modal.
- * @param {HTMLElement} region The plans region (carries the hub context id).
+ * @param {Number} contextid The context the service is called in.
  * @return {Promise<void>}
  */
-const downloadTemplates = async(modal, region) => {
+const downloadTemplates = async(modal, contextid) => {
     const body = modal.getBody()[0];
     const select = body.querySelector(SELECTORS.select);
     const button = body.querySelector(SELECTORS.download);
@@ -190,7 +184,7 @@ const downloadTemplates = async(modal, region) => {
     try {
         const result = await Ajax.call([{
             methodname: 'local_dimensions_export_templates',
-            args: {templateids: ids.join(','), contextid: Number(region.dataset.contextid)},
+            args: {templateids: ids.join(','), contextid: contextid},
         }])[0];
         triggerDownload(result.filename, result.content);
         offerFrameworks(body, result.frameworks || []);
@@ -205,12 +199,15 @@ const downloadTemplates = async(modal, region) => {
 };
 
 /**
- * Open the export-templates modal for the Learning plans tab.
+ * Open the export-templates modal.
  *
- * @param {HTMLElement} region The plans region.
+ * @param {Object} args
+ * @param {Number} args.contextid The context the service is called in; the right is asked in each template's own.
+ * @param {Array} args.templates The templates to offer, each {id, name, idnumber}, the texts plain.
+ * @param {Number[]} args.selectedids Those chosen beforehand.
  * @return {Promise<void>}
  */
-export const openExportModal = async(region) => {
+export const openExportModal = async({contextid, templates, selectedids}) => {
     const [title, body] = await Promise.all([
         getString('central_plans_export_title', 'local_dimensions'),
         Templates.render('local_dimensions/central/plans_export', {}),
@@ -222,14 +219,14 @@ export const openExportModal = async(region) => {
         // The toast region is hosted in the modal body: the page-level wrapper sits below the
         // modal's z-index, so a toast fired from here would otherwise land behind the dialog.
         addToastRegion(modal.getBody()[0]).catch(notifyError);
-        fillTemplateSelect(modal.getBody()[0], region);
+        fillTemplateSelect(modal.getBody()[0], templates, selectedids);
     });
     modal.getRoot().on('change', SELECTORS.selectAll, (event) => {
         toggleSelectAll(modal.getBody()[0], event.target.checked);
     });
     modal.getRoot().on('click', SELECTORS.download, (event) => {
         event.preventDefault();
-        downloadTemplates(modal, region).catch(notifyError);
+        downloadTemplates(modal, contextid).catch(notifyError);
     });
     modal.getRoot().on('click', SELECTORS.downloadFramework, (event) => {
         event.preventDefault();
@@ -448,10 +445,10 @@ const settleView = (modal) => {
  *
  * @param {Modal} modal The preview modal.
  * @param {Object} state The preview's state, see openPreviewModal().
- * @param {HTMLElement} pane The tab pane, reloaded once something was written.
+ * @param {Function} onapplied Called once something was written; what it returns is waited for.
  * @return {Promise<void>}
  */
-const applySelections = async(modal, state, pane) => {
+const applySelections = async(modal, state, onapplied) => {
     const body = modal.getBody()[0];
     const selections = collectSelections(body);
     if (!selections.length) {
@@ -473,9 +470,7 @@ const applySelections = async(modal, state, pane) => {
         if (response.counts.created + response.counts.updated > 0) {
             // What was written stays written, so the button that leaves no longer says "Cancel".
             modal.setButtonText('cancel', await getString('closebuttontitle', 'core'));
-            if (pane) {
-                await reloadPane(pane, undefined, {quiet: true});
-            }
+            await onapplied();
         }
     } finally {
         state.applying = false;
@@ -491,11 +486,11 @@ const applySelections = async(modal, state, pane) => {
  * keys written so far, which outlive a preview read again), applying (a run is on its way) and reading (the
  * promise of the latest read of the file).
  *
- * @param {HTMLElement} pane The tab pane, reloaded after a successful apply.
+ * @param {Function} onapplied Called after each run that wrote something.
  * @param {Object} settings The draft handle and parse settings the upload form returned.
  * @return {Promise<void>}
  */
-const openPreviewModal = async(pane, settings) => {
+const openPreviewModal = async(onapplied, settings) => {
     const [title, savelabel, loading] = await Promise.all([
         getString('central_plans_import_preview_title', 'local_dimensions'),
         getString('central_plans_import_apply', 'local_dimensions'),
@@ -523,7 +518,7 @@ const openPreviewModal = async(pane, settings) => {
     modal.getRoot().on(ModalEvents.save, (event) => {
         // The modal stays open: the outcomes are painted onto the rows the operator was reading.
         event.preventDefault();
-        applySelections(modal, state, pane).catch(notifyError);
+        applySelections(modal, state, onapplied).catch(notifyError);
     });
     modal.show();
 };
@@ -535,15 +530,17 @@ const openPreviewModal = async(pane, settings) => {
  * second modal while Bootstrap is still tearing down the first races its body-class cleanup and
  * can leave the page unscrollable.
  *
- * @param {HTMLElement} pane The tab pane, reloaded after a successful apply.
- * @param {HTMLElement} region The plans region (carries the hub context id).
+ * @param {Object} args
+ * @param {Number} args.contextid The context the new templates will live in.
+ * @param {Function} args.onapplied Called after each run that wrote something; what it returns is waited for before the
+ *     preview's button is offered again.
  * @return {Promise<void>}
  */
-export const openImportModal = async(pane, region) => {
+export const openImportModal = async({contextid, onapplied}) => {
     let uploaded = null;
     const form = new ModalForm({
         formClass: IMPORT_FORM_CLASS,
-        args: {contextid: Number(region.dataset.contextid)},
+        args: {contextid: contextid},
         modalConfig: {title: await getString('central_plans_import_title', 'local_dimensions')},
     });
     form.addEventListener(form.events.FORM_SUBMITTED, (event) => {
@@ -556,7 +553,7 @@ export const openImportModal = async(pane, region) => {
             }
             const settings = uploaded;
             uploaded = null;
-            openPreviewModal(pane, settings).catch(notifyError);
+            openPreviewModal(onapplied, settings).catch(notifyError);
         });
     });
     form.show();

@@ -67,12 +67,16 @@ export type ErrorsModule = {notifyError: (error: unknown) => Promise<void>};
  * (structure.id, .tax, .rule), the workspace's lens, how its map is arranged and its panes (structure.lens, .arrangement,
  * .outlinewidth, .panelwidth, .panelhidden). Only a store the page seeded knows the viewer's. `classicgone` is written false once
  * the line that says that the classic view is gone was closed, and never anything else.
+ *
+ * The Learning plans tab keeps its own in a section of its own, `plans`, with whether its list has the hidden templates; a store
+ * that knows neither has none.
  */
 export type PreferencesModule = {
-    getDisplay: () => {structure: Record<string, unknown>},
+    getDisplay: () => {structure: Record<string, unknown>, plans?: Record<string, unknown>, plansshowdisabled?: boolean},
     getNav: () => {showhiddencats: boolean},
     isInitialised: () => boolean,
-    saveDisplay: (partial: {structure: Record<string, boolean | string | number>} | {classicgone: false}) => void,
+    saveDisplay: (partial: {structure: Record<string, boolean | string | number>} | {classicgone: false}
+        | {plans: Record<string, boolean | string | number>} | {plansshowdisabled: boolean}) => void,
 };
 
 /**
@@ -112,6 +116,28 @@ export type TabsModule = {
 /** Local_dimensions/central/toast: the hub's toasts, in the page's region, which outlives the workspace. */
 export type ToastModule = {add: (message: string, configuration?: Record<string, unknown>) => Promise<void>};
 
+/**
+ * Local_dimensions/central/plans_windows: the windows of the Learning plans tab, one function each. None answers to who opened
+ * it, which may be gone by then: each ends by an event of the document. askPosition() alone answers, with the competency whose
+ * place was chosen, or null. The export ends by none, since it changes nothing.
+ */
+export type PlansWindowsModule = {
+    openTemplate: (args: {contextid: number, token: number} | {templateid: number, token: number}) => unknown,
+    openCompetency: (args: {templateid: number, competencyid: number, frameworkid: number}) => unknown,
+    deleteTemplate: (args: {templateid: number, name: string}) => unknown,
+    removeCompetency: (args: {templateid: number, competencyid: number, name: string}) => unknown,
+    askPosition: (args: {items: {id: number, name: string}[], competencyid: number}) => Promise<number | null>,
+    addCompetencies: (args: {templateid: number, contextid: number, excludeids: number[]}) => unknown,
+    manageParticipants: (args: {
+        templateid: number, templatename: string, contextid: number, tab?: 'cohorts' | 'users' | 'roles' | 'enrol',
+        rights: Record<'canassignroles' | 'canmanageenrol' | 'cancohortpage' | 'canuserpage' | 'canenrolpage', boolean>,
+    }) => unknown,
+    importTemplates: (args: {contextid: number}) => unknown,
+    exportTemplates: (args: {
+        contextid: number, templates: {id: number, name: string, idnumber: string}[], selectedids: number[],
+    }) => unknown,
+};
+
 /** Every AMD module the canvas may load, by its RequireJS name. */
 export interface Modules {
     'core/ajax': AjaxModule,
@@ -123,6 +149,7 @@ export interface Modules {
     'local_dimensions/central/structure': StructureTabModule,
     'local_dimensions/central/context': ContextModule,
     'local_dimensions/central/tabs': TabsModule,
+    'local_dimensions/central/plans_windows': PlansWindowsModule,
     'local_dimensions/central/toast': ToastModule,
 }
 

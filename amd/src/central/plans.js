@@ -14,8 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Learning plans tab: select a template, filter by competency, and create/edit/delete templates
- * in a modal (no page reload). Context arrives via the pane dataset (set by central/context).
+ * Learning plans tab: select a template, filter by competency, and open the windows that change one
+ * (central/plans_windows), whose event draws the tab again (no page reload). Context arrives via the
+ * pane dataset (set by central/context).
  *
  * @module     local_dimensions/central/plans
  * @copyright  2026 Anderson Blaine
@@ -24,16 +25,11 @@
 
 import Ajax from 'core/ajax';
 import {flashRow} from 'local_dimensions/central/flash';
-import ModalForm from 'core_form/modalform';
-import ModalDeleteCancel from 'core/modal_delete_cancel';
-import ModalSaveCancel from 'core/modal_save_cancel';
-import ModalEvents from 'core/modal_events';
 import {notifyError} from 'local_dimensions/central/errors';
-import Templates from 'core/templates';
 import {enhance} from 'core/form-autocomplete';
-import {askDelete, askSave, oneAtATime} from 'local_dimensions/central/question';
-import {escapeHtml} from 'local_dimensions/central/escape';
-import {getString, getStrings} from 'core/str';
+import {oneAtATime} from 'local_dimensions/central/question';
+import {getString} from 'core/str';
+import * as Windows from 'local_dimensions/central/plans_windows';
 import {openExportModal, openImportModal} from 'local_dimensions/central/plans_transfer';
 import {show as showCompetencyBrowser} from 'local_dimensions/central/competency_browser';
 import {show as showParticipants} from 'local_dimensions/central/participants_manager';
@@ -44,8 +40,6 @@ import * as ActionFooter from 'local_dimensions/central/action_footer';
 import {openCompetencyDetailModal} from 'local_dimensions/central/competency_detail';
 import * as Preferences from 'local_dimensions/central/preferences';
 
-const FORM_CLASS = 'local_dimensions\\form\\template_dynamic_form';
-const COMPETENCY_FORM_CLASS = 'local_dimensions\\form\\competency_dynamic_form';
 const DATASOURCE = 'local_dimensions/central/competency_datasource';
 
 /** @type {HTMLElement|null} The tab region, captured at init for the footer dispatch. */
@@ -263,175 +257,51 @@ const showMade = async(pane, templateid) => {
  * Show the template that was just created. A filter by competency goes, since it has none yet.
  *
  * @param {HTMLElement} pane
- * @param {Object} saved What the form answered, with the template's id.
+ * @param {Number} templateid
  * @return {Promise<void>}
  */
-const showCreated = (pane, saved) => {
+const showCreated = (pane, templateid) => {
     pane.dataset.competencyids = '';
-    return showMade(pane, Number(saved.templateid));
+    return showMade(pane, templateid);
 };
 
 /**
- * Open a modal form (template or competency) and refresh the tab on success.
+ * Draw the tab again after what a window changed.
  *
  * @param {HTMLElement} pane
- * @param {String} formclass Fully-qualified dynamic-form class.
- * @param {Object} args
- * @param {String} titlekey
- * @param {String} titlecomponent
- * @param {Function} [onsaved] Draws the tab after the save, given the pane and the form's answer.
- */
-const openForm = async(pane, formclass, args, titlekey, titlecomponent, onsaved = (tab) => reloadKeepingPlace(tab)) => {
-    const form = new ModalForm({
-        formClass: formclass,
-        args,
-        modalConfig: {title: await getString(titlekey, titlecomponent)},
-    });
-    form.addEventListener(form.events.FORM_SUBMITTED, (event) => onsaved(pane, event.detail).catch(notifyError));
-    form.show();
-};
-
-/**
- * The three sentences about a template's plans in its deletion's modal.
- *
- * @param {Number} count How many plans it has, at least one. An integer: the first sentence holds markup and is printed
- *     with a triple stash.
- * @return {Promise<String[]>} How many use it, what unlinking them does and what deleting them does.
- */
-const templatePlanWords = (count) => {
-    if (count === 1) {
-        return getStrings([
-            {key: 'managetemplates_delete_inplans_one', component: 'local_dimensions'},
-            {key: 'managetemplates_delete_unlink_note_one', component: 'local_dimensions'},
-            {key: 'managetemplates_delete_deleteplans_note_one', component: 'local_dimensions'},
-        ]);
-    }
-    return getStrings([
-        {key: 'managetemplates_delete_inplans', component: 'local_dimensions', param: count},
-        {key: 'managetemplates_delete_unlink_note', component: 'local_dimensions', param: count},
-        {key: 'managetemplates_delete_deleteplans_note', component: 'local_dimensions', param: count},
-    ]);
-};
-
-/**
- * Why a template's plans cannot be unlinked: core refuses it for a completed one.
- *
- * @param {Number} count How many plans are completed.
- * @return {Promise<String>} The sentence, empty with none.
- */
-const completedPlanWords = (count) => {
-    if (count === 0) {
-        return Promise.resolve('');
-    }
-    if (count === 1) {
-        return getString('managetemplates_delete_completed_one', 'local_dimensions');
-    }
-    return getString('managetemplates_delete_completed', 'local_dimensions', count);
-};
-
-/**
- * Delete a template, asking how to handle its learning plans when it has any.
- *
- * With plans, a delete/cancel modal names the template, shows how many plans it
- * has now, which the page may not know, and spells out the consequence of each
- * choice: unlink (default — the plans keep existing without a template) or
- * delete the learner plans. With a completed plan unlinking is not offered and
- * nothing is chosen beforehand: Delete waits for a choice.
- * One press at a time: a second one while it is asked or carried out does nothing.
- *
- * @param {HTMLElement} pane
- * @param {String|Number} id
- * @param {String} name
+ * @param {Object} change The detail of the windows' event.
+ * @param {String} change.what What was done.
+ * @param {Number} change.templateid The template it was done to.
+ * @param {Boolean} change.created Whether that one is new.
  * @return {Promise<void>}
  */
-const deleteTemplate = oneAtATime(async(pane, id, name) => {
-    const templateid = Number(id);
-    const {plancount, completedcount} = await Ajax.call([{
-        methodname: 'local_dimensions_template_delete_check',
-        args: {templateid: templateid},
-    }])[0];
-
-    const remove = (deleteplans) => Ajax.call([{
-        methodname: 'core_competency_delete_template',
-        args: {id: templateid, deleteplans: deleteplans},
-    }])[0].then(() => reloadPane(pane)).catch(notifyError);
-
-    if (plancount > 0) {
-        const [inplanslabel, unlinknote, deleteplansnote] = await templatePlanWords(plancount);
-        const [completednote, chooselabel] = await Promise.all([
-            completedPlanWords(completedcount),
-            getString('managetemplates_delete_choose', 'local_dimensions'),
-        ]);
-        const {html} = await Templates.renderForPromise('local_dimensions/delete_template_modal', {
-            name: name,
-            inplanslabel: inplanslabel,
-            unlinknote: unlinknote,
-            deleteplansnote: deleteplansnote,
-            completednote: completednote,
-        });
-        const modal = await ModalDeleteCancel.create({
-            title: getString('managetemplates_delete', 'local_dimensions'),
-            body: html,
-            show: true,
-            removeOnClose: true,
-        });
-        modal.getRoot().addClass('local-dimensions-modal');
-        const missing = modal.getRoot()[0].querySelector('[data-region="delete-template-missing"]');
-        modal.getRoot()[0].addEventListener('change', () => {
-            missing.textContent = '';
-        });
-        // Core reports the choice before the closing, which also comes with Escape, the cross and a click outside.
-        const deleteplans = await new Promise((resolve) => {
-            modal.getRoot().on(ModalEvents.delete, (event) => {
-                const checked = modal.getRoot()[0]
-                    .querySelector('input[name="local-dimensions-delete-template-choice"]:checked');
-                if (!checked) {
-                    event.preventDefault();
-                    missing.textContent = chooselabel;
-                    return;
-                }
-                resolve(checked.value === 'delete');
-            });
-            modal.getRoot().on(ModalEvents.hidden, () => resolve(null));
-        });
-        if (deleteplans !== null) {
-            await remove(deleteplans);
-        }
-        return;
+const redraw = (pane, {what, templateid, created}) => {
+    if (what === 'deleted') {
+        return reloadPane(pane);
     }
+    return created ? showCreated(pane, templateid) : reloadKeepingPlace(pane);
+};
 
-    // The name is plain (the modal template above escapes it itself); this body is HTML.
-    const title = await getString('deletetemplate', 'tool_lp', escapeHtml(name));
-    if (!await askDelete(await getString('delete'), title)) {
-        return;
+/** @type {Promise<void>} The latest drawing that a window's event asked for; it never rejects. */
+let redrawn = Promise.resolve();
+
+document.addEventListener(Windows.CHANGED_EVENT, ({detail}) => {
+    if (activePane) {
+        redrawn = redraw(activePane, detail).catch(notifyError);
     }
-    await remove(false);
 });
 
 /**
- * Remove a competency from the template after a lightweight confirm, then refresh the tab.
+ * Delete a template. Its button, in the page's footer, is within reach until the tab is drawn without the template, and a
+ * press on it does nothing until then.
  *
- * @param {HTMLElement} pane
- * @param {String|Number} id
- * @param {String} name
+ * @param {Object} args What the window takes.
  * @return {Promise<void>}
  */
-const removeCompetency = async(pane, id, name) => {
-    const competencyid = Number(id);
-    const [title, body, removelabel] = await Promise.all([
-        getString('central_removecompetency', 'local_dimensions'),
-        getString('central_removecompetency_confirm', 'local_dimensions', escapeHtml(name)),
-        getString('remove'),
-    ]);
-    if (!await askSave(title, body, removelabel)) {
-        return;
-    }
-    await Ajax.call([{
-        methodname: 'core_competency_remove_competency_from_template',
-        args: {templateid: Number(pane.dataset.templateid), competencyid: competencyid},
-    }])[0];
-    reloadKeepingPlace(pane).catch(notifyError);
-};
+const deleteTemplate = oneAtATime(async(args) => {
+    await Windows.deleteTemplate(args);
+    await redrawn;
+});
 
 /**
  * Read the persisted display-toggle choice from the shared preferences store.
@@ -672,10 +542,8 @@ const initDragReorder = (region, pane) => {
 };
 
 /**
- * Open the "move to position" modal for a competency row: a numbered select of every
- * position (annotated with the competency currently there). Saving issues one reorder
- * web-service call and repositions the row in place — the practical path for long
- * lists, and the keyboard-accessible one (drag-and-drop is pointer-only).
+ * Ask for a competency row's new position. Choosing one issues one reorder web-service call and
+ * repositions the row in place.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} region
@@ -689,57 +557,40 @@ const moveCompetencyTo = async(pane, region, target) => {
         return;
     }
     const rows = [...list.querySelectorAll('[data-competency]')];
-    if (rows.length < 2) {
+    const other = await Windows.askPosition({
+        items: rows.map((li) => ({
+            id: Number(li.dataset.competency),
+            name: li.querySelector(SELECTORS.compName)?.textContent.trim() ?? '',
+        })),
+        competencyid: Number(row.dataset.competency),
+    });
+    if (other === null) {
         return;
     }
-    const current = rows.indexOf(row);
-    const options = rows.map((li, index) => {
-        const name = li.querySelector(SELECTORS.compName);
-        return {
-            value: index,
-            label: (index + 1) + '. ' + (name ? name.textContent.trim() : ''),
-            selected: index === current,
-        };
-    });
-    const {html} = await Templates.renderForPromise('local_dimensions/central/move_competency_modal', {options: options});
-    const modal = await ModalSaveCancel.create({
-        title: getString('central_plans_moveto', 'local_dimensions'),
-        body: html,
-        show: true,
-        removeOnClose: true,
-    });
-    modal.getRoot().addClass('local-dimensions-modal');
-    modal.getRoot().on(ModalEvents.save, () => {
-        const select = modal.getRoot()[0].querySelector('#local-dimensions-plans-move-position');
-        const targetindex = select ? Number(select.value) : current;
-        if (targetindex === current || !rows[targetindex]) {
-            return;
+    const reference = rows.find((li) => Number(li.dataset.competency) === other);
+    Ajax.call([{
+        methodname: 'core_competency_reorder_template_competency',
+        args: {
+            templateid: Number(pane.dataset.templateid),
+            competencyidfrom: Number(row.dataset.competency),
+            competencyidto: Number(reference.dataset.competency),
+        },
+    }])[0].then(() => {
+        // Core lands the row after the occupant when moving down, before it when
+        // moving up — mirror that in place so the list matches without a reload.
+        if (rows.indexOf(reference) > rows.indexOf(row)) {
+            reference.after(row);
+        } else {
+            reference.before(row);
         }
-        const reference = rows[targetindex];
-        Ajax.call([{
-            methodname: 'core_competency_reorder_template_competency',
-            args: {
-                templateid: Number(pane.dataset.templateid),
-                competencyidfrom: Number(row.dataset.competency),
-                competencyidto: Number(reference.dataset.competency),
-            },
-        }])[0].then(() => {
-            // Core lands the row after the occupant when moving down, before it when
-            // moving up — mirror that in place so the list matches without a reload.
-            if (targetindex > current) {
-                reference.after(row);
-            } else {
-                reference.before(row);
-            }
-            refreshMoveState(list);
-            flashRow(row);
-            return null;
-        }).catch((error) => {
-            notifyError(error);
-            // Restoring the server's order from a failure handler is intentional.
-            // eslint-disable-next-line promise/no-nesting
-            reloadKeepingPlace(pane).catch(() => null);
-        });
+        refreshMoveState(list);
+        flashRow(row);
+        return null;
+    }).catch((error) => {
+        notifyError(error);
+        // Restoring the server's order from a failure handler is intentional.
+        // eslint-disable-next-line promise/no-nesting
+        reloadKeepingPlace(pane).catch(() => null);
     });
 };
 
@@ -858,41 +709,47 @@ const ACTION_HANDLERS = {
         target.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
         Preferences.saveDisplay({panels: {planslist: !panel.hidden}});
     },
-    'browse-frameworks': (pane, region) => showCompetencyBrowser(
-        pane,
-        region,
-        () => reloadKeepingPlace(pane, undefined, false)
-    ).catch(notifyError),
-    'export-templates': (pane, region) => openExportModal(region).catch(notifyError),
-    'import-templates': (pane, region) => openImportModal(pane, region).catch(notifyError),
-    'manage-participants': (pane, region) => showParticipants(pane, region).catch(notifyError),
-    'new-template': (pane, region) => openForm(
-        pane,
-        FORM_CLASS,
-        {id: 0, contextid: region.dataset.contextid || 0},
-        'managetemplates_addtemplate',
-        'local_dimensions',
-        showCreated
-    ),
-    'edit-template': (pane, region, target) => openForm(
-        pane,
-        FORM_CLASS,
-        {id: target.dataset.id},
-        'edittemplate',
-        'tool_lp'
-    ),
-    'edit-competency': (pane, region, target) => openForm(
-        pane,
-        COMPETENCY_FORM_CLASS,
-        {id: target.dataset.id, competencyframeworkid: target.dataset.frameworkid},
-        'editcompetency',
-        'tool_lp'
-    ),
+    'browse-frameworks': (pane, region) => showCompetencyBrowser({
+        templateid: Number(pane.dataset.templateid),
+        contextid: Number(region.dataset.contextid),
+        excludeids: (region.dataset.excludeids || '').split(',').filter((id) => id !== ''),
+        // The tab is covered while it is read, and what was added is shown in its place.
+        onadded: () => reloadKeepingPlace(pane, undefined, false),
+    }).catch(notifyError),
+    'export-templates': (pane, region) => openExportModal({
+        contextid: Number(region.dataset.contextid),
+        templates: [...region.querySelectorAll(SELECTORS.templateRow)]
+            .map(({dataset}) => ({id: Number(dataset.id), name: dataset.name, idnumber: dataset.idnumber})),
+        selectedids: [Number(region.dataset.templateid)],
+    }).catch(notifyError),
+    'import-templates': (pane, region) => openImportModal({
+        contextid: Number(region.dataset.contextid),
+        // Waited for: the preview lets go of its button once the tab behind it is drawn.
+        onapplied: () => reloadPane(pane, undefined, {quiet: true}),
+    }).catch(notifyError),
+    'manage-participants': (pane, region) => showParticipants({
+        templateid: Number(pane.dataset.templateid),
+        templatename: region.dataset.templatename || '',
+        contextid: Number(region.dataset.contextid),
+        rights: Object.fromEntries(
+            ['canassignroles', 'canmanageenrol', 'cancohortpage', 'canuserpage', 'canenrolpage']
+                .map((right) => [right, region.dataset[right] === '1'])
+        ),
+    }).catch(notifyError),
+    'new-template': (pane, region) => Windows.openTemplate({contextid: region.dataset.contextid || 0}),
+    'edit-template': (pane, region, target) => Windows.openTemplate({templateid: target.dataset.id}),
+    'edit-competency': (pane, region, target) => Windows.openCompetency({
+        templateid: pane.dataset.templateid,
+        competencyid: target.dataset.id,
+        frameworkid: target.dataset.frameworkid,
+    }),
     'delete-template': (pane, region, target) =>
-        deleteTemplate(pane, target.dataset.id, target.dataset.name || '')
-            .catch(notifyError),
-    'remove-competency': (pane, region, target) =>
-        removeCompetency(pane, target.dataset.id, target.dataset.name || '').catch(notifyError),
+        deleteTemplate({templateid: target.dataset.id, name: target.dataset.name || ''}).catch(notifyError),
+    'remove-competency': (pane, region, target) => Windows.removeCompetency({
+        templateid: pane.dataset.templateid,
+        competencyid: target.dataset.id,
+        name: target.dataset.name || '',
+    }).catch(notifyError),
     'move-competency-up': (pane, region, target) => moveCompetency(pane, target, 'up').catch(notifyError),
     'move-competency-down': (pane, region, target) => moveCompetency(pane, target, 'down').catch(notifyError),
     'move-competency-to': (pane, region, target) => moveCompetencyTo(pane, region, target).catch(notifyError),

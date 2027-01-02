@@ -13,6 +13,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { TAB_REGION } from "./tabregion";
 const WAY = ".local-dimensions-hubv2-frameway";
 const BUTTON = '[data-region="hub-fallen"] button';
 const stageOf = /* @__PURE__ */ __name((words, lost) => {
@@ -45,7 +46,7 @@ const useFrameFocus = /* @__PURE__ */ __name((place, stage) => {
   }, [place, stage]);
   return useCallback(() => {
     stood.current = onWayOut() && (place.current?.contains(document.activeElement) ?? false);
-    region.current = place.current?.closest('[data-region="structure"]') ?? null;
+    region.current = place.current?.closest(TAB_REGION) ?? null;
   }, [place]);
 }, "useFrameFocus");
 export {

@@ -33,12 +33,10 @@ import {coverPage} from './coverpage';
 import {escapeUse} from './escape';
 import type {EscapeFacts, EscapeUse} from './escape';
 import {keepView, keptView} from './panelstate';
+import {ownRegion} from './tabregion';
 
 /** A tab's pane that is not the one shown. */
 const HIDDEN_PANE = '.tab-pane:not(.active)';
-
-/** The tab as the workspace is drawn in it, with a structure or with none (templates/central/structure.mustache). */
-const WORKSPACE_REGION = '[data-region="structure"]';
 
 /** What the workspace says of itself. */
 export type ExpandedHost = {
@@ -118,8 +116,9 @@ export const useExpandedVisit = (root: RefObject<HTMLElement | null>): void => {
     useEffect(() => {
         // The tab outlives what is drawn in it, and holds what comes next as this goes.
         const tab = root.current?.closest('[data-tab-content]') ?? null;
+        const region = ownRegion(root.current);
         return () => {
-            if (tab && !tab.querySelector(WORKSPACE_REGION)) {
+            if (tab && !tab.querySelector(region)) {
                 keepView({...keptView(), expanded: false});
             }
         };

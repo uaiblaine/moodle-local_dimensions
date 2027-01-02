@@ -65,7 +65,7 @@ const inTime = <T>(work: Promise<T>): Promise<T> => {
  * @param {Array} requests The calls.
  * @returns {Promise} Resolves with the answers in order; rejects when no answer comes in time.
  */
-const callMany = (requests: AjaxRequest[]): Promise<unknown[]> =>
+export const callMany = (requests: AjaxRequest[]): Promise<unknown[]> =>
     inTime(load('core/ajax').then((ajax) => Promise.all(ajax.call(requests))));
 
 /**
@@ -75,7 +75,7 @@ const callMany = (requests: AjaxRequest[]): Promise<unknown[]> =>
  * @param {object} args Its arguments.
  * @returns {Promise} Resolves with the answer.
  */
-const call = <T>(methodname: string, args: Record<string, unknown>): Promise<T> =>
+export const call = <T>(methodname: string, args: Record<string, unknown>): Promise<T> =>
     callMany([{methodname, args}]).then(([answer]) => answer as T);
 
 /** How many readings of competencies and of the insights were asked for. */

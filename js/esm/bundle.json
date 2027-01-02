@@ -1,4 +1,4 @@
 {
-    "entry": "src/hubv2/Hub.tsx",
+    "entry": "src/Entry.tsx",
     "outfile": "build/bundle.js"
 }

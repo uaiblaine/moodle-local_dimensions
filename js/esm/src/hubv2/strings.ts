@@ -1085,26 +1085,35 @@ export const OTHER: [string, string][] = [
 export type Labels = Record<string, string>;
 
 /**
- * Read every string the canvas uses, in one call.
+ * Read a workspace's strings, in one call.
  *
+ * @param {Array} keys The plugin's own.
+ * @param {Array} other Other components', each with its component first.
  * @returns {Promise} Resolves with the labels.
  */
-export const loadLabels = (): Promise<Labels> => {
+export const loadStrings = (keys: string[], other: [string, string][]): Promise<Labels> => {
     const requests = [
-        ...KEYS.map((key) => ({key, component: COMPONENT})),
-        ...OTHER.map(([component, key]) => ({key, component})),
+        ...keys.map((key) => ({key, component: COMPONENT})),
+        ...other.map(([component, key]) => ({key, component})),
     ];
     return getStrings(requests).then((values) => {
         const labels: Labels = {};
-        KEYS.forEach((key, index) => {
+        keys.forEach((key, index) => {
             labels[key] = values[index];
         });
-        OTHER.forEach(([component, key], index) => {
-            labels[`${component}:${key}`] = values[KEYS.length + index];
+        other.forEach(([component, key], index) => {
+            labels[`${component}:${key}`] = values[keys.length + index];
         });
         return labels;
     });
 };
+
+/**
+ * Read every string the canvas uses, in one call.
+ *
+ * @returns {Promise} Resolves with the labels.
+ */
+export const loadLabels = (): Promise<Labels> => loadStrings(KEYS, OTHER);
 
 /**
  * Put a value into every placeholder of a language string, as get_string() does in PHP.

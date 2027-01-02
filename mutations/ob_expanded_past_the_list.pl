@@ -1,1 +1,1 @@
-s/tab && !tab\.querySelector\(WORKSPACE_REGION\)/false/;
+s/tab && !tab\.querySelector\(region\)/false/;
