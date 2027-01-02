@@ -456,12 +456,11 @@ final class hub_plans_test extends \advanced_testcase {
         $told = $this->tab();
         $html = $PAGE->get_renderer('core')->render_from_template('local_dimensions/central/plans', $told);
         $this->assertStringNotContainsString('<img', $html);
-        $this->assertSame(1, substr_count(strtolower($html), '@moodle/lms/local_dimensions/bundle'));
+        $this->assertSame(1, substr_count(strtolower($html), '@moodle/lms/local_dimensions/plans/bundle'));
         // What the mount reads is the attribute.
         $this->assertSame(1, preg_match("/data-react-props='([^']*)'/", $html, $attribute));
         $mounted = json_decode(html_entity_decode($attribute[1], ENT_QUOTES | ENT_HTML5), true, 512, JSON_THROW_ON_ERROR);
         $this->assertEquals($told['props'], $mounted);
-        $this->assertSame('plans', $told['props']['app']);
         $this->assertSame([$number], array_column($told['props']['start']['detail']['competencies'], 'idnumber'));
     }
 

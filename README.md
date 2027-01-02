@@ -636,7 +636,8 @@ for reduced motion, and leaves its edges out of what a screen reader reads. The 
 the map, `local/dimensions/hubv2.php`, redirects to the map view for whoever the hub's Site
 administration entry admits.
 
-The workspace is a React component built into one file, `js/esm/build/bundle.js`, which inlines
+The workspace is a React component built into one file, `js/esm/build/bundle.js` (the Learning plans
+tab has its own, `js/esm/build/plans/bundle.js`, a quarter of its size), which inlines
 **React Flow** (`@xyflow/react` 13.1.0, MIT), vendored under `js/esm/vendor/xyflow` and declared in
 `thirdpartylibs.xml`; its README says how it was built. Nothing needs to be installed on the site.
 
