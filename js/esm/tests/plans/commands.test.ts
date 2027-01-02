@@ -29,7 +29,7 @@ jest.mock('../../src/hubv2/amd', () => jest.requireActual('./server').amd);
 const template = (facts: object = {}): PlanItem =>
     ({kind: 'template', visible: true, canmanage: true, canread: true, ...facts} as PlanItem);
 const competency = (facts: object = {}): PlanItem =>
-    ({kind: 'competency', canmanage: true, canedit: true, at: 1, count: 3, ...facts} as PlanItem);
+    ({kind: 'competency', canmanage: true, canedit: true, at: 1, count: 3, putback: true, ...facts} as PlanItem);
 // A menu in a line: `|` is a separator, `~` an item that is off.
 const menu = (item: PlanItem): string => menuItems(LABELS, item)
     .map(({id, separator, disabled}) => `${separator ? '| ' : ''}${disabled ? '~' : ''}${id}`).join(' ');
@@ -67,13 +67,21 @@ describe('the menu of a competency', () => {
     });
 });
 
+it('says of a removal that it asks where it could not be undone, and there alone', () => {
+    const removal = (facts: object): object | undefined => menuItems(LABELS, competency(facts)).find(({id}) => id === 'remove');
+    expect(removal({})).toMatchObject({label: LABELS.hubplans_removenow, danger: undefined});
+    expect(removal({putback: false})).toMatchObject({label: LABELS.hubplans_remove, danger: true});
+    expect(rowTools(competency({putback: false})).actions.map(({spec}) => spec.label))
+        .toEqual(['hubplans_movetoposition', 'hubplans_remove']);
+});
+
 it('offers in a toolbar nothing that the menu lacks or has off', () => {
     const items = [
         template(), template({canmanage: false}), competency(), competency({count: 1, at: 0}), competency({canmanage: false}),
     ];
     const tools = items.map((item) => rowTools(item).actions
         .map(({spec, state}) => `${state === 'disabled' ? '~' : ''}${spec.id}`));
-    expect(tools).toEqual([['edit', 'people'], [], ['moveto'], ['~moveto'], []]);
+    expect(tools).toEqual([['edit', 'people'], [], ['moveto', 'remove'], ['~moveto', 'remove'], []]);
     items.forEach((item, index) => tools[index].forEach((tool) => expect(menu(item).split(' ')).toContain(tool)));
 });
 
@@ -90,8 +98,9 @@ describe('a key', () => {
         ['F10', {shiftKey: true}, 'menu', 'menu'], ['ContextMenu', {}, 'menu', 'menu'],
         ['z', {ctrlKey: true}, 'undo', 'undo'], ['z', {metaKey: true}, 'undo', 'undo'], ['Z', {ctrlKey: true}, 'undo', 'undo'],
         ['?', {shiftKey: true}, 'keys', 'keys'], ['?', {}, 'keys', 'keys'],
-        // Not heard: to rename, to move, to do again, and what walks.
-        ['F2', {}, null, null], ['ArrowUp', {altKey: true}, null, null], ['ArrowDown', {altKey: true}, null, null],
+        ['ArrowUp', {altKey: true}, null, 'moveup'], ['ArrowDown', {altKey: true}, null, 'movedown'],
+        // Not heard: to rename, to do again, and what walks.
+        ['F2', {}, null, null],
         ['z', {ctrlKey: true, shiftKey: true}, null, null], ['z', {}, null, null], ['ArrowDown', {}, null, null],
         ['Delete', {shiftKey: true}, null, null], ['k', {ctrlKey: true}, null, null],
     ])('%s with %j is %s in the list and %s in the competencies', (key, held, list, competencies) => {
@@ -109,6 +118,12 @@ describe('a key', () => {
         expect(keyCommand({key: 'Enter', repeat: true}, 'list', false)).toBe('held');
         expect(keyCommand({key: 'Delete', repeat: true}, 'list', false)).toBe('held');
         expect(keyCommand({key: 'ArrowDown', repeat: true}, 'list', false)).toBeNull();
+    });
+
+    it('goes on moving a competency for as long as it is held', () => {
+        expect(keyCommand({key: 'ArrowDown', altKey: true, repeat: true}, 'competencies', false)).toBe('movedown');
+        expect(keyCommand({key: 'ArrowUp', altKey: true, repeat: true}, 'competencies', false)).toBe('moveup');
+        expect(keyCommand({key: 'Delete', repeat: true}, 'competencies', false)).toBe('held');
     });
 
     it('undoes nothing from a text field, nor under a window', () => {

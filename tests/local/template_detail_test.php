@@ -16,6 +16,7 @@
 
 namespace local_dimensions\local;
 
+use core_competency\competency;
 use core_competency\plan;
 use core_competency\template;
 use local_dimensions\constants;
@@ -23,6 +24,7 @@ use local_dimensions\customfield\lp_handler;
 use local_dimensions\fixtures\plan_template_places;
 use local_dimensions\helper;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -162,10 +164,12 @@ final class template_detail_test extends \advanced_testcase {
         $this->assertSame([
             ['id' => $below, 'shortname' => 'Below', 'idnumber' => 'B-1', 'frameworkid' => $structures['There'],
                 'frameworkname' => 'There', 'path' => 'Root', 'taxonomy' => get_string('taxonomy_value', 'core_competency'),
-                'bgcolor' => '', 'canedit' => false],
+                'bgcolor' => '', 'canedit' => false, 'parentid' => $root, 'structurehidden' => false, 'canputback' => true,
+                'coursecount' => null, 'byrule' => false],
             ['id' => $first, 'shortname' => 'First', 'idnumber' => 'F-1', 'frameworkid' => $structures['Here'],
                 'frameworkname' => 'Here', 'path' => '', 'taxonomy' => get_string('taxonomy_behaviour', 'core_competency'),
-                'bgcolor' => '', 'canedit' => true],
+                'bgcolor' => '', 'canedit' => true, 'parentid' => 0, 'structurehidden' => false, 'canputback' => true,
+                'coursecount' => null, 'byrule' => false],
         ], $told['competencies']);
         $this->assertTrue($told['template']['canmanage']);
     }
@@ -238,13 +242,88 @@ final class template_detail_test extends \advanced_testcase {
     }
 
     /**
-     * Twenty competencies of eight structures take as many statements as two of two.
+     * A competency whose structure is hidden, or whose structure the viewer may not read, could not be added again once it left;
+     * the rule that answers is the one the addition asks.
      *
      * @return void
      */
-    public function test_the_number_of_statements_is_constant(): void {
+    public function test_what_could_not_be_put_back_is_told(): void {
         global $DB;
-        $detail = function (int $structures, int $competencies) use ($DB): array {
+        $category = $this->category('Arts');
+        $closed = $this->category('Closed');
+        $id = $this->template('Painter', $category);
+        $ids = [];
+        $structures = ['open' => [$this->site, 1], 'hidden' => [$this->site, 0], 'unread' => [$closed, 1]];
+        foreach ($structures as $name => [$context, $visible]) {
+            $structure = ['contextid' => $context->id, 'visible' => $visible];
+            $frameworkid = (int) $this->competencies()->create_framework($structure)->get('id');
+            $ids[$name] = $this->competency($name, [$id], $frameworkid);
+        }
+        $user = $this->become([['competency:templatemanage', $category]]);
+        $roleid = (int) $this->getDataGenerator()->create_role();
+        assign_capability('moodle/competency:competencyview', CAP_PROHIBIT, $roleid, $closed->id);
+        role_assign($roleid, (int) $user->id, $closed->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($user);
+
+        $told = array_column($this->told($id)['competencies'], null, 'shortname');
+        $this->assertSame(['open' => true, 'hidden' => false, 'unread' => false], array_column($told, 'canputback', 'shortname'));
+        $hidden = array_column($told, 'structurehidden', 'shortname');
+        $this->assertSame(['open' => false, 'hidden' => true, 'unread' => false], $hidden);
+        foreach ($ids as $name => $competencyid) {
+            $asked = ['templateid' => $id, 'competencyids' => [$competencyid]];
+            $this->answer('remove_template_competencies', $asked);
+            $added = $this->answer('add_template_competencies', $asked)['results'][0]['status'] === 'added';
+            $this->assertSame($told[$name]['canputback'], $added, "{$name}: what it told is what the addition does");
+        }
+        $this->setAdminUser();
+        $DB->set_field('competency_framework', 'visible', 1);
+        $this->answer('add_template_competencies', ['templateid' => $id, 'competencyids' => array_values($ids)]);
+        $this->assertSame([true, true, true], array_column($this->told($id)['competencies'], 'canputback'), 'Control');
+    }
+
+    /**
+     * A competency is completed by its rule when it has one whose outcome is to complete it, and by no other outcome.
+     *
+     * @return void
+     */
+    public function test_a_rule_that_completes_is_told(): void {
+        $id = $this->template('Painter', $this->site);
+        $outcomes = [
+            'None' => null, 'Completes' => competency::OUTCOME_COMPLETE, 'Recommends' => competency::OUTCOME_RECOMMEND,
+            'Evidence' => competency::OUTCOME_EVIDENCE, 'Nothing' => competency::OUTCOME_NONE,
+        ];
+        foreach ($outcomes as $name => $outcome) {
+            $rule = $outcome === null ? [] : ['ruletype' => \core_competency\competency_rule_all::class, 'ruleoutcome' => $outcome];
+            $this->competency($name, [$id], 0, $rule);
+        }
+        $this->assertSame(
+            ['None' => false, 'Completes' => true, 'Recommends' => false, 'Evidence' => false, 'Nothing' => false],
+            array_column($this->told($id)['competencies'], 'byrule', 'shortname')
+        );
+    }
+
+    /**
+     * Who the numbers of statements are counted for.
+     *
+     * @return array Data sets of [whether it is the administrator].
+     */
+    public static function counted_viewer_provider(): array {
+        return ['the administrator' => [true], 'who manages the courses of the site by a role' => [false]];
+    }
+
+    /**
+     * Twenty competencies of eight structures, each linked to two courses, take as many statements as two of two.
+     *
+     * @param bool $admin Whether the viewer is the administrator.
+     * @return void
+     */
+    #[DataProvider('counted_viewer_provider')]
+    public function test_the_number_of_statements_is_constant(bool $admin): void {
+        global $DB;
+        $courses = [$this->getDataGenerator()->create_course(), $this->getDataGenerator()->create_course()];
+        $detail = function (int $structures, int $competencies) use ($DB, $courses, $admin): array {
+            $this->setAdminUser();
             $id = $this->template('Painter', $this->category("Of {$competencies}"));
             $frameworks = [];
             for ($i = 0; $i < $structures; $i++) {
@@ -253,7 +332,17 @@ final class template_detail_test extends \advanced_testcase {
             }
             for ($i = 0; $i < $competencies; $i++) {
                 $frameworkid = $frameworks[$i % $structures];
-                $this->competency("C{$i}", [$id], $frameworkid, ['parentid' => $this->competency("P{$i}", [], $frameworkid)]);
+                $parentid = $this->competency("P{$i}", [], $frameworkid);
+                $competencyid = $this->competency("C{$i}", [$id], $frameworkid, ['parentid' => $parentid]);
+                foreach ($courses as $course) {
+                    $this->competencies()->create_course_competency(['courseid' => $course->id, 'competencyid' => $competencyid]);
+                }
+            }
+            if (!$admin) {
+                $this->become([
+                    ['competency:templatemanage', $this->site], ['competency:coursecompetencymanage', $this->site],
+                    ['course:view', $this->site], ['course:viewhiddencourses', $this->site],
+                ]);
             }
             $ask = static function () use ($DB, $id): array {
                 \context_helper::reset_caches();
@@ -262,7 +351,10 @@ final class template_detail_test extends \advanced_testcase {
                 \cache::make('local_dimensions', 'competency_metadata')->purge();
                 $template = new template($id);
                 $before = $DB->perf_get_reads();
-                return [count(template_detail::export($template)['competencies']), $DB->perf_get_reads() - $before];
+                $told = template_detail::export($template);
+                $reads = $DB->perf_get_reads() - $before;
+                self::assertSame([2], array_values(array_unique(array_column($told['competencies'], 'coursecount'))), 'Premise');
+                return [count($told['competencies']), $reads];
             };
             $ask();
             return $ask();

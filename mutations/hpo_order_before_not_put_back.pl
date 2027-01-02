@@ -1,1 +1,1 @@
-s/written = false;\s*settle\(null\);/written = false;/;
+s/(const refused = async\(job: Job, error: unknown\): Promise<void> => \{\n)\s*settle\(job, null\);\n/$1/;

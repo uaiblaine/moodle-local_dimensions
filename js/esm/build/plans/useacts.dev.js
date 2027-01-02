@@ -25,25 +25,17 @@ const createActs = /* @__PURE__ */ __name((at) => {
       })).catch(notifyError);
     });
   }, "people");
-  const moveTo = /* @__PURE__ */ __name(async ({ template, competencies }, competencyid) => {
-    const { windows, plans, writes } = at();
-    const items = competencies.map(({ id, shortname: name }) => ({ id, name }));
-    const other = await windows.open(`position ${competencyid}`, (page) => page.askPosition({ items, competencyid }));
-    if (other !== null && plans.now().detail.id === template.id) {
-      writes.moveTo(competencyid, other);
-    }
-  }, "moveTo");
   const act = /* @__PURE__ */ __name((action, detail, competency) => {
-    const { plans, windows, writes, onFilter } = at();
+    const { plans, windows, order, onPosition, onFilter } = at();
     const { id: competencyid, shortname: name, frameworkid } = competency;
     const templateid = detail.template.id;
     switch (action) {
       case "moveup":
       case "movedown":
-        writes.moveBy(competencyid, action === "moveup" ? -1 : 1);
+        order.step(competencyid, action === "moveup" ? -1 : 1);
         return;
       case "moveto":
-        moveTo(detail, competencyid).catch(notifyError);
+        onPosition({ templateid, id: competencyid, name });
         return;
       case "editcompetency":
         windows.open(`competency ${competencyid}`, (page) => page.openCompetency({ templateid, competencyid, frameworkid })).catch(notifyError);
@@ -53,7 +45,7 @@ const createActs = /* @__PURE__ */ __name((at) => {
         onFilter();
         return;
       case "remove":
-        windows.open(`remove ${competencyid}`, (page) => page.removeCompetency({ templateid, competencyid, name })).catch(notifyError);
+        order.remove(competencyid);
     }
   }, "act");
   return {

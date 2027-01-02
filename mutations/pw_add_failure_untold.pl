@@ -1,1 +1,1 @@
-s/\.forEach\(\(error\) => notifyError\(error\)\)/.size/;
+s/(unknown = !error\?\.errorcode;\n)\s*notifyError\(error\);\n/$1/;

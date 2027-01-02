@@ -59,6 +59,9 @@ export type Stop = {
     // Bring a row into sight once it is drawn, and give it the focus if the person still is where they were: on `had`, or on
     // nothing.
     bring: (id: number, had: Element | null) => void,
+    // The same for a row that is about to be drawn in another place: the focus it has stays with it, and only one that is on
+    // nothing goes there.
+    follow: (id: number) => void,
     // Give a focus that is on nothing to the row that had it last, whose going takes it to the nearest; else to the stop's.
     rescue: () => void,
     // Walk by a key (arrows, Home, End, letters); whether it was one of them. The caller asks the commands first (commands.ts).
@@ -166,14 +169,27 @@ export const useStop = (host: StopHost): Stop => {
         }
     });
 
-    const bring = useCallback((id: number, had: Element | null): void => soon(() => {
+    /**
+     * Bring a row into sight, with the focus of somebody who still is where they were.
+     *
+     * @param {number} id The row.
+     * @param {Element|null} had Where they were, null for on nothing.
+     * @returns {boolean} Whether the row is there.
+     */
+    const show = useCallback((id: number, had: Element | null): boolean => {
         const row = find(id);
         row?.scrollIntoView({block: 'nearest'});
         if (row && stayedPut(had, document.activeElement)) {
             row.focus({preventScroll: true});
         }
         return row !== null;
-    }), [find, soon]);
+    }, [find]);
+
+    const bring = useCallback((id: number, had: Element | null): void => soon(() => show(id, had)), [show, soon]);
+
+    const follow = useCallback((id: number): void => {
+        waiting.current = show.bind(null, id, null);
+    }, [show]);
 
     const rescue = useCallback((): void => {
         const id = latest.current.ids.find((row) => row === last.current) ?? entry();
@@ -223,6 +239,6 @@ export const useStop = (host: StopHost): Stop => {
     }, [stand]);
 
     const active = [inside, selected].find((id) => id !== null && ids.includes(id)) ?? ids[0] ?? null;
-    return useMemo(() => ({active, focus, bring, rescue, walk, onFocus, onBlur}),
-        [active, focus, bring, rescue, walk, onFocus, onBlur]);
+    return useMemo(() => ({active, focus, bring, follow, rescue, walk, onFocus, onBlur}),
+        [active, focus, bring, follow, rescue, walk, onFocus, onBlur]);
 };

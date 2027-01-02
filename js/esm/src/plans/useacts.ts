@@ -27,6 +27,7 @@ import type {CompetencyAction, TemplateAction} from './commands';
 import {drawnDetail} from './store';
 import type {TemplateCompetency, TemplateDetail, TemplateRow} from './types';
 import type {Exports} from './useexport';
+import type {Order} from './useorder';
 import type {Plans} from './useplans';
 import type {Named} from './usevisibility';
 import type {Windows} from './usewindows';
@@ -38,6 +39,9 @@ export type ActsHost = {
     windows: Windows,
     exports: Exports,
     writes: Writes,
+    order: Order,
+    // Ask for a competency's new position (PositionWindow.tsx).
+    onPosition: (of: {templateid: number, id: number, name: string}) => void,
     setVisible: (template: Named, visible: boolean) => void,
     // The list is filtered by a competency now: a narrow page shows it.
     onFilter: () => void,
@@ -78,22 +82,6 @@ const createActs = (at: () => ActsHost): Acts => {
     };
 
     /**
-     * Ask for a competency's new place, and move it there, unless another template is open by then.
-     *
-     * @param {object} detail The open template.
-     * @param {number} competencyid The competency.
-     * @returns {Promise<void>}
-     */
-    const moveTo = async({template, competencies}: TemplateDetail, competencyid: number): Promise<void> => {
-        const {windows, plans, writes} = at();
-        const items = competencies.map(({id, shortname: name}) => ({id, name}));
-        const other = await windows.open(`position ${competencyid}`, (page) => page.askPosition({items, competencyid}));
-        if (other !== null && plans.now().detail.id === template.id) {
-            writes.moveTo(competencyid, other);
-        }
-    };
-
-    /**
      * Do something to a competency of the open template.
      *
      * @param {string} action What.
@@ -102,16 +90,16 @@ const createActs = (at: () => ActsHost): Acts => {
      * @returns {void}
      */
     const act = (action: CompetencyAction, detail: TemplateDetail, competency: TemplateCompetency): void => {
-        const {plans, windows, writes, onFilter} = at();
+        const {plans, windows, order, onPosition, onFilter} = at();
         const {id: competencyid, shortname: name, frameworkid} = competency;
         const templateid = detail.template.id;
         switch (action) {
             case 'moveup':
             case 'movedown':
-                writes.moveBy(competencyid, action === 'moveup' ? -1 : 1);
+                order.step(competencyid, action === 'moveup' ? -1 : 1);
                 return;
             case 'moveto':
-                moveTo(detail, competencyid).catch(notifyError);
+                onPosition({templateid, id: competencyid, name});
                 return;
             case 'editcompetency':
                 windows.open(`competency ${competencyid}`, (page) =>
@@ -122,8 +110,7 @@ const createActs = (at: () => ActsHost): Acts => {
                 onFilter();
                 return;
             case 'remove':
-                windows.open(`remove ${competencyid}`, (page) =>
-                    page.removeCompetency({templateid, competencyid, name})).catch(notifyError);
+                order.remove(competencyid);
         }
     };
 

@@ -14,8 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
  * A server of the Learning plans tab for the tests: its services answer as the PHP ones do (classes/external/list_templates.php,
- * search_templates.php, get_template.php, set_template_visibility.php and duplicate_template.php, over
- * classes/local/template_list.php and template_detail.php), codes of refusal included, from one small site that they write in.
+ * search_templates.php, get_template.php, set_template_visibility.php, duplicate_template.php and the three that change a
+ * template's competencies, over classes/local/template_list.php, template_detail.php and template_order.php), codes of
+ * refusal included, from one small site that they write in.
  *
  * It answers at once. hold() keeps the answers of a service back, each made as its request came, for a test to let them come in any
  * order, be lost or never come. A request that is lost rejects as core/ajax does for a proxy that gave up: an Error with no code.
@@ -25,7 +26,9 @@
  */
 
 import type {AjaxRequest} from '../../src/hubv2/amd';
-import type {DetailAnswer, Group, ListPage, SearchAnswer, TemplateRow} from '../../src/plans/types';
+import type {
+    AddAnswer, DetailAnswer, Group, ListPage, PlaceAnswer, RemoveAnswer, SearchAnswer, TemplateRow,
+} from '../../src/plans/types';
 
 /** A context, with what the viewer may do in it. */
 export type Place = {
@@ -46,7 +49,9 @@ const SERVICES = {
     get: 'local_dimensions_get_template',
     visibility: 'local_dimensions_set_template_visibility',
     duplicate: 'local_dimensions_duplicate_template',
-    order: 'core_competency_reorder_template_competency',
+    place: 'local_dimensions_place_template_competency',
+    remove: 'local_dimensions_remove_template_competencies',
+    add: 'local_dimensions_add_template_competencies',
 } as const;
 
 /** One of them. */
@@ -65,7 +70,9 @@ const TAKES: Record<Service, string[]> = {
     get: ['templateid', 'contextid'],
     visibility: ['templateid', 'visible'],
     duplicate: ['templateid'],
-    order: ['templateid', 'competencyidfrom', 'competencyidto'],
+    place: ['templateid', 'competencyid', 'afterid', 'beforeid', 'expected'],
+    remove: ['templateid', 'competencyids'],
+    add: ['templateid', 'competencyids', 'afterid', 'beforeid'],
 };
 
 /** The clock of the server. */
@@ -86,8 +93,8 @@ const lost = (): Error => new Error('HTTP 504: Gateway Timeout');
 export const site = {
     places: [] as Place[],
     templates: [] as Template[],
-    // Competencies, and whether the viewer may read their structure.
-    competencies: {} as Record<number, {name: string, readable: boolean}>,
+    // Competencies, whether the viewer may read their structure, and whether that is hidden.
+    competencies: {} as Record<number, {name: string, readable: boolean, hidden?: boolean}>,
 };
 
 /** The requests so far, in their order. */
@@ -227,9 +234,12 @@ export const detailOf = (templateid: number, contextid: number = 0): DetailAnswe
             behaviours: [],
         },
         counts: {...one.plans, cohorts: one.cohorts},
+        courseaccess: 'all',
         competencies: one.competencies.map((id) => ({
             id, shortname: site.competencies[id].name, idnumber: '', frameworkid: 9, frameworkname: 'F', path: '',
-            taxonomy: 'Competency', bgcolor: '', canedit: place.manages,
+            taxonomy: 'Competency', bgcolor: '', canedit: place.manages, parentid: 0,
+            structurehidden: site.competencies[id].hidden ?? false,
+            canputback: site.competencies[id].readable && !site.competencies[id].hidden, coursecount: 0, byrule: false,
         })),
         links: {canassignroles: false, cancohortpage: false, canuserpage: false, canenrolpage: false},
     };
@@ -246,6 +256,55 @@ const written = (id: unknown, missing: string): Template => {
         throw refusal('nopermissions');
     }
     return one;
+};
+
+/** How many come before a place, null when neither neighbour is there (template_order slot()). */
+const slot = (order: number[], after: number | null, before: number | null): number | null => {
+    if (after === 0) {
+        return 0;
+    }
+    const at = order.findIndex((id) => id === after);
+    const under = order.findIndex((id) => id === before);
+    return at >= 0 ? at + 1 : [under].find((found) => found >= 0) ?? null;
+};
+
+const place = ({templateid, competencyid, afterid = null, beforeid = null, expected = ''}: Record<string, never>): PlaceAnswer => {
+    const one = written(templateid, 'template_gone');
+    const order = one.competencies;
+    if (!order.includes(competencyid)) {
+        return {status: 'gone', order};
+    }
+    const rest = order.filter((id) => id !== competencyid);
+    const at = slot(rest, afterid, beforeid);
+    if (at === null || (expected !== '' && expected !== order.join())) {
+        return {status: 'changed', order};
+    }
+    one.competencies = [...rest.slice(0, at), competencyid, ...rest.slice(at)];
+    return {status: one.competencies.join() === order.join() ? 'same' : 'placed', order: one.competencies};
+};
+
+const remove = ({templateid, competencyids}: {templateid: number, competencyids: number[]}): RemoveAnswer => {
+    const one = written(templateid, 'template_gone');
+    const order = one.competencies;
+    one.competencies = order.filter((id) => !competencyids.includes(id));
+    return {order: one.competencies, removed: order.flatMap((id, at) => (competencyids.includes(id)
+        ? {id, afterid: order[at - 1] ?? 0, beforeid: order[at + 1] ?? null} : []))};
+};
+
+const add = ({templateid, competencyids, afterid = null, beforeid = null}: {templateid: number, competencyids: number[],
+    afterid?: number | null, beforeid?: number | null}): AddAnswer => {
+    const one = written(templateid, 'template_gone');
+    const results: AddAnswer['results'] = competencyids.map((id) => {
+        const {readable = false, hidden = false} = site.competencies[id] ?? {};
+        if (one.competencies.includes(id)) {
+            return {id, status: 'already'};
+        }
+        return {id, status: !readable ? 'gone' : (['added', 'hidden'] as const)[Number(hidden)]};
+    });
+    const added = results.filter(({status}) => status === 'added').map(({id}) => id);
+    const at = slot(one.competencies, afterid, beforeid) ?? one.competencies.length;
+    one.competencies = [...one.competencies.slice(0, at), ...added, ...one.competencies.slice(at)];
+    return {results, order: one.competencies};
 };
 
 /** What each service does. */
@@ -265,16 +324,9 @@ const DOES: Record<Service, (args: Record<string, never>) => unknown> = {
             plans: {active: 0, complete: 0, other: 0}, duedate: duedatecleared ? 0 : one.duedate}));
         return {id, duedatecleared};
     },
-    order: ({templateid, competencyidfrom, competencyidto}) => {
-        const one = written(templateid, 'invalidrecordunknown');
-        const to = one.competencies.indexOf(competencyidto);
-        if (to < 0 || !one.competencies.includes(competencyidfrom)) {
-            throw refusal('invalidparameter');
-        }
-        one.competencies = one.competencies.filter((id) => id !== competencyidfrom);
-        one.competencies.splice(to, 0, competencyidfrom);
-        return true;
-    },
+    place,
+    remove: (args) => remove(args as never),
+    add: (args) => add(args as never),
 };
 
 /** Answer one request: made now, given now or when the test says so. */

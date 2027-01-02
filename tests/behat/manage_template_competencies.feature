@@ -41,11 +41,42 @@ Feature: Manage a learning plan template's competencies in the Competency hub
     And I should not see "Behat framework" in the "Alpha competency" "local_dimensions > Template competency"
     When I hover "Beta competency" "local_dimensions > Template competency"
     And I click on "Actions of Beta competency" "button" in the "Beta competency" "local_dimensions > Template competency"
-    And I click on "Remove from the template…" "button" in the "Actions of Beta competency" "local_dimensions > Hub menu"
-    And I click on "Remove" "button" in the "Remove competency" "dialogue"
-    Then "Beta competency" "local_dimensions > Template competency" should not exist
+    And I click on "Remove from the template" "button" in the "Actions of Beta competency" "local_dimensions > Hub menu"
+    Then I should see "“Beta competency” left the template." in the "[data-region='move-toast']" "css_element"
+    And "Beta competency" "local_dimensions > Template competency" should not exist
     And "Alpha competency" "local_dimensions > Template competency" should exist
     And "Gamma competency" "local_dimensions > Template competency" should exist
+    # It was done without a question, and is taken back.
+    When I click on "Undo" "button" in the "[data-region='move-toast']" "css_element"
+    Then I should see "“Beta competency” is back in its place." in the "[data-region='move-toast']" "css_element"
+    When I reload the page
+    Then "Alpha competency" "text" should appear before "Beta competency" "text" in the "[data-region='template']" "css_element"
+    And "Beta competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
+
+  Scenario: A competency of a hidden structure is asked about before it leaves, since it could not come back
+    Given the following "core_competency > frameworks" exist:
+      | shortname        | idnumber | visible |
+      | Hidden framework | HF3      | 0       |
+    And the following "core_competency > competencies" exist:
+      | shortname          | idnumber | competencyframework |
+      | Epsilon competency | EC5      | HF3                 |
+    And the following "core_competency > template_competencies" exist:
+      | template   | competency |
+      | Other plan | AC1        |
+      | Other plan | EC5        |
+    When I visit "/local/dimensions/central.php?tab=plans"
+    And I open the learning plan template "Other plan"
+    And I hover "Epsilon competency" "local_dimensions > Template competency"
+    And I click on "Remove from the template…" "button" in the "Epsilon competency" "local_dimensions > Template competency"
+    Then I should see "it cannot be added back while that is so" in the "Remove competency" "dialogue"
+    When I click on "Cancel" "button" in the "Remove competency" "dialogue"
+    Then "Epsilon competency" "local_dimensions > Template competency" should exist
+    When I hover "Epsilon competency" "local_dimensions > Template competency"
+    And I click on "Remove from the template…" "button" in the "Epsilon competency" "local_dimensions > Template competency"
+    And I click on "Remove" "button" in the "Remove competency" "dialogue"
+    Then I should see "“Epsilon competency” left the template." in the "[data-region='move-toast']" "css_element"
+    And "Undo" "button" should not exist in the "[data-region='move-toast']" "css_element"
+    And "Epsilon competency" "local_dimensions > Template competency" should not exist
 
   Scenario: Competencies of a structure are added, and those the template has are not offered again
     When I visit "/local/dimensions/central.php"
@@ -81,10 +112,10 @@ Feature: Manage a learning plan template's competencies in the Competency hub
     And "Beta competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
     And I hover "Alpha competency" "local_dimensions > Template competency"
     And I click on "Actions of Alpha competency" "button" in the "Alpha competency" "local_dimensions > Template competency"
-    And I click on "Move to position…" "button" in the "Actions of Alpha competency" "local_dimensions > Hub menu"
+    And I click on "Change position…" "button" in the "Actions of Alpha competency" "local_dimensions > Hub menu"
     And the field "New position" matches value "1. Alpha competency"
     And I set the field "New position" to "3. Gamma competency"
-    And I click on "Save changes" "button" in the "Move to position…" "dialogue"
+    And I click on "Move" "button" in the "Change the position of “Alpha competency”" "dialogue"
     Then "Gamma competency" "text" should appear before "Alpha competency" "text" in the "[data-region='template']" "css_element"
     And "Beta competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
     When I hover "Alpha competency" "local_dimensions > Template competency"
