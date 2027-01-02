@@ -18,7 +18,9 @@
  *
  * There is one offer to undo, of the last thing done. It ends with another message, with any later write of the page (end()), and
  * as the message goes: after its time, or closed. What went wrong is the exception: until it is closed it stands over what is told
- * after it. Nothing else is stored, and no message opens anything.
+ * after it, or until who told it knows more (forget()). Nothing else is stored, and no message opens anything.
+ *
+ * What is long on its way is told too (wait()), for as long as it is.
  *
  * @module     local_dimensions/plans/usenotice
  * @copyright  2026 Anderson Blaine
@@ -44,7 +46,12 @@ export type Telling = {
 /** The message, and what changes it. */
 export type Notices = {
     toast: Toast | null,
-    tell: (telling: Telling) => void,
+    // It answers with the message's number, for forget(): what it said of what was not known is known now.
+    tell: (telling: Telling) => number,
+    forget: (serial: number) => void,
+    // Say that something is long on its way; and that it is no longer.
+    wait: (text: string) => void,
+    waited: () => void,
     // Something is written: what was done before cannot be undone from here any more. It answers with the number of this write,
     // by which isLast() says whether nothing was written since: what was done before that is not told over what came after it.
     end: () => number,
@@ -134,7 +141,7 @@ export const useNotice = (announce: (message: string) => void): Notices => {
              * Tell something, in the place of what was told.
              *
              * @param {object} telling What.
-             * @returns {void}
+             * @returns {number} The message's number.
              */
             tell: ({text, more, failed = false, undo, way: leads, back = () => undefined}) => {
                 const said = more ? `${text} ${more}` : text;
@@ -146,6 +153,43 @@ export const useNotice = (announce: (message: string) => void): Notices => {
                     standing: standingOf(shown.current),
                 });
                 say.current(said);
+                return count.current;
+            },
+            /**
+             * Take a message away, wherever it stands.
+             *
+             * @param {number} serial Its number.
+             * @returns {void}
+             */
+            forget: (serial) => {
+                const {current: toast} = shown;
+                if (toast?.serial === serial) {
+                    post(leftOf(toast));
+                } else if (toast?.standing.some((item) => item.serial === serial)) {
+                    post({...toast, standing: toast.standing.filter((item) => item.serial !== serial)});
+                }
+            },
+            /**
+             * Say that something is long on its way.
+             *
+             * @param {string} text The words.
+             * @returns {void}
+             */
+            wait: (text) => {
+                way.current = null;
+                post({text, said: text, failed: false, going: true, whole: true, serial: ++count.current, flight: null, undo: false,
+                    standing: standingOf(shown.current)});
+                say.current(text);
+            },
+            /**
+             * It is no longer: what went wrong before is left.
+             *
+             * @returns {void}
+             */
+            waited: () => {
+                if (shown.current?.going) {
+                    post(leftOf(shown.current));
+                }
             },
             /**
              * End the offer to undo; the words stay for their time.

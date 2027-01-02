@@ -25,8 +25,15 @@ const TEMPLATE_ACTIONS = [
   { id: "delete", scope: "node", group: 3, label: "hubplans_delete", icon: "fa-trash", shortcut: { key: "Delete" }, danger: true }
 ];
 const COMPETENCY_ACTIONS = [
-  { id: "moveup", scope: "node", group: 1, label: "hubv2_moveup", icon: "fa-arrow-up" },
-  { id: "movedown", scope: "node", group: 1, label: "hubv2_movedown", icon: "fa-arrow-down" },
+  { id: "moveup", scope: "node", group: 1, label: "hubv2_moveup", icon: "fa-arrow-up", shortcut: { key: "ArrowUp", alt: true } },
+  {
+    id: "movedown",
+    scope: "node",
+    group: 1,
+    label: "hubv2_movedown",
+    icon: "fa-arrow-down",
+    shortcut: { key: "ArrowDown", alt: true }
+  },
   { id: "moveto", scope: "node", group: 1, label: "hubplans_movetoposition", icon: "fa-arrow-down-1-9" },
   {
     id: "editcompetency",
@@ -37,9 +44,10 @@ const COMPETENCY_ACTIONS = [
     shortcut: { key: "Enter", alt: true }
   },
   { id: "using", scope: "node", group: 2, label: "hubplans_using", icon: "fa-filter" },
-  { id: "remove", scope: "node", group: 3, label: "hubplans_remove", icon: "fa-trash", shortcut: { key: "Delete" }, danger: true }
+  { id: "remove", scope: "node", group: 3, label: "hubplans_removenow", icon: "fa-xmark", shortcut: { key: "Delete" } }
 ];
-const TOOLS = ["edit", "people", "moveto"];
+const FOR_GOOD = { label: "hubplans_remove", danger: true };
+const TOOLS = ["edit", "people", "moveto", "remove"];
 const templateItem = /* @__PURE__ */ __name((row, detail) => ({
   kind: "template",
   visible: row.visible,
@@ -53,7 +61,8 @@ const competencyItem = /* @__PURE__ */ __name(({ template, competencies }, id) =
     canmanage: template.canmanage,
     canedit: competencies[at]?.canedit ?? false,
     at,
-    count: competencies.length
+    count: competencies.length,
+    putback: competencies[at]?.canputback ?? true
   };
 }, "competencyItem");
 const offersTemplate = /* @__PURE__ */ __name((id, { visible, canmanage, canread }) => {
@@ -78,7 +87,12 @@ const actionState = /* @__PURE__ */ __name((id, item) => {
   const off = id === "moveup" && item.at <= 0 || id === "movedown" && item.at >= item.count - 1 || id === "moveto" && item.count < 2;
   return off ? "disabled" : "enabled";
 }, "actionState");
-const specsOf = /* @__PURE__ */ __name((item) => item.kind === "template" ? TEMPLATE_ACTIONS : COMPETENCY_ACTIONS, "specsOf");
+const specsOf = /* @__PURE__ */ __name((item) => {
+  if (item.kind === "template") {
+    return TEMPLATE_ACTIONS;
+  }
+  return item.putback ? COMPETENCY_ACTIONS : COMPETENCY_ACTIONS.map((spec) => spec.id === "remove" ? { ...spec, ...FOR_GOOD } : spec);
+}, "specsOf");
 const offered = /* @__PURE__ */ __name((item) => specsOf(item).map((spec) => ({ spec, state: actionState(spec.id, item) })).filter(({ state }) => state !== "hidden"), "offered");
 const menuItems = /* @__PURE__ */ __name((labels, item) => offered(item).map(({ spec, state }, index, all) => ({
   id: spec.id,
@@ -105,6 +119,7 @@ const optionItems = /* @__PURE__ */ __name((labels, { sort, withhidden, hidden, 
   ...cancreate ? [{ id: "import", label: labels.hubplans_import, icon: "fa-upload", separator: true }] : [],
   ...total > 0 ? [{ id: "exportlist", label: labels.hubplans_exportlist, icon: "fa-download", separator: !cancreate }] : []
 ], "optionItems");
+const REPEATS = ["moveup", "movedown"];
 const EDITS = { list: "edit", competencies: "editcompetency" };
 const chordOf = /* @__PURE__ */ __name(({ key, altKey, ctrlKey, metaKey, shiftKey }) => [
   ctrlKey || metaKey ? "mod" : "",
@@ -128,10 +143,14 @@ const keyCommand = /* @__PURE__ */ __name((key, pane, rtl) => {
     "mod+z": "undo",
     "?": "keys",
     [side]: leads,
-    ...pane === "competencies" ? { Escape: "out" } : {}
+    ...pane === "competencies" ? {
+      "Escape": "out",
+      "alt+ArrowUp": "moveup",
+      "alt+ArrowDown": "movedown"
+    } : {}
   };
   const command = commands[chordOf(key)] ?? null;
-  return command !== null && key.repeat ? "held" : command;
+  return command !== null && key.repeat && !REPEATS.includes(command) ? "held" : command;
 }, "keyCommand");
 const takesUndo = /* @__PURE__ */ __name((target, layeropen) => !layeropen && (target === null || !isTextField(target)), "takesUndo");
 export {

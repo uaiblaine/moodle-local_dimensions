@@ -92,7 +92,7 @@ describe.each(VIEWERS)('the list for %s', (_, viewer) => {
             .flatMap((press) => PANES.map((pane) => keyCommand(press, pane, viewer.rtl))
             .filter((command) => command !== null && !ids.includes(command)));
         // Who only reads is told of no key that changes something.
-        const WRITES = ['edit', 'delete', 'editcompetency', 'remove', 'undo'];
+        const WRITES = ['edit', 'delete', 'editcompetency', 'remove', 'undo', 'moveup', 'movedown'];
         expect([...new Set(missing)].sort()).toEqual(viewer.canmanage ? [] : [...WRITES].sort());
     });
 });
@@ -100,12 +100,13 @@ describe.each(VIEWERS)('the list for %s', (_, viewer) => {
 describe('who is told of what', () => {
     it('has a row for every action with a key, for whoever has the action', () => {
         const keyed = [...TEMPLATE_ACTIONS, ...COMPETENCY_ACTIONS].filter(({shortcut}) => shortcut);
-        expect(keyed.length).toBe(4);
+        expect(keyed.length).toBe(6);
         const ids = rowsFor(MANAGER).map(({id}) => id);
         keyed.forEach(({id}) => expect(ids).toContain(id));
         expect(rowsFor({...READER, canedit: true}).map(({id}) => id)).toContain('editcompetency');
         // The control: that one is theirs by the structure's right alone.
-        expect(actionState('editcompetency', {kind: 'competency', canmanage: false, canedit: true, at: 0, count: 1}))
+        expect(actionState('editcompetency', {kind: 'competency', canmanage: false, canedit: true, at: 0, count: 1,
+            putback: true}))
             .toBe('enabled');
     });
 

@@ -725,7 +725,6 @@ final class hub_plain_names_test extends \advanced_testcase {
             ],
             'plans_windows' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
-                '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',
             ],
             'cohort_manager' => ['/const name = escapeHtml\(row\.querySelector\(\'th\'\)\.textContent\);/'],
             'roles_manager' => ['/getString\(\'central_roles_remove_confirm\', \'local_dimensions\', escapeHtml\(rolename\)\)/'],
@@ -737,7 +736,10 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/getString\(toastkey, \'local_dimensions\', escapeHtml\(row\.dataset\.shortname\)\)/',
                 '/Modal\.create\(\{title: escapeHtml\(data\.fullname\), body: html, large: true\}\)/',
             ],
-            'competency_browser' => ['/shortname: decodeEntities\(framework\.shortname\),/'],
+            'competency_browser' => [
+                '/shortname: decodeEntities\(framework\.shortname\),/',
+                '/addToast\(.\$\{escapeHtml\(stopped\.join\(\', \'\)\)\}: /',
+            ],
         ];
         foreach ($sites as $module => $patterns) {
             $source = $this->js_source($module);

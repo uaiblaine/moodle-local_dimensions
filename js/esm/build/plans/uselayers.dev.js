@@ -1,13 +1,13 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * What is open over the workspace and its own: a list of the bar, a menu, the list of the keys, or the window of where a
- * competency is used. One of them at a time: what opens closes the one before, and what closes closes itself alone, since another
- * may have been opened by the same press.
+ * What is open over the workspace and its own: a list of the bar, a menu, the list of the keys, the window of where a competency is
+ * used, or the one of its position. One of them at a time: what opens closes the one before, and what closes closes itself alone,
+ * since another may have been opened by the same press.
  *
  * A width that changes takes the menus and the lists of the bar away with what they hang from.
  *
- * The question about the place (PlaceQuestion.tsx) and a narrow page's sheet are layers besides these, each its own.
+ * The questions (PlaceQuestion.tsx, usequestion.ts) and a narrow page's sheet are layers besides these, each its own.
  *
  * @module     local_dimensions/plans/uselayers
  * @copyright  2026 Anderson Blaine

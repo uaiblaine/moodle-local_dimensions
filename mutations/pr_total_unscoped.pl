@@ -1,1 +1,1 @@
-s#              WHERE cc\.competencyid = :competencyid \$scope\[0\]",\n            \['competencyid' => \$competencyid\] \+ \$scope\[1\]#              WHERE cc.competencyid = :competencyid",\n            ['competencyid' => \$competencyid] + \$scope[1]#;
+s#return helper::count_manageable_courses_by_competency\(\[\$competencyid\]\)\[\$competencyid\] \?\? 0;#return \$GLOBALS['DB']->count_records('competency_coursecomp', ['competencyid' => \$competencyid]);#;

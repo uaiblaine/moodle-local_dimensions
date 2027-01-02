@@ -16,6 +16,7 @@
 
 namespace local_dimensions\local;
 
+use core_competency\competency;
 use core_competency\competency_framework;
 use core_competency\plan;
 use core_competency\template;
@@ -40,7 +41,7 @@ final class template_detail {
      * Tell a template. The number of statements does not depend on how many competencies or structures it has.
      *
      * @param template $template The template, which the caller has found the viewer may be told of ({@see template_list::holds()}).
-     * @return array Keys: template, counts, competencies and links, as
+     * @return array Keys: template, counts, courseaccess, competencies and links, as
      *     {@see \local_dimensions\external\get_template::execute_returns()} declares them.
      */
     public static function export(template $template): array {
@@ -49,6 +50,7 @@ final class template_detail {
         $plans = helper::count_plans_by_template_and_status([$id])[$id] ?? [];
         $active = $plans[plan::STATUS_ACTIVE] ?? 0;
         $complete = $plans[plan::STATUS_COMPLETE] ?? 0;
+        $courseaccess = usage_access::of('courses');
         return [
             'template' => self::template($template, $context),
             'counts' => [
@@ -57,7 +59,8 @@ final class template_detail {
                 'other' => array_sum($plans) - $active - $complete,
                 'cohorts' => helper::count_cohorts_by_template([$id])[$id] ?? 0,
             ],
-            'competencies' => self::competencies($id, $context),
+            'courseaccess' => $courseaccess,
+            'competencies' => self::competencies($id, $context, $courseaccess !== usage_access::NONE),
             'links' => self::links($context),
         ];
     }
@@ -179,9 +182,10 @@ final class template_detail {
      *
      * @param int $templateid The template.
      * @param \context $context The template's context.
+     * @param bool $courses Whether the viewer is told of courses; if not, each has null in place of their number, never 0.
      * @return array
      */
-    private static function competencies(int $templateid, \context $context): array {
+    private static function competencies(int $templateid, \context $context, bool $courses): array {
         global $DB;
 
         $paths = [];
@@ -205,6 +209,8 @@ final class template_detail {
             $place = \context::instance_by_id((int) $framework->get('contextid'), IGNORE_MISSING);
             return $place && competency_framework::can_manage_context($place);
         }, $frameworks);
+        $open = array_flip(template_order::open_structures($frameworks));
+        $coursecounts = $courses ? helper::count_manageable_courses_by_competency(array_keys($paths)) : null;
         $breadcrumbs = helper::competency_breadcrumbs($paths, $context);
         $metadata = competency_metadata_cache::get_many(array_keys($paths));
 
@@ -224,6 +230,12 @@ final class template_detail {
                 'taxonomy' => $framework ? helper::get_taxonomy_at_level($framework, $level)['term'] : '',
                 'bgcolor' => (string) ($metadata[$id]['bgcolor'] ?? ''),
                 'canedit' => $editable[$frameworkid] ?? false,
+                'parentid' => (int) $competency->get('parentid'),
+                'structurehidden' => $framework && !$framework->get('visible'),
+                'canputback' => isset($open[$frameworkid]),
+                'coursecount' => $coursecounts[$id] ?? null,
+                'byrule' => (string) $competency->get('ruletype') !== ''
+                    && (int) $competency->get('ruleoutcome') === competency::OUTCOME_COMPLETE,
             ];
         }
         return $rows;

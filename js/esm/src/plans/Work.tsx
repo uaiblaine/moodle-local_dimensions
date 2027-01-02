@@ -81,6 +81,8 @@ export type WorkProps = {
     actions: WorkActions,
     // What the drag of a competency asks for.
     order: RowOrder,
+    // Told of a press on what goes with it, so that its second click is not for what comes under the pointer (usesecondclick.ts).
+    onGoing: (event: MouseEvent) => void,
 };
 
 /** Where the line of a drop begins: with the number's column. */
@@ -308,7 +310,7 @@ const Empty = ({labels, drawn: {waiting}, item, run}: PartProps): ReactNode => (
  * @returns {ReactNode} The rows.
  */
 const Competencies = (props: PartProps): ReactNode => {
-    const {labels, state, plans, stop, pane, menu, coarse, rtl, actions, order, drawn} = props;
+    const {labels, state, plans, stop, pane, menu, coarse, rtl, actions, order, onGoing, drawn} = props;
     const {detail, waiting} = drawn;
     const main = mainStructure(detail.competencies);
     /**
@@ -410,6 +412,9 @@ const Competencies = (props: PartProps): ReactNode => {
                                 if (action === 'menu') {
                                     ask(key, event.currentTarget);
                                 } else {
+                                    if (action === 'remove') {
+                                        onGoing(event);
+                                    }
                                     act(action, key);
                                 }
                             }} />

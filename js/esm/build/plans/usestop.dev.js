@@ -70,14 +70,18 @@ const useStop = /* @__PURE__ */ __name((host) => {
       stand(null, null);
     }
   });
-  const bring = useCallback((id, had) => soon(() => {
+  const show = useCallback((id, had) => {
     const row = find(id);
     row?.scrollIntoView({ block: "nearest" });
     if (row && stayedPut(had, document.activeElement)) {
       row.focus({ preventScroll: true });
     }
     return row !== null;
-  }), [find, soon]);
+  }, [find]);
+  const bring = useCallback((id, had) => soon(() => show(id, had)), [show, soon]);
+  const follow = useCallback((id) => {
+    waiting.current = show.bind(null, id, null);
+  }, [show]);
   const rescue = useCallback(() => {
     const id = latest.current.ids.find((row) => row === last.current) ?? entry();
     if (id !== null && isLoose()) {
@@ -122,8 +126,8 @@ const useStop = /* @__PURE__ */ __name((host) => {
   }, [stand]);
   const active = [inside, selected].find((id) => id !== null && ids.includes(id)) ?? ids[0] ?? null;
   return useMemo(
-    () => ({ active, focus, bring, rescue, walk, onFocus, onBlur }),
-    [active, focus, bring, rescue, walk, onFocus, onBlur]
+    () => ({ active, focus, bring, follow, rescue, walk, onFocus, onBlur }),
+    [active, focus, bring, follow, rescue, walk, onFocus, onBlur]
   );
 }, "useStop");
 export {

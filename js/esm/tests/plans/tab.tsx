@@ -33,17 +33,22 @@ import Workspace from '../../src/plans/Workspace';
 import {FRAME, WAY} from '../hubv2/frames';
 import {strictLabels} from './labels';
 import {amd as served, detailOf, requests, resetServer, saved, site, template} from './server';
-import {WHOLE, settle} from './workspace';
+import {WHOLE, WHOLE_WORDS, settle} from './workspace';
 
 /** The strings that are given something. */
 const FILLED = new RegExp('(_active|_count|_counthidden|_none_here|_search_(hidden|morefound|none)|_actionsof|hubv2_competencies'
     + '|_loadmore|_outline_remaining|_searchresults|_removefilter|_until|_ended|_late|_nowhidden|_nowvisible|_created|_refused'
-    + '|_exportlimit|_duplicated|_context_button|_sheet_open|_visibility_unknown)(_one)?$');
+    + '|_exportlimit|_duplicated|_context_button|_sheet_open|_visibility_unknown|_removecompetency_confirm|_position_title'
+    + '|_move_(changed|unknown)|_notin|_stillin|_isback|_putback|_putback_unknown|_remove_unknown|_removed|_removed_plans'
+    + '|_ifleaves_(active|done))(_one)?$');
 
 /** The labels: a string is its key without its prefix, and what it is given; one the page does not bring throws. */
 export const LABELS = strictLabels((key) => {
     if (key === 'hubplans_drag_at' || key === 'hubplans_position') {
         return `${key === 'hubplans_position' ? 'competency' : 'at'} {$a->at} of {$a->of}`;
+    }
+    if (key in WHOLE_WORDS) {
+        return WHOLE_WORDS[key];
     }
     const word = key.replace(/^(hubplans|hubv2|central_plans|managecompetencies)_/, '');
     return FILLED.test(key) ? `${word} {$a}` : word;
@@ -52,7 +57,7 @@ export const LABELS = strictLabels((key) => {
 /** What the page's windows were asked for, each by its function with what it was given. */
 export const windows: [string, unknown][] = [];
 
-/** What became of what a window was asked for: its answer, for the position alone, or that it rejects. */
+/** What became of what a window was asked for: that it is there, or rejects. */
 export const answers = {} as Record<string, () => Promise<unknown>>;
 
 /** What the page was told: to keep a place, to follow, or a message of its own. */

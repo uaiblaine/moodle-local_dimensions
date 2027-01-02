@@ -46,7 +46,7 @@ const TURNED = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
 const actionRows = /* @__PURE__ */ __name(({ canmanage, canedit }) => {
   const items = [
     { kind: "template", visible: true, canmanage },
-    { kind: "competency", canmanage, canedit, at: 1, count: 3 }
+    { kind: "competency", canmanage, canedit, at: 1, count: 3, putback: true }
   ];
   return [TEMPLATE_ACTIONS, COMPETENCY_ACTIONS].flatMap((specs, index) => specs.flatMap((spec) => spec.shortcut && actionState(spec.id, items[index]) === "enabled" ? [{
     id: spec.id,

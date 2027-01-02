@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: two people may change a template's competencies at once
+
+Version `2026100594`.
+
+- In the Learning plans tab competencies are ordered by drag, Alt with the arrows, the menu or *Change position…*, and removed without a question, each with *Undo*. A
+  removal asks only where the competency could not be added back. The panel says what a removal would do.
+- Placing, removing and adding a template's competencies go through services of the plugin, under a lock of the template: two people at once leave neither two
+  competencies of one number nor one competency twice, and what was left so before is mended by the next write. Three events log what was done.
+- A template tells of each competency how many courses of those the viewer manages develop it, and whether it could be added again; the list of its uses says which course
+  is hidden.
+- An import takes the same lock for a template it updates.
+
 ### Added: dragging a competency in the Learning plans tab
 
 Version `2026100593`.

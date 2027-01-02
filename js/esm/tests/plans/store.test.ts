@@ -119,6 +119,35 @@ describe('the open template', () => {
     });
 });
 
+describe('a change of the competencies that is being written', () => {
+    const out = {serial: 1, id: 502, does: 'remove' as const};
+    const ids = (state: State): number[] | undefined => drawnDetail(state)?.detail.competencies.map(({id}) => id);
+    const open = (): State => reduce(starts([row(1), row(2)], {}, detail(1)), {type: 'described', competency: 502});
+
+    it('lies over what was read and over its row\'s number, and the panel goes on to the nearest', () => {
+        const all = ids(open()) ?? [];
+        const laid = reduce(open(), {type: 'lays', id: 1, laid: out});
+        expect([ids(laid), laid.competency]).toEqual([all.filter((id) => id !== 502), 503]);
+        expect(rowsOf(laid)[0].competencycount).toBe(rowsOf(open())[0].competencycount - 1);
+        expect(rowsOf(laid)[1]).toEqual(rowsOf(open())[1]);
+        // A reading from before it changes nothing of that.
+        const again = reduce(reduce(laid, {type: 'opening', id: 1, serial: 2}), {type: 'opened', serial: 2, detail: detail(1)});
+        expect(ids(again)).toEqual(all.filter((id) => id !== 502));
+        // Refused, it is gone.
+        const ended = reduce(again, {type: 'ordered', id: 1, serial: 1, order: null});
+        expect([ids(ended), ended.ordering]).toEqual([all, {}]);
+    });
+
+    it('ends with the order that was stored, which its row counts, and leaves those behind it', () => {
+        const later = {serial: 2, id: 501, does: 'place' as const, after: 503, before: null};
+        const both = [out, later].reduce((state, laid) => reduce(state, {type: 'lays', id: 1, laid}), open());
+        const ended = reduce(both, {type: 'ordered', id: 1, serial: 1, order: [503, 501]});
+        expect([ids(ended), ended.ordering[1], rowsOf(ended)[0].competencycount]).toEqual([[503, 501], [later], 2]);
+        // The same change again is in its own place.
+        expect(reduce(both, {type: 'lays', id: 1, laid: {...later, after: 0}}).ordering[1]).toEqual([out, {...later, after: 0}]);
+    });
+});
+
 it('finds the nearest: what came after, else what came before, else the first', () => {
     expect(nearest([1, 2, 3], [1, 3], 2)).toBe(3);
     expect(nearest([1, 2, 3], [1, 2], 3)).toBe(2);

@@ -3697,6 +3697,39 @@ class helper {
     }
 
     /**
+     * How many of the courses each competency is linked to the current user manages, by the rule of the lists.
+     *
+     * One grouped statement per thousand competencies.
+     *
+     * @param int[] $competencyids The competencies.
+     * @return int[]|null Competency id => number of courses, every one that was asked for; null when the user manages none at all.
+     */
+    public static function count_manageable_courses_by_competency(array $competencyids): ?array {
+        global $DB;
+
+        $scope = self::manageable_course_constraint('cc.courseid', 'mcc');
+        if ($scope === null) {
+            return null;
+        }
+        $counts = array_fill_keys(array_map('intval', $competencyids), 0);
+        foreach (array_chunk(array_keys($counts), 1000) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'counted');
+            $rows = $DB->get_records_sql_menu(
+                "SELECT cc.competencyid, COUNT(1)
+                   FROM {competency_coursecomp} cc
+                   JOIN {course} c ON c.id = cc.courseid
+                  WHERE cc.competencyid $insql $scope[0]
+               GROUP BY cc.competencyid",
+                $params + $scope[1]
+            );
+            foreach ($rows as $id => $count) {
+                $counts[(int) $id] = (int) $count;
+            }
+        }
+        return $counts;
+    }
+
+    /**
      * Whether the current user manages the competencies of at least one course, by the rule of the lists.
      *
      * Asked of the courses and not of the capability alone: a role in a category without courses and a suspended

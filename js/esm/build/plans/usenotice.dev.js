@@ -6,7 +6,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * There is one offer to undo, of the last thing done. It ends with another message, with any later write of the page (end()), and
  * as the message goes: after its time, or closed. What went wrong is the exception: until it is closed it stands over what is told
- * after it. Nothing else is stored, and no message opens anything.
+ * after it, or until who told it knows more (forget()). Nothing else is stored, and no message opens anything.
+ *
+ * What is long on its way is told too (wait()), for as long as it is.
  *
  * @module     local_dimensions/plans/usenotice
  * @copyright  2026 Anderson Blaine
@@ -52,7 +54,7 @@ const useNotice = /* @__PURE__ */ __name((announce) => {
        * Tell something, in the place of what was told.
        *
        * @param {object} telling What.
-       * @returns {void}
+       * @returns {number} The message's number.
        */
       tell: /* @__PURE__ */ __name(({ text, more, failed = false, undo, way: leads, back = /* @__PURE__ */ __name(() => void 0, "back") }) => {
         const said = more ? `${text} ${more}` : text;
@@ -69,7 +71,53 @@ const useNotice = /* @__PURE__ */ __name((announce) => {
           standing: standingOf(shown.current)
         });
         say.current(said);
+        return count.current;
       }, "tell"),
+      /**
+       * Take a message away, wherever it stands.
+       *
+       * @param {number} serial Its number.
+       * @returns {void}
+       */
+      forget: /* @__PURE__ */ __name((serial) => {
+        const { current: toast2 } = shown;
+        if (toast2?.serial === serial) {
+          post(leftOf(toast2));
+        } else if (toast2?.standing.some((item) => item.serial === serial)) {
+          post({ ...toast2, standing: toast2.standing.filter((item) => item.serial !== serial) });
+        }
+      }, "forget"),
+      /**
+       * Say that something is long on its way.
+       *
+       * @param {string} text The words.
+       * @returns {void}
+       */
+      wait: /* @__PURE__ */ __name((text) => {
+        way.current = null;
+        post({
+          text,
+          said: text,
+          failed: false,
+          going: true,
+          whole: true,
+          serial: ++count.current,
+          flight: null,
+          undo: false,
+          standing: standingOf(shown.current)
+        });
+        say.current(text);
+      }, "wait"),
+      /**
+       * It is no longer: what went wrong before is left.
+       *
+       * @returns {void}
+       */
+      waited: /* @__PURE__ */ __name(() => {
+        if (shown.current?.going) {
+          post(leftOf(shown.current));
+        }
+      }, "waited"),
       /**
        * End the offer to undo; the words stay for their time.
        *

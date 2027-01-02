@@ -21,7 +21,10 @@
  */
 
 import {call} from '../hubv2/repository';
-import type {DetailAnswer, DuplicateAnswer, ListPage, ListRequest, SearchAnswer, SearchRequest, VisibilityAnswer} from './types';
+import type {
+    AddAnswer, DetailAnswer, DuplicateAnswer, ListPage, ListRequest, PlaceAnswer, RemoveAnswer, SearchAnswer, SearchRequest, Spot,
+    VisibilityAnswer,
+} from './types';
 
 // The places a template may live in are the other tab's to search.
 export {CATEGORY_PAGE, searchCategories} from '../hubv2/repository';
@@ -73,12 +76,36 @@ export const duplicateTemplate = (templateid: number): Promise<DuplicateAnswer> 
     call('local_dimensions_duplicate_template', {templateid});
 
 /**
- * Put a competency of a template where another one is. Core counts from the order before it.
+ * Put a competency of a template between two others.
  *
  * @param {number} templateid The template.
- * @param {number} competencyidfrom The one that moves.
- * @param {number} competencyidto The one whose place it takes.
- * @returns {Promise} Resolves with whether it was done.
+ * @param {number} competencyid The one that moves.
+ * @param {object} spot Where to.
+ * @param {Array} expected The whole order this is made over, for the undo of a move: over another nothing is written. None for any.
+ * @returns {Promise} Resolves with what became of it, and the order.
  */
-export const moveCompetency = (templateid: number, competencyidfrom: number, competencyidto: number): Promise<boolean> =>
-    call('core_competency_reorder_template_competency', {templateid, competencyidfrom, competencyidto});
+export const placeCompetency = (templateid: number, competencyid: number, {after, before}: Spot, expected: number[]):
+Promise<PlaceAnswer> => call('local_dimensions_place_template_competency',
+    {templateid, competencyid, afterid: after, beforeid: before, expected: expected.join()});
+
+/**
+ * Take a competency out of a template.
+ *
+ * @param {number} templateid The template.
+ * @param {number} competencyid The competency.
+ * @returns {Promise} Resolves with where it was, and the order.
+ */
+export const removeCompetency = (templateid: number, competencyid: number): Promise<RemoveAnswer> =>
+    call('local_dimensions_remove_template_competencies', {templateid, competencyids: [competencyid]});
+
+/**
+ * Put a competency back into a template.
+ *
+ * @param {number} templateid The template.
+ * @param {number} competencyid The competency.
+ * @param {object} spot Where it was.
+ * @returns {Promise} Resolves with what became of it, and the order.
+ */
+export const putBackCompetency = (templateid: number, competencyid: number, {after, before}: Spot): Promise<AddAnswer> =>
+    call('local_dimensions_add_template_competencies',
+        {templateid, competencyids: [competencyid], afterid: after, beforeid: before});

@@ -5,8 +5,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * A competency of the open template dragged by its row to another place of the plan, with the mouse.
  *
  * How a press becomes a drag, what a release means and what the edges do are the tree's (usetreedrag.ts). What is this list's is
- * here: who may drag, which is asked of the command that *Move to position* is; what waits, which is a row while anything of its
- * template is being written; and that a place between two rows is asked for as that command asks: by the one whose place is taken.
+ * here: who may drag, which is asked of the command that *Change position* is; what waits, which is a row while anything of its
+ * template is being written; and that a drop is one more way to the one door of every move (useorder.ts).
  *
  * All that is drawn is for the eye, and the command is the way for whoever uses no mouse.
  *
@@ -20,29 +20,12 @@ import { fillObject } from "../hubv2/strings";
 import { useTreeDrag } from "../hubv2/usetreedrag";
 import { actionState, competencyItem } from "./commands";
 import { bandOf } from "./CompetencyRow";
-const orderOf = /* @__PURE__ */ __name(({ plans, writes, working, covered, say }) => {
+const orderOf = /* @__PURE__ */ __name(({ plans, order, working, covered, say }) => {
   const held = /* @__PURE__ */ __name(() => plans.laneOf(plans.now().detail.id).busy(), "held");
-  return {
-    covered,
-    say,
-    held,
-    working: working && held(),
-    /**
-     * Put a competency where another one is.
-     *
-     * @param {number} competency The competency.
-     * @param {number} other The other one.
-     * @returns {void}
-     */
-    place: /* @__PURE__ */ __name((competency, other) => writes.moveTo(competency, other, true), "place")
-  };
+  return { covered, say, held, working: working && held(), place: order.place };
 }, "orderOf");
 const nothing = /* @__PURE__ */ __name(() => void 0, "nothing");
 const NOBODY = [];
-const takenBy = /* @__PURE__ */ __name((ids, competency, { after, before }) => {
-  const down = after !== null && ids.indexOf(after) > ids.indexOf(competency);
-  return down ? after : before;
-}, "takenBy");
 const placeWords = /* @__PURE__ */ __name((labels, target) => target.kind === "place" ? fillObject(
   labels.hubplans_drag_at,
   { at: String(Number(target.place.position) + 1), of: String(target.total) }
@@ -90,9 +73,8 @@ const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, de
      * @returns {void}
      */
     drop: /* @__PURE__ */ __name((id, where) => {
-      const other = takenBy(ids, id, where);
-      if (other !== null && !order.covered() && !order.held()) {
-        order.place(id, other);
+      if (!order.covered() && !order.held()) {
+        order.place(id, { after: where.after ?? 0, before: where.before });
       }
     }, "drop"),
     /**
@@ -119,7 +101,7 @@ const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, de
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/plans/RowDrag.tsx",
-          lineNumber: 211,
+          lineNumber: 187,
           columnNumber: 20
         }
       );
@@ -138,7 +120,7 @@ const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, de
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/RowDrag.tsx",
-        lineNumber: 215,
+        lineNumber: 191,
         columnNumber: 25
       }
     ) : null;
@@ -153,7 +135,6 @@ const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, de
 }, "useRowDrag");
 export {
   orderOf,
-  takenBy,
   useRowDrag
 };
 //# sourceMappingURL=RowDrag.dev.js.map

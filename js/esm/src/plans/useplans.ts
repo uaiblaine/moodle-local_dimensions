@@ -101,7 +101,7 @@ export type Plans = {
     arrive: (id: number, token: number, filtered: boolean) => Promise<{chosen: boolean, outcome: Outcome}>,
     // Resolves once no list is on its way.
     listed: () => Promise<void>,
-    change: (action: Extract<Action, {type: 'flies' | 'landed' | 'orders' | 'ordered'}>) => void,
+    change: (action: Extract<Action, {type: 'flies' | 'landed' | 'lays' | 'ordered'}>) => void,
     // The writes of one template go one after the other.
     laneOf: (id: number) => Lane,
 };

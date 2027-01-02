@@ -314,6 +314,30 @@ $functions = [
         'capabilities' => 'moodle/competency:templatemanage',
         'ajax' => true,
     ],
+    'local_dimensions_place_template_competency' => [
+        'classname' => 'local_dimensions\external\place_template_competency',
+        'methodname' => 'execute',
+        'description' => 'Put a competency of a learning plan template between two others of it.',
+        'type' => 'write',
+        'capabilities' => 'moodle/competency:templatemanage',
+        'ajax' => true,
+    ],
+    'local_dimensions_remove_template_competencies' => [
+        'classname' => 'local_dimensions\external\remove_template_competencies',
+        'methodname' => 'execute',
+        'description' => 'Remove competencies from a learning plan template, telling where each was.',
+        'type' => 'write',
+        'capabilities' => 'moodle/competency:templatemanage',
+        'ajax' => true,
+    ],
+    'local_dimensions_add_template_competencies' => [
+        'classname' => 'local_dimensions\external\add_template_competencies',
+        'methodname' => 'execute',
+        'description' => 'Add competencies to a learning plan template, each with its own answer.',
+        'type' => 'write',
+        'capabilities' => 'moodle/competency:templatemanage',
+        'ajax' => true,
+    ],
 
     // Competency hub Plans tab — individual-user participants grid.
     'local_dimensions_list_template_participants' => [
