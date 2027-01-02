@@ -31,8 +31,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useId, useState} from 'react';
+import {Fragment, useId, useState} from 'react';
 import type {KeyboardEvent, MouseEvent, ReactNode, RefObject} from 'react';
+import {DropLine} from '../hubv2/DragLayer';
 import {useHeldFocus} from '../hubv2/heldfocus';
 import {fill} from '../hubv2/strings';
 import type {Labels} from '../hubv2/strings';
@@ -40,6 +41,8 @@ import {useSlowly} from '../hubv2/useslowly';
 import {EDITS, actionState, competencyItem, keyCommand, menuItems, templateItem} from './commands';
 import type {CompetencyAction, PlanAction, PlanItem, TemplateAction} from './commands';
 import CompetencyRow, {bandOf, mainStructure} from './CompetencyRow';
+import {useRowDrag} from './RowDrag';
+import type {RowOrder} from './RowDrag';
 import {NONE, drawnDetail} from './store';
 import type {DrawnDetail} from './store';
 import type {State} from './types';
@@ -76,6 +79,17 @@ export type WorkProps = {
     coarse: boolean,
     rtl: boolean,
     actions: WorkActions,
+    // What the drag of a competency asks for.
+    order: RowOrder,
+};
+
+/** Where the line of a drop begins: with the number's column. */
+const LINE_FROM = '0.5rem';
+
+/** The list's classes, while a row is dragged and else. */
+const ROWS = {
+    still: 'local-dimensions-plans-rows',
+    dragging: 'local-dimensions-plans-rows local-dimensions-plans-rows--dragging',
 };
 
 /**
@@ -294,7 +308,8 @@ const Empty = ({labels, drawn: {waiting}, item, run}: PartProps): ReactNode => (
  * @returns {ReactNode} The rows.
  */
 const Competencies = (props: PartProps): ReactNode => {
-    const {labels, state, plans, stop, pane, menu, coarse, rtl, actions, drawn: {detail, waiting}} = props;
+    const {labels, state, plans, stop, pane, menu, coarse, rtl, actions, order, drawn} = props;
+    const {detail, waiting} = drawn;
     const main = mainStructure(detail.competencies);
     /**
      * Do something to a competency, if its menu would.
@@ -319,6 +334,9 @@ const Competencies = (props: PartProps): ReactNode => {
             plans.describe(id);
         }
     };
+    const drag = useRowDrag({labels, drawn, pane, rtl, order, describe});
+    const dragging = drag.dragged !== null;
+    const line = <DropLine indent={LINE_FROM} boxed={false} />;
     /**
      * Ask for a competency's menu.
      *
@@ -365,36 +383,43 @@ const Competencies = (props: PartProps): ReactNode => {
             act(command, id);
         }
     };
-    return (
+    const rows = (
         <div ref={pane} role="tree" aria-label={fill(labels.hubplans_competencies, detail.template.shortname)}
-            className="local-dimensions-plans-rows" onFocus={stop.onFocus} onBlur={stop.onBlur} onKeyDown={onKey}>
-            {detail.competencies.map((competency) => {
+            className={ROWS[dragging ? 'dragging' : 'still']}
+            onFocus={stop.onFocus} onBlur={stop.onBlur} onKeyDown={onKey}>
+            {drag.line === -1 ? line : null}
+            {detail.competencies.map((competency, index) => {
                 const {id} = competency;
                 return (
-                    <CompetencyRow key={id} labels={labels} competency={competency} foreign={competency.frameworkid !== main}
-                        item={competencyItem(detail, id) as PlanItem & {kind: 'competency'}}
-                        selected={state.competency === id} active={stop.active === id} usable={!waiting}
-                        menuopen={menu?.kind === 'competency' && menu.id === id} coarse={coarse} rtl={rtl} onPress={describe}
-                        onDouble={() => act(EDITS.competencies, id)}
-                        onContext={(key, event: MouseEvent<HTMLElement>) => {
-                            event.preventDefault();
-                            const {left, top} = event.currentTarget.getBoundingClientRect();
-                            event.currentTarget.focus({preventScroll: true});
-                            ask(key, event.currentTarget, {x: event.clientX - left, y: event.clientY - top});
-                        }}
-                        onTool={(key, action, event) => {
-                            // The row has the focus before anything opens: the button may be gone as that closes.
-                            event.currentTarget.closest<HTMLElement>('[role="treeitem"]')?.focus({preventScroll: true});
-                            if (action === 'menu') {
-                                ask(key, event.currentTarget);
-                            } else {
-                                act(action, key);
-                            }
-                        }} />
+                    <Fragment key={id}>
+                        <CompetencyRow labels={labels} competency={competency} foreign={competency.frameworkid !== main}
+                            item={competencyItem(detail, id) as PlanItem & {kind: 'competency'}}
+                            selected={state.competency === id} active={stop.active === id} usable={!waiting}
+                            menuopen={menu?.kind === 'competency' && menu.id === id} coarse={coarse} rtl={rtl}
+                            grips={drag.offered} dragging={dragging} inhand={drag.dragged === id} onGrab={drag.press}
+                            onPress={describe} onDouble={() => act(EDITS.competencies, id)}
+                            onContext={(key, event: MouseEvent<HTMLElement>) => {
+                                event.preventDefault();
+                                const {left, top} = event.currentTarget.getBoundingClientRect();
+                                event.currentTarget.focus({preventScroll: true});
+                                ask(key, event.currentTarget, {x: event.clientX - left, y: event.clientY - top});
+                            }}
+                            onTool={(key, action, event) => {
+                                // The row has the focus before anything opens: the button may be gone as that closes.
+                                event.currentTarget.closest<HTMLElement>('[role="treeitem"]')?.focus({preventScroll: true});
+                                if (action === 'menu') {
+                                    ask(key, event.currentTarget);
+                                } else {
+                                    act(action, key);
+                                }
+                            }} />
+                        {drag.line === index ? line : null}
+                    </Fragment>
                 );
             })}
         </div>
     );
+    return <>{rows}{drag.layer}</>;
 };
 
 /**

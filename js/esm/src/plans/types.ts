@@ -188,6 +188,8 @@ export type State = {
     // How many choices the person made: what comes late for somebody who chose again since is told, and takes nothing.
     serial: number,
     flying: Record<number, Flying>,
+    // The orders being written, each of its template: the competencies as they were dropped.
+    ordering: Record<number, number[]>,
 };
 
 /** What the page is drawn with. A list or a template the server could not read is null, and is asked for. */
