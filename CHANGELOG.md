@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed: the Learning plans tab and its windows
+
+Version `2026042029`.
+
+- **Assign roles finds people again.** The field of *Manage participants* asked the search of the plans' picker, without the
+  template, and found nobody. It has a web service of its own, `local_dimensions_search_cohort_role_users`, which asks
+  what assigning a role asks (`moodle/role:manage` in the site and `moodle/competency:templateview` where the template is),
+  offers the accounts that assigning accepts, and leaves nobody out for having a plan of the template.
+- **The box of a competency group in *Enrolment methods* selects its courses whether or not the group was opened.** It
+  reads all of them first, every page, and selects them once they are all there; a reading that fails takes the tick away
+  and selects nothing.
+- Choosing a template, editing one or a competency, adding and removing competencies keep the text of the search, what it
+  leaves in the list, and the focus.
+- A template that was just created, or copied, is the one shown, and the one the tab opens on the next time.
+- *Edit competency* is in a row's menu only for whoever may manage the competencies of that structure, as its form asks.
+- Words: the tab counts, filters and lists *templates*, no longer *plans*; a template with no competency says so; the chip
+  calls the display mode as the form does; in Portuguese the due date is *Prazo* wherever the plugin writes it on this tab.
+  On a site that has the plugin already the form's field keeps the name it was created with, which an administrator can
+  change in the template's custom fields.
+
 ### Changed: the hub is not for guests
 
 Version `2026042028`.
