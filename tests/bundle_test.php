@@ -44,17 +44,21 @@ final class bundle_test extends basic_testcase {
         . 'with its manifest) and commit it';
 
     /**
-     * The marker names the entry and the output the bundle step builds.
+     * The marker names a bundle for each tab, its entry and its output.
      *
      * @return void
      */
-    public function test_the_marker_names_the_entry_and_the_output(): void {
+    public function test_the_marker_names_a_bundle_for_each_tab(): void {
         $marker = json_decode((string) file_get_contents(self::ROOT . '/js/esm/bundle.json'), true);
 
-        $this->assertSame('src/Entry.tsx', $marker['entry'] ?? null);
-        $this->assertSame('build/bundle.js', $marker['outfile'] ?? null);
-        $this->assertFileExists(self::ROOT . '/js/esm/build/bundle.js');
-        $this->assertFileExists(self::ROOT . '/js/esm/build/bundle.js.map');
+        $this->assertSame([
+            'entry' => 'src/hubv2/Hub.tsx',
+            'outfile' => 'build/bundle.js',
+            'others' => [['entry' => 'src/plans/PlansHub.tsx', 'outfile' => 'build/plans/bundle.js']],
+        ], $marker);
+        foreach (['bundle.js', 'bundle.js.map', 'plans/bundle.js', 'plans/bundle.js.map'] as $output) {
+            $this->assertFileExists(self::ROOT . '/js/esm/build/' . $output);
+        }
     }
 
     /**
@@ -69,7 +73,8 @@ final class bundle_test extends basic_testcase {
     public function test_the_bundle_is_as_fresh_as_the_sources(): void {
         $manifest = json_decode((string) file_get_contents(self::ROOT . '/js/esm/build/bundle.manifest.json'), true);
         $this->assertIsArray($manifest, 'no manifest beside the bundle: ' . self::REBUILD);
-        $this->assertSame('src/Entry.tsx', $manifest['entry'] ?? null);
+        $this->assertSame('src/hubv2/Hub.tsx', $manifest['entry'] ?? null);
+        $this->assertSame('src/plans/PlansHub.tsx', $manifest['others'][0]['entry'] ?? null);
 
         $ondisk = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/js/esm/src'));
@@ -116,27 +121,44 @@ final class bundle_test extends basic_testcase {
     }
 
     /**
-     * No source is named like the bundle: core's per-file task would overwrite it by name.
+     * The Learning plans tab, which has no map, loads neither the library nor the Competencies tab's workspace.
+     *
+     * @return void
+     */
+    public function test_the_learning_plans_tab_loads_its_own_part_only(): void {
+        $own = (string) file_get_contents(self::ROOT . '/js/esm/build/plans/bundle.js');
+        // The control: it is the tab's bundle, and the words looked for are told in the other one.
+        $this->assertStringContainsString('local_dimensions:plans-changed', $own);
+        $other = (string) file_get_contents(self::ROOT . '/js/esm/build/bundle.js');
+        foreach (['@xyflow/react', 'react-flow__pane'] as $library) {
+            $this->assertStringContainsString($library, $other);
+            $this->assertStringNotContainsString($library, $own);
+        }
+        $this->assertStringNotContainsString('local_dimensions:plans-changed', $other);
+    }
+
+    /**
+     * No source is named like a bundle: core's per-file task would overwrite it by name.
      *
      * @return void
      */
     public function test_no_source_is_named_after_the_bundle(): void {
-        foreach (['bundle.ts', 'bundle.tsx'] as $name) {
+        foreach (['bundle.ts', 'bundle.tsx', 'plans/bundle.ts', 'plans/bundle.tsx'] as $name) {
             $this->assertFileDoesNotExist(
                 self::ROOT . '/js/esm/src/' . $name,
-                "js/esm/src/{$name} would be compiled over js/esm/build/bundle.js by core's build"
+                "js/esm/src/{$name} would be compiled over the bundle of its name by core's build"
             );
         }
     }
 
     /**
-     * The templates of the hub's two tabs mount the bundle, whose entry draws the one or the other. The one per-file
+     * The templates of the hub's two tabs mount each its own bundle. The one per-file
      * module a template names is the colour fields', a root of its own in forms that are drawn without the workspace, and it is
      * built.
      *
      * @return void
      */
-    public function test_the_templates_mount_the_bundle_and_the_colour_fields(): void {
+    public function test_the_templates_mount_the_bundles_and_the_colour_fields(): void {
         $tab = (string) file_get_contents(self::ROOT . '/templates/central/structure.mustache');
         $this->assertStringContainsString('data-react-component="@moodle/lms/local_dimensions/bundle"', $tab);
         $this->assertFileDoesNotExist(self::ROOT . '/templates/hubv2.mustache');
@@ -156,9 +178,13 @@ final class bundle_test extends basic_testcase {
         }
         ksort($mounted);
         $this->assertSame(
-            ['colour_fields.mustache' => 'hubv2/ColourFields', 'plans.mustache' => 'bundle', 'structure.mustache' => 'bundle'],
+            [
+                'colour_fields.mustache' => 'hubv2/ColourFields',
+                'plans.mustache' => 'plans/bundle',
+                'structure.mustache' => 'bundle',
+            ],
             $mounted,
-            'a template mounts a module the bundle holds, or one nobody decided on'
+            'a template mounts a module a bundle holds, or one nobody decided on'
         );
     }
 }
