@@ -29,10 +29,11 @@ Feature: Bulk-configure enrolment methods from the Competency hub
 
   Scenario: The tab asks for a cohort when the plan has none
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    And I press "Manage participants"
-    And I click on "Enrolment methods" "button" in the "Manage participants" "dialogue"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    # The menu's way in opens the window on this tab.
+    And I click on "Actions of Skills plan" "button" in the "[data-region='template']" "css_element"
+    And I click on "Courses and enrolments…" "button" in the "Actions of Skills plan" "local_dimensions > Hub menu"
     Then I should see "No cohort is linked to this plan" in the "Manage participants" "dialogue"
     And I should not see "are both disabled on this site" in the "Manage participants" "dialogue"
 
@@ -41,9 +42,9 @@ Feature: Bulk-configure enrolment methods from the Competency hub
       | name      | idnumber |
       | Marketing | C1       |
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    And I press "Manage participants"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    And I click on "People and cohorts…" "button" in the "[data-region='template']" "css_element"
     And I set the field "Add cohort" to "Marketing"
     And I should see "Marketing" in the "Manage participants" "dialogue"
     And I click on "Enrolment methods" "button" in the "Manage participants" "dialogue"
@@ -65,9 +66,9 @@ Feature: Bulk-configure enrolment methods from the Competency hub
       | course | competency |
       | LINK2  | AC1        |
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    And I press "Manage participants"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    And I click on "People and cohorts…" "button" in the "[data-region='template']" "css_element"
     And I set the field "Add cohort" to "Marketing"
     And I should see "Marketing" in the "Manage participants" "dialogue"
     And I click on "Enrolment methods" "button" in the "Manage participants" "dialogue"

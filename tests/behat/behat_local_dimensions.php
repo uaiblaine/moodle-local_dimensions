@@ -44,6 +44,28 @@ class behat_local_dimensions extends behat_base {
     protected $copiedaddress = null;
 
     /**
+     * The names this plugin gives to parts of the hub's Learning plans tab, for core's steps to find.
+     *
+     * | Selector            | Locator                  | What it is                                             |
+     * | Plan template       | The template's name      | Its row in the list of templates                       |
+     * | Template competency | The competency's name    | Its row among those of the open template               |
+     * | Hub menu            | The menu's name          | A menu of the hub that is open, of either tab          |
+     * | Hub popover         | The popover's name       | A list or a question that hangs from a button          |
+     *
+     * @return behat_component_named_selector[]
+     */
+    public static function get_exact_named_selectors(): array {
+        $row = static fn(string $region, string $class): string => "//*[@role='treeitem'][ancestor::*[@data-region='{$region}']]"
+            . "[.//*[contains(concat(' ', normalize-space(@class), ' '), ' {$class} ')][normalize-space(.)=%locator%]]";
+        return [
+            new behat_component_named_selector('Plan template', [$row('plans-list', 'local-dimensions-plans-name')]),
+            new behat_component_named_selector('Template competency', [$row('template', 'local-dimensions-plans-cname')]),
+            new behat_component_named_selector('Hub menu', ["//*[@role='menu'][@aria-label=%locator%]"]),
+            new behat_component_named_selector('Hub popover', ["//*[@role='dialog'][@aria-label=%locator%]"]),
+        ];
+    }
+
+    /**
      * Creates a site-wide grading scale with the given comma-separated values.
      *
      * The competency edit modal offers every site scale in its "Scale" dropdown, so a
@@ -877,6 +899,47 @@ class behat_local_dimensions extends behat_base {
             [],
             behat_base::get_reduced_timeout()
         );
+    }
+
+    /**
+     * Opens a template of the Learning plans tab by its row in the list, and waits until it is the one in the middle.
+     *
+     * While it is read the one before it stays drawn and answers to nothing, so a press on that would be lost.
+     *
+     * @When I open the learning plan template :name
+     * @param string $name The template's name.
+     * @return void
+     */
+    public function i_open_the_learning_plan_template(string $name): void {
+        $this->execute('behat_general::i_click_on', [$name, 'local_dimensions > Plan template']);
+        $this->find('xpath', "//*[@data-region='template'][not(.//*[@aria-disabled='true'][@data-action])]"
+            . "//h3[normalize-space(.)=" . behat_context_helper::escape($name) . ']');
+    }
+
+    /**
+     * Presses Tab until the keyboard focus is on an element, as somebody does who has no mouse.
+     *
+     * Core's own step counts the presses, so every control added on the way would change the scenarios. This one fails where
+     * the element is not on the way at all.
+     *
+     * @When I press Tab until the focus is on the :element :selectortype
+     * @param string $element The locator of the element.
+     * @param string $selectortype Its selector type.
+     * @return void
+     */
+    public function i_press_tab_until_the_focus_is_on(string $element, string $selectortype): void {
+        $xpath = json_encode($this->find($selectortype, $element)->getXpath(), JSON_THROW_ON_ERROR);
+        for ($presses = 0; $presses < 80; $presses++) {
+            behat_base::type_keys($this->getSession(), [behat_keys::TAB]);
+            $there = $this->evaluate_script(<<<JS
+                return document.activeElement === document.evaluate({$xpath}, document, null,
+                    XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+                JS);
+            if ($there) {
+                return;
+            }
+        }
+        throw new ExpectationException('Tab does not lead to the "' . $element . '" "' . $selectortype . '".', $this->getSession());
     }
 
     /**
