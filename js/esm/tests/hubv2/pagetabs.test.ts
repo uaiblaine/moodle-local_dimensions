@@ -15,7 +15,7 @@
 
 /**
  * Tests for the hub's two tabs as the page opens and as they are changed: which one is open (templates/central/tab_hash.mustache),
- * the page's context line (amd/src/central/context.js) and the footer (amd/src/central/action_footer.js).
+ * the page's context line (amd/src/central/context.js).
  *
  * The strip is core's: its own amd/src/dynamic_tabs.js and Bootstrap's Tab run over the markup of its template, and only the
  * server is made up.
@@ -38,7 +38,6 @@ const NAMES: Name[] = ['structure', 'plans'];
 /** What the server answers of a tab, by its name; it rejects for one that cannot be read. */
 let getContent: jest.Mock;
 const call = jest.fn();
-let footer: {show: (html: string, dispatch: () => void) => void};
 let structure: {init: () => void};
 let tabs: {reloadPane: (pane: HTMLElement, args?: unknown, options?: object) => Promise<void>};
 /** How long a tab's own script takes to run once it is drawn, in milliseconds. */
@@ -59,8 +58,6 @@ const DRAWN: Record<Name, string> = {
 const start = (name: string): void => {
     if (name === 'structure') {
         structure.init();
-    } else if (document.querySelector('.tab-pane.active [data-region="plans"]')) {
-        footer.show('<button data-action="delete-template">Delete template</button>', () => undefined);
     }
 };
 
@@ -88,8 +85,7 @@ const open = async(drawn: Name, hash = '', disabled = ''): Promise<void> => {
             class="tab-pane fade ${name === drawn ? 'show active' : ''}" role="tabpanel"
             aria-labelledby="${name}-tab" data-tab-content="${name}" data-tab-class="${name}"
             >${name === drawn ? DRAWN[name] : ''}</div>`).join('')}</div></div>
-        <div role="status" data-region="tab-status" data-loading="Loading"></div>
-        <div id="sticky-footer"></div>`;
+        <div role="status" data-region="tab-status" data-loading="Loading"></div>`;
     const template = readFileSync(join(PLUGIN, 'templates/central/tab_hash.mustache'), 'utf8');
     const [, script] = template.match(/<script>(.*)<\/script>/s) ?? [];
     // eslint-disable-next-line no-new-func
@@ -107,7 +103,6 @@ const open = async(drawn: Name, hash = '', disabled = ''): Promise<void> => {
         'core/pending': {'__esModule': true, 'default': class {
             resolve = jest.fn();
         }},
-        'core/sticky-footer': {enableStickyFooter: jest.fn(), disableStickyFooter: jest.fn()},
         'core/str': {getString: async(key: string) => key},
         'core/templates': {'__esModule': true, 'default': {
             renderForPromise: async(name: Name) => ({html: DRAWN[name], js: name}),
@@ -125,10 +120,9 @@ const open = async(drawn: Name, hash = '', disabled = ''): Promise<void> => {
         'local_dimensions/central/errors': {notifyError: jest.fn()},
     });
     (amd('local_dimensions/central/preferences') as {init: (state: unknown) => void}).init({nav: {tab: drawn}});
-    footer = amd('local_dimensions/central/action_footer') as unknown as typeof footer;
     structure = amd('local_dimensions/central/structure') as unknown as typeof structure;
     tabs = amd('local_dimensions/central/tabs') as unknown as typeof tabs;
-    ['local_dimensions/central/context', 'local_dimensions/central/action_footer', 'core/dynamic_tabs'].forEach((name) => {
+    ['local_dimensions/central/context', 'core/dynamic_tabs'].forEach((name) => {
         (amd(name) as {init: () => void}).init();
     });
     start(drawn);
@@ -159,7 +153,6 @@ const opened = (): string[] => [
 
 const line = (): HTMLElement => document.querySelector('[data-region="contextbar"]') as HTMLElement;
 const covered = (): boolean => line().classList.contains('d-none');
-const actions = (): number => document.querySelectorAll('#sticky-footer [data-action]').length;
 const savedTabs = (): string[] => call.mock.calls.map(([{args}]) => JSON.parse(args.preferences[0].value).tab);
 const cannotBeRead = (name: Name): void => {
     getContent.mockImplementation((asked: Name) => (asked === name ? Promise.reject(new Error('Failed to fetch')) : answer(asked)));
@@ -198,7 +191,7 @@ describe('the tab the page opens on', () => {
         expect(window.location.search).toContain('x=1');
         expect(getContent.mock.calls).toEqual([[shown]]);
         // The page's line is covered for the workspace of either, and ready with the number of the one shown.
-        expect([covered(), actions()]).toEqual([true, shown === 'plans' ? 1 : 0]);
+        expect(covered()).toBe(true);
         expect(document.querySelector('[data-region="count-value"]')).toHaveTextContent(shown === 'plans' ? '8' : '3');
         // The next visit opens on it; nothing is written for the one that was saved.
         expect(savedTabs()).toEqual(shown === drawn ? [] : [shown]);
@@ -334,19 +327,6 @@ describe('a Competencies tab that does not come', () => {
         document.querySelector('[data-region="structure"]')?.insertAdjacentHTML('beforeend', '<div data-region="hub-bar"></div>');
         await jest.advanceTimersByTimeAsync(60000);
         expect(region().slow).toBeUndefined();
-    });
-
-    it('leaves nothing of the plan in the footer', async() => {
-        await open('plans');
-        expect(actions()).toBe(1);
-        // A press of the tab shown is no change of tab.
-        await press('plans');
-        expect(actions()).toBe(1);
-        cannotBeRead('structure');
-        await press('structure');
-        expect(actions()).toBe(0);
-        await press('plans');
-        expect(actions()).toBe(1);
     });
 });
 

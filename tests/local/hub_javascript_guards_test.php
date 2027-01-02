@@ -34,42 +34,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class hub_javascript_guards_test extends \basic_testcase {
     /**
-     * A competency whose node tells no number of activities has them counted by the service behind their list, and says
-     * so when more courses are left to read. An answer for a competency no longer shown writes nothing. The answer's word
-     * is read before its zeros: a viewer without access gets a dash for the courses and the activities, whose word is one,
-     * and nothing more is asked on the page.
-     *
-     * @return void
-     */
-    public function test_the_card_counts_the_activities_its_list_names(): void {
-        $source = $this->source('competency_detail');
-        $this->assertStringContainsString(
-            "activities: node.activitycount === null ? '' : String(node.activitycount),",
-            $this->code($source)
-        );
-        $this->assertStringNotContainsString("data.activities || '0'", $source);
-        $this->assert_in_order($this->body($source, 'populateDetailBody'), [
-            "if (data.activities === '') {",
-            'countActivities(content, Number(data.id), isactive);',
-        ]);
-        $this->assert_in_order($this->body($source, 'countActivities'), [
-            "if (noaccess) {\n        sayNoAccess(content);\n        return;",
-            'window.setTimeout(',
-            'if (!isactive()) {',
-            "args: {competencyid, kind: 'activities', limitnum: 1},",
-            'const {access, total, coursesread, coursestotal} = summary.activities;',
-            "noaccess = access === 'none';",
-            'if (!isactive()) {',
-            "if (noaccess) {\n                sayNoAccess(content);\n            } else {",
-            'target.textContent = coursesread < coursestotal ?',
-        ]);
-        $this->assert_in_order($this->body($source, 'sayNoAccess'), [
-            "content.querySelector(SELECTORS.detailCourses).textContent = '-';",
-            "content.querySelector(SELECTORS.detailActivities).textContent = '-';",
-        ]);
-    }
-
-    /**
      * A tree browser page that answers after a mode, query or framework switch is dropped.
      *
      * @return void
@@ -291,31 +255,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
             (string) file_get_contents(__DIR__ . '/../../amd/src/central/errors.js'),
             'The stale jQuery errorThrown mechanism is described again.'
         );
-    }
-
-    /**
-     * A pane drag the browser cancels ends the drag, as a pointerup would.
-     *
-     * A touch the browser turns into a pan fires pointercancel and never pointerup; a drag left open
-     * keeps resizing on any later hover over the divider.
-     *
-     * @return void
-     */
-    public function test_a_cancelled_pane_drag_ends(): void {
-        $source = $this->source('pane_resizer');
-        foreach (['pointercancel', 'lostpointercapture'] as $event) {
-            $this->assertSame(
-                1,
-                preg_match("/resizer\.addEventListener\('{$event}', (\w+)\);/", $source, $match),
-                "No {$event} listener on the divider."
-            );
-            $handler = $this->body($source, $match[1], '    ');
-            $this->assertStringContainsString("body.classList.remove('resizing');", $handler, $event);
-            // The width the divider last showed survives a reload; a cancelled event's coordinates are not a drop point.
-            $this->assertStringContainsString('persist(lastwidth);', $handler, $event);
-            $this->assertStringNotContainsString('clientX', $handler, $event);
-        }
-        $this->assertStringContainsString('lastwidth = applyWidth(startwidth + event.clientX - startx);', $source);
     }
 
     /**

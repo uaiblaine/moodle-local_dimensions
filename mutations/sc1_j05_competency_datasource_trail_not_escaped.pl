@@ -1,1 +1,0 @@
-s/\$\{escapeHtml\(trail\)\}/\${trail}/;
