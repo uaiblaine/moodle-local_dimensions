@@ -18,9 +18,8 @@
     @template local_dimensions/central/plans_export
 
     Body of the export-templates modal on the Competency hub Learning plans tab. The multiple
-    select is populated client-side from the tab's own template rows, so the modal offers
-    exactly the templates the tab currently lists; the Download button calls the
-    local_dimensions_export_templates web service and saves the returned CSV as a file.
+    select is populated client-side with the templates that openExportModal() is given; the
+    Download button calls the local_dimensions_export_templates web service and saves the returned CSV as a file.
 
     The loader span carries role=status and a visually hidden label so the wait is announced. It
     has no d-inline-flex utility on purpose: that class is display:inline-flex !important, which

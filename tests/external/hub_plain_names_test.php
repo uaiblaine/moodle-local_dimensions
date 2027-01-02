@@ -684,7 +684,7 @@ final class hub_plain_names_test extends \advanced_testcase {
                 '/\+ \x60\$\{escapeHtml\(user\.identity\)\}<\/span>\x60;/',
             ],
             'competency_detail' => ['/title: escapeHtml\(data\.name\),/'],
-            'plans' => [
+            'plans_windows' => [
                 '/getString\(\'deletetemplate\', \'tool_lp\', escapeHtml\(name\)\)/',
                 '/getString\(\'central_removecompetency_confirm\', \'local_dimensions\', escapeHtml\(name\)\)/',
             ],

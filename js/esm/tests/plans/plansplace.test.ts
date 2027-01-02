@@ -23,6 +23,7 @@
  */
 
 import {amdPage} from '../hubv2/amdpage';
+import {coreWindows, last} from './corewindows';
 import {drawn, strings, templates} from './templates';
 
 /** A template of the server: its name, its competencies, and whether it is visible. */
@@ -39,6 +40,7 @@ const told = (args: Record<string, string>): object => {
     const chosen = listed.find(({id}) => id === Number(args.templateid)) ?? listed[0];
     return {
         contextid: 1, hastemplates: listed.length > 0, canmanage: 1, competencyids: filter.join(','),
+        excludeids: (chosen?.competencies ?? []).join(','), canexport: 1, canassignroles: 1, cancohortpage: 0,
         filteredbycompetency: filter.length > 0, selectedtemplateid: chosen?.id ?? 0, selectedtemplatename: chosen?.name ?? '',
         templates: listed.map(({id, name, visible = true}) =>
             ({id, name, search: name.toLowerCase(), visible, selected: id === chosen?.id, competencycount: 0})),
@@ -53,6 +55,8 @@ const call = jest.fn();
 const notifyError = jest.fn();
 const saveNav = jest.fn();
 const showBrowser = jest.fn();
+const askDelete = jest.fn();
+const opened = {participants: jest.fn(), exported: jest.fn(), imported: jest.fn()};
 let form: EventTarget & {given: {args: Record<string, number>}};
 
 /** What stands for core's window around a form: the test says what was saved. */
@@ -68,7 +72,13 @@ class ModalForm extends EventTarget {
     }
 }
 
+/** One press at a time, as the page has it. */
+const {oneAtATime} = amdPage({
+    ...coreWindows, 'local_dimensions/central/errors': {inTime: jest.fn()},
+})('local_dimensions/central/question');
+
 const {init} = amdPage({
+    ...coreWindows,
     'jquery': {'__esModule': true, 'default': {parseHTML: () => []}},
     'core/ajax': {'__esModule': true, 'default': {call: (requests: unknown[]) => requests.map((request) => call(request))}},
     'core/form-autocomplete': {enhance: () => Promise.resolve()},
@@ -79,9 +89,6 @@ const {init} = amdPage({
             return {template: 'local_dimensions/central/plans', content: JSON.stringify(told(JSON.parse(args))), javascript: ''};
         },
     },
-    'core/modal_delete_cancel': {'__esModule': true, 'default': {}},
-    'core/modal_events': {'__esModule': true, 'default': {}},
-    'core/modal_save_cancel': {'__esModule': true, 'default': {}},
     'core/str': strings,
     'core/templates': {'__esModule': true, 'default': {
         ...templates,
@@ -106,14 +113,12 @@ const {init} = amdPage({
     'local_dimensions/central/errors': {notifyError},
     'local_dimensions/central/flash': {flashRow: jest.fn()},
     'local_dimensions/central/pane_resizer': {initMasterResizer: jest.fn()},
-    'local_dimensions/central/participants_manager': {show: jest.fn()},
-    'local_dimensions/central/plans_transfer': {openExportModal: jest.fn(), openImportModal: jest.fn()},
+    'local_dimensions/central/participants_manager': {show: opened.participants},
+    'local_dimensions/central/plans_transfer': {openExportModal: opened.exported, openImportModal: opened.imported},
     'local_dimensions/central/preferences': {
         getDisplay: () => ({plansshowdisabled: true, panels: {}}), saveDisplay: jest.fn(), saveNav,
     },
-    'local_dimensions/central/question': {
-        askDelete: jest.fn(), askSave: () => Promise.resolve(true), oneAtATime: (run: unknown) => run,
-    },
+    'local_dimensions/central/question': {askDelete, askSave: () => Promise.resolve(true), oneAtATime},
     'local_dimensions/collapsible_description': {'__esModule': true, 'default': {refresh: jest.fn()}},
 })('local_dimensions/central/plans') as {init: () => void};
 
@@ -159,7 +164,8 @@ beforeEach(async() => {
     ];
     answer = Promise.resolve();
     asked.length = 0;
-    [call, notifyError, saveNav, showBrowser].forEach((mock) => mock.mockReset());
+    [call, notifyError, saveNav, showBrowser, askDelete].forEach((mock) => mock.mockReset());
+    Object.values(opened).forEach((mock) => mock.mockReset().mockResolvedValue(undefined));
     call.mockResolvedValue({});
     showBrowser.mockResolvedValue(undefined);
     Element.prototype.scrollIntoView = jest.fn();
@@ -236,7 +242,9 @@ describe('the other reloads that keep the place', () => {
     it('keep the search after an add', async() => {
         await press(one('[data-action="browse-frameworks"]'));
         server[0].competencies.push(13);
-        await showBrowser.mock.calls[0][2]();
+        const [[given]] = showBrowser.mock.calls;
+        expect([given.templateid, given.contextid, given.excludeids]).toEqual([1, 1, ['11', '12']]);
+        await given.onadded();
         expect(document.querySelector('[data-competency="13"]')).not.toBeNull();
         expect([search().value, listed()]).toEqual(['basics', [1]]);
     });
@@ -306,3 +314,77 @@ describe('a copy of a template', () => {
         expect([pane().dataset.competencyids, search().value, listed()]).toEqual(['12', 'safety', [1, 2, 30]]);
     });
 });
+
+describe('a template that is deleted', () => {
+    /** Hold the next answer of the tab. */
+    const hold = (): (() => Promise<void>) => {
+        let arrive = (): void => undefined;
+        answer = new Promise((resolve) => {
+            arrive = resolve;
+        });
+        return () => {
+            arrive();
+            return settle();
+        };
+    };
+
+    it('goes from the tab, and its button asks nothing more until it has gone', async() => {
+        call.mockResolvedValue({plancount: 0, completedcount: 0});
+        askDelete.mockResolvedValue(true);
+        const arrive = hold();
+        server.shift();
+        // The button is in the page's footer, which the cover of the tab leaves in reach.
+        await press(one('#footer [data-action="delete-template"]'));
+        await press(one('#footer [data-action="delete-template"]'));
+        expect(askDelete).toHaveBeenCalledTimes(1);
+        await arrive();
+        expect([shown(), listed()]).toEqual(['Safety at sea', [2, 3]]);
+        await press(one('#footer [data-action="delete-template"]'));
+        expect(askDelete).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('what the page hands to the windows that are not its own', () => {
+    it('is the template, the context and the rights of the participants', async() => {
+        await press(one('[data-action="manage-participants"]'));
+        expect(opened.participants.mock.calls).toEqual([[{
+            templateid: 1, templatename: 'Safety basics', contextid: 1,
+            rights: {canassignroles: true, canmanageenrol: true, cancohortpage: false, canuserpage: false, canenrolpage: false},
+        }]]);
+    });
+
+    it('is every template of the list, those the search leaves out with them, and the one shown', async() => {
+        type('sea');
+        await press(one('[data-action="export-templates"]'));
+        expect(opened.exported.mock.calls).toEqual([[{contextid: 1, selectedids: [1], templates: [
+            {id: 1, name: 'Safety basics', idnumber: ''}, {id: 2, name: 'Safety at sea', idnumber: ''},
+            {id: 3, name: 'Management', idnumber: ''},
+        ]}]]);
+    });
+
+    it('draws the tab again after an import', async() => {
+        await press(one('[data-action="import-templates"]'));
+        const [[{contextid, onapplied}]] = opened.imported.mock.calls;
+        server.push({id: 40, name: 'Imported', competencies: []});
+        await onapplied();
+        expect([contextid, listed()]).toEqual([1, [1, 2, 3, 40]]);
+    });
+});
+
+it.each([['11', '1', ['12', '11'], 12], ['12', '0', ['12', '11'], 11]])(
+    'a competency (%s) moved to a position is written, and stands there with no reading of the tab',
+    async(id, place, order, reference) => {
+        asked.length = 0;
+        await press(one(`[data-competency="${id}"] [data-action="move-competency-to"]`));
+        (last().root.querySelector('select') as HTMLSelectElement).value = place;
+        last().press('save');
+        await settle();
+        expect(call.mock.calls.at(-1)).toEqual([{
+            methodname: 'core_competency_reorder_template_competency',
+            args: {templateid: 1, competencyidfrom: Number(id), competencyidto: reference},
+        }]);
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-competency]')];
+        expect(rows.map(({dataset}) => dataset.competency)).toEqual(order);
+        expect(asked).toEqual([]);
+    },
+);
