@@ -420,6 +420,15 @@ $functions = [
         'ajax' => true,
         'readonlysession' => true,
     ],
+    'local_dimensions_search_cohort_role_users' => [
+        'classname' => 'local_dimensions\external\search_cohort_role_users',
+        'methodname' => 'execute',
+        'description' => 'Search users who can be given a role over a learning plan\'s cohorts (assign-role picker).',
+        'type' => 'read',
+        'capabilities' => 'moodle/role:manage',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
     'local_dimensions_add_cohort_role' => [
         'classname' => 'local_dimensions\external\add_cohort_role',
         'methodname' => 'execute',
