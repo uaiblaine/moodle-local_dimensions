@@ -153,6 +153,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   (`unlisted_categories::filter_by_context()`), never by the entry's. Lookup by id in the hub's
   web services is not filtered: core's own services answer it. Spec
   `mutations/hub_unlisted_categories.conf`.
+- **The hub answers no guest, whatever a site lets its guests read** (owner, 2027-01-01): `central.php` and `is_available()` of
+  the tabs refuse one, and a service that a right to view is enough for calls `helper::require_no_guest()` right after its
+  parameters. Core grants a guest no capability that writes. `every_door_test` finds a new service with neither. Gates:
+  `mutations/hub_guests.conf`.
 - **Hidden templates**: hiding filters lists, it is not access control (a tidy-the-hub tool behind
   the "show hidden" toggle). A list shows a hidden template only to whoever manages it in the
   template's own context (`visible || can_manage_context()` per template, never the entry's

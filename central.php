@@ -50,6 +50,10 @@ if ($pagecontextid) {
     // Before the lookup, so a visitor who is not logged in gets one answer for every context id.
     require_login(null, false);
 }
+if (isguestuser()) {
+    // As core's own pages of plans do, and whatever the site lets its guests read.
+    throw new require_login_exception('Guests are not allowed here.');
+}
 $entrycontext = helper::central_entry_context($pagecontextid);
 $locked = $entrycontext !== null && $entrycontext->contextlevel === CONTEXT_COURSECAT;
 

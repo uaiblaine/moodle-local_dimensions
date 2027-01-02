@@ -69,6 +69,7 @@ class search_competencies extends external_api {
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @return array Keys: items (list of {id, shortname, idnumber, frameworktag, path}), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(string $query, int $limitfrom = 0, int $limitnum = 25): array {
         global $DB;
@@ -78,6 +79,7 @@ class search_competencies extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
         $query = $params['query'];
         $limitfrom = max(0, $params['limitfrom']);
         $limitnum = $params['limitnum'] > 0 ? min($params['limitnum'], self::MAX_LIMIT) : 25;
