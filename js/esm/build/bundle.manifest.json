@@ -90,7 +90,7 @@
         "src/hubv2/ViewSwitch.tsx": "4f297cbe77dc5f42131132bc863c32709778d4aa",
         "src/hubv2/Window.tsx": "e0bba412fcc30a2a392f776a3dcaaf8416e1500f",
         "src/hubv2/addunder.ts": "04d656c23f5eda7edc1550b64d48ee0ed43f723c",
-        "src/hubv2/amd.ts": "92c2eead3dfd21b4893ca8e5eeb44a3b483e04a7",
+        "src/hubv2/amd.ts": "38f40a5d019955e59ab3050d94a56722a5dd7c97",
         "src/hubv2/appearance.ts": "0acdbe03473931ccb5801ae394248a6309bb7eff",
         "src/hubv2/appearancechoice.ts": "cdbe159286f5ed17bb16d8a0f6870300c389084b",
         "src/hubv2/areapick.ts": "ee9e3e10a9ed9676f2e73081af2dcc8f2bcfde37",
@@ -306,7 +306,20 @@
         "src/hubv2/whereused.ts": "6c94606a34deb88a788ebb337c2b32b673f7be0b",
         "src/plans/PlansHub.tsx": "f939a07ae0d9a70bac69d91dee83838d17a6dad5",
         "src/plans/Workspace.tsx": "1f98fbd1759762a637c44ce3283e7f09a72c4b40",
-        "src/plans/props.ts": "7361587c66e3734d44d59f258ebd14dc8ebec60a",
-        "src/plans/strings.ts": "350a941d9a96b810dddb668c700ede6a0256ada8"
+        "src/plans/arrival.ts": "7500002d2178913ec9e45fafcd0b49708bdfa9f8",
+        "src/plans/commands.ts": "6100bcc062298471a6a3d5012aebb73a90ce1ef5",
+        "src/plans/dates.ts": "13cb9e08c41f5e1f3cdcf05974f6e2b54e5ef7c1",
+        "src/plans/props.ts": "d10da0a3f88603663acd1469a177554755360151",
+        "src/plans/repository.ts": "9a89772f59710b39561e8a5226a4d6ae9a72bc30",
+        "src/plans/store.ts": "7ed1b44a8ae7f88cf9c75a77ab3e8a71ccc50885",
+        "src/plans/strings.ts": "350a941d9a96b810dddb668c700ede6a0256ada8",
+        "src/plans/types.ts": "10d4bd7301429200e643af3e35531866b8498bcf",
+        "src/plans/usechanges.ts": "df37d507acaf925978d6d180fe53aff0a3eba1be",
+        "src/plans/usenotice.ts": "1c651faac1f3597647350f9e5173272d1e223db6",
+        "src/plans/useplans.ts": "340cf344ce53b76040180eea4c5b0c475b3b3b0e",
+        "src/plans/useplansearch.ts": "8bb270511bfc9a86ee9aadba0c840da5f007675b",
+        "src/plans/usestop.ts": "50ddf59ba8721d4bb54ffda64ae799e8b7ef7706",
+        "src/plans/usevisibility.ts": "a4425ed4d5a5d27b8ef535320f677ec347de7439",
+        "src/plans/usewrites.ts": "0beeb59fdf0d781e45f6ccc82a353c3017a322ba"
     }
 }
