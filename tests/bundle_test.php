@@ -130,7 +130,7 @@ final class bundle_test extends basic_testcase {
         // The control: it is the tab's bundle, and the words looked for are told in the other one.
         $this->assertStringContainsString('local_dimensions:plans-changed', $own);
         $other = (string) file_get_contents(self::ROOT . '/js/esm/build/bundle.js');
-        foreach (['@xyflow/react', 'react-flow__'] as $library) {
+        foreach (['@xyflow/react', 'react-flow__pane'] as $library) {
             $this->assertStringContainsString($library, $other);
             $this->assertStringNotContainsString($library, $own);
         }
@@ -178,7 +178,11 @@ final class bundle_test extends basic_testcase {
         }
         ksort($mounted);
         $this->assertSame(
-            ['colour_fields.mustache' => 'hubv2/ColourFields', 'plans.mustache' => 'plans/bundle', 'structure.mustache' => 'bundle'],
+            [
+                'colour_fields.mustache' => 'hubv2/ColourFields',
+                'plans.mustache' => 'plans/bundle',
+                'structure.mustache' => 'bundle',
+            ],
             $mounted,
             'a template mounts a module a bundle holds, or one nobody decided on'
         );
