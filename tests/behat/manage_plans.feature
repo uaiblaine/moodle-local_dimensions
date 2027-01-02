@@ -17,6 +17,27 @@ Feature: Manage learning plans from the Competency hub
     And I click on "Save changes" "button"
     Then I should see "Induction plan"
 
+  Scenario: The template just created is the one shown, and choosing another keeps the search
+    Given the following "core_competency > templates" exist:
+      | shortname      |
+      | Alpha safety   |
+      | Beta safety    |
+      | Gamma other    |
+    When I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link"
+    And I should see "Alpha safety" in the "[data-region='plan-detail-header']" "css_element"
+    And I click on "New template" "button"
+    And I set the field "shortname" to "Zulu safety"
+    And I click on "Save changes" "button"
+    Then I should see "Zulu safety" in the "[data-region='plan-detail-header']" "css_element"
+    And I should see "This template has no competencies yet."
+    When I set the field "Search by name or ID number" to "safety"
+    And I click on "Beta safety" "button" in the "[data-region='template-rows']" "css_element"
+    Then I should see "Beta safety" in the "[data-region='plan-detail-header']" "css_element"
+    And the field "Search by name or ID number" matches value "safety"
+    And I should see "Alpha safety" in the "[data-region='template-rows']" "css_element"
+    And I should not see "Gamma other" in the "[data-region='template-rows']" "css_element"
+
   Scenario: Edit a learning plan template
     Given the following "core_competency > templates" exist:
       | shortname |

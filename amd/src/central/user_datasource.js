@@ -20,7 +20,8 @@
  * data-templateid), so users who already have a plan created from the template — individually
  * or by cohort sync — are excluded server-side: core refuses a second plan from the same
  * template, so suggesting them only misleads. Identity fields render in monospace next to
- * the name when the server exposes them.
+ * the name when the server exposes them. The roles' picker searches through the same code
+ * with a service of its own (role_user_datasource.js).
  *
  * @module     local_dimensions/central/user_datasource
  * @copyright  2026 Anderson Blaine
@@ -32,19 +33,20 @@ import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString} from 'core/str';
 
 /**
- * Search users assignable to the select's template.
+ * Ask a service for the people a text matches, for the template the select names.
  *
+ * @param {String} methodname The service: it takes a template, a text and a page, and answers with items and their total.
  * @param {String} selector The originating select's selector.
  * @param {String} query The user's search text.
  * @param {Function} success Callback receiving the raw user list, or an overflow-notice string.
  * @param {Function} failure Callback receiving an error.
  */
-export const transport = async(selector, query, success, failure) => {
+export const search = async(methodname, selector, query, success, failure) => {
     const source = document.querySelector(selector);
     const templateid = source && source.dataset.templateid ? Number(source.dataset.templateid) : 0;
     try {
         const response = await Ajax.call([{
-            methodname: 'local_dimensions_search_assignable_users',
+            methodname: methodname,
             args: {templateid: templateid, query: query, limitfrom: 0, limitnum: 25},
         }])[0];
         if (response.total > response.items.length) {
@@ -57,6 +59,18 @@ export const transport = async(selector, query, success, failure) => {
         failure(error);
     }
 };
+
+/**
+ * Search users assignable to the select's template.
+ *
+ * @param {String} selector The originating select's selector.
+ * @param {String} query The user's search text.
+ * @param {Function} success Callback receiving the raw user list, or an overflow-notice string.
+ * @param {Function} failure Callback receiving an error.
+ * @return {Promise<void>}
+ */
+export const transport = (selector, query, success, failure) =>
+    search('local_dimensions_search_assignable_users', selector, query, success, failure);
 
 /**
  * Map users to autocomplete {value, label} pairs (full name plus identity in monospace).
