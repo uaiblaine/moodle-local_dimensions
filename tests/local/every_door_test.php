@@ -46,13 +46,17 @@ final class every_door_test extends \basic_testcase {
     /** @var string Managing roles, in the system context. */
     private const ROLES = "require_capability('moodle/role:manage', \$system)";
 
+    /** @var string Refusing a guest, before anything is looked for. */
+    private const NO_GUEST = 'helper::require_no_guest()';
+
     /** @var string The learner pages' capability. */
     private const LEARNER = "require_capability('local/dimensions:view', ";
 
     /** @var array Each page, form, tab, task and script: what it must hold, in this order, or none with the reason. */
     private const DOORS = [
         // The category entry asks for its own login and category; the site entry is the admin page.
-        'central.php' => ['require_login(null, false)', 'context::instance_by_id($pagecontextid)',
+        'central.php' => ['require_login(null, false)', 'isguestuser()',
+            'context::instance_by_id($pagecontextid)',
             'helper::can_read_competency_context($entrycontext)', self::HUB, '$tab->require_access()'],
         'customfield.php' => ["admin_externalpage_setup('local_dimensions_customfield')"],
         'customfield_template.php' => ["admin_externalpage_setup('local_dimensions_customfield_template')"],
@@ -76,9 +80,12 @@ final class every_door_test extends \basic_testcase {
         'classes/form/import_templates_dynamic_form.php' => [self::TEMPLATES], // Writes nothing: the apply service does.
         'classes/form/template_dynamic_form.php' => [self::TEMPLATES, 'api::update_template($record)'],
         // Core's tab service asks is_available(), and central.php require_access(), which asks it too.
-        'classes/output/dynamictabs/frameworks.php' => ["return competency_framework::can_read_context(\$resolved['context'])"],
-        'classes/output/dynamictabs/plans.php' => ["return template::can_read_context(\$resolved['context'])"],
-        'classes/output/dynamictabs/structure.php' => ["return competency_framework::can_read_context(\$resolved['context'])"],
+        'classes/output/dynamictabs/frameworks.php' => ['isguestuser()',
+            "competency_framework::can_read_context(\$resolved['context'])"],
+        'classes/output/dynamictabs/plans.php' => ['isguestuser()',
+            "template::can_read_context(\$resolved['context'])"],
+        'classes/output/dynamictabs/structure.php' => ['isguestuser()',
+            "competency_framework::can_read_context(\$resolved['context'])"],
         // A task asks again, as its queuer, what the page asked.
         'classes/task/process_enrol_method.php' => ['enrol_methods::can_configure($course, (int) $this->get_userid())',
             'enrol_methods::can_apply_to_course(', '$plugin->add_instance(', '$plugin->delete_instance('],
@@ -93,19 +100,21 @@ final class every_door_test extends \basic_testcase {
         'add_template_cohort' => [self::TEMPLATES, 'api::create_template_cohort('],
         'add_template_user_plan' => [self::TEMPLATES, 'api::create_plan_from_template('],
         'apply_import_templates' => [self::TEMPLATES, '$importer->apply('],
-        'browse_competencies' => ['competency_framework::can_read_context($context)'],
-        'browse_structure' => ['competency_framework::can_read_context($framework->get_context())'],
+        'browse_competencies' => [self::NO_GUEST, 'competency_framework::can_read_context($context)'],
+        'browse_structure' => [self::NO_GUEST, 'competency_framework::can_read_context($framework->get_context())'],
         'competency_delete_check' => [self::STRUCTURES],
-        'competency_usage' => ['competency_framework::can_read_context($context)'],
+        'competency_usage' => [self::NO_GUEST, 'competency_framework::can_read_context($context)'],
         'duplicate_template' => [self::TEMPLATES, 'api::duplicate_template('],
         'export_framework' => ["require_capability('moodle/competency:competencymanage', \$framework->get_context())"],
-        'export_templates' => ["require_capability('moodle/competency:templateview', \$tpl->get_context())", '$tpl->can_manage()'],
+        'export_templates' => [self::NO_GUEST,
+            "require_capability('moodle/competency:templateview', \$tpl->get_context())", '$tpl->can_manage()'],
         'framework_delete_check' => [self::STRUCTURES, 'competency::can_all_be_deleted('],
         'get_competency_courses' => [self::LEARNER, 'plan_access::read_plan($planid)',
             'plan_access::require_competency_in_scope($plan, $competencyid)', 'plan_access::require_owner_readable($plan)'],
-        'get_competency_links' => ["require_capability('moodle/competency:competencyview', \$frameworkcontext)",
+        'get_competency_links' => [self::NO_GUEST, "require_capability('moodle/competency:competencyview', \$frameworkcontext)",
             'helper::manageable_course_constraint('],
-        'get_competency_module_links' => ["require_capability('moodle/competency:coursecompetencyview', \$coursecontext)"],
+        'get_competency_module_links' => [self::NO_GUEST,
+            "require_capability('moodle/competency:coursecompetencyview', \$coursecontext)"],
         'get_competency_rule_data' => [self::LEARNER, "api::read_plan(\$params['planid'])",
             'user_competency::can_read_user($userid)', 'plan_access::require_competency_in_scope('],
         'get_course_progress' => [self::LEARNER, 'plan_access::tracker_courses('],
@@ -113,22 +122,23 @@ final class every_door_test extends \basic_testcase {
         'get_enrol_queue_status' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'enrol_methods::allowed_map('],
         'get_fontawesome_icons' => [self::LEARNER],
         'get_plan_journey' => ['isguestuser()', self::LEARNER, 'plan_journey::page('], // Which reads through plan_access.
-        'get_structure_node' => ['competency_framework::can_read_context($framework->get_context())'],
+        'get_structure_node' => [self::NO_GUEST, 'competency_framework::can_read_context($framework->get_context())'],
         'list_enrol_competencies' => [self::TEMPLATES],
         'list_enrol_courses' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'enrol_methods::allowed_map('],
         'list_template_cohort_roles' => [self::ROLES, self::TEMPLATES_READ],
-        'list_template_cohorts' => ["require_capability('moodle/competency:templateview', \$context)"],
-        'list_template_participants' => ["require_capability('moodle/competency:templateview', \$context)"],
+        'list_template_cohorts' => [self::NO_GUEST, "require_capability('moodle/competency:templateview', \$context)"],
+        'list_template_participants' => [self::NO_GUEST, "require_capability('moodle/competency:templateview', \$context)"],
         'preview_import_templates' => [self::TEMPLATES],
         'queue_enrol_action' => [self::TEMPLATES, 'enrol_methods::allowed_map(', 'process_enrol_method::queue('],
         'remove_cohort_role' => [self::ROLES, self::TEMPLATES_READ, 'api::delete_cohort_role_assignment('],
         'remove_template_cohort' => [self::TEMPLATES, 'api::delete_template_cohort('],
         'search_assignable_users' => [self::TEMPLATES, 'api::filter_users_with_capability_on_user_context_sql('],
-        'search_categories' => ['helper::central_category_search('], // Which keeps the categories the caller may read.
-        'search_competencies' => ['competency_framework::can_read_context('],
-        'search_linkable_courses' => ["require_capability('moodle/competency:competencyview', \$frameworkcontext)",
+        'search_categories' => [self::NO_GUEST,
+            'helper::central_category_search('], // Which keeps the categories the caller may read.
+        'search_competencies' => [self::NO_GUEST, 'competency_framework::can_read_context('],
+        'search_linkable_courses' => [self::NO_GUEST, "require_capability('moodle/competency:competencyview', \$frameworkcontext)",
             'helper::manageable_course_constraint('],
-        'search_structure' => ['competency_framework::can_read_context($framework->get_context())'],
+        'search_structure' => [self::NO_GUEST, 'competency_framework::can_read_context($framework->get_context())'],
         'set_enrol_instance_status' => [self::TEMPLATES, 'require_capability($cap, $coursecontext)', 'enrol_methods::may_enter(',
             '$plugin->update_status('],
         'sync_template_cohort' => [self::TEMPLATES, 'enrol_methods::cohort_linked(', 'sync_task::queue('],
@@ -138,7 +148,7 @@ final class every_door_test extends \basic_testcase {
         'get_user_competency_summary_in_plan' => [self::LEARNER, 'external::data_for_user_competency_summary_in_plan('],
         'link_competency_course' => ['api::add_competency_to_course('],
         'link_competency_module' => ['api::add_competency_to_course_module('],
-        'list_related_competencies' => ['api::list_related_competencies('],
+        'list_related_competencies' => [self::NO_GUEST, 'api::list_related_competencies('],
         'set_course_link_outcome' => ['api::set_course_competency_ruleoutcome('],
         'set_framework_visibility' => ['api::update_framework('],
         'set_module_link_outcome' => ['api::set_course_module_competency_ruleoutcome('],
@@ -155,7 +165,8 @@ final class every_door_test extends \basic_testcase {
     private static function doors(): array {
         $doors = self::DOORS;
         foreach (self::SERVICES as $service => $checks) {
-            $doors["classes/external/{$service}.php"] = array_merge(['self::validate_context('], $checks);
+            $first = $checks[0] === self::NO_GUEST ? [array_shift($checks)] : [];
+            $doors["classes/external/{$service}.php"] = array_merge($first, ['self::validate_context('], $checks);
         }
         return $doors;
     }
@@ -219,6 +230,24 @@ final class every_door_test extends \basic_testcase {
             $this->assertSame($found, strpos($code, $check), "{$relative} reaches {$check} before what it must hold first.");
             $offset = $found + strlen($check);
         }
+    }
+
+    /**
+     * Each service of the hub refuses a guest by name, or asks for what core grants to none: a capability that writes, by its own
+     * check or core's. The rest are the learner pages', about a plan the viewer may read, and the list of icons.
+     *
+     * @return void
+     */
+    public function test_every_service_of_the_hub_keeps_guests_out(): void {
+        $keeps = [self::NO_GUEST, 'isguestuser()', self::TEMPLATES, self::STRUCTURES, self::ROLES,
+            "require_capability('moodle/competency:competencymanage', \$framework->get_context())"];
+        $corewrites = ['delete_template_user_plan', 'link_competency_course', 'link_competency_module', 'set_course_link_outcome',
+            'set_framework_visibility', 'set_module_link_outcome', 'unlink_competency_course', 'unlink_competency_module',
+            'unlink_template_user_plan'];
+        $learner = ['get_competency_courses', 'get_competency_rule_data', 'get_course_progress', 'get_courses_completion_status',
+            'get_fontawesome_icons', 'get_user_competency_summary_in_plan'];
+        $left = array_filter(self::SERVICES, fn(array $checks): bool => !array_intersect($keeps, $checks));
+        $this->assertEqualsCanonicalizing(array_merge($corewrites, $learner), array_keys($left));
     }
 
     /**

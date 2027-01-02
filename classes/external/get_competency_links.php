@@ -75,6 +75,7 @@ class get_competency_links extends external_api {
      * @param int $limitnum Page size.
      * @param string $excludecourseids Comma-separated course ids already shown, omitted from the page.
      * @return array Keys: items (list of course rows), total (int), canlink (bool).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $competencyid,
@@ -92,6 +93,7 @@ class get_competency_links extends external_api {
             'limitnum' => $limitnum,
             'excludecourseids' => $excludecourseids,
         ]);
+        helper::require_no_guest();
         $competencyid = $params['competencyid'];
         $query = $params['query'];
         $limitfrom = max(0, $params['limitfrom']);

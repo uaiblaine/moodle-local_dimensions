@@ -60,7 +60,7 @@ class frameworks extends \core\output\dynamic_tabs\base {
             (string) ($data['contexttype'] ?? 'system'),
             (int) ($data['categoryid'] ?? 0)
         );
-        return competency_framework::can_read_context($resolved['context']);
+        return !isguestuser() && competency_framework::can_read_context($resolved['context']);
     }
 
     /**
