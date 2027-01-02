@@ -31,7 +31,7 @@ use local_dimensions\form\competency_dynamic_form;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
- * "Edit competency" is offered to whoever its form lets in, a competency at a time.
+ * "Edit the competency" is offered to whoever its form lets in, a competency at a time: what the tab tells of each.
  */
 #[CoversClass(\local_dimensions\output\dynamictabs\plans::class)]
 final class plans_competency_menu_test extends advanced_testcase {
@@ -78,13 +78,12 @@ final class plans_competency_menu_test extends advanced_testcase {
         $this->setUser($managerid);
 
         $this->assertSame($expected, array_column($this->tab($templateid)['competencies'], 'canedit', 'id'));
-        $this->assertSame([array_search(true, $expected, true)], $this->offered($templateid));
         foreach ($expected as $competencyid => $canedit) {
             $this->assertSame($canedit, $this->is_let_in($competencyid, $frameworks[$competencyid]));
         }
 
         $this->setAdminUser();
-        $this->assertSame(array_keys($expected), $this->offered($templateid));
+        $this->assertSame([true, true], array_column($this->tab($templateid)['competencies'], 'canedit'));
     }
 
     /**
@@ -119,7 +118,7 @@ final class plans_competency_menu_test extends advanced_testcase {
     }
 
     /**
-     * What the tab tells the page with a template selected.
+     * What the tab tells the page of the template it opens.
      *
      * @param int $templateid The template.
      * @return array
@@ -127,22 +126,7 @@ final class plans_competency_menu_test extends advanced_testcase {
     private function tab(int $templateid): array {
         global $PAGE;
         $tab = new plans(['contexttype' => 'system', 'categoryid' => 0, 'templateid' => $templateid]);
-        return $tab->export_for_template($PAGE->get_renderer('core'));
-    }
-
-    /**
-     * The competencies whose menu has "Edit competency".
-     *
-     * @param int $templateid The template.
-     * @return int[]
-     */
-    private function offered(int $templateid): array {
-        global $PAGE;
-        $html = $PAGE->get_renderer('core')->render_from_template('local_dimensions/central/plans', $this->tab($templateid));
-        preg_match_all('/data-action="edit-competency"\s+data-id="(\d+)"/', $html, $found);
-        // Every competency keeps the rest of its menu, for whoever manages the template.
-        $this->assertSame(2, preg_match_all('/data-action="remove-competency"/', $html));
-        return array_map('intval', $found[1]);
+        return json_decode($tab->export_for_template($PAGE->get_renderer('core'))['plansprops'], true)['start']['detail'];
     }
 
     /**

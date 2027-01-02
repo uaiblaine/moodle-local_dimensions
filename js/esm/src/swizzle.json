@@ -326,5 +326,9 @@
   "plans/PlansHub": {
     "eject": "risky",
     "wrap": "risky"
+  },
+  "plans/Workspace": {
+    "eject": "risky",
+    "wrap": "risky"
   }
 }

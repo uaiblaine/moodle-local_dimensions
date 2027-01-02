@@ -126,6 +126,18 @@ final class template_list {
     }
 
     /**
+     * Whether the viewer may make a template in the place, or somewhere, over the whole site: asked of the roles and not of the
+     * list, since a category with no template yet is where the first one is made.
+     *
+     * @return bool
+     */
+    public function can_create(): bool {
+        return $this->place
+            ? template::can_manage_context($this->place)
+            : helper::holds_anywhere('moodle/competency:templatemanage');
+    }
+
+    /**
      * Whether a template may be opened here, hidden or not: it lives in the list's scope, in a context the viewer reads and
      * may be told of.
      *

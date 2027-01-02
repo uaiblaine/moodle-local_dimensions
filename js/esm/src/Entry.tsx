@@ -28,7 +28,7 @@ import Hub from './hubv2/Hub';
 import PlansHub from './plans/PlansHub';
 
 /** The props of the workspace that is drawn, and which one; the Competencies tab's says nothing. */
-export type EntryProps = (ComponentProps<typeof Hub> & {app?: undefined}) | (ComponentProps<typeof PlansHub> & {app: 'plans'});
+export type EntryProps = (ComponentProps<typeof Hub> & {app?: undefined}) | ComponentProps<typeof PlansHub>;
 
 /**
  * The workspace of the tab.
@@ -36,6 +36,6 @@ export type EntryProps = (ComponentProps<typeof Hub> & {app?: undefined}) | (Com
  * @param {object} props The page's props.
  * @returns {ReactNode} The workspace.
  */
-const Entry = (props: EntryProps): ReactNode => (props.app === 'plans' ? <PlansHub /> : <Hub {...props} />);
+const Entry = (props: EntryProps): ReactNode => (props.app === 'plans' ? <PlansHub {...props} /> : <Hub {...props} />);
 
 export default Entry;

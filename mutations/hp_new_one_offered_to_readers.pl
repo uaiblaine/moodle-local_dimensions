@@ -1,1 +1,1 @@
-s/\$cancreate = template::can_manage_context\(\$place\);/\$cancreate = true;/;
+s/\? template::can_manage_context\(\$this->place\)/? true/;

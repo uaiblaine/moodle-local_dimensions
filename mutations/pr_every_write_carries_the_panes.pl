@@ -1,1 +1,1 @@
-s#!chosen\.has\(member\)#false#;
+s#!chosen\.has\([^)]*\)#false#;

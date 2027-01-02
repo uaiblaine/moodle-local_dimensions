@@ -70,25 +70,6 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The Competencies tab drawn hides the page's footer, which has a learning plan's actions and would lie over the workspace:
-     * while it is the tab shown, and not when it comes late, over the tab that the person has gone to.
-     *
-     * What it does is Jest's (pagescript.test.ts); here, that the Learning plans tab is the one that shows the footer.
-     *
-     * @return void
-     */
-    public function test_the_footer_is_the_learning_plans_tabs(): void {
-        $shows = [];
-        foreach (glob(dirname(__DIR__, 2) . '/amd/src/central/*.js') as $path) {
-            if (str_contains($this->code((string) file_get_contents($path)), 'ActionFooter.show(')) {
-                $shows[] = basename($path, '.js');
-            }
-        }
-        $this->assertSame(['plans'], $shows);
-        $this->assertStringContainsString('ActionFooter.hide();', $this->body($this->source('structure'), 'init'));
-    }
-
-    /**
      * A tree browser page that answers after a mode, query or framework switch is dropped.
      *
      * @return void
@@ -215,14 +196,13 @@ final class hub_javascript_guards_test extends \basic_testcase {
         );
         $this->assert_in_order($this->body($source, 'displayPayload'), [
             'const payload = clone(display);',
-            'CHOSEN_ONLY.filter((member) => !chosen.has(member)).forEach((member) => delete payload.structure[member]);',
+            'Object.entries(CHOSEN).forEach(([section, members]) => {',
+            'members.filter((member) => !chosen.has(',
+            'forEach((member) => delete payload[section][member]);',
             'chosen.clear();',
             'return payload;',
         ]);
-        $this->assertStringContainsString(
-            'CHOSEN_ONLY.filter((member) => member in partial.structure).forEach((member) => chosen.add(member));',
-            $this->body($source, 'saveDisplay')
-        );
+        $this->assertStringContainsString('.forEach((member) => chosen.add(', $this->body($source, 'saveDisplay'));
     }
 
     /**
@@ -1854,10 +1834,14 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $context = $this->source('context');
         $doors = [
             [$structure, 'showFramework', ['Object.assign(pane.dataset, place);', 'setUrlParams(', 'Preferences.saveNav(']],
-            [$context, 'showContext', ['drawContext(', 'applyContextToPanes(', 'Preferences.saveNav(']],
+            [$context, 'showContext', ['keepContext(contexttype, category)']],
         ];
+        // What writes the whole of a context down.
+        $this->assert_in_order($this->body($context, 'keepContext'), [
+            'drawContext(', 'applyContextToPanes(', 'Preferences.saveNav(',
+        ]);
         foreach ($doors as [$source, $door, $writes]) {
-            [$before, $commit] = explode('commit: () => {', $this->body($source, $door)) + [1 => ''];
+            [$before, $commit] = explode('commit: () =>', $this->body($source, $door)) + [1 => ''];
             $this->assertStringContainsString('reloadPane(pane, {...paneArgs(pane), ...place', $before);
             foreach ($writes as $write) {
                 $this->assertStringNotContainsString($write, $before);
@@ -1895,8 +1879,8 @@ final class hub_javascript_guards_test extends \basic_testcase {
     }
 
     /**
-     * The page's context line is drawn covered for the workspace, which has a bar of its own, and stands under the tabs, which so
-     * never move. When it comes back is in js/esm/tests/hubv2/pagetabs.test.ts.
+     * The page's context line is drawn covered for the workspace of either tab, which has a bar of its own, and stands under
+     * the tabs, which so never move. When it comes back is in js/esm/tests/hubv2/pagetabs.test.ts.
      *
      * Changes that must make it fail: leave the line over the strip; draw it over the workspace.
      *
@@ -1909,7 +1893,7 @@ final class hub_javascript_guards_test extends \basic_testcase {
         $this->assertStringContainsString('data-region="hub-bar"', $this->workspace_source('Bar.tsx'));
 
         $page = (string) file_get_contents(dirname(__DIR__, 2) . '/central.php');
-        $this->assertStringContainsString("\$contextbar->cover(\$activetab === 'structure');", $page);
+        $this->assertStringContainsString("\$contextbar->cover(true);", $page);
     }
 
     /**

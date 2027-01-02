@@ -197,8 +197,8 @@ describe('the tab the page opens on', () => {
         expect(opened()).toEqual([shown, shown, `#${shown}`]);
         expect(window.location.search).toContain('x=1');
         expect(getContent.mock.calls).toEqual([[shown]]);
-        // The page's line is the Learning plans tab's, with its number, and so is what the footer has.
-        expect([covered(), actions()]).toEqual(shown === 'plans' ? [false, 1] : [true, 0]);
+        // The page's line is covered for the workspace of either, and ready with the number of the one shown.
+        expect([covered(), actions()]).toEqual([true, shown === 'plans' ? 1 : 0]);
         expect(document.querySelector('[data-region="count-value"]')).toHaveTextContent(shown === 'plans' ? '8' : '3');
         // The next visit opens on it; nothing is written for the one that was saved.
         expect(savedTabs()).toEqual(shown === drawn ? [] : [shown]);
@@ -207,10 +207,47 @@ describe('the tab the page opens on', () => {
     it('can be left for the other, and come back to', async() => {
         await open('plans', '#frameworks');
         await press('structure');
-        expect(opened().slice(0, 2)).toEqual(['structure', 'structure']);
+        // The address too: core opens the fragment's tab as the page is loaded again.
+        expect(opened()).toEqual(['structure', 'structure', '#structure']);
         await press('plans');
-        expect(opened().slice(0, 2)).toEqual(['plans', 'plans']);
+        expect(opened()).toEqual(['plans', 'plans', '#plans']);
         expect(savedTabs()).toEqual(['structure', 'plans']);
+    });
+});
+
+describe('the address of a tab that is left', () => {
+    it('keeps nothing that the Learning plans tab wrote, and all that the Competencies tab did', async() => {
+        await open('plans', '#plans');
+        const own = 'frameworkid=7&contexttype=system&categoryid=0';
+        window.history.replaceState(null, '', `${PAGE}?${own}&tab=plans&templateid=9&wholesite=1#plans`);
+        await press('structure');
+        expect(window.location.search).toBe(`?${own}`);
+        // Control: a link to the Competencies tab keeps its name.
+        await press('plans');
+        window.history.replaceState(null, '', `${PAGE}?${own}&tab=structure#plans`);
+        await press('structure');
+        expect(window.location.search).toBe(`?${own}&tab=structure`);
+    });
+});
+
+describe('a Learning plans tab that does not come', () => {
+    it('has the page\'s own line back after a while, read or not, and not when its workspace did', async() => {
+        await open('structure');
+        cannotBeRead('plans');
+        await press('plans');
+        expect([covered(), document.querySelector('[data-region="plans"]')]).toEqual([true, null]);
+        await jest.advanceTimersByTimeAsync(20000);
+        expect(covered()).toBe(false);
+
+        const region = (): HTMLElement => document.querySelector('.tab-pane.active [data-region="plans"]') as HTMLElement;
+        await open('plans');
+        await jest.advanceTimersByTimeAsync(20000);
+        expect([covered(), region().dataset.slow, region().dataset.stalled]).toEqual([false, '1', '1']);
+
+        await open('plans');
+        region().innerHTML = '<div data-region="hub-bar"></div>';
+        await jest.advanceTimersByTimeAsync(60000);
+        expect([covered(), region().dataset.slow, region().dataset.stalled]).toEqual([true, undefined, undefined]);
     });
 });
 

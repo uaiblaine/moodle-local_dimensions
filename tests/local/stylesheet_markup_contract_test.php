@@ -535,7 +535,9 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
      * Without touch-action: none a touch drag on the divider can be claimed by the browser as a
      * page pan, which cancels the pointer mid-resize.
      *
-     * Change that must make it fail: delete touch-action from .local-dimensions-central-plans-resizer.
+     * The workspaces' divider is the one there is (js/esm/src/hubv2/Splitter.tsx).
+     *
+     * Change that must make it fail: delete touch-action from .local-dimensions-hubv2-splitter.
      *
      * @return void
      */
@@ -550,7 +552,14 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 $dividers[$class][] = basename($path);
             }
         }
-        $this->assertNotEmpty($dividers, 'No role="separator" divider was found in the templates.');
+        foreach (glob($this->plugin_root() . '/js/esm/src/*/*.tsx') as $path) {
+            $source = (string) file_get_contents($path);
+            preg_match_all('/className="([\w-]+)"\s+role="separator"\s[^>]*aria-orientation=/', $source, $found);
+            foreach ($found[1] as $class) {
+                $dividers[$class][] = basename($path);
+            }
+        }
+        $this->assertNotEmpty($dividers, 'No divider was found in the templates nor in the workspaces.');
         $offenders = [];
         foreach ($dividers as $class => $paths) {
             $touchaction = null;
@@ -669,7 +678,7 @@ final class stylesheet_markup_contract_test extends \basic_testcase {
                 }
             }
         }
-        $this->assertGreaterThanOrEqual(9, $checked, 'The rows were not found, so nothing was checked.');
+        $this->assertGreaterThanOrEqual(8, $checked, 'The rows were not found, so nothing was checked.');
 
         $this->assertSame('18rem', $css['.local-dimensions-participants-filters']['width'] ?? null);
     }

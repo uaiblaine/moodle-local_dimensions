@@ -1,1 +1,1 @@
-s/'selectedtemplateidnumber' => \$selectedidnumber,/'selectedtemplateidnumber' => s(\$selectedidnumber),/;
+s/'idnumber' => \(string\) \(\$metadata\['idnumber'\] \?\? ''\)/'idnumber' => s(\$metadata['idnumber'] ?? '')/;

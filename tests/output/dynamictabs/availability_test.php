@@ -106,19 +106,20 @@ final class availability_test extends advanced_testcase {
         $incategory = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => (int) $fixture['category']->id]);
         $this->assertTrue($incategory->is_available(), "$tabclass must be available in the manager's own category");
 
-        $atsystem = new $tabclass(['contexttype' => 'system', 'categoryid' => 0]);
+        $atsystem = new $tabclass(['contexttype' => 'system', 'categoryid' => 0, 'wholesite' => 0]);
         $this->assertFalse($atsystem->is_available(), "$tabclass must be refused at the system context");
 
-        // Nothing named: the pane defaults to the system context, and is refused the same way.
-        $bare = new $tabclass([]);
-        $this->assertFalse($bare->is_available(), "$tabclass with no pane data must fall back to the system context");
+        // Nothing named: the Competencies pane defaults to the system context, and is refused the same way. The Learning plans pane
+        // is the whole site, and shows of it what the manager reads (hub_plans_test).
+        $this->assertSame($tabclass === plans::class, (new $tabclass([]))->is_available(), $tabclass);
     }
 
     /**
      * A category the manager holds nothing in is refused, and so is a category that does not exist.
      *
      * The resolver downgrades both to the system context, which the fixture has made unreadable,
-     * so the answer is a refusal rather than a silent system listing.
+     * so the answer is a refusal rather than a silent system listing. The pane is that of an entry locked to a category:
+     * in any other, the Learning plans tab is over the whole site until a category is chosen.
      *
      * @param string $tabclass The tab class under test.
      * @return void
@@ -131,10 +132,10 @@ final class availability_test extends advanced_testcase {
         $fixture = $this->create_category_manager();
         $this->setUser($fixture['user']);
 
-        $elsewhere = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => (int) $fixture['other']->id]);
+        $elsewhere = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => (int) $fixture['other']->id, 'locked' => 1]);
         $this->assertFalse($elsewhere->is_available(), "$tabclass must be refused in a category the manager cannot read");
 
-        $missing = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => 987654]);
+        $missing = new $tabclass(['contexttype' => 'coursecat', 'categoryid' => 987654, 'locked' => 1]);
         $this->assertFalse($missing->is_available(), "$tabclass must be refused for a category that does not exist");
     }
 
@@ -167,6 +168,7 @@ final class availability_test extends advanced_testcase {
      * @return void
      */
     public function test_the_plans_pane_is_served_over_the_web_service_in_the_category(): void {
+        global $OUTPUT, $PAGE;
         $this->resetAfterTest();
         $this->setAdminUser();
         set_config('enabled', 1, 'core_competency');
@@ -176,20 +178,37 @@ final class availability_test extends advanced_testcase {
 
         $incategory = external_api::call_external_function('core_dynamic_tabs_get_content', [
             'tab' => plans::class,
-            'jsondata' => json_encode(['contexttype' => 'coursecat', 'categoryid' => (int) $fixture['category']->id]),
+            'jsondata' => json_encode([
+                'contexttype' => 'coursecat',
+                'categoryid' => (int) $fixture['category']->id,
+                'wholesite' => '0',
+            ]),
         ]);
         $this->assertFalse($incategory['error'], 'The Plans pane must be served in the manager\'s own category');
         $content = json_decode($incategory['data']['content'], true);
         $categorycontext = context_coursecat::instance((int) $fixture['category']->id);
-        $this->assertSame($categorycontext->id, (int) $content['contextid']);
+        $scope = json_decode($content['plansprops'], true)['start']['asked']['scope'];
+        $this->assertSame((int) $categorycontext->id, $scope['contextid']);
         $this->assertSame('coursecat', $content['contexttype']);
 
         $atsystem = external_api::call_external_function('core_dynamic_tabs_get_content', [
             'tab' => plans::class,
-            'jsondata' => json_encode(['contexttype' => 'system', 'categoryid' => 0]),
+            'jsondata' => json_encode(['contexttype' => 'system', 'categoryid' => 0, 'wholesite' => '0']),
         ]);
         $this->assertTrue($atsystem['error'], 'The Plans pane must be refused at the system context');
         $this->assertSame('nopermissiontoaccesspage', $atsystem['exception']->errorcode);
+
+        // Over the whole site it is served to the manager, and to nobody who reads no template anywhere.
+        $whole = ['tab' => plans::class, 'jsondata' => json_encode(['contexttype' => 'system', 'wholesite' => '1'])];
+        // A request of its own.
+        $PAGE = new \moodle_page();
+        $OUTPUT = new \bootstrap_renderer();
+        $served = external_api::call_external_function('core_dynamic_tabs_get_content', $whole);
+        $this->assertFalse($served['error'], json_encode($served['exception'] ?? null));
+        $this->setUser($this->getDataGenerator()->create_user());
+        $_POST['sesskey'] = sesskey();
+        $refused = external_api::call_external_function('core_dynamic_tabs_get_content', $whole);
+        $this->assertSame('nopermissiontoaccesspage', $refused['exception']->errorcode);
     }
 
     /**

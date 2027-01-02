@@ -122,7 +122,8 @@ final class hub_unlisted_children_test extends advanced_testcase {
     private function templates(int $categoryid): array {
         global $PAGE;
         $tab = new plans(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => 1]);
-        $names = array_column($tab->export_for_template($PAGE->get_renderer('core'))['templates'], 'name');
+        $props = json_decode($tab->export_for_template($PAGE->get_renderer('core'))['plansprops'], true);
+        $names = array_column($props['start']['page']['items'], 'shortname');
         sort($names);
         return $names;
     }

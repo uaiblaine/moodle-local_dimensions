@@ -77,8 +77,10 @@ final class preferences_test extends advanced_testcase {
         $this->assertFalse($prefs['display']['classicgone']);
         $this->assertSame('', $prefs['display']['structure']['view']);
         $this->assertSame('', $prefs['display']['structure']['lens']);
-        $this->assertTrue($prefs['display']['panels']['planslist']);
-        $this->assertTrue($prefs['display']['panels']['plansdetail']);
+        // The Learning plans tab opens on the whole site, and nothing of it was chosen.
+        $this->assertTrue($prefs['nav']['wholesite']);
+        $nobody = ['sort' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => null];
+        $this->assertSame($nobody, $prefs['display']['plans']);
     }
 
     /**
@@ -92,11 +94,10 @@ final class preferences_test extends advanced_testcase {
         $this->setAdminUser();
         set_user_preference(constants::PREF_CENTRAL_NAV, json_encode([
             'tab' => 'plans', 'contexttype' => 'coursecat', 'categoryid' => '7',
-            'frameworkid' => '3', 'templateid' => '9',
+            'frameworkid' => '3', 'templateid' => '9', 'wholesite' => false,
         ]), $USER->id);
         set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode([
             'structure' => ['tax' => true, 'rule' => false],
-            'panels' => ['plansdetail' => 0],
             'plansshowdisabled' => true,
             'modalexpanded' => true,
         ]), $USER->id);
@@ -106,11 +107,10 @@ final class preferences_test extends advanced_testcase {
         $this->assertSame(7, $prefs['nav']['categoryid']);
         $this->assertSame(3, $prefs['nav']['frameworkid']);
         $this->assertSame(9, $prefs['nav']['templateid']);
+        $this->assertFalse($prefs['nav']['wholesite']);
         $this->assertTrue($prefs['display']['structure']['tax']);
         $this->assertFalse($prefs['display']['structure']['rule']);
         $this->assertFalse($prefs['display']['structure']['id']);
-        $this->assertFalse($prefs['display']['panels']['plansdetail']);
-        $this->assertTrue($prefs['display']['panels']['planslist']);
         $this->assertTrue($prefs['display']['plansshowdisabled']);
         $this->assertTrue($prefs['display']['modalexpanded']);
     }
@@ -249,8 +249,8 @@ final class preferences_test extends advanced_testcase {
     }
 
     /**
-     * What the classic hub alone read is told to nobody, and the mark that it is gone only when the upgrade made it: a mark is
-     * true and nothing else.
+     * What the classic hub alone read is told to nobody, nor what the Learning plans tab read before its workspace, and the
+     * mark that it is gone only when the upgrade made it: a mark is true and nothing else.
      *
      * @return void
      */
@@ -267,13 +267,14 @@ final class preferences_test extends advanced_testcase {
             'frameworksshowhidden' => true,
             'structure' => ['showhidden' => true, 'view' => 'list', 'tax' => true],
             'panels' => ['structure' => true, 'planslist' => false],
+            'planslist' => ['id' => true],
+            'plansdetail' => ['path' => true],
         ]);
         $this->assertSame('', $display['structure']['view']);
         $this->assertTrue($display['structure']['tax'], 'Control: what is still read');
         $this->assertTrue($display['structure']['showhidden'], 'Control: the workspace\'s list of structures reads it');
-        $this->assertSame(['planslist' => false, 'plansdetail' => true], $display['panels']);
         $this->assertFalse($display['classicgone']);
-        foreach (['classic', 'frameworksshowhidden'] as $name) {
+        foreach (['classic', 'frameworksshowhidden', 'panels', 'planslist', 'plansdetail'] as $name) {
             $this->assertArrayNotHasKey($name, $display);
         }
 

@@ -221,7 +221,7 @@ final class legacy_repair_test extends \advanced_testcase {
         $cases = [
             'classic on' => [
                 ['classic' => true, 'structure' => $kept, 'panels' => ['structure' => true, 'planslist' => false]],
-                ['structure' => $kept, 'panels' => ['planslist' => false], 'classicgone' => true],
+                ['structure' => $kept, 'classicgone' => true],
             ],
             'classic off' => [['classic' => false, 'structure' => $kept], ['structure' => $kept]],
             'never classic' => [
@@ -277,6 +277,48 @@ final class legacy_repair_test extends \advanced_testcase {
         set_user_preference($name, json_encode(['classic' => true]));
         $this->assertTrue(xmldb_local_dimensions_upgrade(2026100572));
         $this->assertFalse(helper::get_central_prefs()['display']['classicgone']);
+    }
+
+    /**
+     * What the Learning plans tab read before its workspace goes from everybody's display preference, and nothing else does; the
+     * upgrade does it, once.
+     *
+     * @return void
+     */
+    public function test_the_plans_tabs_old_switches_are_forgotten(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $name = constants::PREF_CENTRAL_DISPLAY;
+        $kept = ['structure' => ['lens' => 'rules'], 'plansshowdisabled' => true, 'plans' => ['sort' => 'due'],
+            'classicgone' => true];
+        $old = ['planslist' => ['id' => true], 'plansdetail' => ['path' => true], 'panels' => ['plansdetail' => false]];
+        $cases = ['all' => $kept + $old, 'none' => $kept];
+        foreach ($old as $member => $value) {
+            $cases[$member] = $kept + [$member => $value];
+        }
+        $users = [];
+        foreach ($cases as $case => $stored) {
+            $users[$case] = $this->getDataGenerator()->create_user();
+            set_user_preference($name, json_encode($stored), $users[$case]);
+        }
+        $other = '{"panels":{"planslist":true}}';
+        set_user_preference(constants::PREF_CENTRAL_NAV, $other, $users['none']);
+        $applied = implode(',', array_diff(array_keys(legacy_repair::ONCE), ['planstabdisplay']));
+        set_config(legacy_repair::APPLIED_SETTING, $applied, 'local_dimensions');
+
+        require_once($CFG->dirroot . '/local/dimensions/db/upgrade.php');
+        $this->assertTrue(xmldb_local_dimensions_upgrade(2026100590));
+        $stored = static fn(string $case, string $preference): string =>
+            $DB->get_field('user_preferences', 'value', ['userid' => $users[$case]->id, 'name' => $preference], MUST_EXIST);
+        foreach (array_keys($cases) as $case) {
+            $this->assertSame($kept, json_decode($stored($case, $name), true), $case);
+        }
+        $this->assertSame($other, $stored('none', constants::PREF_CENTRAL_NAV));
+
+        set_user_preference($name, json_encode($cases['all']), $users['all']);
+        $this->assertTrue(xmldb_local_dimensions_upgrade(2026100591));
+        $this->assertSame($cases['all'], json_decode($stored('all', $name), true), 'Once');
+        $this->assertSame(1, legacy_repair::forget_plans_tab_display(), 'Control: there was something to forget');
     }
 
     /**

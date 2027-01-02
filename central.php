@@ -95,6 +95,13 @@ $frameworkid = optional_param('frameworkid', $nav['frameworkid'], PARAM_INT);
 $templateid = optional_param('templateid', $nav['templateid'], PARAM_INT);
 $tabparam = optional_param('tab', '', PARAM_ALPHA);
 $activetab = helper::central_tab($tabparam !== '' ? $tabparam : $nav['tab']);
+// Whether the Learning plans tab shows the whole site instead of the context. An address of that tab that names a context and says
+// nothing of the whole site means that context; one the Competencies tab wrote names its own, and says nothing of this. A locked
+// entry is never the whole site.
+$meanscontext = $tabparam === 'plans' && optional_param('contexttype', '', PARAM_ALPHA) !== '';
+$wholesite = !$locked && optional_param('wholesite', $meanscontext ? 0 : (int) $nav['wholesite'], PARAM_BOOL);
+// The template the address names, apart from the saved one: only that one is told to be missing.
+$linkedtemplateid = max(0, optional_param('templateid', 0, PARAM_INT));
 // The Competencies tab's view: the one the link names, else the viewer's saved one. The competency is the map's deep link: a key
 // the tab checks against the framework it shows.
 $view = optional_param('view', '', PARAM_ALPHA);
@@ -135,7 +142,9 @@ $tabinstances = [
         'contexttype' => $contexttype,
         'categoryid' => $categoryid,
         'locked' => (int) $locked,
+        'wholesite' => (int) $wholesite,
         'templateid' => $templateid,
+        'linkedtemplateid' => $linkedtemplateid,
     ]),
 ];
 
@@ -162,17 +171,23 @@ $prefs['nav'] = [
     'categoryid' => $categoryid,
     'frameworkid' => $frameworkid,
     'templateid' => $templateid,
+    'wholesite' => $wholesite,
     'showhiddencats' => (bool) $nav['showhiddencats'],
 ];
 // On a locked entry every preference write keeps the context the viewer had saved before, so a
 // visit from a category's menu never becomes the default for the next Site administration visit.
 $prefs['lockedcontext'] = $locked;
-$prefs['storedcontext'] = ['contexttype' => $nav['contexttype'], 'categoryid' => $nav['categoryid']];
+$prefs['storedcontext'] = [
+    'contexttype' => $nav['contexttype'],
+    'categoryid' => $nav['categoryid'],
+    'wholesite' => $nav['wholesite'],
+];
 $PAGE->requires->js_call_amd('local_dimensions/central/preferences', 'init', [$prefs]);
 
-// The context selector is page-level (governs every tab); init it once on load.
+// The context selector is page-level (governs every tab); init it once on load. Each tab's workspace has a bar of its own, which
+// covers it.
 $contextbar = new contextbar($contexttype, $categoryid, (bool) $nav['showhiddencats'], $locked);
-$contextbar->cover($activetab === 'structure');
+$contextbar->cover(true);
 $PAGE->requires->js_call_amd('local_dimensions/central/context', 'init');
 // The page-level sticky footer is shared by every tab; init its coordinator once.
 $PAGE->requires->js_call_amd('local_dimensions/central/action_footer', 'init');
@@ -221,6 +236,9 @@ $tabsdata = [
         ['name' => 'locked', 'value' => (int) $locked],
         ['name' => 'frameworkid', 'value' => $frameworkid],
         ['name' => 'templateid', 'value' => $templateid],
+        // The Learning plans tab's alone, which the other tab's pane carries and leaves as they are.
+        ['name' => 'wholesite', 'value' => (int) $wholesite],
+        ['name' => 'linkedtemplateid', 'value' => $linkedtemplateid],
         ['name' => 'view', 'value' => $view],
         ['name' => 'competencyid', 'value' => $competencyid],
         ['name' => 'lens', 'value' => $lens],

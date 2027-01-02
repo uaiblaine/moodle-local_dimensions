@@ -26,6 +26,7 @@ namespace local_dimensions\output\dynamictabs;
 
 use advanced_testcase;
 use context_coursecat;
+use local_dimensions\constants;
 use local_dimensions\external\list_frameworks;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -64,8 +65,11 @@ final class scope_test extends advanced_testcase {
      */
     private function templates(int $categoryid, bool $locked): array {
         global $PAGE;
-        $tab = new plans(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked]);
-        $names = array_column($tab->export_for_template($PAGE->get_renderer('core'))['templates'], 'name');
+        // With the hidden ones, which the list leaves out of its first page until they are asked for.
+        set_user_preference(constants::PREF_CENTRAL_DISPLAY, json_encode(['plansshowdisabled' => true]));
+        $tab = new plans(['contexttype' => 'coursecat', 'categoryid' => $categoryid, 'locked' => (int) $locked, 'wholesite' => 0]);
+        $props = json_decode($tab->export_for_template($PAGE->get_renderer('core'))['plansprops'], true);
+        $names = array_column($props['start']['page']['items'], 'shortname');
         sort($names);
         return $names;
     }

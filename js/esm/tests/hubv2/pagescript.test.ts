@@ -159,7 +159,7 @@ describe('a write of the display', () => {
         saveDisplay({structure: {showhidden: false}});
         const [sent] = written() as Record<string, Record<string, unknown>>[];
         expect(sent.structure).toEqual({tax: false, id: false, rule: true, showhidden: false, view: 'both'});
-        expect(sent.panels).toEqual({planslist: false, plansdetail: true});
+        expect(sent).not.toHaveProperty('panels');
         expect(Object.keys(sent)).not.toEqual(expect.arrayContaining(['classic']));
         expect(sent).not.toHaveProperty('frameworksshowhidden');
         // Nobody has closed the line about the classic view: the server keeps its mark.
