@@ -17,7 +17,7 @@
  *
  * A copy cannot be undone, so its press is taken once: a second one while it is made is none. Core counts a competency's new place
  * from the order before it, so the moves of a template go one after the other, each from what was read after the last, and what is
- * shown is what came and never what was asked for.
+ * shown is what came and never what was asked for. A drop is the exception, until that comes: the row stays where it was let go of.
  *
  * @module     local_dimensions/plans/usewrites
  * @copyright  2026 Anderson Blaine
@@ -47,7 +47,22 @@ export type Writes = {
     duplicate: (id: number) => void,
     // Move a competency of the open template by one place, or to where another one is.
     moveBy: (competency: number, step: -1 | 1) => void,
-    moveTo: (competency: number, other: number) => void,
+    // `atonce` draws it there before it is written, since the person put it there by hand.
+    moveTo: (competency: number, other: number, atonce?: boolean) => void,
+};
+
+/**
+ * The order core makes of a move: the one that moves has the place of the other, and those between close up.
+ *
+ * @param {Array} ids The order before.
+ * @param {number} competency The one that moves.
+ * @param {number} other The one whose place it takes.
+ * @returns {Array} The order.
+ */
+const orderAfter = (ids: number[], competency: number, other: number): number[] => {
+    const order = ids.filter((id) => id !== competency);
+    order.splice(ids.indexOf(other), 0, competency);
+    return order;
 };
 
 /**
@@ -108,16 +123,32 @@ const createWrites = (at: () => WritesHost): Writes => {
      *
      * @param {number} competency The competency.
      * @param {Function} target The one whose place it takes, by the order as it is then; undefined for none.
+     * @param {Array|null} drawn The order to draw until core's is read, null for the one before.
      * @returns {void}
      */
-    const move = (competency: number, target: (ids: number[]) => number | undefined): void => {
+    const move = (competency: number, target: (ids: number[]) => number | undefined, drawn: number[] | null = null): void => {
         const {plans, notice, labels, say, hold = (task) => task} = at();
         const {id} = plans.now().detail;
+        /**
+         * Draw what is stored and no longer what was dropped.
+         *
+         * @param {Array|null} order What is stored, null for the order before.
+         * @returns {void}
+         */
+        const settle = (order: number[] | null): void => {
+            if (drawn) {
+                plans.change({type: 'ordered', id, order});
+            }
+        };
         notice.end();
+        if (drawn) {
+            plans.change({type: 'orders', id, order: drawn});
+        }
         hold(track('planorder', plans.laneOf(id).run(async(live) => {
             const before = await current(id);
             const other = before ? target(before.competencies.map((row) => row.id)) : undefined;
             if (other === undefined || other === competency || !live()) {
+                settle(null);
                 return;
             }
             let written = true;
@@ -125,10 +156,14 @@ const createWrites = (at: () => WritesHost): Writes => {
                 await moveCompetency(id, competency, other);
             } catch (error) {
                 written = false;
+                settle(null);
                 notifyError(error);
             }
             const outcome = await plans.readTemplate(id, true);
             const ids = outcome.kind === 'read' ? outcome.detail.competencies.map((row) => row.id) : [];
+            if (written) {
+                settle(outcome.kind === 'read' ? ids : drawn);
+            }
             if (written && ids.includes(competency)) {
                 say(fillObject(labels.hubplans_position, {at: String(ids.indexOf(competency) + 1), of: String(ids.length)}));
             }
@@ -163,9 +198,13 @@ const createWrites = (at: () => WritesHost): Writes => {
          *
          * @param {number} competency The competency.
          * @param {number} other The other one.
+         * @param {boolean} atonce Whether it is drawn there before it is written.
          * @returns {void}
          */
-        moveTo: (competency, other) => move(competency, (ids) => ids.find((id) => id === other)),
+        moveTo: (competency, other, atonce = false) => {
+            const ids = at().plans.now().detail.detail?.competencies.map(({id}) => id) ?? [];
+            move(competency, (now) => now.find((id) => id === other), atonce ? orderAfter(ids, competency, other) : null);
+        },
     };
 };
 

@@ -29,6 +29,8 @@
  * Near an edge the list scrolls, but only for a pointer that went towards it: the last row in sight is at the edge, and would run
  * away under a hand that has not moved.
  *
+ * A list with no levels drags by the same rules (`flat`): a place there is before or after a row, and nothing opens.
+ *
  * The rows are measured where they are drawn, each time: the list scrolls under a pointer that stands still. React hears of a
  * drag only when its target changes; the copy that follows the pointer is moved by its style.
  *
@@ -39,7 +41,7 @@
 
 import {useEffect, useState} from 'react';
 import type {PointerEvent as ReactPointerEvent, RefObject} from 'react';
-import {DWELL_MS, EDGE_EVERY, EDGE_WAIT, dropTarget, edgeStep, meansEdge, opensOnRest, pointAt} from './droptarget';
+import {DWELL_MS, EDGE_EVERY, EDGE_WAIT, dropTarget, edgeStep, flatTarget, meansEdge, opensOnRest, pointAt} from './droptarget';
 import type {Gap, Pointed, Target} from './droptarget';
 import {ownsPress, withinReach} from './gestures';
 import {ghostPlace} from './ghostplace';
@@ -58,11 +60,21 @@ export type Bar = 'picks' | 'moves' | 'silent';
 /** The competency dragged, and where it would land. */
 export type Dragged = {id: number, target: Target};
 
-/** What a drag needs of the workspace, read when it is needed. */
-export type DragHost = {
-    // The rows as drawn, and the tree they were made from.
+/** What is dragged over: a tree, by its rows as drawn and what they were made from; or a list with no levels, by its ids. */
+type Ground = {
+    flat?: undefined,
     rows: OutlineRow[],
     tree: Tree,
+    // The pointer rested on a closed branch, or on a branch's "load more".
+    open: (parent: number) => void,
+    more: (parent: number) => void,
+} | {
+    // The rows in their order, each with its id as its `data-key`.
+    flat: number[],
+};
+
+/** What a drag needs of the workspace, read when it is needed. */
+export type DragHost = Ground & {
     rtl: boolean,
     // What keeps a row from being dragged now, null for nothing.
     bar: () => Bar | null,
@@ -74,9 +86,6 @@ export type DragHost = {
     drop: (id: number, place: Place) => void,
     // Escape was pressed.
     cancelled: () => void,
-    // The pointer rested on a closed branch, or on a branch's "load more".
-    open: (parent: number) => void,
-    more: (parent: number) => void,
 };
 
 /** The drag of a workspace's outline. */
@@ -178,24 +187,54 @@ export const swallowClick = (): void => {
     window.setTimeout(() => document.removeEventListener('click', stop, true), 0);
 };
 
+/**
+ * Which row has a key.
+ *
+ * @param {object} host The workspace.
+ * @param {string} key The key.
+ * @returns {number} The row's index, -1 for none.
+ */
+const indexOf = (host: DragHost, key: string): number =>
+    (host.flat ? host.flat.findIndex((id) => String(id) === key) : host.rows.findIndex((row) => row.key === key));
+
+/**
+ * Whether what is dragged is among the rows.
+ *
+ * @param {object} host The workspace.
+ * @param {number} id The competency.
+ * @returns {boolean} Whether it is.
+ */
+const isDrawn = (host: DragHost, id: number): boolean => indexOf(host, host.flat ? String(id) : competencyKey(id)) >= 0;
+
+/**
+ * Where the row would land.
+ *
+ * @param {object} host The workspace.
+ * @param {number} id The competency dragged.
+ * @param {object|string|null} pointed What the pointer is on.
+ * @returns {object} The target.
+ */
+const judge = (host: DragHost, id: number, pointed: Pointed): Target =>
+    (host.flat ? flatTarget(host.flat, id, pointed) : dropTarget(host.rows, host.tree, id, pointed));
+
 /** Where a press is: waiting to be a drag, one, held back with words, or over with the button still down. */
 type Phase = 'none' | 'pressed' | 'dragging' | 'barred' | 'spent';
 
 /**
  * The drag of the outline's rows.
  *
- * @param {object} list The list's ref.
+ * @param {object} list The ref of the element around the rows.
  * @param {object} ghost The ref of what follows the pointer.
  * @param {object} host What it needs of the workspace; set before anything is pressed.
- * @param {Array} rows The outline's rows, whose change is a change of what is under the pointer.
+ * @param {Array} rows The rows, whose change is a change of what is under the pointer.
  * @param {boolean} working Whether a move is out, whose end lets go of a row that waits.
  * @returns {object} The drag.
  */
 export const useTreeDrag = (
-    list: RefObject<HTMLUListElement | null>,
+    list: RefObject<HTMLElement | null>,
     ghost: RefObject<HTMLDivElement | null>,
     host: RefObject<DragHost | null>,
-    rows: OutlineRow[],
+    rows: OutlineRow[] | number[],
     working: boolean,
 ): TreeDrag => {
     const [dragged, setDragged] = useState<Dragged | null>(null);
@@ -309,13 +348,22 @@ export const useTreeDrag = (
          * @returns {void}
          */
         const rest = (pointed: Pointed): void => {
-            const opens = opensOnRest(at().rows, at().tree, press.id, pointed);
+            const ground = at();
+            if (ground.flat) {
+                return;
+            }
+            const opens = opensOnRest(ground.rows, ground.tree, press.id, pointed);
             const on = opens ? `${opens.kind} ${opens.parent}` : '';
             if (on === resting.on) {
                 return;
             }
             window.clearTimeout(resting.timer);
-            resting = {on, timer: opens ? window.setTimeout(() => at()[opens.kind](opens.parent), DWELL_MS) : 0};
+            resting = {on, timer: opens ? window.setTimeout(() => {
+                const now = at();
+                if (!now.flat) {
+                    now[opens.kind](opens.parent);
+                }
+            }, DWELL_MS) : 0};
         };
 
         /**
@@ -325,14 +373,14 @@ export const useTreeDrag = (
          */
         const aim = (): void => {
             const seen = list.current ? lookAt(list.current, pointer, at().rtl) : null;
-            const row = seen === null || seen === 'below' ? -1 : at().rows.findIndex((other) => other.key === seen.key);
+            const row = seen === null || seen === 'below' ? -1 : indexOf(at(), seen.key);
             let pointed: Pointed = seen === 'below' ? seen : null;
             if (seen !== null && seen !== 'below' && row >= 0) {
                 ({gap, pointed} = pointAt(gap, row, seen.ratio, seen.inset));
             } else {
                 gap = null;
             }
-            const next = dropTarget(at().rows, at().tree, press.id, pointed);
+            const next = judge(at(), press.id, pointed);
             if (JSON.stringify(next) !== JSON.stringify(target)) {
                 target = next;
                 setDragged({id: press.id, target});
@@ -393,7 +441,7 @@ export const useTreeDrag = (
         const start = (): void => {
             waiting = 0;
             const bar = at().bar();
-            if (bar === 'silent' || !list.current || !at().rows.some((row) => row.key === competencyKey(press.id))) {
+            if (bar === 'silent' || !list.current || !isDrawn(at(), press.id)) {
                 stop();
                 return;
             }
@@ -610,7 +658,7 @@ export const useTreeDrag = (
                 if (phase !== 'dragging') {
                     return;
                 }
-                if (at().rows.some((row) => row.key === competencyKey(press.id))) {
+                if (isDrawn(at(), press.id)) {
                     aim();
                 } else {
                     spend();

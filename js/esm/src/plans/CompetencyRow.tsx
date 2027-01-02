@@ -20,13 +20,16 @@
  * the pointer's (Toolbar.tsx): it comes as the row is pointed at, stays on the one the panel describes, and never takes the
  * focus. For a finger every row has its menu's button, and nothing else.
  *
+ * Whoever orders the competencies takes the row by any part of it that is no control (RowDrag.tsx). The grip that stands for its
+ * number under the pointer is the sign of it, and no handle.
+ *
  * @module     local_dimensions/plans/CompetencyRow
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useState} from 'react';
-import type {CSSProperties, MouseEvent, ReactNode} from 'react';
+import {useEffect, useState} from 'react';
+import type {CSSProperties, MouseEvent, PointerEvent, ReactNode} from 'react';
 import {isHexColour} from '../hubv2/html';
 import type {Labels} from '../hubv2/strings';
 import {Toolbar} from '../hubv2/Toolbar';
@@ -54,6 +57,11 @@ export type CompetencyRowProps = {
     // Whether a finger presses, which points at nothing before it does.
     coarse: boolean,
     rtl: boolean,
+    // Whether it can be dragged, whether any row is in hand, and whether this one is.
+    grips: boolean,
+    dragging: boolean,
+    inhand: boolean,
+    onGrab: (id: number, event: PointerEvent<HTMLElement>) => void,
     onPress: (id: number) => void,
     onDouble: (id: number) => void,
     // The menu, at the pointer.
@@ -84,26 +92,57 @@ export const bandOf = (colour: string): {className: string, style: CSSProperties
     : {className: 'local-dimensions-hubv2-mark', style: undefined});
 
 /**
+ * Its place, with the grip that takes the number's under the pointer where the row can be dragged.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The number.
+ */
+const Numbered = ({place, grips}: {place: number, grips: boolean}): ReactNode => (
+    <span className="local-dimensions-plans-cplace" aria-hidden="true">
+        <span className="local-dimensions-plans-cnumber">{place}</span>
+        {grips ? <i className="fa fa-grip-vertical local-dimensions-plans-cgrip" /> : null}
+    </span>
+);
+
+/**
+ * The row's classes.
+ *
+ * @param {object} props The row's props.
+ * @returns {string} They.
+ */
+const looksOf = ({selected, grips, dragging, inhand}: CompetencyRowProps): string => ['local-dimensions-plans-crow',
+    ...(selected ? ['local-dimensions-plans-crow--selected'] : []),
+    ...(grips && !dragging ? ['local-dimensions-plans-crow--grips'] : []),
+    ...(inhand ? ['local-dimensions-plans-crow--inhand'] : [])].join(' ');
+
+/**
  * The row.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The treeitem.
  */
 const CompetencyRow = (props: CompetencyRowProps): ReactNode => {
-    const {labels, competency, item, foreign, selected, active, usable, menuopen, coarse, rtl, onPress, onDouble, onContext,
-        onTool} = props;
+    const {labels, competency, item, foreign, selected, active, usable, menuopen, coarse, rtl, grips, dragging,
+        onGrab, onPress, onDouble, onContext, onTool} = props;
     const {id, shortname, idnumber} = competency;
     const [hovered, setHovered] = useState(false);
+    // The list holds the pointer during a drag, and the row it began on may not hear that it left.
+    useEffect(() => {
+        if (dragging) {
+            setHovered(false);
+        }
+    }, [dragging]);
     const structure = foreign ? competency.frameworkname : '';
     const described = idnumber !== '' || structure !== '';
     const band = bandOf(competency.bgcolor);
     const tools = rowTools(item);
-    const tooled = usable && (coarse || hovered || selected || menuopen);
+    const tooled = usable && !dragging && (coarse || hovered || selected || menuopen);
     return (
         <div role="treeitem" data-key={id} tabIndex={active ? 0 : -1} aria-level={1} aria-setsize={item.count}
             aria-posinset={item.at + 1} aria-selected={selected} aria-labelledby={`${ID}-${id}-name`}
             aria-describedby={described ? `${ID}-${id}-facts` : undefined}
-            className={`local-dimensions-plans-crow${selected ? ' local-dimensions-plans-crow--selected' : ''}`}
+            className={looksOf(props)}
+            onPointerDown={grips ? (event) => onGrab(id, event) : undefined}
             onClick={(event) => {
                 event.currentTarget.focus({preventScroll: true});
                 onPress(id);
@@ -112,7 +151,7 @@ const CompetencyRow = (props: CompetencyRowProps): ReactNode => {
             onContextMenu={(event) => onContext(id, event)}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}>
-            <span className="local-dimensions-plans-cplace" aria-hidden="true">{item.at + 1}</span>
+            <Numbered place={item.at + 1} grips={grips} />
             <span className={`${band.className} local-dimensions-plans-cband`} style={band.style} aria-hidden="true" />
             <span className="local-dimensions-plans-cwords">
                 <span id={`${ID}-${id}-name`} className="local-dimensions-plans-cname" title={shortname}>{shortname}</span>

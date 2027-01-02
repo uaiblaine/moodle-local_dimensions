@@ -17,6 +17,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * Near an edge the list scrolls, but only for a pointer that went towards it: the last row in sight is at the edge, and would run
  * away under a hand that has not moved.
  *
+ * A list with no levels drags by the same rules (`flat`): a place there is before or after a row, and nothing opens.
+ *
  * The rows are measured where they are drawn, each time: the list scrolls under a pointer that stands still. React hears of a
  * drag only when its target changes; the copy that follows the pointer is moved by its style.
  *
@@ -25,7 +27,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useState } from "react";
-import { DWELL_MS, EDGE_EVERY, EDGE_WAIT, dropTarget, edgeStep, meansEdge, opensOnRest, pointAt } from "./droptarget";
+import { DWELL_MS, EDGE_EVERY, EDGE_WAIT, dropTarget, edgeStep, flatTarget, meansEdge, opensOnRest, pointAt } from "./droptarget";
 import { ownsPress, withinReach } from "./gestures";
 import { ghostPlace } from "./ghostplace";
 import { competencyKey } from "./graph";
@@ -73,6 +75,9 @@ const swallowClick = /* @__PURE__ */ __name(() => {
   document.addEventListener("click", stop, true);
   window.setTimeout(() => document.removeEventListener("click", stop, true), 0);
 }, "swallowClick");
+const indexOf = /* @__PURE__ */ __name((host, key) => host.flat ? host.flat.findIndex((id) => String(id) === key) : host.rows.findIndex((row) => row.key === key), "indexOf");
+const isDrawn = /* @__PURE__ */ __name((host, id) => indexOf(host, host.flat ? String(id) : competencyKey(id)) >= 0, "isDrawn");
+const judge = /* @__PURE__ */ __name((host, id, pointed) => host.flat ? flatTarget(host.flat, id, pointed) : dropTarget(host.rows, host.tree, id, pointed), "judge");
 const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) => {
   const [dragged, setDragged] = useState(null);
   const [barred, setBarred] = useState(null);
@@ -135,24 +140,33 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
       phase = "spent";
     }, "spend");
     const rest = /* @__PURE__ */ __name((pointed) => {
-      const opens = opensOnRest(at().rows, at().tree, press2.id, pointed);
+      const ground = at();
+      if (ground.flat) {
+        return;
+      }
+      const opens = opensOnRest(ground.rows, ground.tree, press2.id, pointed);
       const on = opens ? `${opens.kind} ${opens.parent}` : "";
       if (on === resting.on) {
         return;
       }
       window.clearTimeout(resting.timer);
-      resting = { on, timer: opens ? window.setTimeout(() => at()[opens.kind](opens.parent), DWELL_MS) : 0 };
+      resting = { on, timer: opens ? window.setTimeout(() => {
+        const now = at();
+        if (!now.flat) {
+          now[opens.kind](opens.parent);
+        }
+      }, DWELL_MS) : 0 };
     }, "rest");
     const aim = /* @__PURE__ */ __name(() => {
       const seen = list.current ? lookAt(list.current, pointer, at().rtl) : null;
-      const row = seen === null || seen === "below" ? -1 : at().rows.findIndex((other) => other.key === seen.key);
+      const row = seen === null || seen === "below" ? -1 : indexOf(at(), seen.key);
       let pointed = seen === "below" ? seen : null;
       if (seen !== null && seen !== "below" && row >= 0) {
         ({ gap, pointed } = pointAt(gap, row, seen.ratio, seen.inset));
       } else {
         gap = null;
       }
-      const next = dropTarget(at().rows, at().tree, press2.id, pointed);
+      const next = judge(at(), press2.id, pointed);
       if (JSON.stringify(next) !== JSON.stringify(target)) {
         target = next;
         setDragged({ id: press2.id, target });
@@ -189,7 +203,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
     const start = /* @__PURE__ */ __name(() => {
       waiting = 0;
       const bar = at().bar();
-      if (bar === "silent" || !list.current || !at().rows.some((row) => row.key === competencyKey(press2.id))) {
+      if (bar === "silent" || !list.current || !isDrawn(at(), press2.id)) {
         stop();
         return;
       }
@@ -358,7 +372,7 @@ const useTreeDrag = /* @__PURE__ */ __name((list, ghost, host, rows, working) =>
         if (phase !== "dragging") {
           return;
         }
-        if (at().rows.some((row) => row.key === competencyKey(press2.id))) {
+        if (isDrawn(at(), press2.id)) {
           aim();
         } else {
           spend();

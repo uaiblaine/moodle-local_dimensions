@@ -237,6 +237,34 @@ export const dropTarget = (rows: OutlineRow[], tree: Tree, source: number, point
 };
 
 /**
+ * Where a drop would land in a list with no levels: the upper half of a row is before it, the lower after it, and the room under
+ * the last one is the end.
+ *
+ * @param {Array} ids The rows.
+ * @param {number} source The one dragged.
+ * @param {object|string|null} pointed What the pointer is on.
+ * @returns {object} The target, whose line is under the row of its index, -1 for over the first one.
+ */
+export const flatTarget = (ids: number[], source: number, pointed: Pointed): Target => {
+    const own = ids.indexOf(source);
+    if (pointed === null || own < 0) {
+        return {kind: 'none'};
+    }
+    const slot = pointed === 'below' ? ids.length : pointed.row + (pointed.ratio < 0.5 ? 0 : 1);
+    if (slot === own || slot === own + 1) {
+        return {kind: 'same'};
+    }
+    const position = slot > own ? slot - 1 : slot;
+    return {
+        kind: 'place',
+        place: {parent: ROOT, position, after: ids[slot - 1] ?? null, before: ids[slot] ?? null},
+        line: {row: slot - 1, level: FIRST_LEVEL},
+        inside: null,
+        total: ids.length,
+    };
+};
+
+/**
  * What is drawn on the rows of a place asked for, while it is waited for: the line and the tint its drop showed.
  *
  * @param {Array} rows The outline's rows.

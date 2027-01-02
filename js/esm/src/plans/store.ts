@@ -19,7 +19,7 @@
  * A row acted on stays, even one the server would no longer list, until the next reading: what undoes it is on it, and so is the
  * focus. So the rows are not a prefix of the server's list, and the next page starts from what the server would list of them. A
  * visibility being written lies over the rows (`flying`) and is not written into them: a reading that was on its way as it was
- * pressed cannot undo it.
+ * pressed cannot undo it. So does the order a competency was dropped in (`ordering`), until core's is read.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -57,7 +57,11 @@ export type Action =
     | {type: 'listed', list: ListState}
     // A visibility is being written; its write ended, with what is stored now, null for what was.
     | {type: 'flies', id: number, visible: boolean, serial: number}
-    | {type: 'landed', id: number, serial: number, visible: boolean | null};
+    | {type: 'landed', id: number, serial: number, visible: boolean | null}
+    // The competencies of a template are being put in another order; that ended, with the order that is stored as far as it is
+    // known, null for the one before.
+    | {type: 'orders', id: number, order: number[]}
+    | {type: 'ordered', id: number, order: number[] | null};
 
 /**
  * The context a scope is of, as the services take it.
@@ -267,6 +271,35 @@ const seen = (detail: TemplateDetail | null, id: number, visible: boolean): Temp
         ? {...detail, template: {...detail.template, visible}} : detail);
 
 /**
+ * The template with its competencies in another order. One that the order does not name goes last: somebody added it meanwhile.
+ *
+ * @param {object} detail The template.
+ * @param {Array} order The competencies' ids.
+ * @returns {object} The template.
+ */
+const inOrder = (detail: TemplateDetail, order: number[]): TemplateDetail => {
+    const places = new Map(order.map((id, index) => [id, index]));
+    return {...detail, competencies: [...detail.competencies]
+        .sort((a, b) => (places.get(a.id) ?? order.length) - (places.get(b.id) ?? order.length))};
+};
+
+/**
+ * The store once an order was written, or was not. A reading that came since has the word on it.
+ *
+ * @param {object} state The store.
+ * @param {number} id The template.
+ * @param {Array|null} order What is stored, null for the order before.
+ * @returns {object} The store.
+ */
+const orderEnded = ({ordering, ...state}: State, id: number, order: number[] | null): State => {
+    const {detail} = state;
+    const late = order && detail.detail?.template.id === id && detail.status !== 'ready'
+        ? inOrder(detail.detail, order) : null;
+    return {...state, ordering: Object.fromEntries(Object.entries(ordering).filter(([key]) => key !== String(id))),
+        detail: late ? {...detail, detail: late} : detail};
+};
+
+/**
  * The store after something happened.
  *
  * @param {object} state The store.
@@ -300,6 +333,10 @@ export const reduce = (state: State, action: Action): State => {
             return {...state, list: action.list};
         case 'flies':
             return {...state, flying: {...state.flying, [action.id]: {visible: action.visible, serial: action.serial}}};
+        case 'orders':
+            return {...state, ordering: {...state.ordering, [action.id]: action.order}};
+        case 'ordered':
+            return orderEnded(state, action.id, action.order);
         default:
             return {...state, flying: without(state.flying, action.id, action.serial), ...(action.visible === null ? {} : {
                 list: changed(list, action.id, {visible: action.visible}),
@@ -322,6 +359,7 @@ export const begun = ({asked, page, detail}: Start): State => ({
     competency: null,
     serial: 0,
     flying: {},
+    ordering: {},
 });
 
 /**
@@ -379,16 +417,18 @@ export const groupsOf = (state: State): {group: Group | null, rows: DrawnRow[]}[
 export type DrawnDetail = {detail: TemplateDetail, waiting: boolean, busy: boolean};
 
 /**
- * The template as it is drawn, with the visibility it is being given. It is the last one read: `waiting` says that it is another
- * than the one chosen, whose answer is on its way or failed.
+ * The template as it is drawn, with the visibility and the order it is being given. It is the last one read: `waiting` says that it
+ * is another than the one chosen, whose answer is on its way or failed.
  *
  * @param {object} state The store.
  * @returns {object|null} It, null while none was read.
  */
-export const drawnDetail = ({detail: {id, detail}, flying}: State): DrawnDetail | null => {
-    if (!detail) {
+export const drawnDetail = ({detail: {id, detail: read}, flying, ordering}: State): DrawnDetail | null => {
+    if (!read) {
         return null;
     }
+    const order = ordering[read.template.id];
+    const detail = order ? inOrder(read, order) : read;
     const flight = flying[detail.template.id];
     return {detail: flight ? seen(detail, detail.template.id, flight.visible) ?? detail : detail,
         waiting: detail.template.id !== id, busy: flight !== undefined};
