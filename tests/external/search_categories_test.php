@@ -143,6 +143,49 @@ final class search_categories_test extends advanced_testcase {
     }
 
     /**
+     * Each hit says in which context it is, and whether the viewer manages templates there: where a new one may be made.
+     *
+     * @return void
+     */
+    public function test_a_hit_says_whether_templates_are_managed_there(): void {
+        $this->resetAfterTest();
+        $f = $this->fixture();
+        $contexts = array_map(
+            static fn(string $key): int => (int) context_coursecat::instance((int) $f[$key]->id)->id,
+            ['parent' => 'parent', 'child' => 'child']
+        );
+        $told = static function () use ($f): array {
+            $items = \core_external\external_api::clean_returnvalue(
+                search_categories::execute_returns(),
+                search_categories::execute('')
+            )['items'];
+            $items = array_column($items, null, 'id');
+            return array_map(
+                static fn(string $key): array => [
+                    $items[(int) $f[$key]->id]['contextid'], $items[(int) $f[$key]->id]['managestemplates'],
+                ],
+                ['parent' => 'parent', 'child' => 'child']
+            );
+        };
+        $this->assertSame(
+            ['parent' => [$contexts['parent'], true], 'child' => [$contexts['child'], true]],
+            $told(),
+            'Control: the administrator'
+        );
+
+        $user = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('moodle/competency:templatemanage', CAP_ALLOW, $roleid, $contexts['child']);
+        role_assign($roleid, (int) $user->id, $contexts['child']);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($user);
+        $this->assertSame(
+            ['parent' => [$contexts['parent'], false], 'child' => [$contexts['child'], true]],
+            $told()
+        );
+    }
+
+    /**
      * A manager scoped to one category is offered that category only; a site reader is not
      * checked per category.
      *

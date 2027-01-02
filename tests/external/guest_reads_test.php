@@ -53,14 +53,17 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(get_framework_insights::class)]
 #[CoversClass(get_structure_node::class)]
 #[CoversClass(get_structure_nodes::class)]
+#[CoversClass(get_template::class)]
 #[CoversClass(list_frameworks::class)]
 #[CoversClass(list_related_competencies::class)]
 #[CoversClass(list_template_cohorts::class)]
 #[CoversClass(list_template_participants::class)]
+#[CoversClass(list_templates::class)]
 #[CoversClass(search_categories::class)]
 #[CoversClass(search_competencies::class)]
 #[CoversClass(search_linkable_courses::class)]
 #[CoversClass(search_structure::class)]
+#[CoversClass(search_templates::class)]
 #[CoversClass(structure::class)]
 #[CoversClass(plans::class)]
 final class guest_reads_test extends \advanced_testcase {
@@ -144,14 +147,17 @@ final class guest_reads_test extends \advanced_testcase {
             'get_framework_insights' => ['frameworkid' => 'frameworkid'],
             'get_structure_node' => ['competencyid' => 'competencyid'],
             'get_structure_nodes' => ['frameworkid' => 'frameworkid', 'competencyids' => ['competencyid']],
+            'get_template' => ['templateid' => 'templateid'],
             'list_frameworks' => ['contextid' => 'contextid'],
             'list_related_competencies' => ['competencyid' => 'competencyid'],
             'list_template_cohorts' => ['templateid' => 'templateid'],
             'list_template_participants' => ['templateid' => 'templateid'],
+            'list_templates' => ['contextid' => 'contextid'],
             'search_categories' => ['query' => 'a'],
             'search_competencies' => ['query' => 'Alpha'],
             'search_linkable_courses' => ['competencyid' => 'competencyid'],
             'search_structure' => ['frameworkid' => 'frameworkid', 'query' => 'Alpha'],
+            'search_templates' => ['contextid' => 'contextid', 'query' => 'Alpha'],
         ];
         return array_combine(array_keys($services), array_map(null, array_keys($services), array_values($services)));
     }
