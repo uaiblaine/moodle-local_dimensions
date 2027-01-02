@@ -68,7 +68,7 @@ final class template_order {
     public const string HIDDEN = 'hidden';
 
     /** @var string Competencies of the structure may be added. */
-    private const string OPEN = 'open';
+    public const string OPEN = 'open';
 
     /**
      * A template whose competencies the current user may change.
@@ -224,7 +224,11 @@ final class template_order {
                 $status = isset($rows[$id]) ? self::ALREADY : ($standing === self::OPEN ? self::ADDED : $standing);
                 $results[] = ['id' => $id, 'status' => $status];
             }
-            $added = array_column(array_filter($results, static fn($result): bool => $result['status'] === self::ADDED), 'id');
+            $came = static fn(array $results): array => array_column(
+                array_filter($results, static fn(array $result): bool => $result['status'] === self::ADDED),
+                'id'
+            );
+            $added = $came($results);
             if (!$added) {
                 return [['results' => $results, 'order' => $order], []];
             }
@@ -235,11 +239,17 @@ final class template_order {
                     api::add_competency_to_template($templateid, $id);
                 }
             });
+            foreach ($results as $at => $result) {
+                // Core deletes a competency without this lock, so one may have gone since it was added.
+                if ($result['status'] === self::ADDED && !isset($stored[$result['id']])) {
+                    $results[$at]['status'] = self::GONE;
+                }
+            }
             $events = array_map(static fn(int $id) => template_competency_added::create([
                 'context' => $template->get_context(),
                 'objectid' => (int) $stored[$id][0]->get('id'),
                 'other' => ['templateid' => $templateid, 'competencyid' => $id],
-            ]), $added);
+            ]), $came($results));
             return [['results' => $results, 'order' => array_keys($stored)], $events];
         });
     }
@@ -394,7 +404,7 @@ final class template_order {
      * @param competency_framework[] $frameworks The structures.
      * @return string[] Structure id => OPEN, HIDDEN or GONE; one that may not be read is GONE, hidden or not.
      */
-    private static function standings(array $frameworks): array {
+    public static function standings(array $frameworks): array {
         helper::preload_contexts(array_map(
             static fn(competency_framework $framework): int => (int) $framework->get('contextid'),
             $frameworks

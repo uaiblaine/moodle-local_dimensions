@@ -1,1 +1,1 @@
-s/isset\(\$open\[\$frameworkid\]\)/true/;
+s/\$standing === template_order::OPEN/true/;

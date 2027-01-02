@@ -197,7 +197,8 @@ export type UsageRequest = {
 
 /** Where a competency is used (local_dimensions_competency_usage); a kind not asked for is empty and has no summary. */
 export type Usage = {
-    courses: {id: number, name: string, shortname: string, url: string}[],
+    /** `hidden` says that learners do not see the course. */
+    courses: {id: number, name: string, shortname: string, url: string, hidden?: boolean}[],
     activities: {cmid: number, name: string, coursename: string, courseshortname: string, url: string}[],
     templates: {id: number, name: string, visible: boolean}[],
     summary: Partial<Record<UsageKind, UsageSummary>>,

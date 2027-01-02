@@ -33,10 +33,13 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\plaintext;
+use local_dimensions\local\template_order;
+use local_dimensions\local\template_structures;
 use local_dimensions\local\unlisted_categories;
 
 /**
- * Web service: paginated competency search (cross-framework, readable frameworks only).
+ * Web service: paginated competency search (cross-framework, readable frameworks only), or, for who manages a learning plan
+ * template, over the structures that template is offered competencies from.
  *
  * @package    local_dimensions
  * @copyright  2026 Anderson Blaine
@@ -49,6 +52,9 @@ class search_competencies extends external_api {
     /** @var int Hard cap on the page size. */
     const int MAX_LIMIT = 100;
 
+    /** @var int The longest text searched for over a template's structures: what a name and an ID number hold. */
+    const int QUERY_LENGTH = 100;
+
     /**
      * Define the parameters for the search_competencies external function.
      *
@@ -59,25 +65,36 @@ class search_competencies extends external_api {
             'query' => new external_value(PARAM_RAW_TRIMMED, 'Search text (matches shortname or idnumber)'),
             'limitfrom' => new external_value(PARAM_INT, 'Offset for pagination', VALUE_DEFAULT, 0),
             'limitnum' => new external_value(PARAM_INT, 'Page size', VALUE_DEFAULT, 25),
+            'templateid' => new external_value(
+                PARAM_INT,
+                'Learning plan template the competencies would be added to, 0 to search every framework the caller reads',
+                VALUE_DEFAULT,
+                0
+            ),
         ]);
     }
 
     /**
-     * Search competencies in frameworks the user can read.
+     * Search competencies in frameworks the user can read, or in those a template is offered.
      *
      * @param string $query Search text.
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
+     * @param int $templateid A template the user manages, whose structures alone are searched ({@see template_structures}); its
+     *     items come grouped by structure, each with frameworkid, bgcolor and coursecount too. 0 for none.
      * @return array Keys: items (list of {id, shortname, idnumber, frameworktag, path}), total (int).
-     * @throws \moodle_exception noguest for the guest.
+     * @throws \moodle_exception noguest for the guest; with a template, template_gone, alike for one that is not there and one
+     *     the user may not be told of.
+     * @throws \required_capability_exception When the user reads the template and does not manage it.
      */
-    public static function execute(string $query, int $limitfrom = 0, int $limitnum = 25): array {
+    public static function execute(string $query, int $limitfrom = 0, int $limitnum = 25, int $templateid = 0): array {
         global $DB;
 
         $params = self::validate_parameters(self::execute_parameters(), [
             'query' => $query,
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
+            'templateid' => $templateid,
         ]);
         helper::require_no_guest();
         $query = $params['query'];
@@ -92,6 +109,14 @@ class search_competencies extends external_api {
         self::validate_context($context);
         \core_competency\api::require_enabled();
 
+        // Before anything is said of the text: a refusal does not depend on it.
+        $template = $params['templateid'] !== 0 ? template_order::held($params['templateid']) : null;
+        if ($template) {
+            $query = \core_text::substr($query, 0, self::QUERY_LENGTH);
+            // The rows of the template are formatted there.
+            $context = $template->get_context();
+        }
+
         if (\core_text::strlen($query) < self::MIN_QUERY_LENGTH) {
             return ['items' => [], 'total' => 0];
         }
@@ -100,7 +125,10 @@ class search_competencies extends external_api {
         // A framework in a category local_unlistedcourses withholds from the viewer is left out, as
         // the hub's list of the structures leaves it out; hidden ones stay, as they stay there.
         $tags = [];
-        $listed = unlisted_categories::filter_by_context(competency_framework::get_records([], 'shortname', 'ASC'));
+        // For a template those it is offered have passed both.
+        $listed = $template
+            ? template_structures::offered($template)
+            : unlisted_categories::filter_by_context(competency_framework::get_records([], 'shortname', 'ASC'));
         foreach ($listed as $framework) {
             if (competency_framework::can_read_context($framework->get_context())) {
                 $idnumber = (string) $framework->get('idnumber');
@@ -112,14 +140,18 @@ class search_competencies extends external_api {
         }
 
         [$insql, $inparams] = $DB->get_in_or_equal(array_keys($tags), SQL_PARAMS_NAMED, 'fw');
-        $like = helper::sql_like_ai('shortname', ':q1') . ' OR ' . helper::sql_like_ai('idnumber', ':q2');
+        $like = helper::sql_like_ai('c.shortname', ':q1') . ' OR ' . helper::sql_like_ai('c.idnumber', ':q2');
         $likevalue = '%' . $DB->sql_like_escape($query) . '%';
         $selectparams = $inparams + ['q1' => $likevalue, 'q2' => $likevalue];
-        $where = "competencyframeworkid $insql AND ($like)";
+        $from = "FROM {competency} c
+                 JOIN {competency_framework} f ON f.id = c.competencyframeworkid
+                WHERE c.competencyframeworkid $insql AND ($like)";
 
-        $total = $DB->count_records_select('competency', $where, $selectparams);
+        $total = $DB->count_records_sql("SELECT COUNT(1) $from", $selectparams);
 
-        $records = $DB->get_records_select('competency', $where, $selectparams, 'shortname ASC', '*', $limitfrom, $limitnum);
+        // A template's come by structure, in the order its list has them; the ids keep a page from repeating a name of the last.
+        $order = $template ? 'f.shortname, f.id, c.shortname, c.id' : 'c.shortname';
+        $records = $DB->get_records_sql("SELECT c.* $from ORDER BY $order", $selectparams, $limitfrom, $limitnum);
 
         // Ancestor breadcrumb per hit (root to parent), same shape the Structure search shows.
         $pathsbyid = [];
@@ -127,6 +159,8 @@ class search_competencies extends external_api {
             $pathsbyid[(int) $record->id] = $record->path;
         }
         $breadcrumbs = helper::competency_breadcrumbs($pathsbyid, $context);
+
+        $marks = $template ? template_structures::marks(array_keys($pathsbyid)) : [];
 
         // Plain spelling: the fields are PARAM_TEXT, and whoever draws them escapes for its own sink.
         $items = [];
@@ -138,7 +172,7 @@ class search_competencies extends external_api {
                 'idnumber' => (string) $record->idnumber,
                 'frameworktag' => plaintext::format($tags[(int) $record->competencyframeworkid] ?? '', $context),
                 'path' => $crumbs['path'],
-            ];
+            ] + ($template ? ['frameworkid' => (int) $record->competencyframeworkid] + $marks[(int) $record->id] : []);
         }
 
         return ['items' => $items, 'total' => (int) $total];
@@ -157,6 +191,19 @@ class search_competencies extends external_api {
                 'idnumber' => new external_value(PARAM_RAW, 'Competency ID number'),
                 'frameworktag' => new external_value(PARAM_TEXT, 'Origin framework tag'),
                 'path' => new external_value(PARAM_TEXT, 'Ancestor breadcrumb (shortnames, root to parent)'),
+                'frameworkid' => new external_value(PARAM_INT, 'Framework id; for a template alone', VALUE_OPTIONAL),
+                'bgcolor' => new external_value(
+                    PARAM_TEXT,
+                    'Its colour, as #rrggbb or #rgb, empty for none; for a template alone',
+                    VALUE_OPTIONAL
+                ),
+                'coursecount' => new external_value(
+                    PARAM_INT,
+                    'Number of courses it is linked to that the caller manages, null for who is told of none; for a template alone',
+                    VALUE_OPTIONAL,
+                    null,
+                    NULL_ALLOWED
+                ),
             ])),
             'total' => new external_value(PARAM_INT, 'Total matches across all pages'),
         ]);

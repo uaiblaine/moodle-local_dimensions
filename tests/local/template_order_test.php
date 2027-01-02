@@ -426,6 +426,40 @@ final class template_order_test extends \advanced_testcase {
     }
 
     /**
+     * Core deletes a competency without the template's lock: one that goes between its addition and the reading of the rows is
+     * gone, and the others are logged.
+     *
+     * @return void
+     */
+    public function test_one_deleted_as_it_is_added_is_gone(): void {
+        global $DB;
+        $this->plant();
+        // The request has a connection of its own, which sees what was planted only once that is committed.
+        $this->preventResetByRollback();
+        $sink = $this->redirectEvents();
+        $this->stop_before('competency_templatecomp', true);
+        $request = new \Fiber(fn(): array => template_order::add($this->template, $this->ids('FG'), null, null));
+        try {
+            for ($said = $request->start(), $writes = 0; !$request->isTerminated(); $said = $request->resume()) {
+                if ($writes === 2 && $said === 'read') {
+                    $DB->delete_records('competency', ['id' => $this->ids['F']]);
+                }
+                $writes += $said === 'write' ? 1 : 0;
+            }
+        } finally {
+            $this->stop_no_more();
+        }
+        $this->assertFalse($DB->record_exists('competency', ['id' => $this->ids['F']]), 'Premise: it was deleted in between');
+        $answer = $request->getReturn();
+        [$f, $g] = $this->ids('FG');
+        $this->assertSame([['id' => $f, 'status' => 'gone'], ['id' => $g, 'status' => 'added']], $answer['results']);
+        $this->assertSame('ABCDEG', $this->letters($answer['order']));
+        $events = array_filter($sink->get_events(), static fn($event): bool => $event instanceof template_competency_added);
+        $sink->close();
+        $this->assertSame([$g], array_values(array_map(static fn($event): int => $event->other['competencyid'], $events)));
+    }
+
+    /**
      * Each that came and each that left is logged once, with its row, in the template's context; an order only when it is another.
      *
      * @return void

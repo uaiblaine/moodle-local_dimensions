@@ -70,6 +70,10 @@ export type LinksWindowProps = {
     access: UsageAccess,
     courseoutcomes: Outcomes,
     moduleoutcomes: Outcomes,
+    // The list it opens on, the linked courses where nothing is said.
+    first?: LinksTab,
+    // One line over the foot, for whoever opens it from where a link's reach is not plain.
+    note?: string,
     onClose: () => void,
     onLostFocus: () => void,
 };
@@ -90,16 +94,31 @@ type Want = {kind: 'outcome', course: number} | {kind: 'row', tab: LinksTab, at:
 const choicesShown = ({canlink}: Linked, {rows}: Linkables): number => (canlink === false ? 0 : rows.length);
 
 /**
+ * The line over the foot, which says how far a link reaches.
+ *
+ * @param {object} props The props.
+ * @param {string} props.words What it says; nothing is drawn for none.
+ * @returns {ReactNode} The line.
+ */
+const Reach = ({words}: {words?: string}): ReactNode => (words ? (
+    <div className="local-dimensions-hubv2-dialog-note local-dimensions-hubv2-linknote">
+        <i className="fa fa-circle-info" aria-hidden="true" />
+        <p className="mb-0">{words}</p>
+    </div>
+) : null);
+
+/**
  * The window.
  *
  * @param {object} props The props.
  * @returns {ReactNode} The window.
  */
 const LinksWindow = (props: LinksWindowProps): ReactNode => {
-    const {labels, rtl, name, session, access, courseoutcomes, moduleoutcomes, onClose, onLostFocus} = props;
+    const {labels, rtl, name, session, access, courseoutcomes, moduleoutcomes, note, onClose, onLostFocus} = props;
+    const {first = 'linked'} = props;
     const id = useId();
     const {linked, linkable, writes, said} = useSyncExternalStore(session.subscribe, session.state);
-    const [tab, setTab] = useState<LinksTab>('linked');
+    const [tab, setTab] = useState<LinksTab>(first);
     const heading = useRef<HTMLHeadingElement>(null);
     const linkedlist = useRef<HTMLDivElement>(null);
     const addlist = useRef<HTMLDivElement>(null);
@@ -119,7 +138,7 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
 
     useEffect(() => {
         if (!barred) {
-            session.start();
+            session.start(first);
         }
         // Once, as the window opens.
     }, []);
@@ -486,6 +505,7 @@ const LinksWindow = (props: LinksWindowProps): ReactNode => {
                             boxRef={lists.add} onMore={() => more('add')} onSee={see}
                             onType={(text) => session.type('add', text)} />
                     </div>
+                    <Reach words={note} />
                 </>
             )}
             <div className="local-dimensions-hubv2-usefoot">

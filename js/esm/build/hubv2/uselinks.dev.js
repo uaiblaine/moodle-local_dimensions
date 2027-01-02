@@ -410,12 +410,16 @@ const linksSession = /* @__PURE__ */ __name((outside) => {
       return () => listeners.delete(heard);
     }, "subscribe"),
     /**
-     * Read the list's beginning.
+     * Read the list's beginning, and that of the other where the window opens on it.
      *
+     * @param {string} first The list it opens on.
      * @returns {void}
      */
-    start: /* @__PURE__ */ __name(() => {
-      track("links", readLinked("first")).catch(notifyError);
+    start: /* @__PURE__ */ __name((first = "linked") => {
+      track("links", readLinked("first", first === "linked")).catch(notifyError);
+      if (first === "add") {
+        track("links", readLinkable("first")).catch(notifyError);
+      }
     }, "start"),
     /**
      * The window is gone. What is out goes on.
@@ -647,9 +651,10 @@ const useLinks = /* @__PURE__ */ __name((labels, moves, host) => {
      *
      * @param {object} node The competency.
      * @param {boolean} visible Whether its structure is.
+     * @param {string} first The list it opens on.
      * @returns {void}
      */
-    ask: /* @__PURE__ */ __name(({ id, shortname: name }, visible) => {
+    ask: /* @__PURE__ */ __name(({ id, shortname: name }, visible, first = "linked") => {
       if (layerRef.current) {
         return;
       }
@@ -704,7 +709,7 @@ const useLinks = /* @__PURE__ */ __name((labels, moves, host) => {
           host.current.reread(id).catch(notifyError);
         }, "onSettled")
       });
-      layerRef.current = { serial: ++serial.current, id, name, session };
+      layerRef.current = { serial: ++serial.current, id, name, first, session };
       closing.current = session.close;
       setLayer(layerRef.current);
     }, "ask"),
