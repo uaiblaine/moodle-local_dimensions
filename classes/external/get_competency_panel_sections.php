@@ -24,6 +24,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 use local_dimensions\hook\competency_panel_sections;
 
 /**
@@ -68,14 +69,12 @@ class get_competency_panel_sections extends external_api {
      */
     public static function execute(int $competencyid): array {
         $params = self::validate_parameters(self::execute_parameters(), ['competencyid' => $competencyid]);
+        helper::require_no_guest();
         $competency = competency::get_record(['id' => $params['competencyid']], MUST_EXIST);
         $frameworkid = (int) $competency->get('competencyframeworkid');
         $framework = competency_framework::get_record(['id' => $frameworkid], MUST_EXIST);
         $context = $framework->get_context();
         self::validate_context($context);
-        if (isguestuser()) {
-            throw new \moodle_exception('noguest');
-        }
         api::require_enabled();
         if (!competency_framework::can_read_context($context)) {
             throw new \required_capability_exception($context, 'moodle/competency:competencyview', 'nopermissions', '');

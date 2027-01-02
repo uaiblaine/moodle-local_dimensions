@@ -31,6 +31,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_dimensions\helper;
 use local_dimensions\local\template_csv_serializer;
 
 /**
@@ -59,6 +60,7 @@ class export_templates extends external_api {
      * @param string $templateids Comma-separated template ids.
      * @param int $contextid The hub context the export is requested from.
      * @return array{filename: string, content: string, frameworks: array}
+     * @throws \moodle_exception noguest for the guest.
      * @throws \moodle_exception When no usable template id was supplied.
      */
     public static function execute(string $templateids, int $contextid): array {
@@ -66,6 +68,7 @@ class export_templates extends external_api {
             'templateids' => $templateids,
             'contextid' => $contextid,
         ]);
+        helper::require_no_guest();
 
         /* validate_context() sets $PAGE's context, and changing it again away from a course
            category context emits a debugging() notice, so it runs once, on the requesting hub

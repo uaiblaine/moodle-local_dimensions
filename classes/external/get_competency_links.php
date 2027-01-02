@@ -84,6 +84,7 @@ class get_competency_links extends external_api {
      * @param string $excludecourseids Comma-separated course ids already shown, omitted from the page.
      * @param int|null $onlycourseid The one course to read, listed and counted as in the whole list; null for every course.
      * @return array Keys: items (list of course rows), total (int), canlink (bool).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $competencyid,
@@ -103,6 +104,7 @@ class get_competency_links extends external_api {
             'excludecourseids' => $excludecourseids,
             'onlycourseid' => $onlycourseid,
         ]);
+        helper::require_no_guest();
         $competencyid = $params['competencyid'];
         $query = $params['query'];
         $limitfrom = max(0, $params['limitfrom']);

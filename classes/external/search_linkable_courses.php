@@ -77,6 +77,7 @@ class search_linkable_courses extends external_api {
      * @param int $limitnum Page size.
      * @param string $excludecourseids Comma-separated course ids already shown, omitted from the page.
      * @return array Keys: items (list of {id, fullname, shortname}), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $competencyid,
@@ -94,6 +95,7 @@ class search_linkable_courses extends external_api {
             'limitnum' => $limitnum,
             'excludecourseids' => $excludecourseids,
         ]);
+        helper::require_no_guest();
         $competencyid = $params['competencyid'];
         $query = $params['query'];
         $limitfrom = max(0, $params['limitfrom']);

@@ -75,7 +75,7 @@ class plans extends \core\output\dynamic_tabs\base {
             (string) ($data['contexttype'] ?? 'system'),
             (int) ($data['categoryid'] ?? 0)
         );
-        return template::can_read_context($resolved['context']);
+        return !isguestuser() && template::can_read_context($resolved['context']);
     }
 
     /**
