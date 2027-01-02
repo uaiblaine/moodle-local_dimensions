@@ -174,6 +174,20 @@ describe('a row that is brought', () => {
     });
 });
 
+it('follows a row to the place it is drawn in next, and takes a focus that is on nothing alone', () => {
+    const {rerender} = render(<Pane ids={[1, 2]} />);
+    focusOn(field());
+    act(() => stop.follow(2));
+    // Not where it is still.
+    expect(row(2).scrollIntoView).not.toHaveBeenCalled();
+    rerender(<Pane ids={[2, 1]} />);
+    expect([(row(2).scrollIntoView as jest.Mock).mock.calls.length, document.activeElement]).toEqual([1, field()]);
+    act(() => field().blur());
+    act(() => stop.follow(2));
+    rerender(<Pane ids={[1, 2]} />);
+    expect(at()).toBe('2');
+});
+
 it('rescues a focus that is on nothing, and no other', () => {
     render(<Pane ids={[1, 2, 3]} selected={1} />);
     act(() => stop.rescue());

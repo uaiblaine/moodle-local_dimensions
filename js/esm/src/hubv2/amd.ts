@@ -128,15 +128,12 @@ export type ToastModule = {add: (message: string, configuration?: Record<string,
 
 /**
  * Local_dimensions/central/plans_windows: the windows of the Learning plans tab, one function each. None answers to who opened
- * it, which may be gone by then: each ends by an event of the document. askPosition() alone answers, with the competency whose
- * place was chosen, or null. The export ends by none, since it changes nothing.
+ * it, which may be gone by then: each ends by an event of the document. The export ends by none, since it changes nothing.
  */
 export type PlansWindowsModule = {
     openTemplate: (args: {contextid: number, token: number} | {templateid: number, token: number}) => unknown,
     openCompetency: (args: {templateid: number, competencyid: number, frameworkid: number}) => unknown,
     deleteTemplate: (args: {templateid: number, name: string}) => unknown,
-    removeCompetency: (args: {templateid: number, competencyid: number, name: string}) => unknown,
-    askPosition: (args: {items: {id: number, name: string}[], competencyid: number}) => Promise<number | null>,
     addCompetencies: (args: {templateid: number, contextid: number, excludeids: number[]}) => unknown,
     manageParticipants: (args: {
         templateid: number, templatename: string, contextid: number, tab?: 'cohorts' | 'users' | 'roles' | 'enrol',

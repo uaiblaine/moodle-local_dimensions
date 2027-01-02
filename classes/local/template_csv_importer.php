@@ -270,27 +270,37 @@ class template_csv_importer {
         $templateid = 0;
         $added = 0;
 
-        $transaction = $DB->start_delegated_transaction();
+        // Before the transaction and until after its commit: whoever changes the template's competencies reads what was committed.
         try {
-            $templateid = $this->write_core_row($item, $row, $remedies, $isnew);
-            $this->write_customfields($item, $row, $templateid, $isnew, $selection);
-            $added = $this->write_links($templateid, $links);
-            // As the structures' import does: a category deleted meanwhile was seen without this template.
-            helper::require_stored_context($this->target);
-            $transaction->allow_commit();
-        } catch (\Throwable $e) {
-            /* Catch \Throwable, not only moodle_exception: an \Error or \TypeError escaping here
-               would abort the run with the transaction still open and no report for the rows
-               already written. rollback() always rethrows $e, hence the inner catch. */
-            try {
-                $transaction->rollback($e);
-            } catch (\Throwable $ignored) {
-                $ignored = null;
-            }
-            if ($DB->is_transaction_started()) {
-                $DB->force_transaction_rollback();
-            }
+            $lock = $isnew ? null : template_order::lock((int) $item['matchedid']);
+        } catch (\moodle_exception $e) {
             return $this->result($itemkey, template_import_verdict::OUTCOME_FAILED, 0, $e->getMessage());
+        }
+        try {
+            $transaction = $DB->start_delegated_transaction();
+            try {
+                $templateid = $this->write_core_row($item, $row, $remedies, $isnew);
+                $this->write_customfields($item, $row, $templateid, $isnew, $selection);
+                $added = $this->write_links($templateid, $links);
+                // As the structures' import does: a category deleted meanwhile was seen without this template.
+                helper::require_stored_context($this->target);
+                $transaction->allow_commit();
+            } catch (\Throwable $e) {
+                /* Catch \Throwable, not only moodle_exception: an \Error or \TypeError escaping here
+                   would abort the run with the transaction still open and no report for the rows
+                   already written. rollback() always rethrows $e, hence the inner catch. */
+                try {
+                    $transaction->rollback($e);
+                } catch (\Throwable $ignored) {
+                    $ignored = null;
+                }
+                if ($DB->is_transaction_started()) {
+                    $DB->force_transaction_rollback();
+                }
+                return $this->result($itemkey, template_import_verdict::OUTCOME_FAILED, 0, $e->getMessage());
+            }
+        } finally {
+            $lock?->release();
         }
 
         $this->invalidate_caches($templateid);

@@ -19,10 +19,9 @@
  *
  * A window of core's outlives what opened it, so none answers to its caller: each ends by one event of the document,
  * CHANGED_EVENT, which this module alone sends and whatever draws the tab by then hears. Its detail is {what, templateid,
- * created, token}. What is 'saved' (a template), 'deleted', 'competencies' (added or removed), 'competency' (edited), 'people'
- * (the participants' window was closed) or 'imported', whose templateid is 0; created says that the saved template is a new
- * one, and token is the one openTemplate() was given. askPosition() alone answers, and writes nothing; the export changes
- * nothing, and ends by no event.
+ * created, token}. What is 'saved' (a template), 'deleted', 'competencies' (added), 'competency' (edited), 'people' (the
+ * participants' window was closed) or 'imported', whose templateid is 0; created says that the saved template is a new one, and
+ * token is the one openTemplate() was given. The export changes nothing, and ends by no event.
  *
  * Each promise rejects when its window could not be opened, or its change was refused: the caller reports it.
  *
@@ -34,11 +33,10 @@
 import Ajax from 'core/ajax';
 import ModalForm from 'core_form/modalform';
 import ModalDeleteCancel from 'core/modal_delete_cancel';
-import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
 import {notifyError} from 'local_dimensions/central/errors';
 import Templates from 'core/templates';
-import {askDelete, askSave, oneAtATime} from 'local_dimensions/central/question';
+import {askDelete, oneAtATime} from 'local_dimensions/central/question';
 import {escapeHtml} from 'local_dimensions/central/escape';
 import {getString, getStrings} from 'core/str';
 import {openExportModal, openImportModal} from 'local_dimensions/central/plans_transfer';
@@ -237,70 +235,6 @@ export const deleteTemplate = oneAtATime(async({templateid, name}) => {
     }
     await remove(false);
 });
-
-/**
- * Remove a competency from the template after a lightweight confirm.
- *
- * @param {Object} args
- * @param {String|Number} args.templateid
- * @param {String|Number} args.competencyid
- * @param {String} args.name The competency's name, plain.
- * @return {Promise<void>}
- */
-export const removeCompetency = async({templateid, competencyid, name}) => {
-    const [title, body, removelabel] = await Promise.all([
-        getString('central_removecompetency', 'local_dimensions'),
-        getString('central_removecompetency_confirm', 'local_dimensions', escapeHtml(name)),
-        getString('remove'),
-    ]);
-    if (!await askSave(title, body, removelabel)) {
-        return;
-    }
-    await Ajax.call([{
-        methodname: 'core_competency_remove_competency_from_template',
-        args: {templateid: Number(templateid), competencyid: Number(competencyid)},
-    }])[0];
-    tell('competencies', templateid);
-};
-
-/**
- * Ask for the new position of a competency, in a modal with a numbered select of every position (annotated with the
- * competency currently there): the practical path for long lists, and the keyboard-accessible one.
- *
- * @param {Object} args
- * @param {Array} args.items The template's competencies in their order, each {id, name}, the name plain.
- * @param {Number} args.competencyid The one to move.
- * @return {Promise<Number|null>} The id of the competency whose place was chosen; null when none was, however the modal was
- *     closed, when it is the competency's own, and with nowhere to go.
- */
-export const askPosition = async({items, competencyid}) => {
-    if (items.length < 2) {
-        return null;
-    }
-    const current = items.findIndex(({id}) => id === competencyid);
-    const options = items.map(({name}, index) => ({
-        value: index,
-        label: (index + 1) + '. ' + name,
-        selected: index === current,
-    }));
-    const {html} = await Templates.renderForPromise('local_dimensions/central/move_competency_modal', {options: options});
-    const modal = await ModalSaveCancel.create({
-        title: getString('central_plans_moveto', 'local_dimensions'),
-        body: html,
-        show: true,
-        removeOnClose: true,
-    });
-    modal.getRoot().addClass('local-dimensions-modal');
-    // Core reports the save before the closing, which also comes with Escape, the cross and a click outside.
-    return new Promise((resolve) => {
-        modal.getRoot().on(ModalEvents.save, () => {
-            const select = modal.getRoot()[0].querySelector('#local-dimensions-plans-move-position');
-            const targetindex = select ? Number(select.value) : current;
-            resolve(targetindex === current || !items[targetindex] ? null : items[targetindex].id);
-        });
-        modal.getRoot().on(ModalEvents.hidden, () => resolve(null));
-    });
-};
 
 /**
  * Open the browser that adds competencies to a template.

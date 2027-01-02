@@ -14,13 +14,23 @@ const searchTemplates = /* @__PURE__ */ __name((request) => call("local_dimensio
 const getTemplate = /* @__PURE__ */ __name((templateid, contextid) => call("local_dimensions_get_template", { templateid, contextid }), "getTemplate");
 const setVisibility = /* @__PURE__ */ __name((templateid, visible) => call("local_dimensions_set_template_visibility", { templateid, visible }), "setVisibility");
 const duplicateTemplate = /* @__PURE__ */ __name((templateid) => call("local_dimensions_duplicate_template", { templateid }), "duplicateTemplate");
-const moveCompetency = /* @__PURE__ */ __name((templateid, competencyidfrom, competencyidto) => call("core_competency_reorder_template_competency", { templateid, competencyidfrom, competencyidto }), "moveCompetency");
+const placeCompetency = /* @__PURE__ */ __name((templateid, competencyid, { after, before }, expected) => call(
+  "local_dimensions_place_template_competency",
+  { templateid, competencyid, afterid: after, beforeid: before, expected: expected.join() }
+), "placeCompetency");
+const removeCompetency = /* @__PURE__ */ __name((templateid, competencyid) => call("local_dimensions_remove_template_competencies", { templateid, competencyids: [competencyid] }), "removeCompetency");
+const putBackCompetency = /* @__PURE__ */ __name((templateid, competencyid, { after, before }) => call(
+  "local_dimensions_add_template_competencies",
+  { templateid, competencyids: [competencyid], afterid: after, beforeid: before }
+), "putBackCompetency");
 export {
   CATEGORY_PAGE,
   duplicateTemplate,
   getTemplate,
   listTemplates,
-  moveCompetency,
+  placeCompetency,
+  putBackCompetency,
+  removeCompetency,
   searchCategories,
   searchTemplates,
   setVisibility

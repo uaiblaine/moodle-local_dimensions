@@ -24,10 +24,13 @@ import {act, render} from '@testing-library/react';
 import type {RenderResult} from '@testing-library/react';
 import {useRef} from 'react';
 import type {ReactNode} from 'react';
+import type {Asked as AskedQuestion} from '../../src/hubv2/Question';
 import type {HubContext} from '../../src/hubv2/types';
 import {PLANS_CHANGED, useChanges} from '../../src/plans/usechanges';
 import {useNotice} from '../../src/plans/usenotice';
 import type {Notices} from '../../src/plans/usenotice';
+import {useOrder} from '../../src/plans/useorder';
+import type {Order} from '../../src/plans/useorder';
 import {usePlans} from '../../src/plans/useplans';
 import type {Plans} from '../../src/plans/useplans';
 import {drawnDetail, rowsOf} from '../../src/plans/store';
@@ -41,18 +44,28 @@ import type {Writes} from '../../src/plans/usewrites';
 import {strictLabels} from './labels';
 import {site} from './server';
 
+/** The strings that are given several things. */
+export const WHOLE_WORDS: Record<string, string> = {
+    'hubplans_position': 'position {$a->at} of {$a->of}',
+    'hubplans_moved': 'moved {$a->name} {$a->at} of {$a->of}',
+    'hubplans_removed_plans': 'removed_plans {$a->name} {$a->count}',
+};
+
 /** The labels: a string is its key without its prefix, with what it is given after it; one that is no string of these throws. */
-export const LABELS = strictLabels((key) => (key === 'hubplans_position' ? 'position {$a->at} of {$a->of}'
-    : `${key.replace(/^(hubplans|hubv2)_/, '')} {$a}`));
+export const LABELS = strictLabels((key) => WHOLE_WORDS[key] ?? `${key.replace(/^(hubplans|hubv2)_/, '')} {$a}`);
 
 /** What the tests reach. */
 export type Tab = {
-    plans: Plans, notice: Notices, list: Stop, competencies: Stop, writes: Writes,
+    plans: Plans, notice: Notices, list: Stop, competencies: Stop, writes: Writes, order: Order,
     setVisible: (one: Named, visible: boolean) => void,
 };
 
 /** The workspace drawn last. */
 export const tab = {} as Tab;
+
+/** The questions that were asked, and what each is answered. */
+export const questions: {asked: AskedQuestion[], answer: (asked: AskedQuestion) => Promise<boolean>} =
+    {asked: [], answer: async() => true};
 
 /** What was said to a screen reader, and the states the page was told to keep. */
 export const said: string[] = [];
@@ -89,9 +102,17 @@ const Workspace = ({start, linkgone}: {start: Start, linkgone: boolean}): ReactN
     const work = useStop({ids: competencies.map(({id}) => id), selected: plans.state.competency, pane: workpane,
         nameOf: (id) => competencies.find((row) => row.id === id)?.shortname ?? ''});
     const setVisible = useVisibility({labels: LABELS, plans, notice, back: list.focus});
-    const writes = useWrites({labels: LABELS, plans, notice, list, say});
+    const writes = useWrites({labels: LABELS, plans, notice, list});
+    const order = useOrder({
+        labels: LABELS, plans, notice, stop: work,
+        back: (id) => id !== null && work.focus(id),
+        ask: (asked) => {
+            questions.asked.push(asked);
+            return questions.answer(asked);
+        },
+    });
     useChanges({labels: LABELS, plans, notice, list, competencies: work});
-    Object.assign(tab, {plans, notice, list, competencies: work, writes, setVisible});
+    Object.assign(tab, {plans, notice, list, competencies: work, writes, order, setVisible});
     return (
         <>
             <input aria-label="search" />
@@ -138,6 +159,8 @@ export const does = async(task: () => unknown): Promise<void> => {
 export const open = async(start: Partial<Start> = {}, linkgone: boolean = false): Promise<RenderResult> => {
     said.length = 0;
     kept.length = 0;
+    questions.asked.length = 0;
+    questions.answer = async() => true;
     // Jsdom has no layout, and so no such function.
     Element.prototype.scrollIntoView = jest.fn();
     const drawn = render(<Workspace start={{asked: WHOLE, page: null, detail: null, ...start}} linkgone={linkgone} />);

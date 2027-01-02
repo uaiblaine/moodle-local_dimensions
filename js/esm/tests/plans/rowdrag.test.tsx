@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * Tests of a competency dragged by its row, in the whole tab: what a drop asks for and draws, before and after core answered; what
- * is no drag; and who can take hold of nothing. Each refusal has the same press without the obstacle beside it.
+ * Tests of a competency dragged by its row, in the whole tab: what a drop asks for and draws, before and after the server
+ * answered; what is no drag; and who can take hold of nothing. Each refusal has the same press without the obstacle beside it.
  *
  * Jsdom has no layout: the competencies are given boxes here, 52 pixels a row from the top of the window.
  *
@@ -25,7 +25,7 @@
 import {act, screen} from '@testing-library/react';
 import {flatTarget} from '../../src/hubv2/droptarget';
 import {QUICK} from '../../src/hubv2/usetreedrag';
-import {takenBy} from '../../src/plans/RowDrag';
+import {slotOf} from '../../src/plans/order';
 import {amd as served, asked, give, hold, lose, refuse, site} from './server';
 import {focus, hit, inList, inWork, openTab, press as pressOn, resetTab} from './tab';
 import {settle} from './workspace';
@@ -108,17 +108,15 @@ afterEach(() => {
 });
 
 describe('a drop', () => {
-    it('asks core for the place the line showed, wherever it is from and to', () => {
+    it('asks for the place the line showed, wherever it is from and to', () => {
         const ids = [1, 2, 3, 4, 5, 6];
         let drops = 0;
         for (const id of ids) {
             for (const [row, ratio] of ids.flatMap((_, index) => [[index, 0], [index, 1]])) {
                 const target = flatTarget(ids, id, {row, ratio, climb: 0});
                 if (target.kind === 'place') {
-                    const other = takenBy(ids, id, target.place) as number;
-                    // Core's own count: the one that moves has the index of the other (core_competency\api reorder).
                     const stored = ids.filter((one) => one !== id);
-                    stored.splice(ids.indexOf(other), 0, id);
+                    stored.splice(slotOf(stored, {after: target.place.after ?? 0, before: target.place.before}) as number, 0, id);
                     const at = stored.indexOf(id);
                     expect([stored[at - 1] ?? null, stored[at + 1] ?? null]).toEqual([target.place.after, target.place.before]);
                     drops++;
@@ -129,47 +127,48 @@ describe('a drop', () => {
     });
 
     it.each([
-        ['down, after the one it goes under', 501, y(2, 0.9), 503, [502, 503, 501, 504]],
-        ['down, before the one under the line', 501, y(2, 0.1), 502, [502, 501, 503, 504]],
-        ['up, before the one under the line', 504, y(1, 0.1), 502, [501, 504, 502, 503]],
-        ['to the start', 503, y(0, 0.1), 501, [503, 501, 502, 504]],
-        ['to the end, by the room under the rows', 502, y(6), 504, [501, 503, 504, 502]],
-    ] as [string, number, number, number, number[]][])('is drawn at once and written, %s', async(_, id, to, other, after) => {
+        ['down, after the one it goes under', 501, y(2, 0.9), [503, 504], [502, 503, 501, 504]],
+        ['down, before the one under the line', 501, y(2, 0.1), [502, 503], [502, 501, 503, 504]],
+        ['up, before the one under the line', 504, y(1, 0.1), [501, 502], [501, 504, 502, 503]],
+        ['to the start', 503, y(0, 0.1), [0, 501], [503, 501, 502, 504]],
+        ['to the end, by the room under the rows', 502, y(6), [504, null], [501, 503, 504, 502]],
+    ] as [string, number, number, [number, number | null], number[]][])('is drawn at once and written, %s', async(...given) => {
+        const [, id, to, [afterid, beforeid], after] = given;
         await openTab();
-        hold('order');
+        hold('place');
         await drag(id, to);
         expect(order()).toEqual(after);
-        expect(asked('order')).toEqual([{templateid: 2, competencyidfrom: id, competencyidto: other}]);
+        expect(asked('place')).toEqual([{templateid: 2, competencyid: id, afterid, beforeid, expected: ''}]);
         expect(asked('get')).toEqual([]);
         expect(focus()).toBe(`competency ${id}`);
         hold();
-        await act(async() => give('order'));
+        await act(async() => give('place'));
         await settle();
         expect(order()).toEqual(after);
         expect(site.templates[1].competencies).toEqual(after);
-        expect(asked('get')).toHaveLength(1);
+        expect(asked('get')).toEqual([]);
         expect(focus()).toBe(`competency ${id}`);
-        expect(said()).toBe(`competency ${after.indexOf(id) + 1} of 4`);
+        expect(said()).toBe(`moved C${id} ${after.indexOf(id) + 1} of 4 undo_key`);
         // Nothing was chosen by it.
         expect(described()).toBe('about');
     });
 
-    it('gives way to what core stored', async() => {
+    it('gives way to what is stored', async() => {
         await openTab();
-        hold('order');
+        site.templates[1].competencies = [504, 502, 501, 503, 505];
+        hold('place');
         await drag(501, y(3, 0.9));
         expect(order()).toEqual([502, 503, 504, 501]);
-        site.templates[1].competencies = [504, 501, 502, 503];
         hold();
-        await act(async() => give('order'));
+        await act(async() => give('place'));
         await settle();
-        expect(order()).toEqual([504, 501, 502, 503]);
-        expect(said()).toBe('competency 2 of 4');
+        expect(order()).toEqual([504, 501, 502, 503, 505]);
+        expect(said()).toBe('moved C501 2 of 5 undo_key');
     });
 
     it('is not undone by a reading that was on its way before it', async() => {
         await openTab();
-        hold('get', 'order');
+        hold('get', 'place');
         await pressOn(screen.getByRole('button', {name: 'core:refresh'}));
         expect(asked('get')).toHaveLength(1);
         await drag(501, y(3, 0.9));
@@ -180,11 +179,11 @@ describe('a drop', () => {
 
     it('that is refused puts the order before it back, without waiting to read it, and is told', async() => {
         await openTab();
-        refuse('order', 'nopermissions');
-        hold('order', 'get');
+        refuse('place', 'nopermissions');
+        hold('place', 'get');
         await drag(501, y(3, 0.9));
         expect(order()).toEqual([502, 503, 504, 501]);
-        await act(async() => give('order'));
+        await act(async() => give('place'));
         await settle();
         expect(order()).toEqual(BEFORE);
         expect(served.notifyError).toHaveBeenCalledWith(expect.objectContaining({errorcode: 'nopermissions'}));
@@ -198,22 +197,24 @@ describe('a drop', () => {
 
     it('that nobody answers is told, and what is stored is read', async() => {
         await openTab();
-        hold('order');
+        hold('place');
         await drag(501, y(3, 0.9));
         hold('get');
-        await act(async() => lose('order'));
+        site.templates[1].competencies = [...BEFORE];
+        await act(async() => lose('place'));
         await settle();
-        expect(order()).toEqual(BEFORE);
-        expect(served.notifyError).toHaveBeenCalledTimes(1);
+        expect(said()).toBe('move_unknown C501');
+        // Nothing of it was stored, and that is where it is.
         await act(async() => give('get'));
         await settle();
-        // It was written after all.
-        expect(order()).toEqual([502, 503, 504, 501]);
-        expect(said()).toBe('');
+        expect(order()).toEqual(BEFORE);
+        expect(said()).toBe('moved C501 1 of 4');
+        expect(served.notifyError).not.toHaveBeenCalled();
     });
 
     it('that was written stays where it is when the reading after it is lost', async() => {
         await openTab();
+        site.templates[1].competencies.push(505);
         hold('get');
         await drag(501, y(3, 0.9));
         await act(async() => lose('get'));
@@ -242,7 +243,7 @@ describe('a row in hand', () => {
         await pull(-5);
         expect([layer(), line()]).toEqual(['C502', null]);
         await letGo(-5);
-        expect([layer(), asked('order')]).toEqual([null, []]);
+        expect([layer(), asked('place')]).toEqual([null, []]);
     });
 
     it('is given up by Escape, which goes back to no template', async() => {
@@ -254,7 +255,7 @@ describe('a row in hand', () => {
         expect(said()).toBe('movecancelled');
         expect(focus()).toBe('competency 502');
         await letGo(y(3, 0.9));
-        expect([order(), asked('order')]).toEqual([BEFORE, []]);
+        expect([order(), asked('place')]).toEqual([BEFORE, []]);
     });
 
     it('is given up as another template takes the place of its own, though that has the same competency', async() => {
@@ -268,7 +269,7 @@ describe('a row in hand', () => {
         expect(order()).toEqual([504, 503, 502, 501]);
         expect(layer()).toBeNull();
         await letGo(y(3, 0.9));
-        expect(asked('order')).toEqual([]);
+        expect(asked('place')).toEqual([]);
     });
 });
 
@@ -287,7 +288,7 @@ describe('a press that is a click', () => {
         await act(async() => (far < HEIGHT ? inWork(501) : inWork(501).parentElement as HTMLElement).click());
         await settle();
         expect(described()).toBe('C501');
-        expect([order(), asked('order')]).toEqual([BEFORE, []]);
+        expect([order(), asked('place')]).toEqual([BEFORE, []]);
         await act(() => new Promise((resolve) => {
             setTimeout(resolve, 1);
         }));
@@ -303,7 +304,7 @@ describe('nothing to take', () => {
         await pull(y(2, 0.9));
         const shown = layer();
         await letGo(y(2, 0.9));
-        return [shown, asked('order').length];
+        return [shown, asked('place').length];
     };
 
     it('has a reader, nor a sign that there is', async() => {
@@ -334,7 +335,7 @@ describe('nothing to take', () => {
         await pull(y(2, 0.9));
         expect(layer()).toBeNull();
         await letGo(y(2, 0.9));
-        expect(asked('order')).toEqual([]);
+        expect(asked('place')).toEqual([]);
     });
 
     it('has a template that another is on its way to replace', async() => {
@@ -362,35 +363,35 @@ describe('nothing to take', () => {
 describe('a row that waits', () => {
     it('says so while the template is being written, and goes on once that ended', async() => {
         await openTab();
-        hold('order');
+        hold('place');
         await drag(501, y(3, 0.9));
         await take(503);
         await pull(y(3, 0.9));
         expect(layer()).toBe('moving');
         hold();
-        await act(async() => give('order'));
+        await act(async() => give('place'));
         await settle();
         expect(layer()).toMatch(/^C503/);
         // The rows may have moved under it: let go of now it goes nowhere.
         clock = performance.now();
         await letGo(y(3, 0.9));
-        expect(asked('order')).toHaveLength(1);
+        expect(asked('place')).toHaveLength(1);
         // The control: gone on with.
         await drag(503, y(3, 0.9));
-        expect(asked('order')).toHaveLength(2);
+        expect(asked('place')).toHaveLength(2);
         expect(order()).toEqual([502, 504, 501, 503]);
     });
 
     it('waits for its own template alone', async() => {
         site.templates[0].competencies = [501, 502, 503];
         await openTab();
-        hold('order');
+        hold('place');
         await drag(501, y(3, 0.9));
         await pressOn(inList(1));
         await drag(501, y(2, 0.9));
         expect(order()).toEqual([502, 503, 501]);
-        expect(asked('order').map(({templateid}) => templateid)).toEqual([2, 1]);
-        // Each keeps its own until core's comes.
+        expect(asked('place').map(({templateid}) => templateid)).toEqual([2, 1]);
+        // Each keeps its own until the answer comes.
         await pressOn(inList(2));
         expect(order()).toEqual([502, 503, 504, 501]);
     });

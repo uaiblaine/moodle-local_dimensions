@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {HubContext} from '../hubv2/types';
+import type {HubContext, UsageAccess} from '../hubv2/types';
 
 /** The orders of the list (template_list::SORTS). */
 export type Sort = 'name' | 'due';
@@ -106,6 +106,16 @@ export type TemplateCompetency = {
     taxonomy: string,
     bgcolor: string,
     canedit: boolean,
+    // The one right above it in its structure, 0 for none.
+    parentid: number,
+    structurehidden: boolean,
+    // Whether it could be added again once it was removed: its structure is visible, and the viewer's to read. It says nothing of
+    // who manages the template.
+    canputback: boolean,
+    // The courses it is linked to, of those the viewer is told of; null for who is told of none.
+    coursecount: number | null,
+    // Whether a rule over those below completes it.
+    byrule: boolean,
 };
 
 /** A template as it is opened (local_dimensions_get_template). `canread` is the right its export asks for. */
@@ -135,6 +145,8 @@ export type TemplateDetail = {
         behaviours: {label: string, value: string, isdefault: boolean}[],
     },
     counts: {active: number, complete: number, other: number, cohorts: number},
+    // What the viewer is told of the courses (local\usage_access).
+    courseaccess: UsageAccess['courses'],
     competencies: TemplateCompetency[],
     links: {canassignroles: boolean, cancohortpage: boolean, canuserpage: boolean, canenrolpage: boolean},
 };
@@ -145,6 +157,23 @@ export type DetailAnswer = {found: false} | ({found: true} & TemplateDetail);
 /** What local_dimensions_set_template_visibility and local_dimensions_duplicate_template answer. */
 export type VisibilityAnswer = {success: boolean, visible: boolean};
 export type DuplicateAnswer = {id: number, duedatecleared: boolean};
+
+/**
+ * A place in a template's order, by its two neighbours: the one before it, 0 for the start; and the one after it, asked for when
+ * the other is not there. Null is not known, and nothing comes after the last one.
+ */
+export type Spot = {after: number | null, before: number | null};
+
+/** What is done to a competency of a template: it goes elsewhere, leaves, or comes back. */
+export type Change = ({does: 'place'} & Spot) | {does: 'remove'} | ({does: 'put', competency: TemplateCompetency} & Spot);
+
+/** A change of a template's competencies that is being written, by its number. */
+export type Laid = {serial: number, id: number} & Change;
+
+/** What the services that change a template's competencies answer (local\template_order). `order` is what is stored by then. */
+export type PlaceAnswer = {status: 'placed' | 'same' | 'gone' | 'changed', order: number[]};
+export type RemoveAnswer = {removed: {id: number, afterid: number, beforeid: number | null}[], order: number[]};
+export type AddAnswer = {results: {id: number, status: 'added' | 'already' | 'hidden' | 'gone'}[], order: number[]};
 
 /** Where the list is of: the whole site, one context, or the category the hub was entered from and stays in. */
 export type Scope = {kind: 'whole'}
@@ -188,8 +217,8 @@ export type State = {
     // How many choices the person made: what comes late for somebody who chose again since is told, and takes nothing.
     serial: number,
     flying: Record<number, Flying>,
-    // The orders being written, each of its template: the competencies as they were dropped.
-    ordering: Record<number, number[]>,
+    // What is being written of the templates' competencies, each template's in the order it was asked.
+    ordering: Record<number, Laid[]>,
 };
 
 /** What the page is drawn with. A list or a template the server could not read is null, and is asked for. */

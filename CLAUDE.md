@@ -193,6 +193,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   each template's own context, hidden ones to who manages them there, withheld and hidden categories as the other lists have them. What may not be read has one
   answer (`found: false`, `template_gone`), whatever the reason. `can_create()` asks the roles and not the list: a category with no template yet is where the first
   one is made. Specs `mutations/hub_plans*.conf`.
+- **A template's competencies are written by `local\template_order` alone**, under the lock `template_order_<id>`, taken before the transaction and given back after its
+  commit; the importer takes it inside `template_import`, never the other way. A place is told by the neighbours the person saw, never by a number.
+  `template_order_doors_test` lists who may write; a test of two at once uses `tests/fixtures/interleaved_requests.php`. Spec `mutations/hub_plans_order.conf`.
+- **The number of a competency's courses is `helper::count_manageable_courses_by_competency()`**, for a template's rows and for `competency_usage` alike; null is "told of
+  none", never 0.
 - **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
   `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
 - **Where a competency is used has one rule, `competency_usage`'s, for the number and for its list**: a number drawn beside
@@ -937,9 +942,12 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   outlive the workspace that opened them. Every call of it is caught and told. `people` comes at each closing, changed or not.
 - **What a template or a competency may have done to it is `plans/commands.ts`'s**, for the menu, the toolbar, the keys and the title; the toolbar has nothing that
   the menu lacks.
-- **A list with no levels drags by `usetreedrag.ts`' `flat`**, never by a copy. In the plans tab its drop is `usewrites.moveTo()`, and who drags is asked of *Move to
-  position* (`RowDrag.tsx`). An order being written lies over the detail (`State.ordering`, drawn by `drawnDetail()`): the competencies are read through that,
-  never from `state.detail.detail`. Gates: `mutations/hub_plans_competencies.conf`.
+- **A list with no levels drags by `usetreedrag.ts`' `flat`**, never by a copy; who drags is asked of the order's own action (`RowDrag.tsx`).
+- **Every change of a template's competencies in the tab is `useorder.ts`'s**: a drop, a key, the menu, the window, a removal and each Undo. A place is its two
+  neighbours (`order.ts`, pure); what is pending lies over the detail (`State.ordering`, drawn by `drawnDetail()`), so the competencies are read through that and never
+  from `state.detail.detail`; the order in the answer is what is drawn. No JavaScript names core's three services (`template_order_doors_test`). Gates:
+  `mutations/hub_plans_competencies.conf`.
+- **A button that removes a row counts one press**: the next row comes under the pointer. **Core's toast prints HTML**: a name that goes in one is escaped.
 - **The whole site is a place of its own** (`wholesite` in the pane, the address and `nav`): the locked entry never is it and never writes it. An address of this
   tab that names a context and says nothing of it means the context. `keepPlace()` writes the three, after the answer.
 - **A `form-select` in a row**: every flex item around it says `min-width: 0`

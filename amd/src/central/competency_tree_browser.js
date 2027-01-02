@@ -25,13 +25,14 @@
  * The state contract (one object shared with the host) — seeded by the host: root, listEl,
  * frameworkid, excluded (Set of string ids), excludedsuffix (function id => label shown on
  * a disabled row), loadmorelabel, emptylabel; initBrowser() initialises the internal fields
- * (checked, togglelabel, mode, query, offset, total, loading, generation, lastChecked, showpath,
+ * (checked, names, togglelabel, mode, query, offset, total, loading, generation, lastChecked, showpath,
  * debounce, sentinel, observer).
  *
  * Selection is persistent: checked ids live in state.checked and survive the re-renders
  * caused by filter/mode switches (rows are re-checked as they render), so getCheckedIds()
  * reflects everything the user picked, visible or not. Hosts clear the set when the
- * selection is consumed or the framework changes.
+ * selection is consumed or the framework changes. What each was called stays in state.names, for
+ * a host that speaks of one whose row is no longer rendered.
  *
  * @module     local_dimensions/central/competency_tree_browser
  * @copyright  2026 Anderson Blaine
@@ -420,6 +421,7 @@ const syncChecked = (state) => {
     state.listEl.querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach((input) => {
         if (input.checked) {
             state.checked.add(input.value);
+            state.names.set(input.value, input.getAttribute('aria-label'));
         } else {
             state.checked.delete(input.value);
         }
@@ -481,6 +483,7 @@ export const getCheckedIds = (state) => Array.from(state.checked)
  */
 export const initBrowser = async(state) => {
     state.checked = new Set();
+    state.names = new Map();
     state.togglelabel = await getString('show_more', 'local_dimensions');
     state.mode = 'tree';
     state.query = '';

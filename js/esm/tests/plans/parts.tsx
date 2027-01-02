@@ -40,12 +40,12 @@ import Work from '../../src/plans/Work';
 import type {MenuAsk} from '../../src/plans/Work';
 import {strictLabels} from './labels';
 import {detailOf, resetServer, site, template} from './server';
-import {WHOLE} from './workspace';
+import {WHOLE, WHOLE_WORDS} from './workspace';
 
 /** The labels: a string is its key without its prefix, with what it is given after it; one that is no string of these throws. */
 export const LABELS = strictLabels((key) => {
-    if (key === 'hubplans_position') {
-        return 'position {$a->at} of {$a->of}';
+    if (key in WHOLE_WORDS) {
+        return WHOLE_WORDS[key];
     }
     return key === 'hubv2_appearance_contrast' ? '{$a->verdict} {$a->ratio}' : `${key.replace(/^(hubplans|hubv2)_/, '')} {$a}`;
 });
@@ -139,11 +139,12 @@ const Parts = (props: Drawing): ReactNode => {
             <Work labels={LABELS} state={state} plans={{describe, retry: () => note('retry')}} stop={stop} pane={pane} name={name}
                 menu={menu} stacked={stacked} coarse={coarse} rtl={rtl}
                 actions={{template: note, competency: note, menu: setMenu, out: () => note('out')}}
-                order={{covered: () => false, working: false, held: () => false, place: (...ids) => note('place', ...ids),
-                    say: () => undefined}} />
+                order={{covered: () => false, working: false, held: () => false,
+                    place: (id, {after, before}) => note('place', id, after, before), say: () => undefined}}
+                onGoing={() => undefined} />
             {stacked ? (
                 <Foot labels={LABELS} state={state} menuopen={menu !== null} openRef={open} onOpen={() => setSheet(true)}
-                    onMenu={setMenu} onRoom={() => undefined} />
+                    onMenu={setMenu} onRemove={(id) => note('competency', 'remove', id)} onRoom={() => undefined} />
             ) : panel}
             {stacked && sheet ? (
                 <PlanSheet labels={LABELS} state={state} nameRef={panelname} onClose={() => setSheet(false)}

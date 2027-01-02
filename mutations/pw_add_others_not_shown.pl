@@ -1,1 +1,1 @@
-s/if \(added > 0 \|\| unknown\) \{/if (!errors.length) {/;
+s/results\.some\(\(\{status\}\) => status === 'added' \|\| /results.every(({status}) => status === 'added' || /;

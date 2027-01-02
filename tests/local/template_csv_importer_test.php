@@ -23,6 +23,7 @@ use core_external\external_api;
 use local_dimensions\external\apply_import_templates;
 use local_dimensions\held_lock_factory;
 use local_dimensions\helper;
+use local_dimensions\watching_lock_factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -675,6 +676,60 @@ final class template_csv_importer_test extends \advanced_testcase {
         $this->assertSame(template_import_verdict::OUTCOME_CREATED, $other[0]['outcome'] ?? 'no import ran meanwhile');
         $this->assertSame(template_import_verdict::OUTCOME_CHANGED, $results[0]['outcome']);
         $this->assertSame(1, $DB->count_records('competency_template', ['shortname' => 'Once']));
+    }
+
+    /**
+     * An import that updates a template takes the lock of that template's competencies, inside the site's own, and gives it back
+     * after its commit; one that makes a template takes none. While somebody else holds it that template is not written, and the
+     * row says why.
+     *
+     * Changes that must make it fail: write without the lock, or give it back before the commit.
+     *
+     * @return void
+     */
+    public function test_an_import_takes_the_lock_of_the_template_it_updates(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../fixtures/held_lock_factory.php');
+        require_once(__DIR__ . '/../fixtures/watching_lock_factory.php');
+        // The importer's transaction must be the outermost one, as it is in a web service request.
+        $this->preventResetByRollback();
+        $this->prepare_site();
+        $known = ['rowtype' => 'template', 'template_idnumber' => 'TPL-K', 'shortname' => 'Known'];
+        $csv = $this->csv([$known]);
+        $id = (int) $this->apply($csv, false, $this->tick($csv, false, ['t0']))[0]['templateid'];
+        $import = function (string $name) use ($known): array {
+            $csv = $this->csv([
+                ['shortname' => $name] + $known,
+                ['rowtype' => 'template', 'template_idnumber' => "TPL-{$name}", 'shortname' => $name],
+            ]);
+            return $this->apply($csv, true, $this->tick($csv, true, ['t0', 't1']));
+        };
+        $updated = [template_import_verdict::OUTCOME_UPDATED, template_import_verdict::OUTCOME_CREATED];
+
+        $CFG->lock_factory = '\\' . watching_lock_factory::class;
+        watching_lock_factory::$said = [];
+        $this->assertSame($updated, array_column($import('One'), 'outcome'));
+        $key = "template_order_{$id}";
+        $this->assertSame(
+            ['template_import taken', "{$key} taken", "{$key} released", 'template_import released'],
+            watching_lock_factory::$said
+        );
+
+        $CFG->lock_factory = '\\' . held_lock_factory::class;
+        held_lock_factory::$held = [$key];
+        try {
+            $results = $import('Two');
+        } finally {
+            held_lock_factory::$held = [];
+        }
+        $this->assertSame(
+            [template_import_verdict::OUTCOME_FAILED, template_import_verdict::OUTCOME_CREATED],
+            array_column($results, 'outcome')
+        );
+        $this->assertSame(get_string('locktimeout', 'local_dimensions'), $results[0]['message']);
+        $this->assertSame('One', (new template($id))->get('shortname'));
+        $this->assertSame($updated, array_column($import('Three'), 'outcome'), 'Control: once it is given back');
+        $this->assertSame('Three', (new template($id))->get('shortname'));
     }
 
     /**

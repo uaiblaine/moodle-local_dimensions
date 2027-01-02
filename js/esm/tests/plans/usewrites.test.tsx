@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * Tests of copying a template and of ordering its competencies.
+ * Tests of copying a template.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -85,58 +85,5 @@ describe('a copy', () => {
         expect(amd.notifyError).toHaveBeenCalledTimes(2);
         expect(names()).toContain('T1 (copy)');
         expect(openId()).toBe(1);
-    });
-});
-
-describe('the order', () => {
-    it('is what comes back, and the place is said', async() => {
-        await does(() => tab.writes.moveTo(501, 503));
-        expect(names('competencies')).toEqual(['C502', 'C503', 'C501', 'C504']);
-        expect(said).toEqual(['position 3 of 4']);
-        await does(() => tab.writes.moveBy(501, -1));
-        expect(names('competencies')).toEqual(['C502', 'C501', 'C503', 'C504']);
-    });
-
-    it('counts each move from what the one before it left', async() => {
-        hold('order');
-        await does(() => {
-            tab.writes.moveBy(501, 1);
-            tab.writes.moveBy(501, 1);
-        });
-        expect(asked('order')).toHaveLength(1);
-        await does(() => give('order'));
-        await does(() => give('order'));
-        expect(asked('order').map(({competencyidto}) => competencyidto)).toEqual([502, 503]);
-        expect(names('competencies')).toEqual(['C502', 'C503', 'C501', 'C504']);
-    });
-
-    it('is the template\'s it was asked in, whichever is open by then', async() => {
-        hold('order');
-        await does(() => {
-            tab.writes.moveBy(501, 1);
-            tab.writes.moveBy(501, 1);
-        });
-        await does(() => tab.plans.select(2));
-        await does(() => give('order'));
-        await does(() => give('order'));
-        expect(asked('order').every(({templateid}) => templateid === 1)).toBe(true);
-        expect(site.templates[0].competencies).toEqual([502, 503, 501, 504]);
-        expect(openId()).toBe(2);
-    });
-
-    it('asks for nothing at an end', async() => {
-        await does(() => tab.writes.moveBy(501, -1));
-        await does(() => tab.writes.moveBy(504, 1));
-        await does(() => tab.writes.moveTo(501, 501));
-        expect(asked('order')).toEqual([]);
-    });
-
-    it('is read again when nobody knows whether it changed, and no place is said', async() => {
-        hold('order');
-        await does(() => tab.writes.moveBy(501, 1));
-        await does(() => lose('order'));
-        expect(names('competencies')).toEqual(['C502', 'C501', 'C503', 'C504']);
-        expect(amd.notifyError).toHaveBeenCalledTimes(1);
-        expect(said).toEqual([]);
     });
 });

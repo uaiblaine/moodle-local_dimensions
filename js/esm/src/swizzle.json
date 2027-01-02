@@ -351,6 +351,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "plans/Overlays": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "plans/Panel": {
     "eject": "risky",
     "wrap": "risky"
@@ -360,6 +364,10 @@
     "wrap": "risky"
   },
   "plans/PlansHub": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/PositionWindow": {
     "eject": "risky",
     "wrap": "risky"
   },

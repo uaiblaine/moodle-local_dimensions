@@ -742,8 +742,8 @@ per course. Only courses the person can enter and configure are offered. A self 
 enabled and open to the cohort alone; on a site that requires enrolment keys it gets a generated key,
 which the tab mentions and never shows: it is in the method's settings in the course.
 
-The hub also logs the administrative decisions core never does (cohort attach and detach, links,
-duplication, bulk enrolment actions) as regular Moodle events in the standard log.
+The hub also logs the administrative decisions core never does (cohort attach and detach, a template's
+competencies and their order, links, duplication, bulk enrolment actions) as regular Moodle events in the standard log.
 
 ### Custom fields: colours, images, tags and display modes
 
@@ -1241,8 +1241,8 @@ The plugin has no database tables of its own (no `db/install.xml`). It keeps:
   the resizable panes of the Learning plans tab in `localStorage`
   (`local_dimensions_plans_master_width`), and the position of the *Return to plan*
   button in `sessionStorage` (`local_dimensions_fab_pos`), which the browser drops when the tab closes.
-- **Events** in the standard log for the hub's administrative decisions (cohort attach and detach,
-  links, duplication, cohort roles, bulk enrolment methods, custom field changes). The log store
+- **Events** in the standard log for the hub's administrative decisions (cohort attach and detach, a
+  template's competencies and their order, links, duplication, cohort roles, bulk enrolment methods, custom field changes). The log store
   keeps and exports them.
 
 What the hub creates through core's APIs belongs to the core component that stores it, whose

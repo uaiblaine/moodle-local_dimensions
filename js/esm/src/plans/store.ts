@@ -19,7 +19,8 @@
  * A row acted on stays, even one the server would no longer list, until the next reading: what undoes it is on it, and so is the
  * focus. So the rows are not a prefix of the server's list, and the next page starts from what the server would list of them. A
  * visibility being written lies over the rows (`flying`) and is not written into them: a reading that was on its way as it was
- * pressed cannot undo it. So does the order a competency was dropped in (`ordering`), until core's is read.
+ * pressed cannot undo it. So does what is done to the open template's competencies (`ordering`, order.ts), until the server
+ * answered.
  *
  * Pure: Jest pins it without a DOM.
  *
@@ -28,7 +29,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {Asked, Group, ListPage, ListState, Scope, Start, State, TemplateDetail, TemplateRow} from './types';
+import {laidOver} from './order';
+import type {Asked, Group, Laid, ListPage, ListState, Scope, Start, State, TemplateDetail, TemplateRow} from './types';
 
 /** How many templates one more press brings, and the most the service gives at once (list_templates::MAX_LIMIT). */
 export const PAGE = 100;
@@ -58,10 +60,10 @@ export type Action =
     // A visibility is being written; its write ended, with what is stored now, null for what was.
     | {type: 'flies', id: number, visible: boolean, serial: number}
     | {type: 'landed', id: number, serial: number, visible: boolean | null}
-    // The competencies of a template are being put in another order; that ended, with the order that is stored as far as it is
-    // known, null for the one before.
-    | {type: 'orders', id: number, order: number[]}
-    | {type: 'ordered', id: number, order: number[] | null};
+    // A change of a template's competencies is being written, or is another now; that ended, with the order the server answered,
+    // null for what was before it.
+    | {type: 'lays', id: number, laid: Laid}
+    | {type: 'ordered', id: number, serial: number, order: number[] | null};
 
 /**
  * The context a scope is of, as the services take it.
@@ -271,32 +273,64 @@ const seen = (detail: TemplateDetail | null, id: number, visible: boolean): Temp
         ? {...detail, template: {...detail.template, visible}} : detail);
 
 /**
- * The template with its competencies in another order. One that the order does not name goes last: somebody added it meanwhile.
- *
- * @param {object} detail The template.
- * @param {Array} order The competencies' ids.
- * @returns {object} The template.
- */
-const inOrder = (detail: TemplateDetail, order: number[]): TemplateDetail => {
-    const places = new Map(order.map((id, index) => [id, index]));
-    return {...detail, competencies: [...detail.competencies]
-        .sort((a, b) => (places.get(a.id) ?? order.length) - (places.get(b.id) ?? order.length))};
-};
-
-/**
- * The store once an order was written, or was not. A reading that came since has the word on it.
+ * The store with a change of a template's competencies over it, in the place of the same one from before.
  *
  * @param {object} state The store.
  * @param {number} id The template.
- * @param {Array|null} order What is stored, null for the order before.
+ * @param {object} laid The change.
  * @returns {object} The store.
  */
-const orderEnded = ({ordering, ...state}: State, id: number, order: number[] | null): State => {
-    const {detail} = state;
-    const late = order && detail.detail?.template.id === id && detail.status !== 'ready'
-        ? inOrder(detail.detail, order) : null;
-    return {...state, ordering: Object.fromEntries(Object.entries(ordering).filter(([key]) => key !== String(id))),
-        detail: late ? {...detail, detail: late} : detail};
+const laidOn = (state: State, id: number, laid: Laid): State => {
+    const before = state.ordering[id] ?? [];
+    return {...state, ordering: {...state.ordering, [id]: before.some(({serial}) => serial === laid.serial)
+        ? before.map((one) => (one.serial === laid.serial ? laid : one)) : [...before, laid]}};
+};
+
+/**
+ * The store once a change of a template's competencies ended. What the answer names and nothing here knows is left out: the
+ * template is read again then (useorder.ts).
+ *
+ * @param {object} state The store.
+ * @param {number} id The template.
+ * @param {number} serial The change.
+ * @param {Array|null} order What is stored, null for what was before it.
+ * @returns {object} The store.
+ */
+const orderEnded = ({ordering, ...state}: State, id: number, serial: number, order: number[] | null): State => {
+    const all = ordering[id] ?? [];
+    const rest = all.filter((one) => one.serial !== serial);
+    const others = Object.entries(ordering).filter(([key]) => key !== String(id));
+    const ended = {...state, ordering: Object.fromEntries(rest.length > 0 ? [...others, [id, rest]] : others)};
+    if (!order) {
+        return ended;
+    }
+    const {list, detail} = state;
+    const read = detail.detail;
+    const back = all.flatMap((one) => (one.serial === serial && one.does === 'put' ? one.competency : []));
+    const known = new Map([...back, ...read?.competencies ?? []].map((one) => [one.id, one]));
+    return {...ended, list: changed(list, id, {competencycount: order.length}), detail: read?.template.id === id
+        ? {...detail, detail: {...read, competencies: order.flatMap((one) => known.get(one) ?? [])}} : detail};
+};
+
+/**
+ * The competencies of the open template as they are drawn.
+ *
+ * @param {object} state The store.
+ * @returns {Array} Their ids.
+ */
+const drawnIds = (state: State): number[] => drawnDetail(state)?.detail.competencies.map(({id}) => id) ?? [];
+
+/**
+ * The store with the panel on the nearest one, when the one it described went with a change.
+ *
+ * @param {object} before The store before the change.
+ * @param {object} after The store after it.
+ * @returns {object} The store.
+ */
+const followed = (before: State, after: State): State => {
+    const ids = drawnIds(after);
+    return after.competency === null || ids.includes(after.competency) ? after
+        : {...after, competency: nearest(drawnIds(before), ids, after.competency)};
 };
 
 /**
@@ -333,10 +367,10 @@ export const reduce = (state: State, action: Action): State => {
             return {...state, list: action.list};
         case 'flies':
             return {...state, flying: {...state.flying, [action.id]: {visible: action.visible, serial: action.serial}}};
-        case 'orders':
-            return {...state, ordering: {...state.ordering, [action.id]: action.order}};
+        case 'lays':
+            return followed(state, laidOn(state, action.id, action.laid));
         case 'ordered':
-            return orderEnded(state, action.id, action.order);
+            return followed(state, orderEnded(state, action.id, action.serial, action.order));
         default:
             return {...state, flying: without(state.flying, action.id, action.serial), ...(action.visible === null ? {} : {
                 list: changed(list, action.id, {visible: action.visible}),
@@ -389,14 +423,19 @@ export const openIn = ({list, detail}: State): 'there' | 'ask' | 'not' => {
 /** A row as it is drawn: with the visibility it is being given, and whether that is on its way. */
 export type DrawnRow = TemplateRow & {busy: boolean};
 
+/** What a change being written makes of how many competencies a template has. */
+const ADDS: Record<Laid['does'], number> = {place: 0, remove: -1, put: 1};
+
 /**
  * The rows as they are drawn, in the list's order.
  *
  * @param {object} state The store.
  * @returns {Array} The rows.
  */
-export const rowsOf = ({list, flying}: State): DrawnRow[] =>
-    list.rows.map((row) => ({...row, visible: flying[row.id]?.visible ?? row.visible, busy: row.id in flying}));
+export const rowsOf = ({list, flying, ordering}: State): DrawnRow[] => list.rows.map((row) => ({
+    ...row, visible: flying[row.id]?.visible ?? row.visible, busy: row.id in flying,
+    competencycount: (ordering[row.id] ?? []).reduce((count, {does}) => count + ADDS[does], row.competencycount),
+}));
 
 /**
  * The rows under their contexts; all of them under none when they are in the order of their dates.
@@ -417,8 +456,8 @@ export const groupsOf = (state: State): {group: Group | null, rows: DrawnRow[]}[
 export type DrawnDetail = {detail: TemplateDetail, waiting: boolean, busy: boolean};
 
 /**
- * The template as it is drawn, with the visibility and the order it is being given. It is the last one read: `waiting` says that it
- * is another than the one chosen, whose answer is on its way or failed.
+ * The template as it is drawn, with the visibility it is being given and what is done to its competencies. It is the last one
+ * read: `waiting` says that it is another than the one chosen, whose answer is on its way or failed.
  *
  * @param {object} state The store.
  * @returns {object|null} It, null while none was read.
@@ -427,8 +466,8 @@ export const drawnDetail = ({detail: {id, detail: read}, flying, ordering}: Stat
     if (!read) {
         return null;
     }
-    const order = ordering[read.template.id];
-    const detail = order ? inOrder(read, order) : read;
+    const laid = ordering[read.template.id];
+    const detail = laid ? {...read, competencies: laidOver(read.competencies, laid)} : read;
     const flight = flying[detail.template.id];
     return {detail: flight ? seen(detail, detail.template.id, flight.visible) ?? detail : detail,
         waiting: detail.template.id !== id, busy: flight !== undefined};
