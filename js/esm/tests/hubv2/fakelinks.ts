@@ -154,7 +154,8 @@ export const linksServer = (courses: FakeCourse[], origin: string = ORIGIN) => {
         },
         'search_linkable_courses': (args) => {
             const all = found(args.query, false).filter(({visible, manages}) => visible && manages);
-            return {items: page(all, args).map(({id, fullname, shortname}) => ({id, fullname, shortname})), total: all.length};
+            return {items: page(all, args).map(({id, fullname, shortname}) =>
+                ({id, fullname, shortname, courseurl: `${origin}/course/view.php?id=${id}`})), total: all.length};
         },
         'get_competency_module_links': ({courseid}) => {
             const one = of(courseid);

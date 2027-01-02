@@ -17,6 +17,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { sameOriginHref } from "./sections";
 const PAGE = 25;
 const NO_CHOICES = {
   rows: [],
@@ -28,6 +29,12 @@ const NO_CHOICES = {
   done: false,
   stale: false
 };
+const courseChoice = /* @__PURE__ */ __name(({ id, fullname, shortname, courseurl }, origin) => ({
+  id,
+  name: fullname,
+  code: shortname,
+  url: sameOriginHref(courseurl, origin)
+}), "courseChoice");
 const asked = /* @__PURE__ */ __name((list, step) => ({
   ...list,
   reading: step,
@@ -70,6 +77,7 @@ export {
   PAGE,
   asked,
   countsOf,
+  courseChoice,
   paged,
   turned,
   unread

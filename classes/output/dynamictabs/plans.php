@@ -230,6 +230,7 @@ class plans extends \core\output\dynamic_tabs\base {
         if ($selected) {
             $frameworks = [];
             $frameworktags = [];
+            $editable = [];
             $pathsbyid = [];
             $records = api::list_competencies_in_template($templateid);
             foreach ($records as $competency) {
@@ -240,6 +241,9 @@ class plans extends \core\output\dynamic_tabs\base {
                     $frameworktags[$fwid] = $framework
                         ? ($framework->get('idnumber') !== '' ? $framework->get('idnumber') : $framework->get('shortname'))
                         : '';
+                    // What the competency's form asks, and where: managing templates is no right over a competency.
+                    $editable[$fwid] = $framework
+                        && has_capability('moodle/competency:competencymanage', $framework->get_context());
                 }
                 $pathsbyid[(int) $competency->get('id')] = $competency->get('path');
             }
@@ -263,6 +267,7 @@ class plans extends \core\output\dynamic_tabs\base {
                     'path' => $breadcrumbs[$cid]['path'] ?? '',
                     'frameworktag' => plaintext::format($frameworktags[$fwid], $context),
                     'frameworkid' => $fwid,
+                    'canedit' => $editable[$fwid],
                     'first' => false,
                     'last' => false,
                 ];

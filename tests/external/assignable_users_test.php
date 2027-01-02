@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversClass(\local_dimensions\external\search_assignable_users::class)]
+#[CoversClass(\local_dimensions\local\user_search::class)]
 final class assignable_users_test extends \advanced_testcase {
     /**
      * Users who already have a plan from the template, and inactive users, never appear.

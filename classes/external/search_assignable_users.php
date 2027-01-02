@@ -28,10 +28,9 @@ use core_competency\api;
 use core_competency\template;
 use core_external\external_api;
 use core_external\external_function_parameters;
-use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
-use local_dimensions\helper;
+use local_dimensions\local\user_search;
 
 /**
  * Web service: paginated search of users without a plan for the template.
@@ -45,21 +44,6 @@ use local_dimensions\helper;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class search_assignable_users extends external_api {
-    /** @var int Hard cap on the page size. */
-    const int MAX_LIMIT = 100;
-
-    /**
-     * The user table columns core offers as identity fields (showuseridentity in admin/settings/users.php).
-     *
-     * The only column names this search ever puts into SQL: showuseridentity is free text in config.php,
-     * so a listed name outside this set (password, lastip) is dropped rather than selected and shown.
-     *
-     * @var array
-     */
-    const array IDENTITY_COLUMNS = [
-        'username', 'idnumber', 'email', 'phone1', 'phone2', 'department', 'institution', 'city', 'country',
-    ];
-
     /**
      * Define the input parameters.
      *
@@ -88,7 +72,7 @@ class search_assignable_users extends external_api {
      *     page when more users match, not how many do).
      */
     public static function execute(int $templateid, string $query = '', int $limitfrom = 0, int $limitnum = 25): array {
-        global $CFG, $DB, $USER;
+        global $USER;
 
         $params = self::validate_parameters(self::execute_parameters(), [
             'templateid' => $templateid,
@@ -96,9 +80,6 @@ class search_assignable_users extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
-        $query = $params['query'];
-        $limitfrom = max(0, $params['limitfrom']);
-        $limitnum = $params['limitnum'] > 0 ? min($params['limitnum'], self::MAX_LIMIT) : 25;
 
         $template = template::get_record(['id' => $params['templateid']]);
         if (!$template) {
@@ -109,20 +90,8 @@ class search_assignable_users extends external_api {
         api::require_enabled();
         require_capability('moodle/competency:templatemanage', $context);
 
-        /* Core's identity rule: nothing without moodle/site:viewuseridentity, then only the fields
-           listed in showuseridentity (default: email alone) and not hidden by hiddenuserfields. A
-           field is searched only when it is also shown, or the search would confirm a username or ID
-           number the caller may not see. Custom profile fields are left out, as in tool_lp's user
-           search (MDL-70456). */
-        $identityfields = array_values(array_intersect(
-            \core_user\fields::get_identity_fields($context, false),
-            self::IDENTITY_COLUMNS
-        ));
-
-        // Active users only, minus everyone who already has a plan created from this template.
-        $where = 'u.deleted = 0 AND u.suspended = 0 AND u.confirmed = 1 AND u.id <> :guestid';
-        $sqlparams = ['guestid' => (int) $CFG->siteguest, 'templateid' => (int) $template->get('id')];
-        $where .= ' AND NOT EXISTS (
+        // Everyone who already has a plan created from this template is left out.
+        $condition = 'NOT EXISTS (
                         SELECT 1 FROM {competency_plan} p WHERE p.templateid = :templateid AND p.userid = u.id)';
 
         // Only users the caller may create a plan for (planmanage in the user's context), as core's
@@ -134,57 +103,15 @@ class search_assignable_users extends external_api {
             SQL_PARAMS_NAMED,
             'pm'
         );
-        $where .= " AND u.id $capsql";
-        $sqlparams += $capparams;
 
-        if ($query !== '') {
-            $fullname = $DB->sql_fullname('u.firstname', 'u.lastname');
-            $likes = [helper::sql_like_ai($fullname, ':q1')];
-            $likevalue = '%' . $DB->sql_like_escape($query) . '%';
-            $sqlparams['q1'] = $likevalue;
-            foreach ($identityfields as $index => $field) {
-                // One placeholder per field: a named placeholder may appear only once per statement.
-                $likes[] = helper::sql_like_ai('u.' . $field, ':qf' . $index);
-                $sqlparams['qf' . $index] = $likevalue;
-            }
-            $where .= ' AND (' . implode(' OR ', $likes) . ')';
-        }
-
-        $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
-        $identityselects = '';
-        foreach ($identityfields as $field) {
-            $identityselects .= ', u.' . $field;
-        }
-        /* One row more than the page says whether others follow, which is all the picker asks of the total: no index
-           helps a "contains" search, so counting every match would read the user table a second time. */
-        $records = $DB->get_records_sql(
-            "SELECT u.id, $namefields $identityselects
-               FROM {user} u
-              WHERE $where
-           ORDER BY u.lastname ASC, u.firstname ASC, u.id ASC",
-            $sqlparams,
-            $limitfrom,
-            $limitnum + 1
+        return user_search::page(
+            $context,
+            $params['query'],
+            $params['limitfrom'],
+            $params['limitnum'],
+            "$condition AND u.id $capsql",
+            ['templateid' => (int) $template->get('id')] + $capparams
         );
-        $total = $limitfrom + count($records);
-
-        $items = [];
-        foreach (array_slice($records, 0, $limitnum) as $record) {
-            $identity = [];
-            foreach ($identityfields as $field) {
-                $value = (string) ($record->$field ?? '');
-                if ($value !== '') {
-                    $identity[] = $value;
-                }
-            }
-            $items[] = [
-                'id' => (int) $record->id,
-                'fullname' => fullname($record),
-                'identity' => implode(', ', $identity),
-            ];
-        }
-
-        return ['items' => $items, 'total' => $total];
     }
 
     /**
@@ -193,13 +120,6 @@ class search_assignable_users extends external_api {
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
-        return new external_single_structure([
-            'items' => new external_multiple_structure(new external_single_structure([
-                'id' => new external_value(PARAM_INT, 'User id'),
-                'fullname' => new external_value(PARAM_RAW, 'User full name'),
-                'identity' => new external_value(PARAM_RAW, 'Identity fields shown next to the name (may be empty)'),
-            ])),
-            'total' => new external_value(PARAM_INT, 'Matches up to the end of the page, one more when others follow'),
-        ]);
+        return user_search::returns();
     }
 }

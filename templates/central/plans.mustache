@@ -118,9 +118,9 @@
         "competencies": [
             {"id": 7, "shortname": "Communication", "idnumber": "COMM-01", "taxonomy": "Competency",
              "path": "Soft skills / Interpersonal", "frameworktag": "CORE", "frameworkid": 5,
-             "first": true, "last": false},
+             "canedit": true, "first": true, "last": false},
             {"id": 9, "shortname": "Teamwork", "idnumber": "", "taxonomy": "Competency",
-             "path": "", "frameworktag": "SOFT", "frameworkid": 6, "first": false, "last": true}
+             "path": "", "frameworktag": "SOFT", "frameworkid": 6, "canedit": false, "first": false, "last": true}
         ],
         "competencycount": 6,
         "canmanage": 1,
@@ -426,12 +426,14 @@
                                         <i class="fa fa-ellipsis-v" aria-hidden="true"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-right dropdown-menu-end">
+                                        {{#canedit}}
                                         <li>
                                             <button type="button" class="dropdown-item" data-action="edit-competency"
                                                     data-id="{{id}}" data-frameworkid="{{frameworkid}}">
                                                 <i class="fa fa-pencil me-2" aria-hidden="true"></i>{{#str}}editcompetency, tool_lp{{/str}}
                                             </button>
                                         </li>
+                                        {{/canedit}}
                                         <li>
                                             <button type="button" class="dropdown-item" data-action="move-competency-up"
                                                     data-id="{{id}}"{{#first}} disabled{{/first}}>
@@ -474,7 +476,7 @@
                         </ul>
                         {{/hascompetencies}}
                         {{^hascompetencies}}
-                        <div class="alert alert-warning mb-0" role="status">{{#str}}nocompetencies, local_dimensions{{/str}}</div>
+                        <div class="alert alert-warning mb-0" role="status">{{#str}}central_plans_nocompetencies, local_dimensions{{/str}}</div>
                         {{/hascompetencies}}
                     </div>
                 </div>

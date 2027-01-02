@@ -230,8 +230,11 @@ export type ModuleLinkRow = {
     competenciesurl?: string,
 };
 
-/** A course that can be linked (local_dimensions_search_linkable_courses), and an activity that can. */
-export type CourseChoice = {id: number, name: string, code: string};
+/** A course that can be linked, as the server gives it (local_dimensions_search_linkable_courses). */
+export type CourseChoiceRow = {id: number, fullname: string, shortname: string, courseurl: string};
+
+/** A course that can be linked, its address '' when it is not one of this site, and an activity that can. */
+export type CourseChoice = {id: number, name: string, code: string, url: string};
 export type ActivityChoice = {id: number, name: string, type: string};
 
 /** What deleting a competency involves (local_dimensions_competency_delete_check). */

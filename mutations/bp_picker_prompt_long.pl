@@ -1,1 +1,1 @@
-s/'Filter plans by competency'/'Filter the learning plans by competency'/;
+s/'Filter templates by competency'/'Filter the learning plans by competency'/;

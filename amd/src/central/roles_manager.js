@@ -34,7 +34,7 @@ import {getString} from 'core/str';
 import {add as addToast} from 'local_dimensions/central/toast';
 import {iconButton} from 'local_dimensions/central/action_button';
 
-const USER_DATASOURCE = 'local_dimensions/central/user_datasource';
+const USER_DATASOURCE = 'local_dimensions/central/role_user_datasource';
 
 const SELECTORS = {
     noroles: '[data-region="role-noroles"]',
@@ -245,6 +245,8 @@ export const mount = async(container, opts) => {
             onRemove(state, row).catch(notifyError);
         }
     });
+    // The datasource reads the template from its select.
+    container.querySelector(SELECTORS.user).dataset.templateid = String(state.templateid);
     await refresh(state);
     // Enhance the user picker (the pane is already attached + visible when mounted).
     enhance(SELECTORS.user, false, USER_DATASOURCE, addlabel).catch(notifyError);

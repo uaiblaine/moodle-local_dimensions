@@ -713,7 +713,7 @@ hub. The window has two tabs, and each change in it is saved at once:
 ![The Learning plans tab of a category: the template list on the left, and the Induction pathway 2026 template in its own colours with counters of competencies, plans and cohorts, display toggles, chips for display format, competency label, due date and tags, and its competencies listed with their framework](docs/screenshots/hub-plans.png)
 
 Templates are managed master-detail: the list (search, *New template*, a filter by competency) and
-the selected template drawn in its own colours, with its counters, display format, competency
+the selected template drawn in its own colours, with its counters, display mode, competency
 label, due date, tags and competencies. Templates are created and edited in modals, duplicated in
 full (custom fields, embedded files and images included; the ID number stays with the original), and given competencies through a picker
 with a framework browser. They also travel between sites as **CSV** (competency links and the
