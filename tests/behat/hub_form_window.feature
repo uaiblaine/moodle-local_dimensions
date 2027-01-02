@@ -318,9 +318,10 @@ Feature: Edit a competency in the workspace's window
     And "Edit competency" "dialogue" should not exist
     # The Learning plans tab opens the same form in core_form/modalform.
     When I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
-    And I click on "Induction" "button"
-    And I click on "Actions: Twin C" "button"
-    And I click on "Edit competency" "button" in the "Twin C" "list_item"
+    And I open the learning plan template "Induction"
+    And I hover "Twin C" "local_dimensions > Template competency"
+    And I click on "Actions of Twin C" "button" in the "Twin C" "local_dimensions > Template competency"
+    And I click on "Edit the competency…" "button" in the "Actions of Twin C" "local_dimensions > Hub menu"
     And ".modal.show .modal-form-dialogue" "css_element" should exist
     And the field "ID number" in the "Edit competency" "dialogue" matches value "TC"
     And I expand all fieldsets

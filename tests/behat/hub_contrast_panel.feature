@@ -51,8 +51,8 @@ Feature: Measure the colours of a competency and of a learning plan template
 
   Scenario: In the Learning plans tab's dialogue
     Given I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
-    And I click on "Induction" "button"
-    And I click on "Edit" "button" in the "#sticky-footer" "css_element"
+    And I open the learning plan template "Induction"
+    And I click on "Edit…" "button" in the "[data-region='template']" "css_element"
     And ".modal.show .modal-form-dialogue" "css_element" should exist
     And I expand all fieldsets
     And I should see "Choose both colours to measure" in the ".local-dimensions-contrast" "css_element"
@@ -71,8 +71,8 @@ Feature: Measure the colours of a competency and of a learning plan template
     And I click on "Save changes" "button" in the "Edit learning plan template" "dialogue"
     And "Edit learning plan template" "dialogue" should not exist
     # Opened again, the form is what the server has.
-    And I click on "Induction" "button"
-    And I click on "Edit" "button" in the "#sticky-footer" "css_element"
+    And I open the learning plan template "Induction"
+    And I click on "Edit…" "button" in the "[data-region='template']" "css_element"
     And I expand all fieldsets
     And I should see "4.62:1" in the ".local-dimensions-contrast" "css_element"
 

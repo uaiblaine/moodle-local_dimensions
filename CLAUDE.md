@@ -189,6 +189,10 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   listings is still named on the plan page and the tracker when a competency links it. That plugin is a listing rule,
   not a permission; `helper::readable_competency_courses()` asks core alone, and `optional_unlistedcourses_test` fails
   on a third file that names the plugin.
+- **Which templates a viewer is told of is `local\template_list`'s rule**, for the Learning plans tab, its list, its search and `get_template` alike: the right in
+  each template's own context, hidden ones to who manages them there, withheld and hidden categories as the other lists have them. What may not be read has one
+  answer (`found: false`, `template_gone`), whatever the reason. `can_create()` asks the roles and not the list: a category with no template yet is where the first
+  one is made. Specs `mutations/hub_plans*.conf`.
 - **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
   `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
 - **Where a competency is used has one rule, `competency_usage`'s, for the number and for its list**: a number drawn beside
@@ -926,6 +930,15 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
 - **A dialogue that stays open after it wrote says so itself**, never in a toast alone, and `syncApply()` of
   `plans_transfer.js` alone decides whether its button is offered: while a row can be ticked. Closed before the answer,
   it has no line to write on (`sayStatus()` returns false), and only then a toast says it.
+- **The Learning plans workspace reads again and never draws the pane again** (`js/esm/src/plans`): a context, a filter or a save changes its store
+  (`store.ts`, pure; `useplans.ts` asks). `plans/` imports from `hubv2/`, never the other way, and never `Hub.tsx` nor React Flow (`imports.test.ts`).
+  `repository.ts` alone names the services. `Workspace.tsx` draws; a decision goes in a hook or a pure file.
+- **A window of that tab ends by the document's event `local_dimensions:plans-changed`**, sent by `plans_windows.js` alone, never by a callback: core's windows
+  outlive the workspace that opened them. Every call of it is caught and told. `people` comes at each closing, changed or not.
+- **What a template or a competency may have done to it is `plans/commands.ts`'s**, for the menu, the toolbar, the keys and the title; the toolbar has nothing that
+  the menu lacks.
+- **The whole site is a place of its own** (`wholesite` in the pane, the address and `nav`): the locked entry never is it and never writes it. An address of this
+  tab that names a context and says nothing of it means the context. `keepPlace()` writes the three, after the answer.
 - **A `form-select` in a row**: every flex item around it says `min-width: 0`
   (`local-dimensions-central-selectfield`), as Boost draws a select as wide as its longest option; a picker's prompt has
   at most 32 characters, as core gives the field that many digits of width. `stylesheet_markup_contract_test` holds both.
@@ -956,6 +969,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   runs) and asserts relative invariants, with the dark palette detected at runtime. Locator
   rules in the fleet file; a hover-revealed helper whose `aria-label` embeds the row name steals
   name-based clicks, so it sits after the main control in the DOM. Long form: "Behat (JS)".
+- **Behat in the Learning plans tab**: a row is `"X" "local_dimensions > Plan template"` or `"Y" "local_dimensions > Template competency"`, what is
+  open over the page `"Actions of X" "local_dimensions > Hub menu"` or `"..." "local_dimensions > Hub popover"` (`get_exact_named_selectors()`).
+  `I open the learning plan template "X"` waits for the middle, which answers to nothing while another template is read. The panel starts hidden when the
+  workspace is under 1,180 px, and the admin's block drawer takes 300 of them: a scenario that reads the panel sets the window to 1800x1000. Hover a row before
+  its *Actions of*, and press what stands above it first: the browser brings the hovered row to the window's top.
 - Hub front end: ESM, zero YUI; autocomplete enhanced on `ModalEvents.shown`; `form-select`,
   never `custom-select`; `data-bs-toggle` alone (`bootstrap_markup_test` refuses `data-toggle`);
   toasts from a modal go to a region in the modal body; `flashRow()` for in-place changes;
