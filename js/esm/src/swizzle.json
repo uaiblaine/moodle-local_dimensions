@@ -1,8 +1,4 @@
 {
-  "Entry": {
-    "eject": "risky",
-    "wrap": "risky"
-  },
   "hubv2/AppearanceWindow": {
     "eject": "risky",
     "wrap": "risky"

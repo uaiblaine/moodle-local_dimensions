@@ -137,9 +137,10 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      LinkCapsule.tsx, LinkKinds.tsx, LinkSearch.tsx), a map of thousands (MapCanvas.tsx, mapsize.ts,
                      keepdrawn.ts, uselastfocus.ts, usefingers.ts,
                      mapnodes.ts, LineCrowd.tsx), and what is left of a card from far away (cardstep.ts,
-                     cardopens.ts, footroom.ts); bundled from js/esm/src/Entry.tsx, which draws it or the Learning
-                     plans tab's (js/esm/src/plans, its rules below) by the prop `app`, into
-                     js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
+                     cardopens.ts, footroom.ts); bundled into js/esm/build/bundle.js
+                     with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
+js/esm/src/plans     the Learning plans tab's workspace (its rules below), a bundle of its own, build/plans/bundle.js:
+                     js/esm/bundle.json names both, and each has its own copy of what the two share, its state included
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
 mutations/             one spec per area (plan_access, detail_access, sec_*, followups_*, enrolment_provider*)
@@ -948,6 +949,14 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   from `state.detail.detail`; the order in the answer is what is drawn. No JavaScript names core's three services (`template_order_doors_test`). Gates:
   `mutations/hub_plans_competencies.conf`.
 - **A button that removes a row counts one press**: the next row comes under the pointer. **Core's toast prints HTML**: a name that goes in one is escaped.
+- **What a row of that tab says of courses is `plans/courses.ts` `endOf()`'s**: "No course" goes only to whom nothing can be left out, and a number that is not told (null)
+  is never 0. The row's number, its list and the panel's are one: whoever reads one calls `courses.take()`. Gates: `mutations/hub_plans_courses.conf`.
+- **A row under a competency has the key `<competency>/<what>` and one control**, pressed by the row's Enter; the Tab stop of that pane is `useWorkStop()`'s. Core rings the
+  first child of an open treeitem that has the focus: a new tree takes that off.
+- **By structure looks and does not order**: `competencyItem(detail, id, by)` says so for the menu, the keys and the drag.
+- **The window that adds ends in `useadding.ts`**: one thing done, told once, undone by `order.takeBack()` with what it added and nothing else; what nobody knows offers no
+  Undo. Only a reading of the template brings the new rows' `coursecount`. Gates: `mutations/hub_plans_adding.conf`.
+- **On a narrow page a row stops over the message too**: the `scroll-margin` of `-crow`, and the room after `-rows`.
 - **The whole site is a place of its own** (`wholesite` in the pane, the address and `nav`): the locked entry never is it and never writes it. An address of this
   tab that names a context and says nothing of it means the context. `keepPlace()` writes the three, after the answer.
 - **A `form-select` in a row**: every flex item around it says `min-width: 0`

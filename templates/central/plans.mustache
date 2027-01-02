@@ -17,8 +17,8 @@
 {{!
     @template local_dimensions/central/plans
 
-    Learning plans tab: the workspace, one React mount (the bundle built from js/esm/src/Entry.tsx, which draws
-    js/esm/src/plans/PlansHub.tsx for the prop app) with the props local_dimensions\output\hub_plans builds. Core mounts it
+    Learning plans tab: the workspace, one React mount (the tab's own bundle, built from
+    js/esm/src/plans/PlansHub.tsx) with the props local_dimensions\output\hub_plans builds. Core mounts it
     wherever the markup lands, a pane re-rendered over AJAX included.
 
     The mount's inner content, the workspace's frame (local_dimensions/central/workspace_skeleton), shows until React commits, and
@@ -74,7 +74,7 @@
     <div class="local-dimensions-hubv2" data-region="hubv2">
         {{! Not core's react helper, which takes out of the props whatever lies between the names of two of its tags: two names somebody
             wrote are enough. The JSON has no apostrophe, angle bracket nor ampersand of its own. }}
-        <div data-react-component="@moodle/lms/local_dimensions/bundle" data-react-props='{{{plansprops}}}'>
+        <div data-react-component="@moodle/lms/local_dimensions/plans/bundle" data-react-props='{{{plansprops}}}'>
             {{> local_dimensions/central/workspace_skeleton}}
         </div>
     </div>

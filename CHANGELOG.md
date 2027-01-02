@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: the courses of a template's competencies, and a window that adds competencies
+
+Version `2026100596`.
+
+- In the Learning plans tab each competency says how many courses develop it, among those the viewer manages, and opens on them; each opens in another window of the browser.
+  Where there is none the row says so and leads to the window that links courses and activities, which is in the menu too. Whoever is told of no course sees
+  neither a number nor *No course*. The list can be seen by structure, for the visit.
+- Competencies are added to a template in a window of the workspace: one search over every structure it may take from, or one structure level by level. The picks
+  stay when the text or the structure changes, what was not added says why, and *Undo* takes out what was added.
+- On a phone a row is no longer left under the message about the last thing done.
+
+### Changed: each tab of the hub loads its own script
+
+Version `2026100595`.
+
+- The Learning plans tab loads a file of its own (`js/esm/build/plans/bundle.js`), about a quarter of what it loaded with the Competencies tab's in it.
+
 ### Added: two people may change a template's competencies at once
 
 Version `2026100594`.

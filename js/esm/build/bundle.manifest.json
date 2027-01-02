@@ -1,8 +1,13 @@
 {
-    "entry": "src/Entry.tsx",
+    "entry": "src/hubv2/Hub.tsx",
     "outfile": "build/bundle.js",
+    "others": [
+        {
+            "entry": "src/plans/PlansHub.tsx",
+            "outfile": "build/plans/bundle.js"
+        }
+    ],
     "sources": {
-        "src/Entry.tsx": "06903f8972ccc2404e7b8ffe0b12a99dac866d9b",
         "src/hubv2/AppearanceWindow.tsx": "bd5fe7d44ba393301e3e20147a95b6985afe7ca2",
         "src/hubv2/AreaLayer.tsx": "9d0beb7bd7f5a9eba6d6234d78636d663bffd1ad",
         "src/hubv2/ArrangeButton.tsx": "0c086c7d532d3a360f75c5781ee9026883bdcaea",
@@ -31,7 +36,7 @@
         "src/hubv2/EmptyStructure.tsx": "15319a4ffb7a99537873728d1cbb1f696f5edc20",
         "src/hubv2/Fallen.tsx": "14fb014cc0b937425e98ae8329c31b3bc99693b6",
         "src/hubv2/FormWindow.tsx": "6410ea375306f6396499a52e907b9bb82b01efe5",
-        "src/hubv2/Hub.tsx": "94f708701168ac3751652ffdc255977884aa4f60",
+        "src/hubv2/Hub.tsx": "3a2ed033c03e61f32ddac55216fae1038ed44e6d",
         "src/hubv2/Keys.tsx": "a8e121e5478ca48e3ff18cbb9f7b496e37113153",
         "src/hubv2/Legend.tsx": "40d03d81933bea6431e98564b89cc6a2e238e541",
         "src/hubv2/LensButton.tsx": "993c3adf2dc49c781fb7f24b435d1a7a1f77a186",
@@ -334,6 +339,7 @@
         "src/plans/commands.ts": "c37949e77515354d89fda927f4477882d66220c7",
         "src/plans/courses.ts": "ec8b0b26847ffe5de596ca0148f4ddbecb52fc93",
         "src/plans/dates.ts": "13cb9e08c41f5e1f3cdcf05974f6e2b54e5ef7c1",
+<<<<<<< HEAD
         "src/plans/keys.ts": "a865667646f99f1240d1ac240f1a2656ed416349",
         "src/plans/order.ts": "a13cd16000efe4b561b6b84a05acdaf2fe9b73c4",
         "src/plans/panelactions.ts": "a95782392781290a3bfd9a8e3b93f361eef0f4fe",
@@ -349,6 +355,17 @@
         "src/plans/useaddlists.ts": "f2e18ee33bbbab34e66039e41647a09ec4c9f468",
         "src/plans/usechanges.ts": "cae713f3f18252dabe1857b0273d3f3f523495e5",
         "src/plans/usecourses.ts": "7fb5561a9af8bb4ee0d633cd8ddf71fe21459355",
+=======
+        "src/plans/keys.ts": "c5f28ea6d75a0444aa45766174ef8adba685bb99",
+        "src/plans/order.ts": "f3ae98589c551a63dc0dc5821a1a5e084ae7d554",
+        "src/plans/props.ts": "376d11ab9708c2118fb6f95d5ead38fa1e8c0eec",
+        "src/plans/repository.ts": "09f8f1e384305717d91aa05bd5c0fbd6f7779b44",
+        "src/plans/store.ts": "2ba7976e7599b402310b96f9563cfd47741ba181",
+        "src/plans/strings.ts": "7b1a7fdf805107cc022747e755263a3541acb080",
+        "src/plans/types.ts": "10ae9d203c65a18814b61520ae1a223ca7ada9af",
+        "src/plans/useacts.ts": "311de768bab89d1970349c35172c8deed00fd652",
+        "src/plans/usechanges.ts": "df37d507acaf925978d6d180fe53aff0a3eba1be",
+>>>>>>> feat/plans-own-bundle
         "src/plans/useexport.ts": "c6ccaafb4c185faa8b9a27994b4c8c5cfbf38775",
         "src/plans/usefirstsight.ts": "382fd225642665ca82dce19283c1e3112864017a",
         "src/plans/usefocushome.ts": "cefd1fc795d6dcee0bc1f5ed95e0b5b058ccb6d3",

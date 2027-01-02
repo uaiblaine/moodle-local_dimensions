@@ -190,7 +190,7 @@ export const propsOf = async(what: Page): Promise<PlansProps> => {
     const answer = detailOf(open, contextid);
     requests.length = 0;
     return {
-        app: 'plans', context: scope.kind === 'whole' ? CONTEXT : scope.context, sitecontextid: 1, managessite: true,
+        context: scope.kind === 'whole' ? CONTEXT : scope.context, sitecontextid: 1, managessite: true,
         usageaccess: {courses: site.access, activities: site.access, templates: 'all'}, courseoutcomes: OUTCOMES,
         moduleoutcomes: OUTCOMES, pagesize: 100, linkgone: false,
         panes: {outline: 0, panel: 0, panelhidden: null}, wayout: WAY, frame: {...FRAME, layout: 'plans', work: true}, rtl: false,
