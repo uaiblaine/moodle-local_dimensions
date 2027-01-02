@@ -2554,6 +2554,37 @@ class helper {
     }
 
     /**
+     * Count the plans of each template by their status.
+     *
+     * A plan made from a template is active or complete, as core makes them; a count that adds up names the others too.
+     *
+     * @param int[] $templateids Template IDs.
+     * @return array<int, array<int, int>> templateid => status (plan::STATUS_*) => plan count; one with none is absent.
+     */
+    public static function count_plans_by_template_and_status(array $templateids): array {
+        global $DB;
+
+        $counts = [];
+        $templateids = array_values(array_unique(array_filter(array_map('intval', $templateids))));
+        foreach (array_chunk($templateids, 1000) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'tpl');
+            // A recordset: no column of the answer is unique.
+            $rows = $DB->get_recordset_sql(
+                "SELECT templateid, status, COUNT(1) AS total
+                   FROM {competency_plan}
+                  WHERE templateid $insql
+               GROUP BY templateid, status",
+                $params
+            );
+            foreach ($rows as $row) {
+                $counts[(int) $row->templateid][(int) $row->status] = (int) $row->total;
+            }
+            $rows->close();
+        }
+        return $counts;
+    }
+
+    /**
      * Count cohorts linked to each template.
      *
      * Single aggregate query (chunked only as a placeholder-limit safeguard).
@@ -2937,7 +2968,8 @@ class helper {
      * @param bool $includehidden Whether hidden categories the viewer may see are included.
      * @param int $limit Maximum number of hits (1 to 50).
      * @return array List of options, each: id, name (plain nested name), ownname (the category's
-     *               alone), frameworkcount, templatecount, hasframeworks, hastemplates, hidden.
+     *               alone), frameworkcount, templatecount, hasframeworks, hastemplates, hidden,
+     *               contextid, managestemplates.
      */
     public static function central_category_search(string $query, bool $includehidden, int $limit): array {
         global $DB;
@@ -3054,7 +3086,8 @@ class helper {
      *
      * @param array $categoryids Course category ids.
      * @return array List of options, each: id, name, ownname (the category's alone), frameworkcount,
-     *               templatecount, hasframeworks, hastemplates, hidden.
+     *               templatecount, hasframeworks, hastemplates, hidden, contextid, managestemplates
+     *               (whether the viewer manages templates there).
      */
     private static function central_category_options_for(array $categoryids): array {
         $categoryids = array_values(array_unique(array_filter(array_map('intval', $categoryids))));
@@ -3085,9 +3118,54 @@ class helper {
                 'hasframeworks' => $frameworkcount > 0,
                 'hastemplates' => $templatecount > 0,
                 'hidden' => !$category->visible,
+                'contextid' => (int) \context_coursecat::instance($catid)->id,
+                'managestemplates' => \core_competency\template::can_manage_context(\context_coursecat::instance($catid)),
             ];
         }
         return $options;
+    }
+
+    /**
+     * What the hub calls the contexts templates live in, as {@see central_category_options_for()} names a category: the plain
+     * spelling of its own name and of the nested one. Three statements at the most, whatever the number of contexts.
+     *
+     * @param \context[] $contexts The system and course categories, which the caller has found may be named to the viewer.
+     * @return array Context id => array with kind (system or coursecat), categoryid (int), name and path, the last two empty for
+     *     the system, which the page has a word of its own for.
+     */
+    public static function context_places(array $contexts): array {
+        $categoryids = [];
+        foreach ($contexts as $context) {
+            if ((int) $context->contextlevel === CONTEXT_COURSECAT) {
+                $categoryids[(int) $context->id] = (int) $context->instanceid;
+            }
+        }
+        // Core asks for the contexts above each category one by one, as it keeps the category and as it filters the name.
+        self::preload_contexts(array_merge(...array_map(
+            static fn(\context $context): array => $context->get_parent_context_ids(),
+            array_values($contexts)
+        )));
+        $categories = $categoryids ? array_filter(\core_course_category::get_many(array_values($categoryids))) : [];
+        $above = array_merge(...array_map(static fn($category): array => $category->get_parents(), array_values($categories)));
+        if ($above) {
+            \core_course_category::get_many(array_values(array_unique($above)));
+        }
+
+        $places = [];
+        foreach ($contexts as $context) {
+            $contextid = (int) $context->id;
+            $categoryid = $categoryids[$contextid] ?? 0;
+            $category = $categories[$categoryid] ?? null;
+            $places[$contextid] = [
+                'kind' => $categoryid ? 'coursecat' : 'system',
+                'categoryid' => $categoryid,
+                'name' => $category ? plaintext::format($category->name, $context) : '',
+                'path' => $category
+                    ? plaintext::from_formatted($category->get_nested_name(false, ' / ', ['escape' => false]))
+                    : '',
+            ];
+        }
+        return $places;
     }
 
     /**
