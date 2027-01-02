@@ -278,6 +278,43 @@ $functions = [
         'ajax' => true,
     ],
 
+    // Competency hub Plans tab — the workspace: the templates of the whole site or of a context, a search, one template.
+    'local_dimensions_list_templates' => [
+        'classname' => 'local_dimensions\external\list_templates',
+        'methodname' => 'execute',
+        'description' => 'List or search the learning plan templates of the whole site or of one context, a page at a time.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:templateview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+    'local_dimensions_search_templates' => [
+        'classname' => 'local_dimensions\external\search_templates',
+        'methodname' => 'execute',
+        'description' => 'Find learning plan templates, and the competencies they hold, by a text.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:templateview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+    'local_dimensions_get_template' => [
+        'classname' => 'local_dimensions\external\get_template',
+        'methodname' => 'execute',
+        'description' => 'Read one learning plan template with its numbers and its competencies.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:templateview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+    'local_dimensions_set_template_visibility' => [
+        'classname' => 'local_dimensions\external\set_template_visibility',
+        'methodname' => 'execute',
+        'description' => 'Hide a learning plan template or show it.',
+        'type' => 'write',
+        'capabilities' => 'moodle/competency:templatemanage',
+        'ajax' => true,
+    ],
+
     // Competency hub Plans tab — individual-user participants grid.
     'local_dimensions_list_template_participants' => [
         'classname' => 'local_dimensions\external\list_template_participants',
