@@ -33,7 +33,8 @@
  */
 
 import type {Step} from './courselinks';
-import type {CourseChoice} from './types';
+import {sameOriginHref} from './sections';
+import type {CourseChoice, CourseChoiceRow} from './types';
 
 /** How many courses a page asks for. */
 export const PAGE = 25;
@@ -58,6 +59,17 @@ export type Linkables = {
 export const NO_CHOICES: Linkables = {
     rows: [], typed: '', query: '', reading: null, failed: null, total: null, done: false, stale: false,
 };
+
+/**
+ * A course that can be linked, from what the server gives.
+ *
+ * @param {object} row The row.
+ * @param {string} origin The page's origin: an address of another is left out.
+ * @returns {object} The course.
+ */
+export const courseChoice = ({id, fullname, shortname, courseurl}: CourseChoiceRow, origin: string): CourseChoice => ({
+    id, name: fullname, code: shortname, url: sameOriginHref(courseurl, origin),
+});
 
 /**
  * Begin a reading.

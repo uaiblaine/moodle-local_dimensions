@@ -75,6 +75,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_dimensions\external\export_templates::class)]
 #[CoversClass(\local_dimensions\external\preview_import_templates::class)]
 #[CoversClass(\local_dimensions\external\list_template_cohort_roles::class)]
+#[CoversClass(\local_dimensions\external\search_cohort_role_users::class)]
 #[CoversClass(\local_dimensions\external\list_enrol_competencies::class)]
 #[CoversClass(\local_dimensions\external\list_enrol_courses::class)]
 #[CoversClass(\local_dimensions\external\get_enrol_queue_status::class)]
@@ -174,6 +175,7 @@ final class readonly_session_test extends \advanced_testcase {
                 'contextid' => (int) \context_system::instance()->id,
             ],
             'local_dimensions_list_template_cohort_roles' => ['templateid' => $f['templateid']],
+            'local_dimensions_search_cohort_role_users' => ['templateid' => $f['templateid'], 'query' => 'Gamma'],
             'local_dimensions_list_enrol_competencies' => ['templateid' => $f['templateid'], 'includebootstrap' => true],
             'local_dimensions_list_enrol_courses' => [
                 'templateid' => $f['templateid'],
@@ -251,7 +253,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(35, $declared);
+        $this->assertCount(36, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -414,6 +416,9 @@ final class readonly_session_test extends \advanced_testcase {
                 break;
             case 'search_assignable_users':
                 $this->assertSame([$f['freeuserid']], self::ids($data['items'], 'id'), $name);
+                break;
+            case 'search_cohort_role_users':
+                $this->assertContains($f['freeuserid'], self::ids($data['items'], 'id'), $name);
                 break;
             case 'get_competency_links':
                 $this->assertSame([$f['course1']], self::ids($data['items'], 'courseid'), $name);

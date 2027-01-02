@@ -52,6 +52,7 @@ const labels = {
     ...Object.fromEntries(KEYS.map((key) => [key, key])),
     'hubv2_links_title': 'Links of {$a}', 'hubv2_links_linked': 'Linked', 'hubv2_links_add': 'Link courses',
     'hubv2_links_oncourse_of': 'On {$a}', 'hubv2_links_onactivity_of': 'On activity {$a}', 'hubv2_links_link_of': 'Link {$a}',
+    'hubv2_links_activities_of': 'Activities of {$a}',
     'hubv2_links_remove_of': 'Remove {$a}', 'hubv2_links_remove': 'Remove', 'hubv2_links_see_of': 'See {$a}',
     'hubv2_links_removecourse_title': 'Remove the course {$a}?', 'hubv2_links_removeactivity_title': 'Remove the activity {$a}?',
     'hubv2_links_removecourse': 'ITS ACTIVITIES TOO.', 'hubv2_links_removeunseen': 'UNSEEN TOO.',
@@ -86,7 +87,7 @@ const host = {reread: jest.fn(() => Promise.resolve()), gone: jest.fn()};
 let links: Links;
 
 /** What a test opens the window with. */
-type Setting = Partial<LinksWindowProps> & {visible?: boolean};
+type Setting = Partial<LinksWindowProps> & {visible?: boolean, origin?: string};
 
 /** What a request ends in, what the row and the line then say, and what its select shows. */
 type Ending = [string, Fate, string, string];
@@ -133,8 +134,8 @@ const wait = (time: number = 0): Promise<void> => act(async() => {
  * @param {object} setting What differs.
  * @returns {Promise<void>}
  */
-const open = async(courses: FakeCourse[], {visible = true, ...props}: Setting = {}): Promise<void> => {
-    server = linksServer(courses);
+const open = async(courses: FakeCourse[], {visible = true, origin, ...props}: Setting = {}): Promise<void> => {
+    server = linksServer(courses, origin);
     render(<Page {...props} />);
     screen.getByText('Row').focus();
     act(() => links.ask(NODE, visible));
@@ -149,6 +150,9 @@ const some = (): FakeCourse[] => [
 
 /** A course's name. */
 const named = (id: number): string => `Course ${String(id).padStart(3, '0')}`;
+
+/** What opens a course's row, by its name. */
+const opener = (id: number): string => `Activities of ${named(id)}`;
 
 /** The select of a course. */
 const select = (id: number): HTMLSelectElement => screen.getByRole('combobox', {name: `On ${named(id)}`});
@@ -348,7 +352,7 @@ describe('opening and closing', () => {
 
     it('is asked about an activity for as long, whether its course is open or not, and says that it could not be read', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         const its = (): HTMLSelectElement => screen.getByRole('combobox', {name: 'On activity Activity 11'});
         server.state.fate = (service) => (service.includes('module') ? {lose: 'before'} : null);
         choose(its(), 3);
@@ -358,7 +362,7 @@ describe('opening and closing', () => {
         expect(row(1).textContent).toContain('ACTIVITIES UNREAD');
         expect(row(1).querySelector('[data-activity="11"]')?.textContent).toContain('UNKNOWN');
         expect(its().value).toBe('3');
-        await press(named(1));
+        await press(opener(1));
         await press('Refresh');
         escape();
         expect(screen.getByRole('dialog', {name: 'Leave?'}).textContent).toContain('UNKNOWN OF Activity 11');
@@ -373,7 +377,7 @@ describe('opening and closing', () => {
 
     it('is not asked about an activity whose link went with its course\'s', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         server.state.fate = (service) => (service.includes('module') ? {lose: 'before'} : null);
         choose(screen.getByRole('combobox', {name: 'On activity Activity 11'}), 3);
         await wait();
@@ -456,7 +460,7 @@ describe('an outcome', () => {
         expect(row(1).querySelector('select')?.value ?? '').toBe(value);
         // Nothing can be pressed in the row of one that is gone, and the focus goes on.
         expect(row(1).querySelectorAll('button, select').length > 0).toBe(value !== '');
-        expect(document.activeElement).toBe(value === '' ? within(row(2)).getByRole('button', {name: named(2)}) : select(1));
+        expect(document.activeElement).toBe(value === '' ? within(row(2)).getByRole('button', {name: opener(2)}) : select(1));
     });
 
     it('keeps the choice when nobody answered and nothing could be read, and reads once more after the next', async() => {
@@ -486,11 +490,11 @@ describe('an outcome', () => {
         await open([course(1, {outcome: 0, completes: false, activities: [activity(11, {outcome: 1, completes: false})]}),
             course(2, {outcome: 3, completes: false, edits: false}), course(3, {outcome: 3})]);
         expect([1, 2, 3].map((id) => row(id).textContent?.includes('NEVER'))).toEqual([false, true, false]);
-        await press(named(1));
+        await press(opener(1));
         const inside = within(row(1).querySelector('[data-activity="11"]') as HTMLElement);
         expect(inside.getByText('NEVER HAPPENS')).toBeTruthy();
         expect(inside.getByRole('link', {name: /Set completion/}).getAttribute('href')).toContain('update=11');
-        await press(named(2));
+        await press(opener(2));
         expect(within(row(2)).getByText('NEVER HAPPENS')).toBeTruthy();
         expect(within(row(2)).queryByText('NEVER')).toBeNull();
         expect(within(row(2)).queryByRole('link', {name: /Set completion/})).toBeNull();
@@ -510,7 +514,7 @@ describe('an outcome', () => {
         await wait();
         expect(said()).toBe(`${named(1)}: SAVED. NEVER.`);
         expect(words(`On ${named(1)}`)).toBe('NEVER');
-        await press(named(1));
+        await press(opener(1));
         expect(words(`On ${named(1)}`)).toBe('NEVER HAPPENS');
         expect(words('On activity Activity 11')).toBe('');
         choose(its('On activity Activity 11'), 1);
@@ -534,7 +538,7 @@ describe('an outcome', () => {
 
     it('is read again once the person is back from setting the completion, and what was open stays open', async() => {
         await open(some());
-        await press(named(2));
+        await press(opener(2));
         const way = within(row(2)).getByRole('link', {name: /Set completion/});
         way.addEventListener('click', (event) => event.preventDefault());
         fireEvent.click(way);
@@ -544,7 +548,7 @@ describe('an outcome', () => {
         await wait();
         expect(server.sent()).toEqual(['get_competency_links ', 'get_competency_module_links 2']);
         expect(row(2).textContent).not.toContain('NEVER');
-        expect(within(row(2)).getByRole('button', {name: named(2)}).getAttribute('aria-expanded')).toBe('true');
+        expect(within(row(2)).getByRole('button', {name: opener(2)}).getAttribute('aria-expanded')).toBe('true');
         // Once: the next time the window has the focus is not of it.
         fireEvent.focus(window);
         await wait();
@@ -578,7 +582,7 @@ describe('a removal', () => {
             await press(`Remove ${named(id)}`);
             await press('Remove');
             expect(said()).toBe(`${named(id)} UNLINKED`);
-            expect(document.activeElement).toBe(within(row(next)).getByRole('button', {name: named(next)}));
+            expect(document.activeElement).toBe(within(row(next)).getByRole('button', {name: opener(next)}));
         }
         await press(`Remove ${named(1)}`);
         await press('Remove');
@@ -608,7 +612,7 @@ describe('a removal', () => {
 describe('the activities of a course', () => {
     it('are linked one after another, and the focus goes to the next that can be', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         await press('Link an activity');
         expect(document.activeElement).toBe(screen.getByRole('searchbox', {name: `Find in ${named(1)}`}));
         await press('Link Activity 13');
@@ -620,7 +624,7 @@ describe('the activities of a course', () => {
         expect(row(1).textContent).toContain('3 activities');
         await press('Link Activity 12');
         expect(screen.getByText('NONE LEFT')).toBeTruthy();
-        expect(document.activeElement).toBe(within(row(1)).getByRole('button', {name: named(1)}));
+        expect(document.activeElement).toBe(within(row(1)).getByRole('button', {name: opener(1)}));
         // One that can be linked again opens no search by itself.
         await press('Remove Activity 11');
         await press('Remove');
@@ -630,7 +634,7 @@ describe('the activities of a course', () => {
 
     it('are not linked by the second press of a double click, nor by a held key, and the last one linked is said', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         await press('Link an activity');
         await press('Link Activity 12');
         const offers = (): HTMLElement => document.querySelector('.local-dimensions-hubv2-linkoffers') as HTMLElement;
@@ -653,7 +657,7 @@ describe('the activities of a course', () => {
 
     it('are counted by the row of a course that was closed before the answer', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         await press('Link an activity');
         const answers: (() => void)[] = [];
         /** Hold the writes alone. */
@@ -664,14 +668,14 @@ describe('the activities of a course', () => {
         };
         hold();
         await press('Link Activity 12');
-        await press(named(1));
+        await press(opener(1));
         answers.shift()?.();
         await wait();
         expect(row(1).textContent).toContain('2 activities');
-        await press(named(1));
+        await press(opener(1));
         await press('Remove Activity 12');
         await press('Remove');
-        await press(named(1));
+        await press(opener(1));
         // Not known until the course was read again: nothing is said then.
         server.state.fate = (service) => (service === 'get_competency_module_links' ? {lose: 'before'} : null);
         answers.shift()?.();
@@ -682,7 +686,7 @@ describe('the activities of a course', () => {
 
     it('of a course that somebody unlinked cannot be linked: it is the course that is said to be gone', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         await press('Link an activity');
         server.of(1).outcome = null;
         server.sent();
@@ -690,10 +694,10 @@ describe('the activities of a course', () => {
         expect(server.sent()).toEqual(['link_competency_module 12', 'get_competency_links only 1']);
         expect(said()).toBe(`${named(1)}: GONE`);
         expect(row(1).textContent).toBe(`${named(1)}C1GONE`);
-        expect(document.activeElement).toBe(within(row(2)).getByRole('button', {name: named(2)}));
+        expect(document.activeElement).toBe(within(row(2)).getByRole('button', {name: opener(2)}));
         // The control: refused for another reason in a course that is linked, the activity says it.
         server.of(3).activities.push(activity(31));
-        await press(named(3));
+        await press(opener(3));
         await press('Link an activity');
         server.state.fate = (service) => (service.startsWith('link') ? {refuse: FAULT} : null);
         await press('Link Activity 31');
@@ -703,7 +707,7 @@ describe('the activities of a course', () => {
 
     it('of a course that may only not be read any more leave it as it is', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         await press('Link an activity');
         server.state.fate = (service) => (service.startsWith('link') ? REFUSAL : null);
         server.of(1).outcome = null;
@@ -718,7 +722,7 @@ describe('the activities of a course', () => {
         await open(some());
         const scrolls = jest.fn(() => Promise.resolve());
         HTMLElement.prototype.scrollIntoView = scrolls as unknown as HTMLElement['scrollIntoView'];
-        await press(named(3));
+        await press(opener(3));
         expect(scrolls.mock.calls).toEqual([[{block: 'nearest'}]]);
         expect(scrolls.mock.contexts).toEqual([row(3)]);
         // Nothing that is done or read in it afterwards moves it.
@@ -727,7 +731,7 @@ describe('the activities of a course', () => {
         await press('Refresh');
         expect(scrolls).toHaveBeenCalledTimes(1);
         // Whoever went on is left where they are.
-        const name = within(row(1)).getByRole('button', {name: named(1)});
+        const name = within(row(1)).getByRole('button', {name: opener(1)});
         name.focus();
         fireEvent.click(name);
         select(2).focus();
@@ -744,7 +748,7 @@ describe('the activities of a course', () => {
 
     it('say how many their search finds, once the text has rested, and nothing as it opens', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         const before = said();
         await press('Link an activity');
         await wait(400);
@@ -764,7 +768,7 @@ describe('the activities of a course', () => {
         await open([course(1, {outcome: 1}), course(2, {outcome: 1, activities: [activity(21)]}),
             course(3, {outcome: 1, manages: false})]);
         for (const id of [1, 2, 3]) {
-            await press(named(id));
+            await press(opener(id));
         }
         expect([1, 2, 3].map((id) => [row(id).textContent?.includes('NONE LINKED'), row(id).textContent?.includes('NONE HERE')]))
             .toEqual([[true, true], [true, false], [true, false]]);
@@ -782,10 +786,10 @@ describe('the activities of a course', () => {
             });
             return answer;
         };
-        await press(named(1));
-        await press(named(1));
+        await press(opener(1));
+        await press(opener(1));
         server.of(1).activities[1].outcome = 2;
-        await press(named(1));
+        await press(opener(1));
         answers[1]();
         await wait();
         expect(row(1).querySelectorAll('[data-activity]')).toHaveLength(2);
@@ -799,7 +803,7 @@ describe('the activities of a course', () => {
         courses[2].activities.push(activity(31));
         await open(courses);
         for (const id of [1, 3]) {
-            await press(named(id));
+            await press(opener(id));
             fireEvent.click(within(row(id)).getByRole('button', {name: 'Link an activity'}));
         }
         const searches = (): string[] => screen.queryAllByRole('searchbox')
@@ -821,7 +825,7 @@ describe('the activities of a course', () => {
 
     it('have their search closed by Escape, before the window', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         await press('Link an activity');
         fireEvent.change(screen.getByRole('searchbox', {name: `Find in ${named(1)}`}), {target: {value: 'zzz'}});
         expect(screen.getByText('NOTHING MATCHES zzz')).toBeTruthy();
@@ -836,7 +840,7 @@ describe('the activities of a course', () => {
 
     it('have what their search finds brought into sight with the field', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         // As newer browsers do: an effect that hands it on takes it for what cleans up, and the page is gone at the closing.
         const scrolls = jest.fn(() => Promise.resolve());
         HTMLElement.prototype.scrollIntoView = scrolls as unknown as HTMLElement['scrollIntoView'];
@@ -852,7 +856,7 @@ describe('the activities of a course', () => {
     it('that could not be read are asked for again', async() => {
         await open(some());
         server.state.fate = () => ({lose: 'before'});
-        await press(named(1));
+        await press(opener(1));
         expect(row(1).textContent).toContain('ACTIVITIES UNREAD');
         server.state.fate = null;
         await press('Try again');
@@ -862,7 +866,7 @@ describe('the activities of a course', () => {
     it('close at a second press, and ask once', async() => {
         await open(some());
         server.sent();
-        const name = within(row(1)).getByRole('button', {name: named(1)});
+        const name = within(row(1)).getByRole('button', {name: opener(1)});
         fireEvent.click(name);
         expect(row(1).textContent).toContain('LOADING');
         fireEvent.click(name);
@@ -873,11 +877,86 @@ describe('the activities of a course', () => {
 
     it('of a course that cannot be changed have nothing to press', async() => {
         await open([course(1, {outcome: 3, manages: false, activities: [activity(11, {outcome: 1}), activity(12)]})]);
-        await press(named(1));
+        await press(opener(1));
         expect(row(1).textContent).toContain('LOCKED');
         expect(row(1).textContent).toContain('Complete');
         expect(row(1).querySelectorAll('select')).toHaveLength(0);
-        expect(within(row(1)).getAllByRole('button').map((one) => one.textContent)).toEqual([named(1)]);
+        expect(within(row(1)).getAllByRole('button').map((one) => one.getAttribute('aria-label'))).toEqual([opener(1)]);
+    });
+});
+
+describe('the name of a course', () => {
+    /** The links in a row. */
+    const ways = (kind: 'course' | 'choice', id: number): HTMLElement[] =>
+        within(document.querySelector(`[data-${kind}="${id}"]`) as HTMLElement).queryAllByRole('link');
+
+    it('opens the course in another tab, and says so, in both lists and of one linked here', async() => {
+        await open(some());
+        const isway = ([way, ...more]: HTMLElement[], id: number): void => {
+            expect(more).toEqual([]);
+            expect(way.getAttribute('href')).toBe(`http://localhost/course/view.php?id=${id}`);
+            expect([way.getAttribute('target'), way.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+            expect(way.textContent).toBe(`${named(id)} new window`);
+        };
+        isway(ways('course', 1), 1);
+        // Open, the row has no second way to the course.
+        await press(opener(1));
+        isway(ways('course', 1), 1);
+        await goTo('Link courses');
+        isway(ways('choice', 7), 7);
+        await press(`Link ${named(7)}`);
+        isway(ways('choice', 7), 7);
+        await press(`See ${named(7)}`);
+        isway(ways('course', 7), 7);
+    });
+
+    it('links, unlinks and opens nothing in the window, which stays as it was', async() => {
+        await open(some());
+        const pressed = async(way: HTMLElement): Promise<void> => {
+            way.focus();
+            // Nobody takes the press from the browser; what it opens is another tab.
+            way.addEventListener('click', (event) => {
+                expect(event.defaultPrevented).toBe(false);
+                event.preventDefault();
+            });
+            fireEvent.click(way);
+            await wait();
+            expect(document.activeElement).toBe(way);
+            expect(server.sent()).toEqual([]);
+        };
+        server.sent();
+        await pressed(ways('course', 1)[0]);
+        expect(within(row(1)).getByRole('button', {name: opener(1)}).getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryAllByRole('dialog')).toHaveLength(1);
+        await goTo('Link courses');
+        server.sent();
+        await pressed(ways('choice', 7)[0]);
+        expect(screen.getByRole('button', {name: `Link ${named(7)}`})).toBeTruthy();
+    });
+
+    it('is text when its address is of another site, and the row opens as before', async() => {
+        await open(some(), {origin: 'https://elsewhere.example'});
+        expect(ways('course', 1)).toEqual([]);
+        expect(row(1).textContent).toContain(named(1));
+        await press(opener(1));
+        expect(row(1).querySelector('[data-activity="11"]')).not.toBeNull();
+        await goTo('Link courses');
+        expect(ways('choice', 7)).toEqual([]);
+        expect(screen.getByText(named(7))).toBeTruthy();
+    });
+
+    it('gives its focus to the next course when its own goes', async() => {
+        await open(some());
+        await press(opener(2));
+        const way = within(row(2)).getByRole('link', {name: /Set completion/});
+        way.addEventListener('click', (event) => event.preventDefault());
+        fireEvent.click(way);
+        ways('course', 1)[0].focus();
+        server.of(1).outcome = null;
+        fireEvent.focus(window);
+        await wait();
+        expect(listed('course')).toEqual([2, 3]);
+        expect(document.activeElement).toBe(within(row(2)).getByRole('button', {name: opener(2)}));
     });
 });
 
@@ -909,7 +988,7 @@ describe('the list of what can be linked', () => {
         expect(listed('course')).toEqual([7, 1, 2, 3]);
         expect(screen.getByRole('searchbox', {name: 'Find linked'})).toHaveProperty('value', '');
         expect(document.activeElement).toBe(within(row(7)).getByRole('combobox', {name: `On ${named(7)}`}));
-        expect(within(row(7)).getByRole('button', {name: named(7)}).getAttribute('aria-expanded')).toBe('true');
+        expect(within(row(7)).getByRole('button', {name: opener(7)}).getAttribute('aria-expanded')).toBe('true');
         expect(screen.getByRole('list', {name: 'Linked now'}).children).toHaveLength(1);
     });
 
@@ -939,7 +1018,7 @@ describe('the list of what can be linked', () => {
 
     it('has a course that was open when somebody unlinked it come back closed, with nothing of the link before', async() => {
         await open(some());
-        await press(named(1));
+        await press(opener(1));
         server.of(1).outcome = null;
         server.of(1).activities[0].outcome = null;
         const field = screen.getByRole('searchbox', {name: 'Find linked'});
@@ -951,8 +1030,8 @@ describe('the list of what can be linked', () => {
         await goTo('Link courses');
         await press(`Link ${named(1)}`);
         await goTo('Linked 3');
-        expect(within(row(1)).getByRole('button', {name: named(1)}).getAttribute('aria-expanded')).toBe('false');
-        await press(named(1));
+        expect(within(row(1)).getByRole('button', {name: opener(1)}).getAttribute('aria-expanded')).toBe('false');
+        await press(opener(1));
         expect(row(1).querySelectorAll('[data-activity]')).toHaveLength(0);
     });
 
@@ -1244,7 +1323,7 @@ describe('what the window shows in place of rows', () => {
         server.state.courses = some();
         await press('Try again');
         expect(listed('course')).toEqual([1, 2, 3]);
-        expect(document.activeElement).toBe(within(row(1)).getByRole('button', {name: named(1)}));
+        expect(document.activeElement).toBe(within(row(1)).getByRole('button', {name: opener(1)}));
         expect(said()).toBe('3 OF 3');
     });
 
@@ -1259,14 +1338,14 @@ describe('what the window shows in place of rows', () => {
         fireEvent.click(again);
         await wait();
         expect(listed('course')).toHaveLength(60);
-        expect(document.activeElement).toBe(within(row(51)).getByRole('button', {name: named(51)}));
+        expect(document.activeElement).toBe(within(row(51)).getByRole('button', {name: opener(51)}));
     });
 
     it('draws a name with markup as text', async() => {
         await open([course(1, {outcome: 1, fullname: '<img src=x onerror=alert(1)> & co', activities: [
             activity(11, {outcome: 1, name: '<b>Essay</b>'})]})]);
         expect(screen.getByRole('dialog', {name: `Links of ${NAME}`})).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', {name: '<img src=x onerror=alert(1)> & co'}));
+        fireEvent.click(screen.getByRole('button', {name: 'Activities of <img src=x onerror=alert(1)> & co'}));
         await wait();
         expect(document.querySelector('[data-activity="11"] bdi')?.textContent).toBe('<b>Essay</b>');
         expect(document.querySelector('.local-dimensions-hubv2-linkswin img, .local-dimensions-hubv2-linkswin b')).toBeNull();

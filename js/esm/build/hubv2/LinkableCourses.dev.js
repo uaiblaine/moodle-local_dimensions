@@ -10,7 +10,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { memo, useId } from "react";
-import { LinkButton } from "./CourseActivities";
+import { CourseName, LinkButton } from "./CourseActivities";
 import { isLinked, neverHappens } from "./courselinks";
 import { ListEnd, ListHeads, ListSearch, NoRows, Nothing } from "./ListParts";
 import OutcomeSelect, { LinkTrouble, LinkWord } from "./OutcomeSelect";
@@ -18,7 +18,7 @@ import { IDLE, shownOutcome } from "./rowwrites";
 import { fill } from "./strings";
 import { UsageSkeleton } from "./UsageRows";
 import { keyOf } from "./uselinks";
-const LinkableRow = memo(({ labels, course: { id, name, code }, link, writes = IDLE, outcomes, actions, onSee }) => {
+const LinkableRow = memo(({ labels, course: { id, name, code, url }, link, writes = IDLE, outcomes, actions, onSee }) => {
   const target = { kind: "course", id };
   const value = shownOutcome(writes, link?.outcome ?? 0);
   const warning = useId();
@@ -26,7 +26,7 @@ const LinkableRow = memo(({ labels, course: { id, name, code }, link, writes = I
   const isending = writes.out?.kind === "remove" || writes.next?.kind === "remove";
   return /* @__PURE__ */ jsxDEV("li", { className: "local-dimensions-hubv2-linkrow", "data-choice": id, children: [
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkmain", children: [
-      /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkname", children: /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
+      /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkname", children: /* @__PURE__ */ jsxDEV(CourseName, { labels, name, url }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/LinkableCourses.tsx",
         lineNumber: 74,
         columnNumber: 67

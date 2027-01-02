@@ -15,8 +15,8 @@
 
 
 /**
- * A course a competency is linked to: its name, which opens it, what completing it does, and what removes it. Three stops for the
- * Tab key while it is closed; the ways to its pages are inside.
+ * A course a competency is linked to: what opens the row, its name, which leads to the course in another tab, what completing it
+ * does, and what removes it. Four stops for the Tab key while it is closed; the ways to its other pages are inside.
  *
  * What can never happen is seen while it is closed, and said whole once it is open. What it holds is brought into sight as it
  * opens, which at the list's end would change nothing one sees but the chevron. One that somebody unlinked meanwhile says so and
@@ -29,7 +29,7 @@
 
 import {memo, useEffect, useId, useRef} from 'react';
 import type {ReactNode} from 'react';
-import CourseActivities from './CourseActivities';
+import CourseActivities, {CourseName} from './CourseActivities';
 import type {LinkActions} from './CourseActivities';
 import {neverHappens} from './courselinks';
 import type {CourseLink, Opened} from './courselinks';
@@ -117,7 +117,7 @@ const CourseRow = memo((props: CourseRowProps): ReactNode => {
         return (
             <li className="local-dimensions-hubv2-linkrow" data-course={course}>
                 <div className="local-dimensions-hubv2-linkmain">
-                    <span className="local-dimensions-hubv2-linkname"><bdi>{name}</bdi></span>
+                    <span className="local-dimensions-hubv2-linkname local-dimensions-hubv2-linkname--gone"><bdi>{name}</bdi></span>
                     <span className="local-dimensions-hubv2-linkmeta"><bdi>{link.code}</bdi></span>
                 </div>
                 <LinkTrouble labels={labels} writes={{...IDLE, told: {kind: 'gone'}}} onAgain={() => undefined} />
@@ -129,13 +129,16 @@ const CourseRow = memo((props: CourseRowProps): ReactNode => {
     return (
         <li ref={row} className="local-dimensions-hubv2-linkrow" data-course={course}>
             <div className="local-dimensions-hubv2-linkmain">
-                <button type="button" className="local-dimensions-hubv2-linkname" data-control="course"
-                    aria-expanded={opened !== undefined} aria-controls={opened ? `${id}-inside` : undefined}
-                    aria-describedby={`${id}-facts`} onClick={() => actions.onToggle(course)}>
-                    <i className={`fa ${opened ? 'fa-chevron-down' : 'fa-chevron-right'} local-dimensions-hubv2-chevron`}
-                        aria-hidden="true" />
-                    <bdi>{name}</bdi>
-                </button>
+                <span className="local-dimensions-hubv2-linkname">
+                    <button type="button" className="local-dimensions-hubv2-linktoggle" data-control="course"
+                        aria-expanded={opened !== undefined} aria-controls={opened ? `${id}-inside` : undefined}
+                        aria-label={fill(labels.hubv2_links_activities_of, name)} title={labels.hubv2_links_activities}
+                        aria-describedby={`${id}-facts`} onClick={() => actions.onToggle(course)}>
+                        <i className={`fa ${opened ? 'fa-chevron-down' : 'fa-chevron-right'} local-dimensions-hubv2-chevron`}
+                            aria-hidden="true" />
+                    </button>
+                    <CourseName labels={labels} name={name} url={link.url} />
+                </span>
                 <OutcomeSelect outcomes={courseoutcomes} value={value} label={fill(labels.hubv2_links_oncourse_of, name)}
                     heading={labels.hubv2_links_oncourse} fixed={!canmanage} ending={isending} warning={warning}
                     onChoose={(next) => actions.onOutcome(target, name, next)} />

@@ -2,8 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * A course a competency is linked to: its name, which opens it, what completing it does, and what removes it. Three stops for the
- * Tab key while it is closed; the ways to its pages are inside.
+ * A course a competency is linked to: what opens the row, its name, which leads to the course in another tab, what completing it
+ * does, and what removes it. Four stops for the Tab key while it is closed; the ways to its other pages are inside.
  *
  * What can never happen is seen while it is closed, and said whole once it is open. What it holds is brought into sight as it
  * opens, which at the list's end would change nothing one sees but the chevron. One that somebody unlinked meanwhile says so and
@@ -14,7 +14,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { memo, useEffect, useId, useRef } from "react";
-import CourseActivities from "./CourseActivities";
+import CourseActivities, { CourseName } from "./CourseActivities";
 import { neverHappens } from "./courselinks";
 import OutcomeSelect, { LinkTrouble, LinkWord } from "./OutcomeSelect";
 import { IDLE, shownOutcome } from "./rowwrites";
@@ -70,10 +70,10 @@ const CourseRow = memo((props) => {
   if (link.gone) {
     return /* @__PURE__ */ jsxDEV("li", { className: "local-dimensions-hubv2-linkrow", "data-course": course, children: [
       /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkmain", children: [
-        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkname", children: /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkname local-dimensions-hubv2-linkname--gone", children: /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
           lineNumber: 120,
-          columnNumber: 71
+          columnNumber: 109
         }) }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
           lineNumber: 120,
@@ -108,18 +108,20 @@ const CourseRow = memo((props) => {
   const warning = neverHappens(link, value) ? `${id}-never` : void 0;
   return /* @__PURE__ */ jsxDEV("li", { ref: row, className: "local-dimensions-hubv2-linkrow", "data-course": course, children: [
     /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-linkmain", children: [
-      /* @__PURE__ */ jsxDEV(
-        "button",
-        {
-          type: "button",
-          className: "local-dimensions-hubv2-linkname",
-          "data-control": "course",
-          "aria-expanded": opened !== void 0,
-          "aria-controls": opened ? `${id}-inside` : void 0,
-          "aria-describedby": `${id}-facts`,
-          onClick: () => actions.onToggle(course),
-          children: [
-            /* @__PURE__ */ jsxDEV(
+      /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-linkname", children: [
+        /* @__PURE__ */ jsxDEV(
+          "button",
+          {
+            type: "button",
+            className: "local-dimensions-hubv2-linktoggle",
+            "data-control": "course",
+            "aria-expanded": opened !== void 0,
+            "aria-controls": opened ? `${id}-inside` : void 0,
+            "aria-label": fill(labels.hubv2_links_activities_of, name),
+            title: labels.hubv2_links_activities,
+            "aria-describedby": `${id}-facts`,
+            onClick: () => actions.onToggle(course),
+            children: /* @__PURE__ */ jsxDEV(
               "i",
               {
                 className: `fa ${opened ? "fa-chevron-down" : "fa-chevron-right"} local-dimensions-hubv2-chevron`,
@@ -129,25 +131,29 @@ const CourseRow = memo((props) => {
               false,
               {
                 fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-                lineNumber: 135,
-                columnNumber: 21
+                lineNumber: 137,
+                columnNumber: 25
               }
-            ),
-            /* @__PURE__ */ jsxDEV("bdi", { children: name }, void 0, false, {
-              fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-              lineNumber: 137,
-              columnNumber: 21
-            })
-          ]
-        },
-        void 0,
-        true,
-        {
+            )
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
+            lineNumber: 133,
+            columnNumber: 21
+          }
+        ),
+        /* @__PURE__ */ jsxDEV(CourseName, { labels, name, url: link.url }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-          lineNumber: 132,
-          columnNumber: 17
-        }
-      ),
+          lineNumber: 140,
+          columnNumber: 21
+        })
+      ] }, void 0, true, {
+        fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
+        lineNumber: 132,
+        columnNumber: 17
+      }),
       /* @__PURE__ */ jsxDEV(
         OutcomeSelect,
         {
@@ -164,7 +170,7 @@ const CourseRow = memo((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-          lineNumber: 139,
+          lineNumber: 142,
           columnNumber: 17
         }
       ),
@@ -179,7 +185,7 @@ const CourseRow = memo((props) => {
           onClick: () => actions.onRemove(target, name),
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-            lineNumber: 146,
+            lineNumber: 149,
             columnNumber: 25
           })
         },
@@ -187,7 +193,7 @@ const CourseRow = memo((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-          lineNumber: 143,
+          lineNumber: 146,
           columnNumber: 21
         }
       ) : null,
@@ -204,13 +210,13 @@ const CourseRow = memo((props) => {
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-          lineNumber: 149,
+          lineNumber: 152,
           columnNumber: 17
         }
       ),
       /* @__PURE__ */ jsxDEV(LinkWord, { labels, writes: own }, void 0, false, {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-        lineNumber: 151,
+        lineNumber: 154,
         columnNumber: 17
       })
     ] }, void 0, true, {
@@ -220,7 +226,7 @@ const CourseRow = memo((props) => {
     }),
     /* @__PURE__ */ jsxDEV(LinkTrouble, { labels, writes: own, onAgain: () => actions.onResend(target) }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-      lineNumber: 153,
+      lineNumber: 156,
       columnNumber: 13
     }),
     opened ? /* @__PURE__ */ jsxDEV(
@@ -239,7 +245,7 @@ const CourseRow = memo((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/CourseRow.tsx",
-        lineNumber: 155,
+        lineNumber: 158,
         columnNumber: 17
       }
     ) : null
