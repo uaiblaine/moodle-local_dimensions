@@ -25,6 +25,7 @@ import {load} from './amd';
 import type {AjaxRequest} from './amd';
 import {plainText} from './html';
 import type {FieldEntry} from './bulk';
+import {courseChoice} from './linkables';
 import type {ReadAsk, Reading} from './moves';
 import {PAGE_MAX} from './movesteps';
 import type {MoveCall} from './movesteps';
@@ -32,8 +33,8 @@ import type {RelationAnswers, RelationAsk} from './relations';
 import type {Child, RuleConfig} from './rulefacts';
 import {ROOT} from './tree';
 import type {
-    AppearanceAnswer, CategoryHit, CourseChoice, CourseLinkRow, DeleteCheck, Insights, ModuleLinkRow, NodePage, PathItem,
-    StructureCheck, StructureNode, StructurePage, StructureRequest, Usage, UsageRequest,
+    AppearanceAnswer, CategoryHit, CourseChoice, CourseChoiceRow, CourseLinkRow, DeleteCheck, Insights, ModuleLinkRow, NodePage,
+    PathItem, StructureCheck, StructureNode, StructurePage, StructureRequest, Usage, UsageRequest,
 } from './types';
 
 /** What get_structure_node answers. */
@@ -291,11 +292,9 @@ Promise<{linked: ModuleLinkRow[], available: {cmid: number, name: string, modtyp
  */
 export const linkableCourses = (competencyid: number, query: string, exclude: number[], limit: number):
 Promise<{items: CourseChoice[], total: number}> =>
-    call<{items: {id: number, fullname: string, shortname: string}[], total: number}>('local_dimensions_search_linkable_courses', {
+    call<{items: CourseChoiceRow[], total: number}>('local_dimensions_search_linkable_courses', {
         competencyid, query, excludecourseids: exclude.join(','), limitnum: limit,
-    }).then(({items, total}) => ({
-        items: items.map(({id, fullname, shortname}) => ({id, name: fullname, code: shortname})), total,
-    }));
+    }).then(({items, total}) => ({items: items.map((row) => courseChoice(row, window.location.origin)), total}));
 
 /**
  * Link a course. One that was linked already is answered alike.

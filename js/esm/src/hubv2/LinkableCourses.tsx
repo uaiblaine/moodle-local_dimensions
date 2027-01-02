@@ -25,7 +25,7 @@
 
 import {memo, useId} from 'react';
 import type {ReactNode, RefObject} from 'react';
-import {LinkButton} from './CourseActivities';
+import {CourseName, LinkButton} from './CourseActivities';
 import type {LinkActions} from './CourseActivities';
 import {isLinked, neverHappens} from './courselinks';
 import type {CourseLink, Linked} from './courselinks';
@@ -61,8 +61,8 @@ type LinkableRowProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The row.
  */
-const LinkableRow = memo(({labels, course: {id, name, code}, link, writes = IDLE, outcomes, actions, onSee}: LinkableRowProps):
-ReactNode => {
+const LinkableRow = memo(({labels, course: {id, name, code, url}, link, writes = IDLE, outcomes, actions, onSee}:
+LinkableRowProps): ReactNode => {
     const target: Target = {kind: 'course', id};
     const value = shownOutcome(writes, link?.outcome ?? 0);
     const warning = useId();
@@ -71,7 +71,7 @@ ReactNode => {
     return (
         <li className="local-dimensions-hubv2-linkrow" data-choice={id}>
             <div className="local-dimensions-hubv2-linkmain">
-                <span className="local-dimensions-hubv2-linkname"><bdi>{name}</bdi></span>
+                <span className="local-dimensions-hubv2-linkname"><CourseName labels={labels} name={name} url={url} /></span>
                 {link ? (
                     <OutcomeSelect outcomes={outcomes} value={value} label={fill(labels.hubv2_links_oncourse_of, name)}
                         heading={labels.hubv2_links_oncourse} fixed={!link.canmanage} ending={isending}

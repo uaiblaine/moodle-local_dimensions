@@ -142,6 +142,7 @@ final class every_door_test extends \basic_testcase {
         'search_assignable_users' => [self::TEMPLATES, 'api::filter_users_with_capability_on_user_context_sql('],
         // The search keeps the categories the caller may read.
         'search_categories' => [self::NO_GUEST, 'helper::central_category_search('],
+        'search_cohort_role_users' => [self::NO_GUEST, self::ROLES, self::TEMPLATES_READ, 'user_search::page('],
         'search_competencies' => [self::NO_GUEST, 'unlisted_categories::filter_by_context(',
             'competency_framework::can_read_context('],
         'search_linkable_courses' => [self::NO_GUEST, "require_capability('moodle/competency:competencyview', \$frameworkcontext)",

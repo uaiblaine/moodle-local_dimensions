@@ -21,11 +21,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {NO_CHOICES, PAGE, asked, countsOf, paged, turned, unread} from '../../src/hubv2/linkables';
+import {NO_CHOICES, PAGE, asked, countsOf, courseChoice, paged, turned, unread} from '../../src/hubv2/linkables';
 import type {Linkables} from '../../src/hubv2/linkables';
 
 /** A course. */
-const course = (id: number) => ({id, name: `Course ${id}`, code: `C${id}`});
+const course = (id: number) => ({id, name: `Course ${id}`, code: `C${id}`, url: ''});
 
 /** None is linked. */
 const none = (): boolean => false;
@@ -33,6 +33,12 @@ const none = (): boolean => false;
 /** The list with its first page, of so many. */
 const list = (count: number, total: number): Linkables => paged(asked(NO_CHOICES, 'first'), {
     items: Array.from({length: count}, (unused, at) => course(at + 1)), total, done: count < PAGE,
+});
+
+it('leads to no other site', () => {
+    const row = {id: 1, fullname: 'A', shortname: 'a', courseurl: 'https://here.example/course/view.php?id=1'};
+    expect(courseChoice(row, 'https://here.example')).toEqual({id: 1, name: 'A', code: 'a', url: row.courseurl});
+    expect(courseChoice(row, 'https://elsewhere.example').url).toBe('');
 });
 
 it('shows what was found and how many more', () => {

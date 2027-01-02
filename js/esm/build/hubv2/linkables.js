@@ -1,4 +1,4 @@
-/**
+import{sameOriginHref as l}from"./sections";/**
  * The courses a competency can still be linked to, as the window of the links holds them: what a text found, a page at a time.
  *
  * A course that is linked from here stays where it is, so several can be linked in a row; the server's list is shorter by then. So
@@ -14,4 +14,4 @@
  * @module     local_dimensions/hubv2/linkables
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const l=25,s={rows:[],typed:"",query:"",reading:null,failed:null,total:null,done:!1,stale:!1},u=(e,n)=>({...e,reading:n,failed:null,...n==="first"?{rows:[],total:null,done:!1}:{}}),d=(e,n)=>{if(e.reading==="again"&&!e.done)return{...e,reading:null,total:n.total,stale:!1};const t=new Set(e.rows.map(({id:o})=>o));return{...e,rows:[...e.rows,...n.items.filter(({id:o})=>!t.has(o))],reading:null,total:n.total,done:n.done,stale:!1}},i=e=>({...e,reading:null,failed:e.reading}),b=(e,n,t)=>{if(e.total===null)return e;const o=e.rows.some(r=>r.id===n);return t?o?{...e,total:Math.max(0,e.total-1)}:e:o?{...e,total:e.total+1}:{...e,stale:!0}},f=(e,n)=>{const t=e.rows.length,o=e.rows.filter(({id:a})=>!n(a)).length,r=Math.max(e.total??0,o);return{shown:t,total:r+t-o,left:e.done?0:r-o}};export{s as NO_CHOICES,l as PAGE,u as asked,f as countsOf,d as paged,b as turned,i as unread};
+ */const u=25,i={rows:[],typed:"",query:"",reading:null,failed:null,total:null,done:!1,stale:!1},d=({id:e,fullname:o,shortname:t,courseurl:n},r)=>({id:e,name:o,code:t,url:l(n,r)}),c=(e,o)=>({...e,reading:o,failed:null,...o==="first"?{rows:[],total:null,done:!1}:{}}),b=(e,o)=>{if(e.reading==="again"&&!e.done)return{...e,reading:null,total:o.total,stale:!1};const t=new Set(e.rows.map(({id:n})=>n));return{...e,rows:[...e.rows,...o.items.filter(({id:n})=>!t.has(n))],reading:null,total:o.total,done:o.done,stale:!1}},f=e=>({...e,reading:null,failed:e.reading}),m=(e,o,t)=>{if(e.total===null)return e;const n=e.rows.some(r=>r.id===o);return t?n?{...e,total:Math.max(0,e.total-1)}:e:n?{...e,total:e.total+1}:{...e,stale:!0}},p=(e,o)=>{const t=e.rows.length,n=e.rows.filter(({id:a})=>!o(a)).length,r=Math.max(e.total??0,n);return{shown:t,total:r+t-n,left:e.done?0:r-n}};export{i as NO_CHOICES,u as PAGE,c as asked,p as countsOf,d as courseChoice,b as paged,m as turned,f as unread};
