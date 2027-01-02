@@ -591,9 +591,12 @@ describe('the uses of a competency', () => {
 
     it('are read as it is chosen, and again with the template, by a panel that is drawn', async() => {
         await openTab();
-        const read = async(): Promise<number[]> => {
+        const told: unknown[] = [];
+        const read = async(): Promise<unknown[]> => {
             await act(async() => jest.advanceTimersByTimeAsync(300));
-            return usesOf.splice(0);
+            const fresh = usesOf().slice(told.length);
+            told.push(...fresh);
+            return fresh;
         };
         await press(inWork(502));
         expect(await read()).toEqual([502, 502, 502]);

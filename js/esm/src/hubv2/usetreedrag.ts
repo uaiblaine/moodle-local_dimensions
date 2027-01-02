@@ -146,7 +146,8 @@ const childAt = (list: HTMLElement, y: number): Element | null => {
  * @param {object} pointer The pointer.
  * @param {boolean} rtl Whether the text runs from right to left.
  * @returns {object|string|null} A row by its key, how far down it and how far from the start edge; the room under the last
- *     row; or null, outside the list and on what is no row.
+ *     row; or null, outside the list and on what is no row. What is drawn under a row and is none names it in `data-after`:
+ *     it is the end of that row.
  */
 const lookAt = (list: HTMLElement, {x, y}: Point, rtl: boolean):
     {key: string, ratio: number, inset: number} | 'below' | null => {
@@ -159,12 +160,12 @@ const lookAt = (list: HTMLElement, {x, y}: Point, rtl: boolean):
     if (!child) {
         return 'below';
     }
-    const key = (child as HTMLElement).dataset.key;
+    const {key = (child as HTMLElement).dataset.after, after} = (child as HTMLElement).dataset;
     if (key === undefined) {
         return null;
     }
     const row = child.getBoundingClientRect();
-    return {key, ratio: Math.max(0, (y - row.top) / row.height), inset: rtl ? box.right - x : x - box.left};
+    return {key, ratio: after ? 1 : Math.max(0, (y - row.top) / row.height), inset: rtl ? box.right - x : x - box.left};
 };
 
 /**

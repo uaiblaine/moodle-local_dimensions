@@ -17361,6 +17361,15 @@ body.local-dimensions-hubv2-held {
 
 /* Learning plans: the list ends */
 
+/* The window of a competency's links (hubv2/LinksWindow.tsx), opened from a template: how far a link reaches, over the foot. */
+.local-dimensions-hubv2-dialog .local-dimensions-hubv2-linknote {
+    flex: none;
+    margin: 0.25rem 1rem 0.75rem;
+    border-color: var(--local-dimensions-info-edge);
+    background-color: var(--local-dimensions-info-tint);
+    color: var(--local-dimensions-info-ink);
+}
+
 /* Learning plans: the middle and the panel */
 
 /* The open template (Work.tsx): its title, the heading of its competencies and their rows, which scroll under both. */
@@ -17496,8 +17505,66 @@ body.local-dimensions-hubv2-held {
 .local-dimensions-plans-adds {
     display: flex;
     flex: none;
-    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
     padding: 0.75rem 1.25rem 0.25rem;
+}
+
+.local-dimensions-plans-adds > .btn {
+    margin-inline-start: auto;
+}
+
+/* The switch of the plan's order and the structures (OrderSwitch.tsx): two cells of one size, and a thumb under the pressed one. */
+.local-dimensions-central-viewswitch.local-dimensions-plans-order {
+    position: relative;
+    display: inline-grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+}
+
+.local-dimensions-plans-order::before {
+    position: absolute;
+    inset-block: 0.1875rem;
+    inset-inline-start: 0.1875rem;
+    width: calc((100% - 0.5rem) / 2);
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+    content: "";
+}
+
+.local-dimensions-plans-order[data-by="structure"]::before {
+    transform: translateX(calc(100% + 0.125rem));
+}
+
+.dir-rtl .local-dimensions-plans-order[data-by="structure"]::before {
+    transform: translateX(calc(-100% - 0.125rem));
+}
+
+.local-dimensions-plans-order .local-dimensions-central-viewswitch-cell[data-by] {
+    position: relative;
+    display: inline-grid;
+    place-content: center;
+    gap: 0;
+    background-color: transparent;
+    box-shadow: none;
+    white-space: nowrap;
+}
+
+/* A word is as wide unpressed as pressed, or the switch would change its size under the pointer. */
+.local-dimensions-plans-order .local-dimensions-central-viewswitch-cell::after {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+    content: attr(data-word);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .local-dimensions-plans-order::before {
+        transition: transform var(--local-dimensions-motion-base) var(--local-dimensions-motion-ease);
+    }
 }
 
 .local-dimensions-plans-stale {
@@ -17548,6 +17615,11 @@ body.local-dimensions-hubv2-held {
     box-shadow: none;
 }
 
+/* Of an open item core rings the first thing in it instead, which is the number. */
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow[aria-expanded="true"]:focus > :first-child {
+    box-shadow: none;
+}
+
 :root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus-visible {
     outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
     outline-offset: calc(-1 * var(--local-dimensions-focus-width));
@@ -17559,7 +17631,8 @@ body.local-dimensions-hubv2-held {
     box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
 }
 
-.local-dimensions-plans-crow--selected::after {
+.local-dimensions-plans-crow--selected::after,
+.local-dimensions-plans-crow--open::after {
     border-color: transparent;
 }
 
@@ -17641,6 +17714,135 @@ body.local-dimensions-hubv2-held {
 
 .local-dimensions-plans-crow > .local-dimensions-hubv2-tools {
     margin-inline-start: 0.5rem;
+}
+
+/* What a row says of its courses (CompetencyRow.tsx), at its end and always there: the name gives way to it, and the toolbar comes
+   before it. */
+.local-dimensions-plans-cend {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    margin-inline-start: 0.5rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.local-dimensions-plans-cend > .fa-chevron-down,
+.local-dimensions-plans-cend > .fa-chevron-up {
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-cend--alert {
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-cend[aria-expanded="true"] {
+    background-color: var(--local-dimensions-surface-inset);
+    color: var(--local-dimensions-ink);
+}
+
+@media (hover: hover) {
+    .local-dimensions-plans-cend:hover {
+        background-color: var(--local-dimensions-surface-alt);
+        color: var(--local-dimensions-ink);
+    }
+}
+
+/* The courses under a row (CourseRows.tsx), from where its name begins, with the line that it gives up. Before the name stand the
+   row's own edge, the number and the band with the room round it. */
+.local-dimensions-plans-courses {
+    --local-dimensions-plans-indent: calc(0.5rem + 1.5rem + 0.5rem + 0.25rem + 0.5rem);
+
+    padding-block-end: 0.5rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-plans-course {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+    min-height: 1.75rem;
+    padding-inline: var(--local-dimensions-plans-indent) 0.5rem;
+    border-radius: var(--local-dimensions-radius-sm);
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-plans-coursename {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-coursecode {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-courseslost {
+    color: var(--local-dimensions-warning-ink);
+}
+
+:root .local-dimensions-plans-rows .local-dimensions-plans-course:focus {
+    box-shadow: none;
+}
+
+:root .local-dimensions-plans-rows .local-dimensions-plans-course:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+.local-dimensions-plans-coursessk {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-block: 0.5rem;
+    padding-inline: var(--local-dimensions-plans-indent) 0.5rem;
+}
+
+.local-dimensions-plans-coursessk > .local-dimensions-hubv2-sk-line {
+    width: 11rem;
+}
+
+/* By structure: the name of each, with how many of the plan's it has, and the names its competencies stand under. */
+.local-dimensions-plans-structurename {
+    padding: 1rem 0.5rem 0.25rem;
+    color: var(--local-dimensions-ink);
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-structure:first-child > .local-dimensions-plans-structurename {
+    padding-block-start: 0.5rem;
+}
+
+.local-dimensions-plans-structurename > .local-dimensions-hubv2-count {
+    margin-inline-start: 0.125rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.875rem;
+}
+
+.local-dimensions-plans-structurepath {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.75rem 0.5rem 0.25rem;
+    overflow: hidden;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
 }
 
 /* What stands for a template while it is read, in its shape. */
@@ -17735,8 +17937,27 @@ body.local-dimensions-hubv2-held {
     padding-inline: 1rem;
 }
 
+/* Beside the button that adds there is room for each word alone: no thumb slides between two sizes, and the cell has its ground. */
+.local-dimensions-hubv2-stacked .local-dimensions-plans-order {
+    grid-auto-columns: auto;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-order::before {
+    content: none;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-order .local-dimensions-central-viewswitch-cell[data-by] {
+    padding-inline: 0.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-order .local-dimensions-central-viewswitch-cell[aria-pressed="true"] {
+    background-color: var(--local-dimensions-surface);
+    box-shadow: var(--local-dimensions-elevation-sm);
+}
+
 /* What the keyboard comes to stops over the foot. */
-.local-dimensions-hubv2-stacked .local-dimensions-plans-crow {
+.local-dimensions-hubv2-stacked .local-dimensions-plans-crow,
+.local-dimensions-hubv2-stacked .local-dimensions-plans-course {
     scroll-margin-block: 0.5rem calc(var(--local-dimensions-hubv2-coverroom) + 0.5rem);
 }
 
@@ -17779,6 +18000,16 @@ body.local-dimensions-hubv2-held {
         min-height: 3.75rem;
     }
 
+    .local-dimensions-plans-cend,
+    .local-dimensions-plans-course {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-plans-coursename > a {
+        display: inline-block;
+        padding-block: 0.75rem;
+    }
+
     .local-dimensions-plans-title .btn,
     .local-dimensions-plans-adds .btn,
     .local-dimensions-plans-work > .local-dimensions-hubv2-oempty .btn,
@@ -17800,6 +18031,14 @@ body.local-dimensions-hubv2-held {
     .local-dimensions-plans-rows .local-dimensions-plans-crow.local-dimensions-plans-crow--selected {
         outline: 2px solid highlight;
         outline-offset: -2px;
+    }
+
+    .local-dimensions-plans-cend {
+        border: 1px solid buttontext;
+    }
+
+    .local-dimensions-plans-order::before {
+        border: 2px solid highlight;
     }
 }
 

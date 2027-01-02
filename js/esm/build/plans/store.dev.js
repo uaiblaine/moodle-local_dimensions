@@ -115,6 +115,7 @@ const orderEnded = /* @__PURE__ */ __name(({ ordering, ...state }, id, serial, o
   const known = new Map([...back, ...read?.competencies ?? []].map((one) => [one.id, one]));
   return { ...ended, list: changed(list, id, { competencycount: order.length }), detail: read?.template.id === id ? { ...detail, detail: { ...read, competencies: order.flatMap((one) => known.get(one) ?? []) } } : detail };
 }, "orderEnded");
+const counted = /* @__PURE__ */ __name((detail, id, competency, count) => detail?.template.id === id ? { ...detail, competencies: detail.competencies.map((one) => one.id === competency && one.coursecount !== null ? { ...one, coursecount: count } : one) } : detail, "counted");
 const drawnIds = /* @__PURE__ */ __name((state) => drawnDetail(state)?.detail.competencies.map(({ id }) => id) ?? [], "drawnIds");
 const followed = /* @__PURE__ */ __name((before, after) => {
   const ids = drawnIds(after);
@@ -155,6 +156,8 @@ const reduce = /* @__PURE__ */ __name((state, action) => {
       return followed(state, laidOn(state, action.id, action.laid));
     case "ordered":
       return followed(state, orderEnded(state, action.id, action.serial, action.order));
+    case "counted":
+      return { ...state, detail: { ...detail, detail: counted(detail.detail, action.id, action.competency, action.count) } };
     default:
       return { ...state, flying: without(state.flying, action.id, action.serial), ...action.visible === null ? {} : {
         list: changed(list, action.id, { visible: action.visible }),

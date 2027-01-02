@@ -22,6 +22,16 @@ const OTHER = {
     { id: "letters", words: "hubplans_keys_letters", heard: "walk", chords: [{ gesture: "letters" }] },
     { id: "show", words: "hubplans_keys_show", heard: "keyCommand", chords: [{ key: "Enter" }, { key: " " }] },
     { id: "into", words: "hubplans_keys_into", heard: "keyCommand", turns: true, chords: [{ key: "ArrowRight" }] },
+    {
+      id: "courses",
+      words: "hubplans_keys_courses",
+      heard: "keyCommand",
+      told: true,
+      turns: true,
+      chords: [{ key: "ArrowRight" }]
+    },
+    { id: "follow", words: "hubplans_keys_follow", heard: "keyCommand", told: true, chords: [{ key: "Enter" }, { key: " " }] },
+    { id: "back", words: "hubplans_keys_back", heard: "keyCommand", told: true, turns: true, chords: [{ key: "ArrowLeft" }] },
     { id: "out", words: "hubplans_keys_out", heard: "keyCommand", turns: true, chords: [{ key: "ArrowLeft" }, { key: "Escape" }] }
   ],
   item: [
@@ -43,10 +53,10 @@ const OTHER = {
   ]
 };
 const TURNED = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
-const actionRows = /* @__PURE__ */ __name(({ canmanage, canedit }) => {
+const actionRows = /* @__PURE__ */ __name(({ canmanage, canedit, courses }) => {
   const items = [
     { kind: "template", visible: true, canmanage },
-    { kind: "competency", canmanage, canedit, at: 1, count: 3, putback: true }
+    { kind: "competency", canmanage, canedit, at: 1, count: 3, inplan: true, putback: true, courses }
   ];
   return [TEMPLATE_ACTIONS, COMPETENCY_ACTIONS].flatMap((specs, index) => specs.flatMap((spec) => spec.shortcut && actionState(spec.id, items[index]) === "enabled" ? [{
     id: spec.id,
@@ -56,7 +66,7 @@ const actionRows = /* @__PURE__ */ __name(({ canmanage, canedit }) => {
   }] : []));
 }, "actionRows");
 const keyGroups = /* @__PURE__ */ __name((viewer) => {
-  const { canmanage, mac, rtl, pointer } = viewer;
+  const { canmanage, courses, mac, rtl, pointer } = viewer;
   const theirs = /* @__PURE__ */ __name((row, turns = false) => ({
     id: row.id,
     words: row.words,
@@ -65,7 +75,7 @@ const keyGroups = /* @__PURE__ */ __name((viewer) => {
   }), "theirs");
   const other = Object.entries(OTHER).map(([id, rows]) => ({
     id,
-    rows: rows.filter(({ manager }) => !manager || canmanage).map((row) => theirs(row, row.turns))
+    rows: rows.filter(({ manager, told }) => (!manager || canmanage) && (!told || courses !== "none")).map((row) => theirs(row, row.turns))
   }));
   return other.map(({ id, rows }) => ({
     id,

@@ -26,8 +26,8 @@ import type {
     VisibilityAnswer,
 } from './types';
 
-// The places a template may live in are the other tab's to search.
-export {CATEGORY_PAGE, searchCategories} from '../hubv2/repository';
+// The places a template may live in are the other tab's to search, and where a competency is used is told to both alike.
+export {CATEGORY_PAGE, readUsage, searchCategories} from '../hubv2/repository';
 
 /**
  * A page of the templates.

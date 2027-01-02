@@ -1,1 +1,1 @@
-s/ && !REPEATS\.includes\(command\)//;
+s/ && !STEPS\.includes\(command\)//;

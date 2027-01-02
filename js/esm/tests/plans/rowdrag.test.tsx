@@ -108,6 +108,31 @@ afterEach(() => {
 });
 
 describe('a drop', () => {
+    it('over the courses of an open one is after that one, whichever half of them it is over', async() => {
+        site.courses = [{id: 3, name: 'Anatomy', code: 'ANA'}, {id: 4, name: 'Care', code: 'CAR'}];
+        site.links = {'502': {'3': 1, '4': 1}};
+        // The list as it is drawn: what is no row and no group has no height.
+        Element.prototype.getBoundingClientRect = function box(this: Element): DOMRect {
+            const tall = (one: Element): number => (one.matches('.local-dimensions-plans-crow, [data-after]') ? HEIGHT : 0);
+            const tree = this.closest('[role="tree"]');
+            const all = [...tree?.children ?? []];
+            const top = all.slice(0, Math.max(0, all.indexOf(this))).reduce((sum, one) => sum + tall(one), 0);
+            const height = this === tree ? HEIGHT * 8 : tall(this);
+            return {left: 0, right: 600, width: 600, top, height, bottom: top + height} as DOMRect;
+        };
+        await openTab();
+        await pressOn(inWork(502).querySelector('[data-action="courses"]'));
+        expect(document.querySelectorAll('[data-after="502"] [role="treeitem"]')).toHaveLength(2);
+        clock = performance.now();
+        await send('pointerdown', inWork(504), y(4));
+        clock += QUICK + 1;
+        await send('pointermove', document.body, y(4), {clientX: 160});
+        await pull(y(2, 0.1));
+        expect(layer()).toContain('at 3 of 4');
+        await letGo(y(2, 0.1));
+        expect(asked('place')).toEqual([{templateid: 2, competencyid: 504, afterid: 502, beforeid: 503, expected: ''}]);
+    });
+
     it('asks for the place the line showed, wherever it is from and to', () => {
         const ids = [1, 2, 3, 4, 5, 6];
         let drops = 0;

@@ -16,7 +16,8 @@
  * A competency of the open template dragged by its row to another place of the plan, with the mouse.
  *
  * How a press becomes a drag, what a release means and what the edges do are the tree's (usetreedrag.ts). What is this list's is
- * here: who may drag, which is asked of the command that *Change position* is; what waits, which is a row while anything of its
+ * here: who may drag, which is asked of the command that moves one by a place, so nobody does where the list is not in the plan's
+ * order; what waits, which is a row while anything of its
  * template is being written; and that a drop is one more way to the one door of every move (useorder.ts).
  *
  * All that is drawn is for the eye, and the command is the way for whoever uses no mouse.
@@ -37,7 +38,7 @@ import type {DragHost} from '../hubv2/usetreedrag';
 import {actionState, competencyItem} from './commands';
 import {bandOf} from './CompetencyRow';
 import type {DrawnDetail} from './store';
-import type {Spot} from './types';
+import type {RowsBy, Spot} from './types';
 import type {Order} from './useorder';
 import type {Plans} from './useplans';
 
@@ -80,6 +81,7 @@ export type RowDragHost = {
     pane: RefObject<HTMLDivElement | null>,
     rtl: boolean,
     order: RowOrder,
+    by: RowsBy,
     // The press was a click after all.
     describe: (competency: number) => void,
 };
@@ -122,12 +124,12 @@ const placeWords = (labels: Labels, target: Target): string => (target.kind === 
  * @param {object} host What it works with.
  * @returns {object} The drag.
  */
-export const useRowDrag = ({labels, drawn, pane, rtl, order, describe}: RowDragHost): RowDrag => {
+export const useRowDrag = ({labels, drawn, pane, rtl, order, by, describe}: RowDragHost): RowDrag => {
     const {detail, waiting} = drawn;
     const {competencies} = detail;
     // Nobody is in the place of a row in hand whose template gives way to another: the drag ends there.
     const ids = useMemo(() => (waiting ? NOBODY : competencies.map(({id}) => id)), [waiting, competencies]);
-    const offered = ids.length > 0 && actionState('moveto', competencyItem(detail, ids[0])) === 'enabled';
+    const offered = ids.length > 0 && actionState('movedown', competencyItem(detail, ids[0], by)) === 'enabled';
     const layer = useRef<HTMLDivElement>(null);
     const host = useRef<DragHost | null>(null);
     const {dragged, barred, press, place} = useTreeDrag(pane, layer, host, ids, order.working);

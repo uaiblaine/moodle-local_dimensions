@@ -11,6 +11,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useRef } from "react";
+import LinksWindow from "../hubv2/LinksWindow";
 import ShortcutsWindow from "../hubv2/ShortcutsWindow";
 import { fill } from "../hubv2/strings";
 import { isScoped, offeredKinds, withheldLines } from "../hubv2/usage";
@@ -20,40 +21,69 @@ import { WHERE, keyGroups } from "./keys";
 import PositionWindow from "./PositionWindow";
 import { drawnDetail } from "./store";
 import WorkMenu from "./WorkMenu";
-const Position = /* @__PURE__ */ __name(({ labels, state, layers, notice, order, toHome }) => {
-  const { layer, close } = layers;
-  const asked = layer?.kind === "position" ? layer : null;
+const useStillThere = /* @__PURE__ */ __name(({ labels, state, notice }, asked, onClose) => {
   const drawn = drawnDetail(state);
-  const own = asked !== null && drawn?.detail.template.id === asked.templateid && !drawn.waiting;
-  const competencies = drawn?.detail.competencies ?? [];
-  const there = competencies.some(({ id }) => id === asked?.id);
+  const own = asked !== null && (drawn?.detail.template.id ?? 0) === (asked.templateid ?? state.detail.id) && !drawn?.waiting;
+  const there = drawn?.detail.competencies.some(({ id }) => id === asked?.id) ?? false;
   const ends = asked !== null && !(own && there);
-  const told = useRef({ asked, own, notice });
-  told.current = { asked, own, notice };
+  const told = useRef({ asked, own, notice, onClose });
+  told.current = { asked, own, notice, onClose };
   useEffect(() => {
     if (ends) {
-      const { asked: gone, own: here, notice: to } = told.current;
-      close("position");
+      const { asked: gone, own: here, notice: to, onClose: close } = told.current;
+      close();
       if (here && gone) {
         to.tell({ text: fill(labels.hubplans_notin, gone.name) });
       }
     }
-  }, [ends, close, labels]);
-  return asked && !ends ? /* @__PURE__ */ jsxDEV(
+  }, [ends, labels]);
+  return asked !== null && !ends;
+}, "useStillThere");
+const LinksOver = /* @__PURE__ */ __name((props) => {
+  const { labels, viewer: { rtl }, uses, links: { layer, close }, outcomes: { courseoutcomes, moduleoutcomes }, back } = props;
+  return useStillThere(props, layer, close) && layer ? /* @__PURE__ */ jsxDEV(
+    LinksWindow,
+    {
+      labels,
+      rtl,
+      name: layer.name,
+      session: layer.session,
+      access: uses.state.access,
+      courseoutcomes,
+      moduleoutcomes,
+      first: layer.first,
+      note: labels.hubplans_links_everywhere,
+      onClose: close,
+      onLostFocus: () => back(layer.id)
+    },
+    layer.serial,
+    false,
+    {
+      fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
+      lineNumber: 119,
+      columnNumber: 9
+    }
+  ) : null;
+}, "LinksOver");
+const Position = /* @__PURE__ */ __name((props) => {
+  const { labels, state, layers: { layer, close }, order, toHome } = props;
+  const asked = layer?.kind === "position" ? layer : null;
+  const end = /* @__PURE__ */ __name(() => close("position"), "end");
+  return useStillThere(props, asked, end) && asked ? /* @__PURE__ */ jsxDEV(
     PositionWindow,
     {
       labels,
-      competencies,
+      competencies: drawnDetail(state)?.detail.competencies ?? [],
       id: asked.id,
       onMove: (spot) => order.place(asked.id, spot),
-      onClose: () => close("position"),
+      onClose: end,
       onLostFocus: toHome
     },
     asked.id,
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 97,
+      lineNumber: 141,
       columnNumber: 9
     }
   ) : null;
@@ -65,7 +95,9 @@ const Overlays = /* @__PURE__ */ __name((props) => {
     layers,
     viewer,
     stop,
+    by,
     uses,
+    courses,
     actions,
     sheet,
     onSheetClose,
@@ -86,6 +118,7 @@ const Overlays = /* @__PURE__ */ __name((props) => {
         state,
         menu: layer?.kind === "work" ? layer.menu : null,
         stop,
+        by,
         rtl,
         mac,
         actions,
@@ -95,13 +128,13 @@ const Overlays = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-        lineNumber: 117,
+        lineNumber: 161,
         columnNumber: 13
       }
     ),
     sheet ? /* @__PURE__ */ jsxDEV(PlanSheet, { labels, state, nameRef: panelname, onClose: onSheetClose, onReturn: onSheetReturn, children: sheet }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 120,
+      lineNumber: 164,
       columnNumber: 17
     }) : null,
     layer?.kind === "keys" ? /* @__PURE__ */ jsxDEV(
@@ -118,7 +151,7 @@ const Overlays = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-        lineNumber: 125,
+        lineNumber: 169,
         columnNumber: 17
       }
     ) : null,
@@ -133,7 +166,12 @@ const Overlays = /* @__PURE__ */ __name((props) => {
         withheld: withheldLines(access),
         scoped: isScoped(access),
         counts: Object.fromEntries(offeredKinds(access).map((one) => [one, cells[one]?.list ?? null])),
-        onCount: uses.confirm,
+        onCount: (kind, count) => {
+          uses.confirm(kind, count);
+          if (kind === "courses") {
+            courses.take(competency.id, count.total);
+          }
+        },
         onAccess: uses.tell,
         onClose: () => close("usage"),
         onLostFocus: () => panelname.current?.focus()
@@ -142,19 +180,24 @@ const Overlays = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-        lineNumber: 129,
+        lineNumber: 173,
         columnNumber: 17
       }
     ) : null,
     /* @__PURE__ */ jsxDEV(Position, { ...props }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 135,
+      lineNumber: 184,
+      columnNumber: 13
+    }),
+    /* @__PURE__ */ jsxDEV(LinksOver, { ...props }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
+      lineNumber: 185,
       columnNumber: 13
     }),
     questions
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-    lineNumber: 116,
+    lineNumber: 160,
     columnNumber: 9
   });
 }, "Overlays");

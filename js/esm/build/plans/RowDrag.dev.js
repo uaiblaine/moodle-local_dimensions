@@ -5,7 +5,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * A competency of the open template dragged by its row to another place of the plan, with the mouse.
  *
  * How a press becomes a drag, what a release means and what the edges do are the tree's (usetreedrag.ts). What is this list's is
- * here: who may drag, which is asked of the command that *Change position* is; what waits, which is a row while anything of its
+ * here: who may drag, which is asked of the command that moves one by a place, so nobody does where the list is not in the plan's
+ * order; what waits, which is a row while anything of its
  * template is being written; and that a drop is one more way to the one door of every move (useorder.ts).
  *
  * All that is drawn is for the eye, and the command is the way for whoever uses no mouse.
@@ -30,11 +31,11 @@ const placeWords = /* @__PURE__ */ __name((labels, target) => target.kind === "p
   labels.hubplans_drag_at,
   { at: String(Number(target.place.position) + 1), of: String(target.total) }
 ) : "", "placeWords");
-const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, describe }) => {
+const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, by, describe }) => {
   const { detail, waiting } = drawn;
   const { competencies } = detail;
   const ids = useMemo(() => waiting ? NOBODY : competencies.map(({ id }) => id), [waiting, competencies]);
-  const offered = ids.length > 0 && actionState("moveto", competencyItem(detail, ids[0])) === "enabled";
+  const offered = ids.length > 0 && actionState("movedown", competencyItem(detail, ids[0], by)) === "enabled";
   const layer = useRef(null);
   const host = useRef(null);
   const { dragged, barred, press, place } = useTreeDrag(pane, layer, host, ids, order.working);
@@ -101,7 +102,7 @@ const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, de
         false,
         {
           fileName: "public/local/dimensions/js/esm/src/plans/RowDrag.tsx",
-          lineNumber: 187,
+          lineNumber: 189,
           columnNumber: 20
         }
       );
@@ -120,7 +121,7 @@ const useRowDrag = /* @__PURE__ */ __name(({ labels, drawn, pane, rtl, order, de
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/RowDrag.tsx",
-        lineNumber: 191,
+        lineNumber: 193,
         columnNumber: 25
       }
     ) : null;

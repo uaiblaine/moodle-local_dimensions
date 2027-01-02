@@ -42,6 +42,8 @@ export type ActsHost = {
     order: Order,
     // Ask for a competency's new position (PositionWindow.tsx).
     onPosition: (of: {templateid: number, id: number, name: string}) => void,
+    // Open the window of a competency's links (uselinkswindow.ts).
+    onLinks: (competency: TemplateCompetency) => void,
     setVisible: (template: Named, visible: boolean) => void,
     // The list is filtered by a competency now: a narrow page shows it.
     onFilter: () => void,
@@ -90,7 +92,7 @@ const createActs = (at: () => ActsHost): Acts => {
      * @returns {void}
      */
     const act = (action: CompetencyAction, detail: TemplateDetail, competency: TemplateCompetency): void => {
-        const {plans, windows, order, onPosition, onFilter} = at();
+        const {plans, windows, order, onPosition, onLinks, onFilter} = at();
         const {id: competencyid, shortname: name, frameworkid} = competency;
         const templateid = detail.template.id;
         switch (action) {
@@ -100,6 +102,9 @@ const createActs = (at: () => ActsHost): Acts => {
                 return;
             case 'moveto':
                 onPosition({templateid, id: competencyid, name});
+                return;
+            case 'links':
+                onLinks(competency);
                 return;
             case 'editcompetency':
                 windows.open(`competency ${competencyid}`, (page) =>

@@ -29,7 +29,8 @@ jest.mock('../../src/hubv2/amd', () => jest.requireActual('./server').amd);
 const template = (facts: object = {}): PlanItem =>
     ({kind: 'template', visible: true, canmanage: true, canread: true, ...facts} as PlanItem);
 const competency = (facts: object = {}): PlanItem =>
-    ({kind: 'competency', canmanage: true, canedit: true, at: 1, count: 3, putback: true, ...facts} as PlanItem);
+    ({kind: 'competency', canmanage: true, canedit: true, at: 1, count: 3, inplan: true, putback: true, courses: 'all',
+        ...facts} as PlanItem);
 // A menu in a line: `|` is a separator, `~` an item that is off.
 const menu = (item: PlanItem): string => menuItems(LABELS, item)
     .map(({id, separator, disabled}) => `${separator ? '| ' : ''}${disabled ? '~' : ''}${id}`).join(' ');
@@ -55,13 +56,16 @@ describe('the menu of a template', () => {
 
 describe('the menu of a competency', () => {
     it.each([
-        ['who manages both', {}, 'moveup movedown moveto | editcompetency using | remove'],
-        ['the first', {at: 0}, '~moveup movedown moveto | editcompetency using | remove'],
-        ['the last', {at: 2}, 'moveup ~movedown moveto | editcompetency using | remove'],
-        ['the only one', {at: 0, count: 1}, '~moveup ~movedown ~moveto | editcompetency using | remove'],
-        ['who manages the template alone', {canedit: false}, 'moveup movedown moveto | using | remove'],
-        ['who manages the competency alone', {canmanage: false}, 'editcompetency using'],
-        ['who reads', {canmanage: false, canedit: false}, 'using'],
+        ['who manages both', {}, 'moveup movedown moveto | links editcompetency using | remove'],
+        ['the first', {at: 0}, '~moveup movedown moveto | links editcompetency using | remove'],
+        ['the last', {at: 2}, 'moveup ~movedown moveto | links editcompetency using | remove'],
+        ['the only one', {at: 0, count: 1}, '~moveup ~movedown ~moveto | links editcompetency using | remove'],
+        ['who manages the template alone', {canedit: false}, 'moveup movedown moveto | links using | remove'],
+        ['who manages the competency alone', {canmanage: false}, 'links editcompetency using'],
+        ['who reads', {canmanage: false, canedit: false}, 'links using'],
+        ['who manages some courses', {canmanage: false, canedit: false, courses: 'some'}, 'links using'],
+        ['who is told of no course', {courses: 'none'}, 'moveup movedown moveto | editcompetency using | remove'],
+        ['who manages both, by structure', {inplan: false}, '~moveup ~movedown moveto | links editcompetency using | remove'],
     ])('for %s', (who, facts, items) => {
         expect(menu(competency(facts))).toBe(items);
     });
@@ -93,7 +97,7 @@ it('offers nothing of a template on a competency, nor the other way', () => {
 describe('a key', () => {
     it.each([
         ['Enter', {}, 'select', 'select'], [' ', {}, 'select', 'select'],
-        ['ArrowRight', {}, 'into', null], ['ArrowLeft', {}, null, 'out'], ['Escape', {}, null, 'out'],
+        ['ArrowRight', {}, 'into', 'courses'], ['ArrowLeft', {}, null, 'back'], ['Escape', {}, null, 'out'],
         ['Enter', {altKey: true}, 'edit', 'editcompetency'], ['Delete', {}, 'delete', 'remove'],
         ['F10', {shiftKey: true}, 'menu', 'menu'], ['ContextMenu', {}, 'menu', 'menu'],
         ['z', {ctrlKey: true}, 'undo', 'undo'], ['z', {metaKey: true}, 'undo', 'undo'], ['Z', {ctrlKey: true}, 'undo', 'undo'],
@@ -108,10 +112,22 @@ describe('a key', () => {
         expect(keyCommand({key, ...held}, 'competencies', false)).toBe(competencies);
     });
 
+    it.each([
+        ['Enter', {}, 'follow'], [' ', {}, 'follow'], ['ArrowLeft', {}, 'back'], ['Escape', {}, 'out'],
+        ['z', {ctrlKey: true}, 'undo'], ['?', {}, 'keys'],
+        // What is done to a competency is not done from a course of it, and a link has the browser's menu.
+        ['Delete', {}, null], ['ArrowUp', {altKey: true}, null], ['Enter', {altKey: true}, null], ['F10', {shiftKey: true}, null],
+        ['ArrowRight', {}, null], ['ArrowDown', {}, null],
+    ])('%s with %j is %s on a course', (key, held, command) => {
+        expect(keyCommand({key, ...held}, 'courses', false)).toBe(command);
+    });
+
     it('turns its side arrows with the page', () => {
         expect(keyCommand({key: 'ArrowLeft'}, 'list', true)).toBe('into');
         expect(keyCommand({key: 'ArrowRight'}, 'list', true)).toBeNull();
-        expect(keyCommand({key: 'ArrowRight'}, 'competencies', true)).toBe('out');
+        expect(keyCommand({key: 'ArrowRight'}, 'competencies', true)).toBe('back');
+        expect(keyCommand({key: 'ArrowLeft'}, 'competencies', true)).toBe('courses');
+        expect(keyCommand({key: 'ArrowRight'}, 'courses', true)).toBe('back');
     });
 
     it('does its work once while it is held down, and still walks', () => {

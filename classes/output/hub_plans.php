@@ -26,6 +26,7 @@ namespace local_dimensions\output;
 
 use core_competency\template;
 use local_dimensions\external\list_templates;
+use local_dimensions\helper;
 use local_dimensions\local\template_detail;
 use local_dimensions\local\template_list;
 use local_dimensions\local\usage_access;
@@ -93,7 +94,12 @@ final class hub_plans {
         'hubplans_count_one',
         'hubplans_counthidden',
         'hubplans_counthidden_one',
+        'hubplans_coursecount',
+        'hubplans_coursecount_one',
         'hubplans_courses',
+        'hubplans_courses_all',
+        'hubplans_courses_failed',
+        'hubplans_courses_open',
         'hubplans_created',
         'hubplans_delete',
         'hubplans_drag_at',
@@ -134,7 +140,10 @@ final class hub_plans {
         'hubplans_ifleaves_ratings',
         'hubplans_import',
         'hubplans_isback',
+        'hubplans_keys_back',
+        'hubplans_keys_courses',
         'hubplans_keys_drag',
+        'hubplans_keys_follow',
         'hubplans_keys_into',
         'hubplans_keys_letters',
         'hubplans_keys_out',
@@ -146,9 +155,12 @@ final class hub_plans {
         'hubplans_late_label',
         'hubplans_late_on',
         'hubplans_linkgone',
+        'hubplans_links',
+        'hubplans_links_everywhere',
         'hubplans_list',
         'hubplans_loading',
         'hubplans_move_changed',
+        'hubplans_move_inplan',
         'hubplans_move_unknown',
         'hubplans_moved',
         'hubplans_movetoposition',
@@ -156,6 +168,10 @@ final class hub_plans {
         'hubplans_new_nowhere',
         'hubplans_new_where',
         'hubplans_new_where_note',
+        'hubplans_nocourse',
+        'hubplans_nocourse_of',
+        'hubplans_nocourse_rule',
+        'hubplans_nocourse_yours',
         'hubplans_none_has',
         'hubplans_none_here',
         'hubplans_notin',
@@ -164,6 +180,9 @@ final class hub_plans {
         'hubplans_nowvisible',
         'hubplans_numbers',
         'hubplans_options',
+        'hubplans_order',
+        'hubplans_order_plan',
+        'hubplans_order_structure',
         'hubplans_people',
         'hubplans_position',
         'hubplans_position_field',
@@ -206,6 +225,7 @@ final class hub_plans {
         'hubv2_appearance_notset',
         'hubv2_broken',
         'hubv2_broken_safe',
+        'hubv2_bulk_more',
         'hubv2_competencies',
         'hubv2_competencies_one',
         'hubv2_context_button',
@@ -216,6 +236,7 @@ final class hub_plans {
         'hubv2_context_search',
         'hubv2_description',
         'hubv2_expandview',
+        'hubv2_form_leave_button',
         'hubv2_fw_context',
         'hubv2_fw_hidden',
         'hubv2_fw_visibility',
@@ -239,7 +260,7 @@ final class hub_plans {
         'hubv2_keys_step',
         'hubv2_keys_wheel',
         'hubv2_keys_widest',
-        'hubv2_links_saving',
+        ...hub_map::LINKS_STRINGS,
         'hubv2_loadmore',
         'hubv2_more_failed',
         'hubv2_moreactions',
@@ -429,10 +450,11 @@ final class hub_plans {
      * @param array $display The viewer's saved display choices (helper::get_central_prefs()).
      * @param bool $linkgone Whether the address names a template that is not here; which way it is not is never told.
      * @return array Keys: app ('plans'), start, context, sitecontextid (the system's, 0 for whoever may not go to it), managessite
-     *     (whether the viewer manages its templates), usageaccess ({@see usage_access::all()}), pagesize, linkgone, panes
-     *     (outline, panel, panelhidden: null when nobody chose), wayout, frame and rtl. What the store begins with is start:
-     *     asked (scope: kind, and for a place contextid and context; has; withhidden; sort), page (the answer of
-     *     local_dimensions_list_templates to that) and detail (that of local_dimensions_get_template without found, or null).
+     *     (whether the viewer manages its templates), usageaccess ({@see usage_access::all()}), courseoutcomes, moduleoutcomes,
+     *     pagesize, linkgone, panes (outline, panel, panelhidden: null when nobody chose), wayout, frame and rtl. What the store
+     *     begins with is start: asked (scope: kind, and for a place contextid and context; has; withhidden; sort), page (the
+     *     answer of local_dimensions_list_templates to that) and detail (that of local_dimensions_get_template without found, or
+     *     null).
      */
     public static function props(
         template_list $list,
@@ -470,6 +492,9 @@ final class hub_plans {
             'sitecontextid' => $context['cansystem'] ? (int) $system->id : 0,
             'managessite' => template::can_manage_context($system),
             'usageaccess' => usage_access::all(),
+            // For the window of a competency's links, as the other tab hands them over.
+            'courseoutcomes' => helper::course_outcome_options(),
+            'moduleoutcomes' => helper::module_outcome_options(),
             'pagesize' => list_templates::PAGE_SIZE,
             'linkgone' => $linkgone,
             // For the first paint alone: once it runs, the workspace reads the page's own store.

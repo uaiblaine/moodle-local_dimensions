@@ -33,17 +33,21 @@ import {LABELS} from './parts';
 
 jest.mock('../../src/hubv2/amd', () => jest.requireActual('./server').amd);
 
-const MANAGER: PlanViewer = {canmanage: true, canedit: true, mac: false, rtl: false, pointer: true};
+const MANAGER: PlanViewer = {canmanage: true, canedit: true, courses: 'all', mac: false, rtl: false, pointer: true};
 const READER: PlanViewer = {...MANAGER, canmanage: false, canedit: false};
 const VIEWERS: [string, PlanViewer][] = [
     ['a manager', MANAGER], ['a manager on a Mac', {...MANAGER, mac: true}], ['a manager, right to left', {...MANAGER, rtl: true}],
     ['a manager with a finger', {...MANAGER, pointer: false}], ['a reader', READER],
+    ['who is told of no course', {...MANAGER, courses: 'none'}],
 ];
-const PANES: PlanPane[] = ['list', 'competencies'];
+const PANES: PlanPane[] = ['list', 'competencies', 'courses'];
 const WALKS = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
 
 /** What each row that is no action's asks for. */
 const ASKS: Record<string, string> = {show: 'select', into: 'into', out: 'out', menu: 'menu', undo: 'undo', keys: 'keys'};
+
+/** What a key asks for that two rows tell: on a competency with nothing open under it "back" leads out. */
+const BOTH: Record<string, string> = {out: 'back'};
 
 const rowsFor = (viewer: PlanViewer): PlanKeyRow[] => keyGroups(viewer).flatMap(({rows}) => rows);
 const pressOf = (chord: Chord, mac: boolean): KeyPress => ({key: 'key' in chord ? chord.key : '', altKey: !!('key' in chord
@@ -71,7 +75,7 @@ const works = (row: PlanKeyRow, chord: Chord, viewer: PlanViewer): boolean => {
             doubleclick: Object.values(EDITS).some((id) => id === row.id)}[chord.gesture as string] ?? false;
     }
     return row.heard === 'walk' ? WALKS.includes(chord.key)
-        : PANES.some((pane) => keyCommand(press, pane, viewer.rtl) === (ASKS[row.id] ?? row.id));
+        : PANES.some((pane) => [ASKS[row.id] ?? row.id, BOTH[row.id]].includes(keyCommand(press, pane, viewer.rtl) ?? ''));
 };
 
 describe.each(VIEWERS)('the list for %s', (_, viewer) => {
@@ -93,7 +97,10 @@ describe.each(VIEWERS)('the list for %s', (_, viewer) => {
             .filter((command) => command !== null && !ids.includes(command)));
         // Who only reads is told of no key that changes something.
         const WRITES = ['edit', 'delete', 'editcompetency', 'remove', 'undo', 'moveup', 'movedown'];
-        expect([...new Set(missing)].sort()).toEqual(viewer.canmanage ? [] : [...WRITES].sort());
+        // And who is told of no course, of none that walks them.
+        const COURSES = ['courses', 'back', 'follow'];
+        expect([...new Set(missing)].sort()).toEqual([...(viewer.canmanage ? [] : WRITES),
+            ...(viewer.courses === 'none' ? COURSES : [])].sort());
     });
 });
 
@@ -106,7 +113,7 @@ describe('who is told of what', () => {
         expect(rowsFor({...READER, canedit: true}).map(({id}) => id)).toContain('editcompetency');
         // The control: that one is theirs by the structure's right alone.
         expect(actionState('editcompetency', {kind: 'competency', canmanage: false, canedit: true, at: 0, count: 1,
-            putback: true}))
+            inplan: true, putback: true, courses: 'none'}))
             .toBe('enabled');
     });
 

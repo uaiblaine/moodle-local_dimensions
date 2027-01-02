@@ -1,1 +1,1 @@
-s/rtl \? 'ArrowLeft' : 'ArrowRight', 'into'/'ArrowRight', 'into'/;
+s/\[onward\]: 'into'/'ArrowRight': 'into'/;

@@ -151,9 +151,19 @@ Feature: Manage a learning plan template's competencies in the Competency hub
       | template      | competency |
       | Workshop plan | AC1        |
       | Workshop plan | BC2        |
+    And the following "courses" exist:
+      | fullname | shortname |
+      | Anatomy  | ANA       |
+    And the following "core_competency > course_competencies" exist:
+      | course | competency |
+      | ANA    | AC1        |
     And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
     And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
     And I open the learning plan template "Workshop plan"
+    # No number of courses in the rows, for one that has a course as for one that has none.
+    And I should see "AC1" in the "Alpha competency" "local_dimensions > Template competency"
+    And I should not see "course" in the "Alpha competency" "local_dimensions > Template competency"
+    And I should not see "course" in the "Beta competency" "local_dimensions > Template competency"
     When I click on "Alpha competency" "local_dimensions > Template competency"
     Then I should see "Alpha competency" in the "[data-region='panel']" "css_element"
     And I should see "You have no access to the courses and activities that use it." in the "[data-region='usage']" "css_element"

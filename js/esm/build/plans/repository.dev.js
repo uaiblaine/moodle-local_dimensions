@@ -8,7 +8,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { call } from "../hubv2/repository";
-import { CATEGORY_PAGE, searchCategories } from "../hubv2/repository";
+import { CATEGORY_PAGE, readUsage, searchCategories } from "../hubv2/repository";
 const listTemplates = /* @__PURE__ */ __name((request) => call("local_dimensions_list_templates", request), "listTemplates");
 const searchTemplates = /* @__PURE__ */ __name((request) => call("local_dimensions_search_templates", request), "searchTemplates");
 const getTemplate = /* @__PURE__ */ __name((templateid, contextid) => call("local_dimensions_get_template", { templateid, contextid }), "getTemplate");
@@ -30,6 +30,7 @@ export {
   listTemplates,
   placeCompetency,
   putBackCompetency,
+  readUsage,
   removeCompetency,
   searchCategories,
   searchTemplates,

@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {HubContext, UsageAccess} from '../hubv2/types';
+import type {AccessWord, HubContext} from '../hubv2/types';
 
 /** The orders of the list (template_list::SORTS). */
 export type Sort = 'name' | 'due';
@@ -146,7 +146,7 @@ export type TemplateDetail = {
     },
     counts: {active: number, complete: number, other: number, cohorts: number},
     // What the viewer is told of the courses (local\usage_access).
-    courseaccess: UsageAccess['courses'],
+    courseaccess: AccessWord,
     competencies: TemplateCompetency[],
     links: {canassignroles: boolean, cancohortpage: boolean, canuserpage: boolean, canenrolpage: boolean},
 };
@@ -163,6 +163,20 @@ export type DuplicateAnswer = {id: number, duedatecleared: boolean};
  * the other is not there. Null is not known, and nothing comes after the last one.
  */
 export type Spot = {after: number | null, before: number | null};
+
+/** How the competencies are drawn: in the plan's order, or under their structures. */
+export type RowsBy = 'plan' | 'structure';
+
+/** A course of a competency, its address '' when that is not of this site. */
+export type CourseRow = {id: number, name: string, code: string, url: string, hidden: boolean};
+
+/** The courses of a competency, as far as they were read. `rows` are those of before while they are read again. */
+export type CourseList = {status: 'reading' | 'again' | 'ready' | 'failed', rows: CourseRow[], total: number};
+
+/** What the end of a competency's row says of its courses; null for a viewer who is told of none. */
+export type CourseEnd = {kind: 'some', count: number}
+    // None, in which words, and whether that is worth an alert.
+    | {kind: 'none', words: string, alert: boolean} | null;
 
 /** What is done to a competency of a template: it goes elsewhere, leaves, or comes back. */
 export type Change = ({does: 'place'} & Spot) | {does: 'remove'} | ({does: 'put', competency: TemplateCompetency} & Spot);
