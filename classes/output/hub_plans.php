@@ -457,7 +457,6 @@ final class hub_plans {
             ];
         }
         return [
-            'app' => 'plans',
             'start' => [
                 'asked' => ['scope' => $scope, 'has' => [], 'withhidden' => $showhidden, 'sort' => $sort],
                 'page' => $list->page('', [], $showhidden, $sort, $openid, 0, list_templates::PAGE_SIZE)

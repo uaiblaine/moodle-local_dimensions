@@ -1,4 +1,7 @@
 {
-    "entry": "src/Entry.tsx",
-    "outfile": "build/bundle.js"
+    "entry": "src/hubv2/Hub.tsx",
+    "outfile": "build/bundle.js",
+    "others": [
+        {"entry": "src/plans/PlansHub.tsx", "outfile": "build/plans/bundle.js"}
+    ]
 }

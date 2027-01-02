@@ -17,8 +17,8 @@
 {{!
     @template local_dimensions/central/structure
 
-    Competencies tab: the workspace, one React mount (the bundle built from js/esm/src/Entry.tsx, which draws
-    js/esm/src/hubv2/Hub.tsx) with the props
+    Competencies tab: the workspace, one React mount (the tab's own bundle, built from js/esm/src/hubv2/Hub.tsx)
+    with the props
     local_dimensions\output\hub_map builds, the view as its first layout, and nothing else. Its own bar has the context,
     the structure and the switch of the three layouts, with or without a structure to show. The switch moves among them
     without a reload, telling the mount by an event. Core mounts it wherever the markup lands, a pane re-rendered over AJAX
