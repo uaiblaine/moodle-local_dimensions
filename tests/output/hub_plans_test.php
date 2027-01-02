@@ -172,6 +172,36 @@ final class hub_plans_test extends \advanced_testcase {
     }
 
     /**
+     * The entry of a category stays in it: where that category cannot be read the tab is not there, and it falls back neither on
+     * the system's templates nor on the template asked for.
+     *
+     * @return void
+     */
+    public function test_the_entry_of_a_category_that_cannot_be_read_lists_nothing(): void {
+        global $PAGE;
+        $arts = $this->category('Arts');
+        $id = $this->template('In the site', $this->site);
+        $this->template('In arts', $arts);
+        $pane = ['contexttype' => 'coursecat', 'locked' => 1, 'wholesite' => 0, 'templateid' => $id];
+
+        $told = $this->tab(['categoryid' => (int) $arts->instanceid] + $pane);
+        $this->assertSame(['In arts'], $this->names($told), 'Control: the category is there');
+
+        foreach ([0, 987654] as $categoryid) {
+            $PAGE = new \moodle_page();
+            $tab = new plans(['categoryid' => $categoryid] + $pane);
+            $this->assertFalse($tab->is_available());
+            $told = $tab->export_for_template($PAGE->get_renderer('core'));
+            $props = json_decode($told['plansprops'], true, 512, JSON_THROW_ON_ERROR);
+            $page = $props['start']['page'];
+            $this->assertSame([[], 0, false, null, 0], [
+                $page['items'], $page['total'], $page['cancreate'], $props['start']['detail'], $told['templateid'],
+            ]);
+            $this->assertStringNotContainsString('In the site', $told['plansprops']);
+        }
+    }
+
+    /**
      * Over the whole site each is told of what their own rights reach, and whoever reads no template anywhere has no tab.
      *
      * @return void
@@ -351,6 +381,35 @@ final class hub_plans_test extends \advanced_testcase {
     }
 
     /**
+     * With nothing open, whoever reads no template at the system is sent to core's page of a context they do read: one the list
+     * has, else the one both tabs share.
+     *
+     * @return void
+     */
+    public function test_the_way_out_with_nothing_open_is_of_what_the_viewer_reads(): void {
+        $arts = $this->category('Arts');
+        $law = $this->category('Law');
+        $empty = $this->category('Empty');
+        $this->template('Hidden', $law, ['visible' => 0]);
+        $url = static fn(\context $context): string =>
+            (new \moodle_url('/admin/tool/lp/learningplans.php', ['pagecontextid' => $context->id]))->out(false);
+
+        // A reader of hidden templates alone opens none of them.
+        $this->become([[self::VIEW, $law]]);
+        $told = $this->tab();
+        $this->assertSame([0, $url($law)], [$told['templateid'], $told['wayout']['url']]);
+
+        // Where the list has no context, the one both tabs share.
+        $this->become([[self::MANAGE, $empty]]);
+        $told = $this->tab($this->pane($empty, ['wholesite' => 1]));
+        $this->assertSame([1, $url($empty)], [$told['wholesite'], $told['wayout']['url']]);
+
+        // Control: whoever reads the system goes there.
+        $this->become([[self::VIEW, $this->site], [self::VIEW, $law]]);
+        $this->assertSame($url($this->site), $this->tab($this->pane($empty, ['wholesite' => 1]))['wayout']['url']);
+    }
+
+    /**
      * The frame has the list, the open template and the panel, or its rail for whoever hid it, at the widths they were left at;
      * and its words are those of where the tab is.
      *
@@ -398,8 +457,29 @@ final class hub_plans_test extends \advanced_testcase {
         $html = $PAGE->get_renderer('core')->render_from_template('local_dimensions/central/plans', $told);
         $this->assertStringNotContainsString('<img', $html);
         $this->assertSame(1, substr_count(strtolower($html), '@moodle/lms/local_dimensions/bundle'));
+        // What the mount reads is the attribute.
+        $this->assertSame(1, preg_match("/data-react-props='([^']*)'/", $html, $attribute));
+        $mounted = json_decode(html_entity_decode($attribute[1], ENT_QUOTES | ENT_HTML5), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertEquals($told['props'], $mounted);
         $this->assertSame('plans', $told['props']['app']);
         $this->assertSame([$number], array_column($told['props']['start']['detail']['competencies'], 'idnumber'));
+    }
+
+    /**
+     * Two names that look like the tags of a helper core withholds take nothing out of what lies between them.
+     *
+     * @return void
+     */
+    public function test_names_like_a_helpers_tags_lose_nothing(): void {
+        global $PAGE;
+        $names = ['Aa #js one', 'Bb between', 'Cc /js two'];
+        foreach ($names as $name) {
+            $this->template($name, $this->site);
+        }
+        $html = $PAGE->get_renderer('core')->render_from_template('local_dimensions/central/plans', $this->tab());
+        $this->assertSame(1, preg_match("/data-react-props='([^']*)'/", $html, $attribute));
+        $props = json_decode(html_entity_decode($attribute[1], ENT_QUOTES | ENT_HTML5), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($names, array_column($props['start']['page']['items'], 'shortname'));
     }
 
     /**

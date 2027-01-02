@@ -35,6 +35,8 @@ use local_dimensions\output\hub_plans;
  * Args (from the pane data attributes / getContent): contexttype, categoryid, locked, wholesite (1 for the whole site, whatever
  * the context), templateid, linkedtemplateid (the template the page's address named, 0 for none).
  *
+ * The entry of a category whose category cannot be read is nowhere: no tab, and nothing listed or opened.
+ *
  * What is listed and opened is {@see template_list}'s rule, whatever the scope. The workspace then asks its services: nothing but
  * core and "Refresh the tab" draws this again.
  *
@@ -59,7 +61,8 @@ class plans extends \core\output\dynamic_tabs\base {
      * A hub entered from a category stays in it. Anywhere else the whole site is shown unless the pane says that it is not, and
      * where a course category is still to be chosen, or is none the viewer may be told of.
      *
-     * @return array Keys: those of helper::resolve_central_context(), locked (bool) and whole (bool).
+     * @return array Keys: those of helper::resolve_central_context(), locked (bool), whole (bool) and nowhere (bool: the entry
+     *     of a category that cannot be read, which falls back on no other place).
      */
     private function scope(): array {
         $data = $this->get_data();
@@ -71,6 +74,7 @@ class plans extends \core\output\dynamic_tabs\base {
         return $resolved + [
             'locked' => $locked,
             'whole' => !$locked && (!empty($data['wholesite'] ?? 1) || $resolved['needscategory']),
+            'nowhere' => $locked && $resolved['needscategory'],
         ];
     }
 
@@ -86,7 +90,7 @@ class plans extends \core\output\dynamic_tabs\base {
     #[\Override]
     public function is_available(): bool {
         $resolved = $this->scope();
-        return !isguestuser() && (template::can_read_context($resolved['context'])
+        return !isguestuser() && !$resolved['nowhere'] && (template::can_read_context($resolved['context'])
             || ($resolved['whole'] && template_list::whole()->any()));
     }
 
@@ -117,17 +121,25 @@ class plans extends \core\output\dynamic_tabs\base {
         // The category entry lists what is below it, as tool_lp's category page does; the site entry one context alone.
         $below = $resolved['locked'] && (int) $context->contextlevel === CONTEXT_COURSECAT;
         $list = $place ? template_list::within($place, $below) : template_list::whole();
+        if ($resolved['nowhere']) {
+            $list = template_list::nowhere();
+        }
 
         $asked = (int) ($data['templateid'] ?? 0);
         $open = $list->resolve($asked);
         $openid = $open ? (int) $open->get('id') : 0;
         // Only what the address named is told to be missing: the one the viewer had open last may have been deleted since.
         $linkgone = $asked > 0 && $asked === (int) ($data['linkedtemplateid'] ?? 0) && $asked !== $openid;
-        // Core's page is of one context: for the whole site, the system's where it opens, else that of what is shown.
+        /* Core's page is of one context. For the whole site: the system's where the viewer may open it, else that of what is
+           shown, else of the first the list reads, else the one both tabs share where that is read. */
         $way = $context;
         if (!$place) {
             $system = \context_system::instance();
-            $way = $open && !template::can_read_context($system) ? $open->get_context() : $system;
+            $way = $system;
+            if (!template::can_read_context($system)) {
+                $shared = template::can_read_context($context) ? $context : $system;
+                $way = $open ? $open->get_context() : ($list->first_context() ?? $shared);
+            }
         }
 
         $PAGE->requires->js_call_amd('local_dimensions/central/plans', 'init');

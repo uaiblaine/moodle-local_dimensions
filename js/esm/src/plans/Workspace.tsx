@@ -67,6 +67,7 @@ import type {TemplateDetail} from './types';
 import {useActs} from './useacts';
 import {useChanges} from './usechanges';
 import {useExport} from './useexport';
+import {useFirstSight} from './usefirstsight';
 import {useFocusHome} from './usefocushome';
 import {useLayers} from './uselayers';
 import {useLook} from './uselook';
@@ -163,6 +164,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
     const list = useStop({ids, selected: open, pane: listRef, nameOf: named(rows)});
     const work = useStop({ids: useMemo(() => competencies.map(({id}) => id), [competencies]), selected: state.competency,
         pane: workRef, nameOf: named(competencies)});
+    useFirstSight({list: listRef, open, rows: rows.length});
     const narrow = useNarrow({stacked, open, list, root, name});
     const panes = usePanes({
         saved: props.panes, section: 'plans', takeStored: takeListWidth, hidesbelow: PANEL_FROM, layout: 'both', workspace: width,
