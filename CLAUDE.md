@@ -193,6 +193,11 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   each template's own context, hidden ones to who manages them there, withheld and hidden categories as the other lists have them. What may not be read has one
   answer (`found: false`, `template_gone`), whatever the reason. `can_create()` asks the roles and not the list: a category with no template yet is where the first
   one is made. Specs `mutations/hub_plans*.conf`.
+- **A template's competencies are written by `local\template_order` alone**, under the lock `template_order_<id>`, taken before the transaction and given back after its
+  commit; the importer takes it inside `template_import`, never the other way. A place is told by the neighbours the person saw, never by a number.
+  `template_order_doors_test` lists who may write; a test of two at once uses `tests/fixtures/interleaved_requests.php`. Spec `mutations/hub_plans_order.conf`.
+- **The number of a competency's courses is `helper::count_manageable_courses_by_competency()`**, for a template's rows and for `competency_usage` alike; null is "told of
+  none", never 0.
 - **Courses a hub user manages**: `helper::manageable_course_constraint()`, SQL put in the caller's statement, is
   `enrol_methods::may_enter()` plus the capability; never a list of the user's courses, never the capability alone.
 - **Where a competency is used has one rule, `competency_usage`'s, for the number and for its list**: a number drawn beside
