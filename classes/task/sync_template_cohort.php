@@ -126,7 +126,7 @@ class sync_template_cohort extends \core\task\adhoc_task {
         $lock = \core\lock\lock_config::get_lock_factory('local_dimensions')
             ->get_lock('template_plans_' . $templateid, $timeout);
         if (!$lock) {
-            throw new \moodle_exception('locktimeout');
+            throw new \moodle_exception('locktimeout', 'local_dimensions');
         }
         return $lock;
     }
