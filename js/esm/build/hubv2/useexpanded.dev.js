@@ -17,8 +17,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { coverPage } from "./coverpage";
 import { escapeUse } from "./escape";
 import { keepView, keptView } from "./panelstate";
+import { ownRegion } from "./tabregion";
 const HIDDEN_PANE = ".tab-pane:not(.active)";
-const WORKSPACE_REGION = '[data-region="structure"]';
 const useExpanded = /* @__PURE__ */ __name((root, expanded, host) => {
   const latest = useRef(host);
   latest.current = host;
@@ -57,8 +57,9 @@ const useExpanded = /* @__PURE__ */ __name((root, expanded, host) => {
 const useExpandedVisit = /* @__PURE__ */ __name((root) => {
   useEffect(() => {
     const tab = root.current?.closest("[data-tab-content]") ?? null;
+    const region = ownRegion(root.current);
     return () => {
-      if (tab && !tab.querySelector(WORKSPACE_REGION)) {
+      if (tab && !tab.querySelector(region)) {
         keepView({ ...keptView(), expanded: false });
       }
     };

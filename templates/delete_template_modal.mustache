@@ -24,7 +24,7 @@
     unlink a completed plan: with one, unlinking is disabled with its reason and
     nothing is chosen beforehand.
     Used inside a core/modal_delete_cancel via Templates.renderForPromise(); the JS in
-    local_dimensions/central/plans reads the checked radio on delete, and says in the
+    local_dimensions/central/plans_windows reads the checked radio on delete, and says in the
     alert region that a choice is missing when there is none.
 
     Context variables required:
@@ -34,7 +34,7 @@
     * deleteplansnote (string) - managetemplates_delete_deleteplans_note made from the plan count.
     * completednote (string) - managetemplates_delete_completed made from the count of completed plans; empty with none.
 
-    local_dimensions/central/plans builds the four strings from integer counts before rendering.
+    local_dimensions/central/plans_windows builds the four strings from integer counts before rendering.
 
     @copyright  2026 Anderson Blaine
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added: what the new Learning plans tab stands on
+
+Version `2026100591`. Only the last two are seen yet.
+
+- Services that list the learning plan templates of the whole site or of one context, search them and the competencies they hold, read one with its
+  numbers, and hide or show it. One rule (`local\template_list`) says which templates a viewer is told of, and what may not be read has one answer.
+- The workspace's shared parts take options for that tab, and the bundle has an entry of its own (`js/esm/src/Entry.tsx`).
+- Adding several competencies to a template goes on past one that is refused: the others are added and shown, and the reason is told.
+- Duplicating a template makes the whole copy or none, and one whose due date has passed is copied without it, which was refused.
+
 ### Fixed: the Learning plans tab and its windows
 
 Version `2026100590`.

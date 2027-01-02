@@ -10,6 +10,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * finds others. A row says the category's own name first and its place under it, since a nested name cut at its end would keep
  * the parents and lose the category.
  *
+ * Another workspace may ask more of it: a first row for everything at once, the count of templates in place of structures, rows
+ * left out, and a name of its own. Without any of these it is the Competencies tab's.
+ *
  * Down enters the list, Enter in the field takes its first row: one that answers the text typed, and not a text before it. Pressed
  * while the answer is on its way, it waits for it.
  *
@@ -26,32 +29,39 @@ import PickList from "./PickList";
 import Popover from "./Popover";
 import { CATEGORY_PAGE, searchCategories } from "./repository";
 import { fill, fillCount } from "./strings";
+const COUNTS = {
+  frameworks: { words: "hubv2_fw_count", of: "frameworkcount" },
+  templates: { words: "hubplans_count", of: "templatecount" }
+};
 const DEBOUNCE_MS = 300;
 const LIST_WIDTH = 384;
 const LIST_ROOM = 240;
 const contextName = /* @__PURE__ */ __name((labels, context) => context.type === "system" ? labels.managecompetencies_context_system : context.name, "contextName");
-const ContextButton = /* @__PURE__ */ __name(({ labels, context, open, listid, buttonRef, onPress }) => {
-  const name = context.needscategory ? labels.hubv2_context_choose : contextName(labels, context);
+const ContextButton = /* @__PURE__ */ __name(({ labels, context, open, listid, buttonRef, onPress, whole }) => {
+  const all = whole?.current && !context.locked ? whole.label : null;
+  const choosing = context.needscategory && all === null;
+  const name = all ?? (choosing ? labels.hubv2_context_choose : contextName(labels, context));
+  const placeicon = context.type === "system" ? "fa-globe" : "fa-folder";
   const icon = /* @__PURE__ */ jsxDEV(
     "i",
     {
-      className: `fa ${context.type === "system" ? "fa-globe" : "fa-folder"} local-dimensions-hubv2-bar-icon`,
+      className: `fa ${all === null ? placeicon : "fa-layer-group"} local-dimensions-hubv2-bar-icon`,
       "aria-hidden": "true"
     },
     void 0,
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-      lineNumber: 85,
+      lineNumber: 113,
       columnNumber: 18
     }
   );
   const word = /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-hubv2-bar-contextname", children: name }, void 0, false, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-    lineNumber: 87,
+    lineNumber: 115,
     columnNumber: 18
   });
-  const tip = context.path || name;
+  const tip = all ?? (context.path || name);
   if (context.locked) {
     return /* @__PURE__ */ jsxDEV(
       "span",
@@ -69,7 +79,7 @@ const ContextButton = /* @__PURE__ */ __name(({ labels, context, open, listid, b
       true,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-        lineNumber: 91,
+        lineNumber: 119,
         columnNumber: 13
       }
     );
@@ -83,7 +93,7 @@ const ContextButton = /* @__PURE__ */ __name(({ labels, context, open, listid, b
       "data-region": "bar-context",
       "data-dim-tip": tip,
       "data-said": tip === name ? "" : void 0,
-      "aria-label": context.needscategory ? name : fill(labels.hubv2_context_button, name),
+      "aria-label": choosing ? name : fill(labels.hubv2_context_button, name),
       "aria-haspopup": "dialog",
       "aria-expanded": open,
       "aria-controls": open ? listid : void 0,
@@ -93,7 +103,7 @@ const ContextButton = /* @__PURE__ */ __name(({ labels, context, open, listid, b
         word,
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down local-dimensions-hubv2-iconbtn-chevron", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 113,
+          lineNumber: 141,
           columnNumber: 13
         })
       ]
@@ -102,35 +112,40 @@ const ContextButton = /* @__PURE__ */ __name(({ labels, context, open, listid, b
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-      lineNumber: 98,
+      lineNumber: 126,
       columnNumber: 9
     }
   );
 }, "ContextButton");
-const contextRows = /* @__PURE__ */ __name((labels, context, query, hits) => {
+const contextRows = /* @__PURE__ */ __name((labels, context, query, hits, { whole, noun = "frameworks", offers = /* @__PURE__ */ __name(() => true, "offers") } = {}) => {
   const site = labels.managecompetencies_context_system;
+  const { words, of } = COUNTS[noun];
+  const placed = !whole?.current;
   const rowOf = /* @__PURE__ */ __name((hit) => ({
     key: String(hit.id),
     name: hit.ownname,
     under: hit.name === hit.ownname ? [] : [hit.name],
-    note: hit.frameworkcount < 0 ? "" : fillCount(labels, "hubv2_fw_count", hit.frameworkcount),
+    note: hit[of] < 0 ? "" : fillCount(labels, words, hit[of]),
     hidden: hit.hidden,
-    current: context.type === "coursecat" && context.id === hit.id,
+    current: placed && context.type === "coursecat" && context.id === hit.id,
     choice: { type: "coursecat", category: hit }
   }), "rowOf");
-  const rows = hits.map(rowOf);
+  const offered = hits.filter(offers);
   if (query === "" && context.id > 0) {
-    const shown = rows.findIndex((row) => row.current);
-    const own = shown < 0 ? rowOf({
+    const shown = offered.findIndex((hit) => hit.id === context.id);
+    const own = shown < 0 ? {
       id: context.id,
       name: context.path,
       ownname: context.name,
       hidden: context.hidden,
       frameworkcount: -1,
-      templatecount: 0
-    }) : rows.splice(shown, 1)[0];
-    rows.unshift(own);
+      templatecount: -1
+    } : offered.splice(shown, 1)[0];
+    if (shown >= 0 || offers(own)) {
+      offered.unshift(own);
+    }
   }
+  const rows = offered.map(rowOf);
   if (context.cansystem && site.toLowerCase().includes(query.toLowerCase())) {
     rows.unshift({
       key: "system",
@@ -138,13 +153,29 @@ const contextRows = /* @__PURE__ */ __name((labels, context, query, hits) => {
       under: [],
       note: "",
       hidden: false,
-      current: context.type === "system",
+      current: placed && context.type === "system",
       choice: { type: "system" }
     });
   }
+  if (whole && whole.label.toLowerCase().includes(query.toLowerCase())) {
+    rows.unshift({ key: "whole", name: whole.label, under: [], note: "", hidden: false, current: whole.current, choice: null });
+  }
   return rows;
 }, "contextRows");
-const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, onClose, onChoose }) => {
+const ContextList = /* @__PURE__ */ __name((props) => {
+  const {
+    labels,
+    context,
+    id,
+    anchor,
+    rtl,
+    onClose,
+    onChoose,
+    whole,
+    noun,
+    offers,
+    title = labels.managecompetencies_context
+  } = props;
   const [text, setText] = useState("");
   const [withhidden, setWithhidden] = useState(null);
   const [found, setFound] = useState(null);
@@ -155,7 +186,7 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
   const asked = useRef(0);
   const entered = useRef(null);
   const query = text.trim();
-  const rows = contextRows(labels, context, found?.query ?? "", found?.items ?? []);
+  const rows = contextRows(labels, context, found?.query ?? "", found?.items ?? [], { whole, noun, offers });
   const answered = found !== null && found.query === query && found.hidden === withhidden;
   useEffect(() => {
     load("local_dimensions/central/preferences").then((preferences) => setWithhidden(context.offershidden && preferences.getNav().showhiddencats === true)).catch(notifyError);
@@ -189,6 +220,8 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
     if (row.current) {
       anchor.focus();
       onClose();
+    } else if (row.choice === null) {
+      whole?.onChoose();
     } else {
       onChoose(row.choice);
     }
@@ -221,7 +254,7 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
   const head = /* @__PURE__ */ jsxDEV("div", { className: "local-dimensions-hubv2-popsearch", children: [
     /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-      lineNumber: 285,
+      lineNumber: 330,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -243,13 +276,13 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-        lineNumber: 286,
+        lineNumber: 331,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-    lineNumber: 284,
+    lineNumber: 329,
     columnNumber: 9
   });
   const foot = context.offershidden ? /* @__PURE__ */ jsxDEV("label", { className: "local-dimensions-hubv2-popitem", children: [
@@ -265,20 +298,20 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-        lineNumber: 295,
+        lineNumber: 340,
         columnNumber: 13
       }
     ),
     labels.central_bar_showhiddencategories
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-    lineNumber: 294,
+    lineNumber: 339,
     columnNumber: 9
   }) : null;
   return /* @__PURE__ */ jsxDEV(
     Popover,
     {
-      label: labels.managecompetencies_context,
+      label: title,
       region: "context-picker",
       id,
       anchor,
@@ -292,14 +325,14 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
       children: [
         /* @__PURE__ */ jsxDEV("div", { className: "visually-hidden", "aria-live": "polite", children: answered && query !== "" ? fillCount(labels, "hubv2_searchresults", rows.length) : "" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 304,
+          lineNumber: 349,
           columnNumber: 13
         }),
         rows.length > 0 ? /* @__PURE__ */ jsxDEV(
           PickList,
           {
             labels,
-            label: labels.managecompetencies_context,
+            label: title,
             rows,
             busy: !answered && !failed,
             rtl,
@@ -311,7 +344,7 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-            lineNumber: 308,
+            lineNumber: 353,
             columnNumber: 17
           }
         ) : null,
@@ -323,22 +356,22 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
             setTries((count) => count + 1);
           }, children: labels.hubv2_insights_retry }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-            lineNumber: 314,
+            lineNumber: 359,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 312,
+          lineNumber: 357,
           columnNumber: 17
         }) : null,
-        !failed && answered && rows.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: labels.hubv2_context_none }, void 0, false, {
+        !failed && answered && rows.length === 0 && found.items.length < CATEGORY_PAGE ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: labels.hubv2_context_none }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 322,
+          lineNumber: 367,
           columnNumber: 17
         }) : null,
         answered && found.items.length >= CATEGORY_PAGE ? /* @__PURE__ */ jsxDEV("p", { className: "local-dimensions-hubv2-popline", children: labels.hubv2_context_more }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-          lineNumber: 325,
+          lineNumber: 370,
           columnNumber: 17
         }) : null
       ]
@@ -347,7 +380,7 @@ const ContextList = /* @__PURE__ */ __name(({ labels, context, id, anchor, rtl, 
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/hubv2/ContextPicker.tsx",
-      lineNumber: 302,
+      lineNumber: 347,
       columnNumber: 9
     }
   );

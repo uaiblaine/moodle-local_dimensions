@@ -1341,8 +1341,8 @@ final class hub_map {
      * @param string $layout The view shown; it counts for nothing without a framework.
      * @param array $panes The panes as they were saved ({@see clean_panes()}).
      * @return array Keys: context, contexticon, structure, view, narrowview (strings, '' for a name there is none of), layout (the
-     *     view, or 'none'), outline, map, panel, rail, none (bool, what is drawn), outlinewidth, panelwidth (int, 0 for the first
-     *     one).
+     *     view, or 'none'), outline, map, work, panel, rail, none (bool, what is drawn), outlinewidth, panelwidth (int, 0 for the
+     *     first one).
      */
     public static function frame(?array $framework, array $context, string $layout, array $panes): array {
         $system = $context['type'] === 'system';
@@ -1367,6 +1367,8 @@ final class hub_map {
             'layout' => $framework ? $layout : 'none',
             'outline' => $framework && $layout !== 'map',
             'map' => $framework && $layout !== 'outline',
+            // The Learning plans tab's alone.
+            'work' => false,
             'panel' => $framework && !$hidden,
             'rail' => $framework && $hidden,
             'none' => !$framework,

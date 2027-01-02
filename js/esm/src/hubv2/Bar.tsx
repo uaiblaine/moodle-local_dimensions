@@ -34,15 +34,16 @@
  */
 
 import {Fragment, useEffect, useId, useRef, useState} from 'react';
-import type {ReactNode} from 'react';
+import type {ReactNode, RefObject} from 'react';
 import {load, notifyError} from './amd';
 import {BAR_TIP, SEARCH_STEP} from './barfit';
 import type {BarButtons} from './barfocus';
 import {ContextButton, ContextList} from './ContextPicker';
-import type {ContextChoice} from './ContextPicker';
+import type {ContextChoice, ContextNoun, ContextWhole} from './ContextPicker';
 import Popover from './Popover';
 import Search from './Search';
 import type {Labels} from './strings';
+import {TAB_REGION} from './tabregion';
 import type {HubContext, PathItem} from './types';
 import {useBarFit} from './usebarfit';
 
@@ -52,6 +53,12 @@ import {useBarFit} from './usebarfit';
  * open at a time.
  */
 export type BarLayer = 'context' | 'structure' | 'menu' | 'search' | 'view' | 'dock';
+
+/**
+ * A search of another workspace's: its name, and how it is drawn, in the bar and in the popover alike. It gives its field the ref,
+ * and says with `done` that something was chosen, which closes the popover.
+ */
+export type SearchSlot = {label: string, draw: (fieldRef: RefObject<HTMLInputElement | null>, done: () => void) => ReactNode};
 
 /** The bar's props. */
 export type BarProps = {
@@ -67,6 +74,11 @@ export type BarProps = {
     onContext: (choice: ContextChoice) => void,
     // Where competencies are searched for, and what a hit does; absent with no structure.
     search?: {frameworkid: number, onChoose: (item: PathItem) => void},
+    // What stands in that search's place.
+    searchslot?: SearchSlot,
+    // What the context's list counts, structures when not said, and its first row for everything at once.
+    noun?: ContextNoun,
+    whole?: ContextWhole,
     // The structure's buttons.
     structure?: ReactNode,
     // The switch between the views.
@@ -101,8 +113,8 @@ const handOver = (from: HTMLElement | null, to: HTMLElement | null): void => {
  * @returns {ReactNode} The bar.
  */
 const Bar = (props: BarProps): ReactNode => {
-    const {labels, context, rtl, stacked, weight = '', buttons, layer, onLayer, onContext, search, structure, views,
-        options, children} = props;
+    const {labels, context, rtl, stacked, weight = '', buttons, layer, onLayer, onContext, search, searchslot, noun,
+        whole, structure, views, options, children} = props;
     const bar = useRef<HTMLDivElement>(null);
     const inline = useRef<HTMLDivElement>(null);
     const searchbutton = useRef<HTMLButtonElement>(null);
@@ -111,6 +123,22 @@ const Bar = (props: BarProps): ReactNode => {
     const [small, setSmall] = useState(false);
     const id = useId();
     const searchid = `${id}-search`;
+    const finder = searchslot ?? (search && {
+        label: labels.hubv2_search,
+        /**
+         * The search for a competency.
+         *
+         * @param {object} fieldRef Takes its field.
+         * @param {Function} done Told of a choice.
+         * @returns {ReactNode} The search.
+         */
+        draw: (fieldRef: RefObject<HTMLInputElement | null>, done: () => void) => (
+            <Search labels={labels} frameworkid={search.frameworkid} fieldRef={fieldRef} onChoose={(item) => {
+                done();
+                search.onChoose(item);
+            }} />
+        ),
+    });
 
     useBarFit(bar, {
         stacked,
@@ -133,7 +161,7 @@ const Bar = (props: BarProps): ReactNode => {
         },
     });
 
-    const searching = layer === 'search' && small && search !== undefined;
+    const searching = layer === 'search' && small && finder !== undefined;
     useEffect(() => {
         if (layer === 'search' && !small) {
             onLayer(null);
@@ -142,7 +170,7 @@ const Bar = (props: BarProps): ReactNode => {
 
     // The page brought its own line back while there was no bar (context.js); there is one now.
     useEffect(() => {
-        const region = bar.current?.closest<HTMLElement>('[data-region="structure"]');
+        const region = bar.current?.closest<HTMLElement>(TAB_REGION);
         if (region?.dataset.stalled) {
             delete region.dataset.stalled;
             load('local_dimensions/central/context').then((page) => page.follow()).catch(notifyError);
@@ -152,18 +180,16 @@ const Bar = (props: BarProps): ReactNode => {
     // In the order of the lines they stand on: the search is at the side of the views on a narrow workspace.
     const parts: Record<string, ReactNode> = {
         views,
-        field: search ? (
-            <div ref={inline} className="local-dimensions-hubv2-bar-search">
-                <Search labels={labels} frameworkid={search.frameworkid} onChoose={search.onChoose} fieldRef={field} />
-            </div>
+        field: finder ? (
+            <div ref={inline} className="local-dimensions-hubv2-bar-search">{finder.draw(field, () => undefined)}</div>
         ) : null,
-        find: search ? (
+        find: finder ? (
             <button
                 ref={searchbutton}
                 type="button"
                 className={`${BAR_TIP} local-dimensions-hubv2-barbtn local-dimensions-hubv2-bar-find`}
-                data-dim-tip={labels.hubv2_search}
-                aria-label={labels.hubv2_search}
+                data-dim-tip={finder.label}
+                aria-label={finder.label}
                 aria-haspopup="dialog"
                 aria-expanded={searching}
                 aria-controls={searching ? searchid : undefined}
@@ -175,13 +201,35 @@ const Bar = (props: BarProps): ReactNode => {
     };
     // The context's list hangs from what stands for its button.
     const contextfrom = buttons.context.current ?? buttons.view.current;
+    /**
+     * Close the context's list for what was chosen in it, and have the focus where the list hung.
+     *
+     * @returns {void}
+     */
+    const leaveContext = (): void => {
+        contextfrom?.focus();
+        onLayer(null);
+    };
+    const wholerow = whole && {
+        ...whole,
+        /**
+         * Show everything.
+         *
+         * @returns {void}
+         */
+        onChoose: () => {
+            leaveContext();
+            whole.onChoose();
+        },
+    };
 
     return (
         <div ref={bar} data-region="hub-bar"
             className={stacked ? 'local-dimensions-hubv2-bar local-dimensions-hubv2-bar-stacked' : 'local-dimensions-hubv2-bar'}>
             {options ? null : (
                 <ContextButton labels={labels} context={context} open={layer === 'context'} listid={`${id}-context`}
-                    buttonRef={buttons.context} onPress={() => onLayer(layer === 'context' ? null : 'context')} />
+                    buttonRef={buttons.context} whole={whole}
+                    onPress={() => onLayer(layer === 'context' ? null : 'context')} />
             )}
             {structure}
             {(options ? ['field', 'views', 'find'] : ['field', 'find', 'views']).map((part) => (
@@ -189,20 +237,16 @@ const Bar = (props: BarProps): ReactNode => {
             ))}
             {options ?? children}
             {searching && searchbutton.current ? (
-                <Popover label={labels.hubv2_search} region="bar-search" id={searchid} anchor={searchbutton.current}
+                <Popover label={finder.label} region="bar-search" id={searchid} anchor={searchbutton.current}
                     width={SEARCH_WIDTH} listroom={SEARCH_ROOM} initialFocus={popfield} rtl={rtl} onClose={() => onLayer(null)}
                     head={null}>
-                    <Search labels={labels} frameworkid={search.frameworkid} fieldRef={popfield} onChoose={(item) => {
-                        onLayer(null);
-                        search.onChoose(item);
-                    }} />
+                    {finder.draw(popfield, () => onLayer(null))}
                 </Popover>
             ) : null}
             {layer === 'context' && contextfrom ? (
                 <ContextList labels={labels} context={context} id={`${id}-context`} anchor={contextfrom} rtl={rtl}
-                    onClose={() => onLayer(null)} onChoose={(choice) => {
-                        contextfrom.focus();
-                        onLayer(null);
+                    noun={noun} whole={wholerow} onClose={() => onLayer(null)} onChoose={(choice) => {
+                        leaveContext();
                         onContext(choice);
                     }} />
             ) : null}

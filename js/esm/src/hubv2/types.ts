@@ -130,6 +130,9 @@ export type CategoryHit = {
     frameworkcount: number,
     templatecount: number,
     hidden: boolean,
+    /** Its context, and whether the viewer manages templates in it; absent from an older answer. */
+    contextid?: number,
+    managestemplates?: boolean,
 };
 
 /**
@@ -356,9 +359,11 @@ export type FrameFacts = {
     view: string,
     // The view of a narrow page, which draws one pane.
     narrowview: string,
-    layout: 'outline' | 'map' | 'both' | 'none',
+    layout: 'outline' | 'map' | 'both' | 'plans' | 'none',
     outline: boolean,
     map: boolean,
+    // The open template between the list and the panel, in the Learning plans tab alone. Its bar names no structure and no view.
+    work?: boolean,
     panel: boolean,
     rail: boolean,
     none: boolean,

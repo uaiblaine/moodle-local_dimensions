@@ -22,6 +22,9 @@
  * finds others. A row says the category's own name first and its place under it, since a nested name cut at its end would keep
  * the parents and lose the category.
  *
+ * Another workspace may ask more of it: a first row for everything at once, the count of templates in place of structures, rows
+ * left out, and a name of its own. Without any of these it is the Competencies tab's.
+ *
  * Down enters the list, Enter in the field takes its first row: one that answers the text typed, and not a text before it. Pressed
  * while the answer is on its way, it waits for it.
  *
@@ -44,8 +47,28 @@ import {fill, fillCount} from './strings';
 import type {Labels} from './strings';
 import type {CategoryHit, HubContext} from './types';
 
-/** A place chosen: the site, or a category. */
+/** A place chosen: the site, or a category, whose counts are -1 when the search did not bring it. */
 export type ContextChoice = {type: 'system'} | {type: 'coursecat', category: CategoryHit};
+
+/** Everything at once, above the places: its name, whether it is what is shown, and what choosing it does. */
+export type ContextWhole = {label: string, current: boolean, onChoose: () => void};
+
+/** What a row counts of its category. */
+export type ContextNoun = 'frameworks' | 'templates';
+
+/** The string of each count, and the member of the category that has it. */
+const COUNTS: Record<ContextNoun, {words: string, of: 'frameworkcount' | 'templatecount'}> = {
+    frameworks: {words: 'hubv2_fw_count', of: 'frameworkcount'},
+    templates: {words: 'hubplans_count', of: 'templatecount'},
+};
+
+/** What another workspace asks of the rows. */
+export type ContextRowsOptions = {
+    whole?: ContextWhole,
+    noun?: ContextNoun,
+    // Whether a category is offered. One that the search did not bring is asked about by its name alone.
+    offers?: (hit: CategoryHit) => boolean,
+};
 
 /** The wait after the last key before the search runs, in milliseconds. */
 const DEBOUNCE_MS = 300;
@@ -72,6 +95,7 @@ export type ContextButtonProps = {
     listid: string,
     buttonRef: RefObject<HTMLButtonElement | null>,
     onPress: () => void,
+    whole?: ContextWhole,
 };
 
 /**
@@ -80,12 +104,16 @@ export type ContextButtonProps = {
  * @param {object} props The props.
  * @returns {ReactNode} The button, or the name alone where there is nowhere to go.
  */
-export const ContextButton = ({labels, context, open, listid, buttonRef, onPress}: ContextButtonProps): ReactNode => {
-    const name = context.needscategory ? labels.hubv2_context_choose : contextName(labels, context);
-    const icon = <i className={`fa ${context.type === 'system' ? 'fa-globe' : 'fa-folder'} local-dimensions-hubv2-bar-icon`}
+export const ContextButton = ({labels, context, open, listid, buttonRef, onPress, whole}: ContextButtonProps): ReactNode => {
+    // Where the hub stays in a category there is no more than that.
+    const all = whole?.current && !context.locked ? whole.label : null;
+    const choosing = context.needscategory && all === null;
+    const name = all ?? (choosing ? labels.hubv2_context_choose : contextName(labels, context));
+    const placeicon = context.type === 'system' ? 'fa-globe' : 'fa-folder';
+    const icon = <i className={`fa ${all === null ? placeicon : 'fa-layer-group'} local-dimensions-hubv2-bar-icon`}
         aria-hidden="true" />;
     const word = <span className="local-dimensions-hubv2-bar-contextname">{name}</span>;
-    const tip = context.path || name;
+    const tip = all ?? (context.path || name);
     if (context.locked) {
         return (
             <span className={`${BAR_TIP} local-dimensions-hubv2-bar-context local-dimensions-hubv2-bar-fixed`}
@@ -103,7 +131,7 @@ export const ContextButton = ({labels, context, open, listid, buttonRef, onPress
             data-dim-tip={tip}
             // The tooltip would only repeat the word beside it, while that is there.
             data-said={tip === name ? '' : undefined}
-            aria-label={context.needscategory ? name : fill(labels.hubv2_context_button, name)}
+            aria-label={choosing ? name : fill(labels.hubv2_context_button, name)}
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-controls={open ? listid : undefined}
@@ -125,10 +153,12 @@ export type ContextListProps = {
     onClose: () => void,
     // Another place was chosen; the list is closed by then.
     onChoose: (choice: ContextChoice) => void,
-};
+    // The list's name, when it is not for where the hub is.
+    title?: string,
+} & ContextRowsOptions;
 
-/** A row: the site, or a category; the one shown has the tick. */
-type Row = PickRow & {choice: ContextChoice};
+/** A row: the site, or a category, or everything at once, which is no place (null); the one shown has the tick. */
+type Row = PickRow & {choice: ContextChoice | null};
 
 /** What was found, and for which text and which box. */
 type Found = {query: string, hidden: boolean, items: CategoryHit[]};
@@ -140,10 +170,15 @@ type Found = {query: string, hidden: boolean, items: CategoryHit[]};
  * @param {object} context Where the hub is.
  * @param {string} query The text the categories were found by.
  * @param {Array} hits The categories.
+ * @param {object} options What else is asked of them.
  * @returns {Array} The rows.
  */
-export const contextRows = (labels: Labels, context: HubContext, query: string, hits: CategoryHit[]): Row[] => {
+export const contextRows = (labels: Labels, context: HubContext, query: string, hits: CategoryHit[],
+    {whole, noun = 'frameworks', offers = () => true}: ContextRowsOptions = {}): Row[] => {
     const site = labels.managecompetencies_context_system;
+    const {words, of} = COUNTS[noun];
+    // With everything shown, no place is.
+    const placed = !whole?.current;
     /**
      * A category's row.
      *
@@ -152,20 +187,26 @@ export const contextRows = (labels: Labels, context: HubContext, query: string, 
      */
     const rowOf = (hit: CategoryHit): Row => ({
         key: String(hit.id), name: hit.ownname, under: hit.name === hit.ownname ? [] : [hit.name],
-        note: hit.frameworkcount < 0 ? '' : fillCount(labels, 'hubv2_fw_count', hit.frameworkcount), hidden: hit.hidden,
-        current: context.type === 'coursecat' && context.id === hit.id, choice: {type: 'coursecat', category: hit},
+        note: hit[of] < 0 ? '' : fillCount(labels, words, hit[of]), hidden: hit.hidden,
+        current: placed && context.type === 'coursecat' && context.id === hit.id, choice: {type: 'coursecat', category: hit},
     });
-    const rows = hits.map(rowOf);
+    const offered = hits.filter(offers);
     if (query === '' && context.id > 0) {
-        const shown = rows.findIndex((row) => row.current);
+        const shown = offered.findIndex((hit) => hit.id === context.id);
         // Nobody counted the one shown when the search did not bring it.
-        const own = shown < 0 ? rowOf({id: context.id, name: context.path, ownname: context.name, hidden: context.hidden,
-            frameworkcount: -1, templatecount: 0}) : rows.splice(shown, 1)[0];
-        rows.unshift(own);
+        const own = shown < 0 ? {id: context.id, name: context.path, ownname: context.name, hidden: context.hidden,
+            frameworkcount: -1, templatecount: -1} : offered.splice(shown, 1)[0];
+        if (shown >= 0 || offers(own)) {
+            offered.unshift(own);
+        }
     }
+    const rows = offered.map(rowOf);
     if (context.cansystem && site.toLowerCase().includes(query.toLowerCase())) {
-        rows.unshift({key: 'system', name: site, under: [], note: '', hidden: false, current: context.type === 'system',
+        rows.unshift({key: 'system', name: site, under: [], note: '', hidden: false, current: placed && context.type === 'system',
             choice: {type: 'system'}});
+    }
+    if (whole && whole.label.toLowerCase().includes(query.toLowerCase())) {
+        rows.unshift({key: 'whole', name: whole.label, under: [], note: '', hidden: false, current: whole.current, choice: null});
     }
     return rows;
 };
@@ -176,7 +217,9 @@ export const contextRows = (labels: Labels, context: HubContext, query: string, 
  * @param {object} props The props.
  * @returns {ReactNode} The list, in a popover.
  */
-export const ContextList = ({labels, context, id, anchor, rtl, onClose, onChoose}: ContextListProps): ReactNode => {
+export const ContextList = (props: ContextListProps): ReactNode => {
+    const {labels, context, id, anchor, rtl, onClose, onChoose, whole, noun, offers,
+        title = labels.managecompetencies_context} = props;
     const [text, setText] = useState('');
     const [withhidden, setWithhidden] = useState<boolean | null>(null);
     const [found, setFound] = useState<Found | null>(null);
@@ -188,7 +231,7 @@ export const ContextList = ({labels, context, id, anchor, rtl, onClose, onChoose
     // The text Enter was pressed for before its answer came.
     const entered = useRef<string | null>(null);
     const query = text.trim();
-    const rows = contextRows(labels, context, found?.query ?? '', found?.items ?? []);
+    const rows = contextRows(labels, context, found?.query ?? '', found?.items ?? [], {whole, noun, offers});
     const answered = found !== null && found.query === query && found.hidden === withhidden;
 
     // The box is the viewer's saved one; without it nothing is asked, or hidden ones would come and go.
@@ -234,6 +277,8 @@ export const ContextList = ({labels, context, id, anchor, rtl, onClose, onChoose
         if (row.current) {
             anchor.focus();
             onClose();
+        } else if (row.choice === null) {
+            whole?.onChoose();
         } else {
             onChoose(row.choice);
         }
@@ -299,13 +344,13 @@ export const ContextList = ({labels, context, id, anchor, rtl, onClose, onChoose
     ) : null;
 
     return (
-        <Popover label={labels.managecompetencies_context} region="context-picker" id={id} anchor={anchor} width={LIST_WIDTH}
+        <Popover label={title} region="context-picker" id={id} anchor={anchor} width={LIST_WIDTH}
             listroom={LIST_ROOM} initialFocus={field} rtl={rtl} head={head} foot={foot} onClose={onClose}>
             <div className="visually-hidden" aria-live="polite">
                 {answered && query !== '' ? fillCount(labels, 'hubv2_searchresults', rows.length) : ''}
             </div>
             {rows.length > 0 ? (
-                <PickList labels={labels} label={labels.managecompetencies_context} rows={rows} busy={!answered && !failed}
+                <PickList labels={labels} label={title} rows={rows} busy={!answered && !failed}
                     rtl={rtl} listRef={list} onChoose={choose} onLeave={() => field.current?.focus()} />
             ) : null}
             {failed ? (
@@ -318,7 +363,7 @@ export const ContextList = ({labels, context, id, anchor, rtl, onClose, onChoose
                     }}>{labels.hubv2_insights_retry}</button>
                 </p>
             ) : null}
-            {!failed && answered && rows.length === 0 ? (
+            {!failed && answered && rows.length === 0 && found.items.length < CATEGORY_PAGE ? (
                 <p className="local-dimensions-hubv2-popline">{labels.hubv2_context_none}</p>
             ) : null}
             {answered && found.items.length >= CATEGORY_PAGE ? (

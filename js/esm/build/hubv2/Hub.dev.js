@@ -5,7 +5,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * The workspace of the hub's Competencies tab: a framework's tree as an outline (Outline.tsx, an ARIA
  * tree) and as a map of nodes (React Flow), side by side or one at a time, with a detail panel.
  *
- * The entry of the bundle (js/esm/bundle.json), mounted by templates/central/structure.mustache in the
+ * Drawn by the bundle's entry (js/esm/src/Entry.tsx), mounted by templates/central/structure.mustache in the
  * Outline, Map and Both views with the props classes/output/hub_map.php builds. One bar (Bar.tsx) has the context, the
  * structure, the search, the views and the tools; with no structure to show, EmptyHub.tsx has the context alone. Another
  * structure or another context draws the tab again (useplace.ts). A move between the three layouts does not: the bar asks the

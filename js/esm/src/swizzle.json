@@ -1,4 +1,8 @@
 {
+  "Entry": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "hubv2/AppearanceWindow": {
     "eject": "risky",
     "wrap": "risky"
@@ -316,6 +320,10 @@
     "wrap": "risky"
   },
   "hubv2/Window": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/PlansHub": {
     "eject": "risky",
     "wrap": "risky"
   }

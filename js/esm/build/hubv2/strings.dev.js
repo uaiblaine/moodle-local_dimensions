@@ -1060,22 +1060,23 @@ const OTHER = [
   ["tool_lp", "pointsgivenfor"],
   ["tool_lp", "visible"]
 ];
-const loadLabels = /* @__PURE__ */ __name(() => {
+const loadStrings = /* @__PURE__ */ __name((keys, other) => {
   const requests = [
-    ...KEYS.map((key) => ({ key, component: COMPONENT })),
-    ...OTHER.map(([component, key]) => ({ key, component }))
+    ...keys.map((key) => ({ key, component: COMPONENT })),
+    ...other.map(([component, key]) => ({ key, component }))
   ];
   return getStrings(requests).then((values) => {
     const labels = {};
-    KEYS.forEach((key, index) => {
+    keys.forEach((key, index) => {
       labels[key] = values[index];
     });
-    OTHER.forEach(([component, key], index) => {
-      labels[`${component}:${key}`] = values[KEYS.length + index];
+    other.forEach(([component, key], index) => {
+      labels[`${component}:${key}`] = values[keys.length + index];
     });
     return labels;
   });
-}, "loadLabels");
+}, "loadStrings");
+const loadLabels = /* @__PURE__ */ __name(() => loadStrings(KEYS, OTHER), "loadLabels");
 const fill = /* @__PURE__ */ __name((template, value) => (template || "").split("{$a}").join(value), "fill");
 const fillObject = /* @__PURE__ */ __name((template, values) => Object.entries(values).reduce(
   (text, [name, value]) => text.split(`{$a->${name}}`).join(value),
@@ -1088,6 +1089,7 @@ export {
   fill,
   fillCount,
   fillObject,
-  loadLabels
+  loadLabels,
+  loadStrings
 };
 //# sourceMappingURL=strings.dev.js.map

@@ -33,7 +33,7 @@ import type {Labels} from './strings';
 import type {ItemTools} from './itemtools';
 
 /** A button pressed: an action, or the item's menu. */
-export type ToolPress = (action: ActionId | 'menu', event: MouseEvent<HTMLElement>) => void;
+export type ToolPress<A extends string = ActionId> = (action: A | 'menu', event: MouseEvent<HTMLElement>) => void;
 
 /** What opens or closes an item's children, at the map's foot, for a card with no button of its own (cardstep.opensOnCard()). */
 export type ToolOpens = {
@@ -47,18 +47,18 @@ export type ToolOpens = {
 };
 
 /** The toolbar's props. */
-export type ToolbarProps = {
+export type ToolbarProps<A extends string = ActionId> = {
     labels: Labels,
     // The item's name, which the toolbar's and the menu button's names carry.
     name: string,
-    tools: ItemTools,
+    tools: ItemTools<A>,
     // Whether it sits in a row, without a box of its own.
     row: boolean,
     // Where the buttons' tooltips open: below on the list's first row, which has nothing above it.
     tipbelow?: boolean,
     menuopen: boolean,
     rtl: boolean,
-    onPress: ToolPress,
+    onPress: ToolPress<A>,
     opens?: ToolOpens | null,
     // Whether the item has a menu; a reader's has none.
     menu?: boolean,
@@ -101,7 +101,7 @@ const keepKeys = (event: KeyboardEvent): void => {
  * @param {object} props The props.
  * @returns {ReactNode} The toolbar.
  */
-export const Toolbar = (props: ToolbarProps): ReactNode => {
+export const Toolbar = <A extends string = ActionId>(props: ToolbarProps<A>): ReactNode => {
     const {labels, name, tools, row, tipbelow, menuopen, rtl, onPress, opens = null, menu = true} = props;
     const tip = `local-dimensions-hubv2-iconbtn local-dimensions-tip${tipbelow ? ' local-dimensions-tip-bottom' : ''}`;
     /**
@@ -110,7 +110,7 @@ export const Toolbar = (props: ToolbarProps): ReactNode => {
      * @param {object} view The action and its state.
      * @returns {ReactNode} The button.
      */
-    const button = (view: ActionView): ReactNode => {
+    const button = (view: ActionView<A>): ReactNode => {
         const {id, icon, label} = view.spec;
         const disabled = view.state === 'disabled';
         const glyph = <i className={`fa ${icon}`} aria-hidden="true" />;
