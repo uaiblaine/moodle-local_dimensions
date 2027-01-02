@@ -69,13 +69,7 @@ const createActs = /* @__PURE__ */ __name((at) => {
           return;
         }
         case "addcompetencies":
-          windows.withTemplate(id, ({ template: { contextid }, competencies }) => {
-            windows.open(`add ${id}`, (page) => page.addCompetencies({
-              templateid: id,
-              contextid,
-              excludeids: competencies.map((one) => one.id)
-            })).catch(notifyError);
-          });
+          windows.withTemplate(id, at().onAdd);
           return;
         case "people":
         case "courses":

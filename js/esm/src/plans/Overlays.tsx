@@ -34,10 +34,12 @@ import UsageWindow from '../hubv2/UsageWindow';
 import {PlanSheet} from './Foot';
 import {WHERE, keyGroups} from './keys';
 import type {PlanViewer} from './keys';
+import AddWindow from './AddWindow';
 import PositionWindow from './PositionWindow';
 import {drawnDetail} from './store';
 import type {PlansProps} from './props';
 import type {RowsBy, State} from './types';
+import type {Adding} from './useadding';
 import type {Courses} from './usecourses';
 import type {Layers} from './uselayers';
 import type {LinksOf} from './uselinkswindow';
@@ -63,6 +65,8 @@ export type OverlaysProps = {
     courses: Pick<Courses, 'take'>,
     // The links of one competency while their window is open, with what completing each may do.
     links: LinksOf,
+    // The window that adds competencies, while it is open.
+    adding: Adding,
     outcomes: Pick<PlansProps, 'courseoutcomes' | 'moduleoutcomes'>,
     // Gives a competency's row the focus.
     back: (competency: number) => void,
@@ -121,6 +125,17 @@ const LinksOver = (props: OverlaysProps): ReactNode => {
             note={labels.hubplans_links_everywhere} onClose={close} onLostFocus={() => back(layer.id)} />
     ) : null;
 };
+
+/**
+ * "Add competencies to …", while it is open. By its key another opening is another window.
+ *
+ * @param {object} props The props.
+ * @returns {ReactNode} The window, nothing while it is not open.
+ */
+const AddOver = ({labels, viewer: {rtl}, uses, adding: {layer}, toHome}: OverlaysProps): ReactNode => (layer ? (
+    <AddWindow key={layer.serial} labels={labels} rtl={rtl} access={uses.state.access.courses} {...layer.given}
+        onLostFocus={toHome} />
+) : null);
 
 /**
  * "Change position…", while it is open. By its key it is another window for another competency.
@@ -183,6 +198,7 @@ const Overlays = (props: OverlaysProps): ReactNode => {
             ) : null}
             <Position {...props} />
             <LinksOver {...props} />
+            <AddOver {...props} />
             {questions}
         </>
     );

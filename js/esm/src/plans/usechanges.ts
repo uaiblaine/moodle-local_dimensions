@@ -77,7 +77,6 @@ const take = (host: ChangesHost, {what, templateid, created, token}: PlansChange
         case 'imported':
             plans.refresh();
             return;
-        case 'competencies':
         case 'competency':
             competencies.rescue();
             plans.readTemplate(templateid).catch(notifyError);

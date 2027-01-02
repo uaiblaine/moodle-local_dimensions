@@ -34,37 +34,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class hub_javascript_guards_test extends \basic_testcase {
     /**
-     * A tree browser page that answers after a mode, query or framework switch is dropped.
-     *
-     * @return void
-     */
-    public function test_tree_browser_drops_a_page_for_a_reset_list(): void {
-        $source = $this->source('competency_tree_browser');
-        $guard = '/if \(generation !== state\.generation\) \{\s*return;\s*\}/';
-
-        $this->assertMatchesRegularExpression('/state\.generation \+= 1;/', $this->body($source, 'resetList'));
-        $this->assertStringContainsString('state.generation = 0;', $this->body($source, 'initBrowser'));
-
-        $top = $this->body($source, 'loadTopPage');
-        $this->assert_in_order($top, ['const generation = state.generation;', 'await browse(']);
-        $this->assertMatchesRegularExpression($guard, $this->between($top, 'await browse(', 'appendNodes('));
-        // A stale page must not clear the loading flag of the new list's first page.
-        $this->assertMatchesRegularExpression(
-            '/if \(generation === state\.generation\) \{\s*state\.loading = false;/',
-            substr($top, (int) strpos($top, 'finally {'))
-        );
-
-        $children = $this->body($source, 'loadChildren');
-        $this->assert_in_order($children, ['const generation = state.generation;', 'await browse(']);
-        $this->assertMatchesRegularExpression($guard, $this->between($children, 'await browse(', 'appendNodes('));
-
-        // Without it the stale call writes the empty message into the list the later switch is filling.
-        $apply = $this->body($source, 'applyMode');
-        $this->assert_in_order($apply, ['resetList(state);', 'const generation = state.generation;', 'await loadTopPage(state);']);
-        $this->assertMatchesRegularExpression($guard, $this->between($apply, 'await loadTopPage(state);', 'state.emptylabel'));
-    }
-
-    /**
      * Every write of an enrolment status names the method its answer was fetched for.
      *
      * The method segment stays live while a call is in flight, so reading state.method after the

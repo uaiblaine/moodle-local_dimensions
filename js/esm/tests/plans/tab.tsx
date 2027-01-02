@@ -36,6 +36,7 @@ import Workspace from '../../src/plans/Workspace';
 import {FRAME, WAY} from '../hubv2/frames';
 import {strictLabels} from './labels';
 import {amd as served, asked, detailOf, requests, resetServer, saved, site, template} from './server';
+import {addRequests, adding} from './addserver';
 import {WHOLE, WHOLE_WORDS, settle} from './workspace';
 
 /** The strings that are given something. */
@@ -43,12 +44,16 @@ const FILLED = new RegExp('(_active|_count|_counthidden|_none_here|_search_(hidd
     + '|_loadmore|_outline_remaining|_searchresults|_removefilter|_until|_ended|_late|_nowhidden|_nowvisible|_created|_refused'
     + '|_exportlimit|_duplicated|_context_button|_sheet_open|_visibility_unknown|_removecompetency_confirm|_position_title'
     + '|_move_(changed|unknown)|_notin|_stillin|_isback|_putback|_putback_unknown|_remove_unknown|_removed|_removed_plans'
+    + '|hubplans_add_(title|go|chosen|most|effect_plans)|hubplans_added|hubplans_addundone|hubplans_addundone_(stillin|unknown)'
     + '|_ifleaves_(active|done)|_coursecount|_courses_open|_nocourse_of|hubv2_links_title|hubv2_links_link_of)(_one)?$');
 
 /** The labels: a string is its key without its prefix, and what it is given; one the page does not bring throws. */
 export const LABELS = strictLabels((key) => {
     if (key === 'hubplans_drag_at' || key === 'hubplans_position') {
         return `${key === 'hubplans_position' ? 'competency' : 'at'} {$a->at} of {$a->of}`;
+    }
+    if (key === 'hubplans_added_some') {
+        return 'added {$a->added} not {$a->not}';
     }
     if (key in WHOLE_WORDS) {
         return WHOLE_WORDS[key];
@@ -79,6 +84,25 @@ const categories = (): object => ({items: site.places.filter(({kind}) => kind ==
     contextid: place.id, managestemplates: place.manages,
 }))});
 
+/** What the window that adds reads, over the structures and the competencies of the site (addserver.ts). */
+const READS: Record<string, (args: never) => Promise<unknown>> = {
+    'local_dimensions_list_template_structures': ({templateid}: {templateid: number}) => addRequests.structures(templateid),
+    'local_dimensions_browse_competencies': addRequests.browse,
+    'local_dimensions_search_competencies': addRequests.search,
+};
+const reading = ({methodname, args}: AjaxRequest): Promise<unknown> => {
+    const all = Object.entries(site.competencies).map(([id, one]) => ({id: Number(id), ...one,
+        place: one.place ?? {frameworkid: 9, frameworkname: 'F', parentid: 0, path: ''}}));
+    const structures = new Map(all.map(({place, hidden = false}) => [place.frameworkid, {
+        id: place.frameworkid, name: place.frameworkname, visible: !hidden}]));
+    Object.assign(adding, {
+        manages: true, told: site.access !== 'none', structures: [...structures.values()],
+        competencies: all.map(({id, name, place}) => ({id, name, idnumber: '', structure: place.frameworkid, parent: place.parentid,
+            colour: '', courses: Object.keys(site.links[id] ?? {}).length})),
+    });
+    return READS[methodname](args as never);
+};
+
 /** The competencies whose uses the panel asked for. */
 export const usesOf = (): unknown[] => asked('usage').filter(({limitnum}) => limitnum === FEW)
     .map(({competencyid}) => competencyid);
@@ -94,7 +118,7 @@ export const amd = {
                     if (one.methodname === 'local_dimensions_search_categories') {
                         return Promise.resolve(categories());
                     }
-                    return core.call([one])[0];
+                    return one.methodname in READS ? reading(one) : core.call([one])[0];
                 })};
             }
             case 'local_dimensions/central/plans_windows':

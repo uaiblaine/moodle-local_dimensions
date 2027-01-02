@@ -17955,10 +17955,17 @@ body.local-dimensions-hubv2-held {
     box-shadow: var(--local-dimensions-elevation-sm);
 }
 
-/* What the keyboard comes to stops over the foot. */
+/* What the keyboard or an answer comes to stops over the foot, and over the message that stands on that. The page has as much after
+   the last row whether the message is there or not: nothing moves under a finger as it goes. */
 .local-dimensions-hubv2-stacked .local-dimensions-plans-crow,
 .local-dimensions-hubv2-stacked .local-dimensions-plans-course {
-    scroll-margin-block: 0.5rem calc(var(--local-dimensions-hubv2-coverroom) + 0.5rem);
+    scroll-margin-block: 0.5rem calc(var(--local-dimensions-hubv2-coverroom) + 5rem);
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-rows::after {
+    block-size: 4.5rem;
+    content: "";
+    display: block;
 }
 
 /* Two lines, and no kind over them: lower than the other tab's. */
@@ -18119,6 +18126,12 @@ body.local-dimensions-hubv2-held {
     padding-top: 0;
 }
 
+/* How deep a row stands, which AddTree.tsx writes on it. */
+.local-dimensions-plans-addrow,
+.local-dimensions-plans-addgrey {
+    --local-dimensions-plans-add-level: 0;
+}
+
 /* A row: names are read whole, on as many lines as they take. */
 .local-dimensions-plans-addrow {
     position: relative;
@@ -18127,7 +18140,7 @@ body.local-dimensions-hubv2-held {
     gap: 0.25rem;
     min-height: 2.75rem;
     padding-block: 0.25rem;
-    padding-inline: calc(0.5rem + 1.25rem * var(--local-dimensions-plans-add-level, 0)) 0.5rem;
+    padding-inline: calc(0.5rem + 1.25rem * var(--local-dimensions-plans-add-level)) 0.5rem;
     border-radius: var(--local-dimensions-radius-sm);
     color: var(--local-dimensions-ink);
     cursor: pointer;
@@ -18150,7 +18163,6 @@ body.local-dimensions-hubv2-held {
 :root .local-dimensions-plans-addtree .local-dimensions-plans-addrow:focus,
 :root .local-dimensions-plans-addtree .local-dimensions-plans-addrow[aria-expanded="true"]:focus > :first-child {
     box-shadow: none;
-    outline: none;
 }
 
 :root .local-dimensions-plans-addtree .local-dimensions-plans-addrow:focus-visible {
@@ -18222,7 +18234,7 @@ body.local-dimensions-hubv2-held {
     gap: 0.25rem 0.5rem;
 }
 
-.local-dimensions-plans-addway {
+.local-dimensions-hubv2-dialog .local-dimensions-plans-addway {
     color: var(--local-dimensions-accent);
     font-weight: 600;
 }
@@ -18236,7 +18248,7 @@ body.local-dimensions-hubv2-held {
     flex-direction: column;
     gap: 1.25rem;
     padding-block: 0.75rem;
-    padding-inline: calc(0.5rem + 1.25rem * var(--local-dimensions-plans-add-level, 0)) 0.5rem;
+    padding-inline: calc(0.5rem + 1.25rem * var(--local-dimensions-plans-add-level)) 0.5rem;
 }
 
 .local-dimensions-plans-addgrey > span {
@@ -18605,7 +18617,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
    weights. */
 #page-wrapper #page .local-dimensions-enrol .btn-link,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link,
-.modal .local-dimensions-cb-scroll .btn-link,
 .modal .local-dimensions-modal-footer-links .btn-link {
     text-decoration: none;
 }
@@ -18614,8 +18625,6 @@ body.jsenabled .local-dimensions-plan-summary.local-dimensions-journey-on > .loc
 #page-wrapper #page .local-dimensions-enrol .btn-link:focus,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:hover,
 #page-wrapper #page .local-dimensions-hubv2 .btn-link:focus,
-.modal .local-dimensions-cb-scroll .btn-link:hover,
-.modal .local-dimensions-cb-scroll .btn-link:focus,
 .modal .local-dimensions-modal-footer-links .btn-link:hover,
 .modal .local-dimensions-modal-footer-links .btn-link:focus {
     color: var(--local-dimensions-accent-hover);

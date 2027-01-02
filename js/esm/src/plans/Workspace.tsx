@@ -63,6 +63,7 @@ import {orderOf} from './RowDrag';
 import {drawnDetail} from './store';
 import type {DrawnDetail} from './store';
 import {useActs} from './useacts';
+import {useAdding} from './useadding';
 import {useChanges} from './usechanges';
 import {useCourses} from './usecourses';
 import {useExport} from './useexport';
@@ -257,8 +258,8 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
      *
      * @returns {boolean} Whether it does.
      */
-    const covered = (): boolean => layers.isOpen() || where.open || loss.open() || links.open() || narrow.sheet
-        || coreDialogueOpen() || oldDialogueOpen();
+    const covered = (): boolean => layers.isOpen() || where.open || loss.open() || links.open() || adding.open()
+        || narrow.sheet || coreDialogueOpen() || oldDialogueOpen();
 
     // What is done.
     const {working, busy, hold} = useWorking();
@@ -267,6 +268,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
     const order = useOrder({labels, plans, notice, stop: work, back: toCompetency, ask: loss.ask, hold});
     const windows = useWindows({labels, plans, notice});
     const links = useLinksWindow({labels, plans, notice, courses});
+    const adding = useAdding({labels, plans, notice, order, stop: work, back: toCompetency, hold});
     const exports = useExport({labels, plans, notice, windows, say});
     const acts = useActs({
         plans, windows, exports, writes, order, setVisible, onFilter: narrow.toList,
@@ -277,7 +279,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
          * @returns {void}
          */
         onPosition: (of) => layers.open({kind: 'position', ...of}),
-        onLinks: links.show,
+        onLinks: links.show, onAdd: adding.show,
     });
     useChanges({labels, plans, notice, list, competencies: work});
     const opened = useOpened({labels, plans, list, competencies: work, name, say, onChosen: narrow.toTemplate});
@@ -337,8 +339,9 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
          *
          * @returns {boolean} Whether it would.
          */
-        busy: () => layers.isOpen() || where.open || loss.open() || links.open() || links.busy() || narrow.sheet || busy(),
-    }, [layer, where.open, loss.layer, links.layer, links.working, narrow.sheet, working]);
+        busy: () => layers.isOpen() || where.open || loss.open() || links.open() || links.busy() || adding.open()
+            || narrow.sheet || busy(),
+    }, [layer, where.open, loss.layer, links.layer, links.working, adding.layer === null, narrow.sheet, working]);
 
     /**
      * Read everything again.
@@ -573,7 +576,7 @@ const Workspace = (props: WorkspaceProps): ReactNode => {
             )}
             <div className="visually-hidden" aria-live="polite">{words}</div>
             <Overlays labels={labels} state={state} layers={layers} viewer={viewer} notice={notice} stop={work} order={order}
-                by={by} uses={uses} courses={courses} links={links} outcomes={props} back={toCompetency}
+                by={by} uses={uses} courses={courses} links={links} adding={adding} outcomes={props} back={toCompetency}
                 actions={{template: actOnOpen, competency: acts.competency}} sheet={narrow.sheet ? panel() : null}
                 onSheetClose={() => narrow.setSheet(false)}
                 onSheetReturn={() => (footbutton.current ?? panes.refs.name.current ?? name.current)?.focus()}

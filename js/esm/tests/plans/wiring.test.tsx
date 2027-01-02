@@ -118,7 +118,6 @@ describe('the page is told where the tab is', () => {
 describe('an action opens its window', () => {
     it.each([
         ['edit', 'openTemplate', {templateid: 2, token: 0}],
-        ['addcompetencies', 'addCompetencies', {templateid: 2, contextid: 20, excludeids: [501, 502, 503]}],
         ['people', 'manageParticipants', expect.objectContaining({templateid: 2, templatename: 'Nursing', contextid: 20,
             tab: 'cohorts'})],
         ['courses', 'manageParticipants', expect.objectContaining({tab: 'enrol',
@@ -140,10 +139,11 @@ describe('an action opens its window', () => {
         expect([windows, focus()]).toEqual([[[name, given]], 'competency 502']);
     });
 
-    it('which for a template that is not open is asked with its own context and competencies', async() => {
+    it('which for a template that is not open is asked with its own context', async() => {
         await openTab();
-        await choose(inList(4), 'addcompetencies');
-        expect([windows, title()]).toEqual([[['addCompetencies', {templateid: 4, contextid: 30, excludeids: [504]}]], 'Nursing']);
+        await choose(inList(4), 'people');
+        expect([windows, title()]).toEqual([[['manageParticipants', expect.objectContaining({templateid: 4, contextid: 30})]],
+            'Nursing']);
     });
 
     it('once for a press that comes twice', async() => {
@@ -210,7 +210,7 @@ describe('the order of the competencies', () => {
         await openTab();
         await choose(inWork(502), 'movetoposition');
         site.templates[1].competencies = [501, 503];
-        await answer(() => change('competencies', 2));
+        await answer(() => change('competency', 2));
         expect([dialog('position_title C502'), message()]).toEqual([null, 'notin C502']);
         await press(button('core:closebuttontitle'));
         await choose(inWork(503), 'movetoposition');
@@ -337,13 +337,14 @@ describe('a window that needs what is not read yet', () => {
     it('is the last one that was asked for', async() => {
         await openTab();
         hold('get');
-        await choose(inList(4), 'people');
         await choose(inList(4), 'addcompetencies');
+        await choose(inList(4), 'people');
         await answer(() => {
             give('get', 0);
             give('get', 0);
         });
-        expect(windows).toEqual([['addCompetencies', expect.objectContaining({templateid: 4})]]);
+        expect([windows, screen.queryByRole('dialog')]).toEqual([[['manageParticipants', expect.objectContaining({templateid: 4})]],
+            null]);
     });
 
     it('is told when the template was lost', async() => {
@@ -406,7 +407,7 @@ describe('one thing lies over the page at a time', () => {
         await hit('F10', {shiftKey: true});
         expect(screen.getByRole('menu', {name: 'actionsof C502'})).toBeInTheDocument();
         site.templates[1].competencies = [501, 503];
-        await answer(() => change('competencies', 2));
+        await answer(() => change('competency', 2));
         expect(screen.queryByRole('menu')).toBeNull();
         // Nor does anything go on as if it were open.
         act(() => inWork(501).focus());
@@ -837,16 +838,16 @@ it('starts with the panel hidden where there is little room, and nobody chose', 
 
 it('tells what a window could not open, or was refused', async() => {
     await openTab();
-    for (const name of ['openTemplate', 'deleteTemplate', 'addCompetencies', 'manageParticipants', 'exportTemplates',
+    for (const name of ['openTemplate', 'deleteTemplate', 'manageParticipants', 'exportTemplates',
         'openCompetency']) {
         answers[name] = () => Promise.reject(new Error(name));
     }
     errors.mockClear();
     await choose(inWork(502), 'editcompetency');
-    for (const item of ['edit', 'delete', 'addcompetencies', 'people', 'exportone']) {
+    for (const item of ['edit', 'delete', 'people', 'exportone']) {
         await choose(inList(2), item);
     }
     expect(errors.mock.calls.map(([error]) => error.message)).toEqual(['openCompetency', 'openTemplate', 'deleteTemplate',
-        'addCompetencies', 'manageParticipants', 'exportTemplates']);
+        'manageParticipants', 'exportTemplates']);
     refuse('get', null);
 });

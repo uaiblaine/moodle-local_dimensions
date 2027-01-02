@@ -13,7 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 /**
- * What changes the competencies of the open template: their order, a removal, and the undo of either.
+ * What changes the competencies of the open template: their order, a removal, and the undo of either and of an adding, which is
+ * useadding.ts's.
  *
  * Every way to order is one, place(): a drop, the arrows, the menu and the window each say between which two, by the order that is
  * drawn. What is asked for is drawn at once, over what was read (store.ts `ordering`), and written in the template's lane. What is
@@ -37,10 +38,11 @@ import {isMac, spokenShortcut} from '../hubv2/commands';
 import {isRefusal} from '../hubv2/moves';
 import {track} from '../hubv2/pending';
 import type {Asked} from '../hubv2/Question';
-import {fill, fillObject} from '../hubv2/strings';
+import {fill, fillCount, fillObject} from '../hubv2/strings';
 import type {Labels} from '../hubv2/strings';
+import {MOST} from './addlists';
 import {isAt, spotAt} from './order';
-import {placeCompetency, putBackCompetency, removeCompetency} from './repository';
+import {placeCompetency, putBackCompetency, removeCompetencies} from './repository';
 import {drawnDetail} from './store';
 import type {Change, RemoveAnswer, Spot, TemplateCompetency, TemplateDetail} from './types';
 import type {Notices, Telling} from './usenotice';
@@ -76,6 +78,8 @@ export type Order = {
     step: (competency: number, by: -1 | 1) => void,
     // Take one out. Only what cannot be taken back is asked about.
     remove: (competency: number) => void,
+    // Undo an adding (useadding.ts): take out what it added to a template, which may be another than the open one.
+    takeBack: (templateid: number, added: number[]) => void,
 };
 
 /** A competency of a template, and what it is called. */
@@ -116,6 +120,16 @@ type Task<A> = {
 
 /** How a request ended. */
 type End<A> = {answer: A} | {error: unknown};
+
+/**
+ * What a message offers that can be undone.
+ *
+ * @param {object} labels The labels.
+ * @param {Function} undo What undoes it.
+ * @returns {object} It, with the key for a screen reader.
+ */
+export const offerOf = (labels: Labels, undo: () => void): Pick<Telling, 'undo' | 'more'> =>
+    ({undo, more: fill(labels.hubv2_undo_key, spokenShortcut({key: 'Z', mod: true}, isMac()))});
 
 /**
  * What changes the competencies.
@@ -171,8 +185,7 @@ const createOrder = (at: () => OrderHost): Order => {
      * @param {Function} undo What undoes it.
      * @returns {object} It, with the key for a screen reader.
      */
-    const offer = (undo: () => void): Pick<Telling, 'undo' | 'more'> =>
-        ({undo, more: fill(at().labels.hubv2_undo_key, spokenShortcut({key: 'Z', mod: true}, isMac()))});
+    const offer = (undo: () => void): Pick<Telling, 'undo' | 'more'> => offerOf(at().labels, undo);
 
     /**
      * A new write.
@@ -501,7 +514,7 @@ const createOrder = (at: () => OrderHost): Order => {
              *
              * @returns {Promise} Resolves with the answer.
              */
-            send: () => removeCompetency(of.templateid, of.id),
+            send: () => removeCompetencies(of.templateid, [of.id]),
             unknown: fill(labels.hubplans_remove_unknown, of.name),
             /**
              * Say where it is, or that it is not there.
@@ -524,6 +537,60 @@ const createOrder = (at: () => OrderHost): Order => {
                 } else if (at().notice.isLast(job.turn)) {
                     tell(of, {text: leftWords(of.name, active),
                         ...(competency.canputback ? offer(() => putBack(of, competency, was)) : {})});
+                }
+            },
+        });
+    };
+
+    /**
+     * Take out what an adding put in: it is one thing done, in as few requests as the service takes.
+     *
+     * @param {number} templateid The template.
+     * @param {Array} ids They.
+     * @returns {void}
+     */
+    const takeBack = (templateid: number, ids: number[]): void => {
+        const {labels} = at();
+        // Nothing that is told of it names one.
+        const of = {templateid, id: ids[0], name: ''};
+        const job = jobOf(of);
+        lay(job, {does: 'remove', others: ids.slice(1)});
+        /**
+         * Say what became of them.
+         *
+         * @param {Array} order The competencies there are.
+         * @returns {object} What is told.
+         */
+        const found = (order: number[]): Telling => {
+            const left = ids.filter((id) => order.includes(id)).length;
+            return {text: left > 0 ? fillCount(labels, 'hubplans_addundone_stillin', left)
+                : fillCount(labels, 'hubplans_addundone', ids.length)};
+        };
+        write(job, {
+            /**
+             * Send it.
+             *
+             * @returns {Promise} Resolves with the last answer.
+             */
+            send: async(): Promise<RemoveAnswer> => {
+                let answer = await removeCompetencies(templateid, ids.slice(0, MOST));
+                for (let from = MOST; from < ids.length; from += MOST) {
+                    answer = await removeCompetencies(templateid, ids.slice(from, from + MOST));
+                }
+                return answer;
+            },
+            unknown: fillCount(labels, 'hubplans_addundone_unknown', ids.length),
+            found,
+            /**
+             * Tell what became of it.
+             *
+             * @param {object} answer The answer.
+             * @returns {void}
+             */
+            landed: ({order}) => {
+                at().plans.wrote();
+                if (at().notice.isLast(job.turn)) {
+                    tell(of, found(order));
                 }
             },
         });
@@ -557,6 +624,7 @@ const createOrder = (at: () => OrderHost): Order => {
 
     return {
         place,
+        takeBack,
         /**
          * Move one up or down by a place; with nowhere to go, nothing.
          *

@@ -18,6 +18,7 @@ import { isScoped, offeredKinds, withheldLines } from "../hubv2/usage";
 import UsageWindow from "../hubv2/UsageWindow";
 import { PlanSheet } from "./Foot";
 import { WHERE, keyGroups } from "./keys";
+import AddWindow from "./AddWindow";
 import PositionWindow from "./PositionWindow";
 import { drawnDetail } from "./store";
 import WorkMenu from "./WorkMenu";
@@ -60,11 +61,28 @@ const LinksOver = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 119,
+      lineNumber: 123,
       columnNumber: 9
     }
   ) : null;
 }, "LinksOver");
+const AddOver = /* @__PURE__ */ __name(({ labels, viewer: { rtl }, uses, adding: { layer }, toHome }) => layer ? /* @__PURE__ */ jsxDEV(
+  AddWindow,
+  {
+    labels,
+    rtl,
+    access: uses.state.access.courses,
+    ...layer.given,
+    onLostFocus: toHome
+  },
+  layer.serial,
+  false,
+  {
+    fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
+    lineNumber: 136,
+    columnNumber: 5
+  }
+) : null, "AddOver");
 const Position = /* @__PURE__ */ __name((props) => {
   const { labels, state, layers: { layer, close }, order, toHome } = props;
   const asked = layer?.kind === "position" ? layer : null;
@@ -83,7 +101,7 @@ const Position = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 141,
+      lineNumber: 156,
       columnNumber: 9
     }
   ) : null;
@@ -128,13 +146,13 @@ const Overlays = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-        lineNumber: 161,
+        lineNumber: 176,
         columnNumber: 13
       }
     ),
     sheet ? /* @__PURE__ */ jsxDEV(PlanSheet, { labels, state, nameRef: panelname, onClose: onSheetClose, onReturn: onSheetReturn, children: sheet }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 164,
+      lineNumber: 179,
       columnNumber: 17
     }) : null,
     layer?.kind === "keys" ? /* @__PURE__ */ jsxDEV(
@@ -151,7 +169,7 @@ const Overlays = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-        lineNumber: 169,
+        lineNumber: 184,
         columnNumber: 17
       }
     ) : null,
@@ -180,24 +198,29 @@ const Overlays = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-        lineNumber: 173,
+        lineNumber: 188,
         columnNumber: 17
       }
     ) : null,
     /* @__PURE__ */ jsxDEV(Position, { ...props }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 184,
+      lineNumber: 199,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(LinksOver, { ...props }, void 0, false, {
       fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-      lineNumber: 185,
+      lineNumber: 200,
+      columnNumber: 13
+    }),
+    /* @__PURE__ */ jsxDEV(AddOver, { ...props }, void 0, false, {
+      fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
+      lineNumber: 201,
       columnNumber: 13
     }),
     questions
   ] }, void 0, true, {
     fileName: "public/local/dimensions/js/esm/src/plans/Overlays.tsx",
-    lineNumber: 160,
+    lineNumber: 175,
     columnNumber: 9
   });
 }, "Overlays");

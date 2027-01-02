@@ -134,7 +134,6 @@ export type PlansWindowsModule = {
     openTemplate: (args: {contextid: number, token: number} | {templateid: number, token: number}) => unknown,
     openCompetency: (args: {templateid: number, competencyid: number, frameworkid: number}) => unknown,
     deleteTemplate: (args: {templateid: number, name: string}) => unknown,
-    addCompetencies: (args: {templateid: number, contextid: number, excludeids: number[]}) => unknown,
     manageParticipants: (args: {
         templateid: number, templatename: string, contextid: number, tab?: 'cohorts' | 'users' | 'roles' | 'enrol',
         rights: Record<'canassignroles' | 'canmanageenrol' | 'cancohortpage' | 'canuserpage' | 'canenrolpage', boolean>,

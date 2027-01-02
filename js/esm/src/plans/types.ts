@@ -178,8 +178,9 @@ export type CourseEnd = {kind: 'some', count: number}
     // None, in which words, and whether that is worth an alert.
     | {kind: 'none', words: string, alert: boolean} | null;
 
-/** What is done to a competency of a template: it goes elsewhere, leaves, or comes back. */
-export type Change = ({does: 'place'} & Spot) | {does: 'remove'} | ({does: 'put', competency: TemplateCompetency} & Spot);
+/** What is done to a competency of a template: it goes elsewhere, leaves, with the others that are named, or comes back. */
+export type Change = ({does: 'place'} & Spot) | {does: 'remove', others?: number[]}
+    | ({does: 'put', competency: TemplateCompetency} & Spot);
 
 /** A change of a template's competencies that is being written, by its number. */
 export type Laid = {serial: number, id: number} & Change;
@@ -187,7 +188,7 @@ export type Laid = {serial: number, id: number} & Change;
 /** What the services that change a template's competencies answer (local\template_order). `order` is what is stored by then. */
 export type PlaceAnswer = {status: 'placed' | 'same' | 'gone' | 'changed', order: number[]};
 export type RemoveAnswer = {removed: {id: number, afterid: number, beforeid: number | null}[], order: number[]};
-export type AddAnswer = {results: {id: number, status: 'added' | 'already' | 'hidden' | 'gone'}[], order: number[]};
+export type {AddAnswer} from './addlists';
 
 /** Where the list is of: the whole site, one context, or the category the hub was entered from and stays in. */
 export type Scope = {kind: 'whole'}
@@ -240,7 +241,7 @@ export type Start = {asked: Asked, page: ListPage | null, detail: TemplateDetail
 
 /** What a window of the page's script changed (the document's event local_dimensions:plans-changed). */
 export type PlansChange = {
-    what: 'saved' | 'deleted' | 'competencies' | 'competency' | 'people' | 'imported',
+    what: 'saved' | 'deleted' | 'competency' | 'people' | 'imported',
     templateid: number,
     created: boolean,
     token: number | null,

@@ -184,7 +184,7 @@ describe('a template deleted', () => {
 
 describe('the competencies', () => {
     it.each([
-        'competencies', 'competency', 'people',
+        'competency', 'people',
     ] as const)('after "%s" are read with the template alone, and its row', async(what) => {
         site.templates[0].competencies = [501, 503];
         site.templates[0].plans.active = 7;
@@ -206,7 +206,7 @@ describe('the competencies', () => {
         await does(() => tab.plans.describe(502));
         focusOn(row(502));
         site.templates[0].competencies = [501, 503];
-        await does(() => change('competencies', 1));
+        await does(() => change('competency', 1));
         expect(tab.plans.state.competency).toBe(503);
         expect(document.activeElement).toBe(row(503));
     });

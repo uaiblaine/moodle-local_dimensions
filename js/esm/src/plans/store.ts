@@ -440,8 +440,14 @@ export const openIn = ({list, detail}: State): 'there' | 'ask' | 'not' => {
 /** A row as it is drawn: with the visibility it is being given, and whether that is on its way. */
 export type DrawnRow = TemplateRow & {busy: boolean};
 
-/** What a change being written makes of how many competencies a template has. */
-const ADDS: Record<Laid['does'], number> = {place: 0, remove: -1, put: 1};
+/**
+ * What a change being written makes of how many competencies a template has.
+ *
+ * @param {object} laid The change.
+ * @returns {number} How many more.
+ */
+const adds = (laid: Laid): number =>
+    (laid.does === 'remove' ? -1 - (laid.others?.length ?? 0) : Number(laid.does === 'put'));
 
 /**
  * The rows as they are drawn, in the list's order.
@@ -451,7 +457,7 @@ const ADDS: Record<Laid['does'], number> = {place: 0, remove: -1, put: 1};
  */
 export const rowsOf = ({list, flying, ordering}: State): DrawnRow[] => list.rows.map((row) => ({
     ...row, visible: flying[row.id]?.visible ?? row.visible, busy: row.id in flying,
-    competencycount: (ordering[row.id] ?? []).reduce((count, {does}) => count + ADDS[does], row.competencycount),
+    competencycount: (ordering[row.id] ?? []).reduce((count, laid) => count + adds(laid), row.competencycount),
 }));
 
 /**

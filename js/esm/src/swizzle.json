@@ -323,6 +323,18 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "plans/AddPicks": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/AddTree": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
+  "plans/AddWindow": {
+    "eject": "risky",
+    "wrap": "risky"
+  },
   "plans/BarTools": {
     "eject": "risky",
     "wrap": "risky"

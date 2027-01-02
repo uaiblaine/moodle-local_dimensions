@@ -1,1 +1,1 @@
-s/\{place: 0, remove: -1, put: 1\}/{place: 0, remove: 0, put: 0}/;
+s/laid\.does === 'remove' \? -1 - \(laid\.others\?\.length \?\? 0\) : Number\(laid\.does === 'put'\)/0/;

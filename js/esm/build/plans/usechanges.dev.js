@@ -49,7 +49,6 @@ const take = /* @__PURE__ */ __name((host, { what, templateid, created, token })
     case "imported":
       plans.refresh();
       return;
-    case "competencies":
     case "competency":
       competencies.rescue();
       plans.readTemplate(templateid).catch(notifyError);

@@ -28,6 +28,7 @@
 
 import type {AjaxRequest} from '../../src/hubv2/amd';
 import type {AccessWord, Usage} from '../../src/hubv2/types';
+import {MOST} from '../../src/plans/addlists';
 import type {
     AddAnswer, DetailAnswer, Group, ListPage, PlaceAnswer, RemoveAnswer, SearchAnswer, TemplateRow,
 } from '../../src/plans/types';
@@ -343,7 +344,15 @@ const place = ({templateid, competencyid, afterid = null, beforeid = null, expec
     return {status: one.competencies.join() === order.join() ? 'same' : 'placed', order: one.competencies};
 };
 
+/** Refuse more than one request takes, as both services do (template_order::MOST). */
+const most = (ids: number[]): void => {
+    if (ids.length === 0 || ids.length > MOST) {
+        throw refusal('invalidparameter');
+    }
+};
+
 const remove = ({templateid, competencyids}: {templateid: number, competencyids: number[]}): RemoveAnswer => {
+    most(competencyids);
     const one = written(templateid, 'template_gone');
     const order = one.competencies;
     one.competencies = order.filter((id) => !competencyids.includes(id));
@@ -353,6 +362,7 @@ const remove = ({templateid, competencyids}: {templateid: number, competencyids:
 
 const add = ({templateid, competencyids, afterid = null, beforeid = null}: {templateid: number, competencyids: number[],
     afterid?: number | null, beforeid?: number | null}): AddAnswer => {
+    most(competencyids);
     const one = written(templateid, 'template_gone');
     const results: AddAnswer['results'] = competencyids.map((id) => {
         const {readable = false, hidden = false} = site.competencies[id] ?? {};

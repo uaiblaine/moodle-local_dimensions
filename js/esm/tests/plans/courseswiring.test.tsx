@@ -322,7 +322,7 @@ describe('the window of the links', () => {
         await openTab();
         await press(end(502));
         site.templates[1].competencies = [501, 503];
-        await answer(() => change('competencies', 2));
+        await answer(() => change('competency', 2));
         expect([dialog(), message(), keys()]).toEqual([null, 'notin C502', ['501', '503']]);
     });
 

@@ -65,3 +65,8 @@ it('gives a finger 44 pixels of each button, and brings no row under the foot', 
     expect(saying('stacked .local-dimensions-plans-crow')).toContain('--local-dimensions-hubv2-coverroom');
     expect(saying('plans-cend', 'pointer: coarse')).toContain('min-height: 2.75rem');
 });
+
+it('brings no row under the message that stands on the foot, and has room for the last one over it', () => {
+    expect(saying('stacked .local-dimensions-plans-crow')).toContain('(var(--local-dimensions-hubv2-coverroom) + 5rem)');
+    expect(saying('stacked .local-dimensions-plans-rows::after')).toContain('block-size: 4.5rem');
+});

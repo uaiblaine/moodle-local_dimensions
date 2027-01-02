@@ -191,12 +191,12 @@ const openIn = /* @__PURE__ */ __name(({ list, detail }) => {
   const { scope } = list.asked;
   return detail.id !== NONE && left(list) > 0 && (scope.kind === "whole" || detail.detail?.template.contextid === scope.contextid) ? "ask" : "not";
 }, "openIn");
-const ADDS = { place: 0, remove: -1, put: 1 };
+const adds = /* @__PURE__ */ __name((laid) => laid.does === "remove" ? -1 - (laid.others?.length ?? 0) : Number(laid.does === "put"), "adds");
 const rowsOf = /* @__PURE__ */ __name(({ list, flying, ordering }) => list.rows.map((row) => ({
   ...row,
   visible: flying[row.id]?.visible ?? row.visible,
   busy: row.id in flying,
-  competencycount: (ordering[row.id] ?? []).reduce((count, { does }) => count + ADDS[does], row.competencycount)
+  competencycount: (ordering[row.id] ?? []).reduce((count, laid) => count + adds(laid), row.competencycount)
 })), "rowsOf");
 const groupsOf = /* @__PURE__ */ __name((state) => {
   const rows = rowsOf(state);

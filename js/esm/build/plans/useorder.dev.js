@@ -1,7 +1,8 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 /**
- * What changes the competencies of the open template: their order, a removal, and the undo of either.
+ * What changes the competencies of the open template: their order, a removal, and the undo of either and of an adding, which is
+ * useadding.ts's.
  *
  * Every way to order is one, place(): a drop, the arrows, the menu and the window each say between which two, by the order that is
  * drawn. What is asked for is drawn at once, over what was read (store.ts `ordering`), and written in the template's lane. What is
@@ -23,12 +24,14 @@ import { notifyError } from "../hubv2/amd";
 import { isMac, spokenShortcut } from "../hubv2/commands";
 import { isRefusal } from "../hubv2/moves";
 import { track } from "../hubv2/pending";
-import { fill, fillObject } from "../hubv2/strings";
+import { fill, fillCount, fillObject } from "../hubv2/strings";
+import { MOST } from "./addlists";
 import { isAt, spotAt } from "./order";
-import { placeCompetency, putBackCompetency, removeCompetency } from "./repository";
+import { placeCompetency, putBackCompetency, removeCompetencies } from "./repository";
 import { drawnDetail } from "./store";
 const LONG = 1e3;
 const GONE = "template_gone";
+const offerOf = /* @__PURE__ */ __name((labels, undo) => ({ undo, more: fill(labels.hubv2_undo_key, spokenShortcut({ key: "Z", mod: true }, isMac())) }), "offerOf");
 const createOrder = /* @__PURE__ */ __name((at) => {
   let serials = 0;
   const tails = /* @__PURE__ */ new Map();
@@ -41,7 +44,7 @@ const createOrder = /* @__PURE__ */ __name((at) => {
   const isOpen = /* @__PURE__ */ __name((templateid) => at().plans.now().detail.id === templateid, "isOpen");
   const backTo = /* @__PURE__ */ __name(({ templateid, id }) => () => at().back(isOpen(templateid) ? id : null), "backTo");
   const tell = /* @__PURE__ */ __name((of, telling) => at().notice.tell({ ...telling, back: backTo(of) }), "tell");
-  const offer = /* @__PURE__ */ __name((undo) => ({ undo, more: fill(at().labels.hubv2_undo_key, spokenShortcut({ key: "Z", mod: true }, isMac())) }), "offer");
+  const offer = /* @__PURE__ */ __name((undo) => offerOf(at().labels, undo), "offer");
   const jobOf = /* @__PURE__ */ __name((of, move2 = null) => ({ of, serial: ++serials, turn: at().notice.end(), sent: false, passed: false, told: null, move: move2 }), "jobOf");
   const lay = /* @__PURE__ */ __name(({ of: { templateid, id }, serial }, change) => at().plans.change({ type: "lays", id: templateid, laid: { serial, id, ...change } }), "lay");
   const settle = /* @__PURE__ */ __name(({ of, serial }, order) => at().plans.change({ type: "ordered", id: of.templateid, serial, order }), "settle");
@@ -250,7 +253,7 @@ const createOrder = /* @__PURE__ */ __name((at) => {
        *
        * @returns {Promise} Resolves with the answer.
        */
-      send: /* @__PURE__ */ __name(() => removeCompetency(of.templateid, of.id), "send"),
+      send: /* @__PURE__ */ __name(() => removeCompetencies(of.templateid, [of.id]), "send"),
       unknown: fill(labels.hubplans_remove_unknown, of.name),
       /**
        * Say where it is, or that it is not there.
@@ -278,6 +281,44 @@ const createOrder = /* @__PURE__ */ __name((at) => {
       }, "landed")
     });
   }, "takeOut");
+  const takeBack = /* @__PURE__ */ __name((templateid, ids) => {
+    const { labels } = at();
+    const of = { templateid, id: ids[0], name: "" };
+    const job = jobOf(of);
+    lay(job, { does: "remove", others: ids.slice(1) });
+    const found = /* @__PURE__ */ __name((order) => {
+      const left = ids.filter((id) => order.includes(id)).length;
+      return { text: left > 0 ? fillCount(labels, "hubplans_addundone_stillin", left) : fillCount(labels, "hubplans_addundone", ids.length) };
+    }, "found");
+    write(job, {
+      /**
+       * Send it.
+       *
+       * @returns {Promise} Resolves with the last answer.
+       */
+      send: /* @__PURE__ */ __name(async () => {
+        let answer = await removeCompetencies(templateid, ids.slice(0, MOST));
+        for (let from = MOST; from < ids.length; from += MOST) {
+          answer = await removeCompetencies(templateid, ids.slice(from, from + MOST));
+        }
+        return answer;
+      }, "send"),
+      unknown: fillCount(labels, "hubplans_addundone_unknown", ids.length),
+      found,
+      /**
+       * Tell what became of it.
+       *
+       * @param {object} answer The answer.
+       * @returns {void}
+       */
+      landed: /* @__PURE__ */ __name(({ order }) => {
+        at().plans.wrote();
+        if (at().notice.isLast(job.turn)) {
+          tell(of, found(order));
+        }
+      }, "landed")
+    });
+  }, "takeBack");
   const find = /* @__PURE__ */ __name((id) => {
     const detail = open();
     const competency = detail?.competencies.find((one) => one.id === id);
@@ -291,6 +332,7 @@ const createOrder = /* @__PURE__ */ __name((at) => {
   }, "place");
   return {
     place,
+    takeBack,
     /**
      * Move one up or down by a place; with nowhere to go, nothing.
      *
@@ -344,6 +386,7 @@ const useOrder = /* @__PURE__ */ __name((host) => {
 }, "useOrder");
 export {
   LONG,
+  offerOf,
   useOrder
 };
 //# sourceMappingURL=useorder.dev.js.map

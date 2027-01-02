@@ -17,6 +17,7 @@ Feature: Manage a learning plan template's competencies in the Competency hub
       | Beta competency   | BC2      | BF1                 |
       | Delta competency  | DC4      | BF1                 |
       | Gamma competency  | GC3      | OF2                 |
+      | Delta of others   | DO5      | OF2                 |
     And the following "core_competency > templates" exist:
       | shortname    |
       | Skills plan  |
@@ -84,23 +85,53 @@ Feature: Manage a learning plan template's competencies in the Competency hub
     And I open the learning plan template "Skills plan"
     And "Delta competency" "local_dimensions > Template competency" should not exist
     And I click on "Add…" "button" in the "[data-region='template']" "css_element"
-    Then I should see "Alpha competency (Already on this plan)" in the "Browse structures" "dialogue"
-    And the "//input[@aria-label='Alpha competency']" "xpath_element" should be disabled
-    When I click on "//input[@type='checkbox'][@aria-label='Delta competency']" "xpath_element" in the "Browse structures" "dialogue"
-    And I click on "Add selected" "button" in the "Browse structures" "dialogue"
-    Then "Delta competency" "local_dimensions > Template competency" should exist
+    # It opens on the structure most of them are of.
+    Then the field "Structure" matches value "Behat framework"
+    And "//*[@role='treeitem'][@aria-disabled='true'][contains(., 'Alpha competency')][contains(., 'Already in this template')]" "xpath_element" should exist in the "Add competencies to “Skills plan”" "dialogue"
+    And "//*[@role='treeitem'][@aria-disabled='true'][contains(., 'Delta competency')]" "xpath_element" should not exist in the "Add competencies to “Skills plan”" "dialogue"
+    When I click on "Delta competency" "text" in the "Add competencies to “Skills plan”" "dialogue"
+    And I click on "Add 1" "button" in the "Add competencies to “Skills plan”" "dialogue"
+    Then "Add competencies to “Skills plan”" "dialogue" should not exist
+    And I should see "1 competency was added." in the "[data-region='move-toast']" "css_element"
+    And "Delta competency" "local_dimensions > Template competency" should exist
     And "Delta competency" "text" should appear after "Gamma competency" "text" in the "[data-region='template']" "css_element"
     # It is the server's: the page read again has it.
     When I reload the page
     Then "Delta competency" "local_dimensions > Template competency" should exist
+
+  Scenario: Competencies of two structures are added at once by one text, and the adding is undone
+    When I visit "/local/dimensions/central.php?tab=plans"
+    And I open the learning plan template "Skills plan"
+    And I click on "Add…" "button" in the "[data-region='template']" "css_element"
+    And I set the field "Search in every structure" to "delta"
+    And I click on "Delta competency" "text" in the "Add competencies to “Skills plan”" "dialogue"
+    And I click on "Delta of others" "text" in the "Add competencies to “Skills plan”" "dialogue"
+    # The picks outlive the text they were found by.
+    And I set the field "Search in every structure" to "alpha"
+    And "Delta of others" "text" should not exist in the "Add competencies to “Skills plan”" "dialogue"
+    And I click on "Add 2" "button" in the "Add competencies to “Skills plan”" "dialogue"
+    Then "Add competencies to “Skills plan”" "dialogue" should not exist
+    And I should see "2 competencies were added." in the "[data-region='move-toast']" "css_element"
+    And "Gamma competency" "text" should appear before "Delta competency" "text" in the "[data-region='template']" "css_element"
+    And "Delta competency" "text" should appear before "Delta of others" "text" in the "[data-region='template']" "css_element"
+    And the focused element is "Delta competency" "local_dimensions > Template competency"
+    When I click on "Undo" "button" in the "[data-region='move-toast']" "css_element"
+    Then I should see "2 competencies left the template." in the "[data-region='move-toast']" "css_element"
+    And "Delta competency" "local_dimensions > Template competency" should not exist
+    And "Delta of others" "local_dimensions > Template competency" should not exist
+    # It is the server's: the page read again has those there were.
+    When I reload the page
+    Then "Gamma competency" "local_dimensions > Template competency" should exist
+    And "Delta competency" "local_dimensions > Template competency" should not exist
+    And "Delta of others" "local_dimensions > Template competency" should not exist
 
   Scenario: A template without a competency offers to add the first one
     When I visit "/local/dimensions/central.php"
     And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
     And I open the learning plan template "Other plan"
     And I click on "Add competencies…" "button" in the "[data-region='template']" "css_element"
-    And I click on "//input[@type='checkbox'][@aria-label='Alpha competency']" "xpath_element" in the "Browse structures" "dialogue"
-    And I click on "Add selected" "button" in the "Browse structures" "dialogue"
+    And I click on "Alpha competency" "text" in the "Add competencies to “Other plan”" "dialogue"
+    And I click on "Add 1" "button" in the "Add competencies to “Other plan”" "dialogue"
     Then "Alpha competency" "local_dimensions > Template competency" should exist
     And "Add competencies…" "button" should not exist in the "[data-region='template']" "css_element"
 
