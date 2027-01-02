@@ -79,6 +79,7 @@ class browse_competencies extends external_api {
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @return array Keys: items (list of {id, shortname, idnumber, haschildren, path}), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
         int $frameworkid,
@@ -96,6 +97,7 @@ class browse_competencies extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
         $frameworkid = $params['frameworkid'];
         $parentid = max(0, $params['parentid']);
         $query = $params['query'];

@@ -632,8 +632,9 @@ mutations/             one spec per area (plan_access, detail_access, sec_*, fol
   press. It compares words first; sizes are the observer's. What changes with each press for the cards' toolbars is in `ToolsContext`, or every card is drawn again.
 - **Where cards have no room between them for a toolbar is `arranged.footed`**, the board and the network, and not `board`: the board's own things (reading, heads, frames) ask that.
 - **The network is not mirrored right to left, and its side keys are the screen's** (`useSides()`), unlike the tree's. Gates of these: `mutations/hub_network.conf`.
-- **The tree's three reading services admit a guest who was given the right, and the two that read the whole structure do not** (`guest_reads_test`): the hub's category page lets
-  that guest in, as core's own services do, and would stop at its first branch.
+- **The hub answers no guest, whatever a site lets its guests read** (owner, 2027-01-01): `central.php` and `is_available()` of both tabs refuse one, and a
+  service that a right to view is enough for calls `helper::require_no_guest()` right after its parameters, before it looks for anything. What writes needs no
+  such call: core grants a guest no capability that writes. `every_door_test` finds a new service with neither. Gates: `mutations/hub_guests.conf`.
 - **A test's fake of the map that takes its time runs by a fake clock** (`glides()` in `useframing.test.tsx`), and what it was told to do is taken back before
   each test: an interval of the real clock went on under the tests after it, and moved their map on a loaded machine.
 - **A relation is written by `userelations.ts` alone, in the moves' lane**: the list, the write and the list again are one request, and

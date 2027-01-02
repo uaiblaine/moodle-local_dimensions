@@ -69,6 +69,7 @@ class search_structure extends external_api {
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
      * @return array Keys: items (list of competency records with ancestor path), total (int).
+     * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(int $frameworkid, string $query, int $limitfrom = 0, int $limitnum = 25): array {
         global $DB;
@@ -79,6 +80,7 @@ class search_structure extends external_api {
             'limitfrom' => $limitfrom,
             'limitnum' => $limitnum,
         ]);
+        helper::require_no_guest();
         $frameworkid = $params['frameworkid'];
         $query = $params['query'];
         $limitfrom = max(0, $params['limitfrom']);

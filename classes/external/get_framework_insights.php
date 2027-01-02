@@ -138,15 +138,13 @@ class get_framework_insights extends external_api {
         global $DB;
 
         $params = self::validate_parameters(self::execute_parameters(), ['frameworkid' => $frameworkid]);
+        helper::require_no_guest();
         $framework = competency_framework::get_record(['id' => $params['frameworkid']]);
         if (!$framework) {
             throw self::missing_framework();
         }
         $context = $framework->get_context();
         self::validate_context($context);
-        if (isguestuser()) {
-            throw new \moodle_exception('noguest');
-        }
         api::require_enabled();
         // The hub's lists leave out a framework in a category local_unlistedcourses withholds from
         // the viewer; asked by id, the framework is refused the way a missing one is.
