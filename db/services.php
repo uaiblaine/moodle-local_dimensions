@@ -90,11 +90,11 @@ $functions = [
         'readonlysession' => true,
     ],
 
-    // Competency hub Plans tab — autocomplete search.
+    // Competency hub: a search over every readable framework, or over those a template is offered competencies from.
     'local_dimensions_search_competencies' => [
         'classname' => 'local_dimensions\external\search_competencies',
         'methodname' => 'execute',
-        'description' => 'Search competencies across readable frameworks for the Competency hub.',
+        'description' => 'Search competencies across readable frameworks, or across those a template is offered.',
         'type' => 'read',
         'capabilities' => 'moodle/competency:competencyview',
         'ajax' => true,
@@ -303,6 +303,15 @@ $functions = [
         'description' => 'Read one learning plan template with its numbers and its competencies.',
         'type' => 'read',
         'capabilities' => 'moodle/competency:templateview',
+        'ajax' => true,
+        'readonlysession' => true,
+    ],
+    'local_dimensions_list_template_structures' => [
+        'classname' => 'local_dimensions\external\list_template_structures',
+        'methodname' => 'execute',
+        'description' => 'List the competency frameworks a learning plan template is offered competencies from.',
+        'type' => 'read',
+        'capabilities' => 'moodle/competency:templatemanage',
         'ajax' => true,
         'readonlysession' => true,
     ],

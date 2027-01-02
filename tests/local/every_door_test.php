@@ -138,6 +138,7 @@ final class every_door_test extends \basic_testcase {
         'list_template_cohort_roles' => [self::ROLES, self::TEMPLATES_READ],
         'list_template_cohorts' => [self::NO_GUEST, "require_capability('moodle/competency:templateview', \$context)"],
         'list_template_participants' => [self::NO_GUEST, "require_capability('moodle/competency:templateview', \$context)"],
+        'list_template_structures' => [self::NO_GUEST, 'template_order::held(', 'template_structures::items('],
         'preview_import_templates' => [self::TEMPLATES],
         'queue_enrol_action' => [self::TEMPLATES, 'enrol_methods::allowed_map(', 'process_enrol_method::queue('],
         'remove_cohort_role' => [self::ROLES, self::TEMPLATES_READ, 'api::delete_cohort_role_assignment('],
@@ -146,7 +147,7 @@ final class every_door_test extends \basic_testcase {
         // The search keeps the categories the caller may read.
         'search_categories' => [self::NO_GUEST, 'helper::central_category_search('],
         'search_cohort_role_users' => [self::NO_GUEST, self::ROLES, self::TEMPLATES_READ, 'user_search::page('],
-        'search_competencies' => [self::NO_GUEST, 'unlisted_categories::filter_by_context(',
+        'search_competencies' => [self::NO_GUEST, 'template_order::held(', 'unlisted_categories::filter_by_context(',
             'competency_framework::can_read_context('],
         'search_linkable_courses' => [self::NO_GUEST, "require_capability('moodle/competency:competencyview', \$frameworkcontext)",
             'helper::manageable_course_constraint('],

@@ -32,6 +32,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_dimensions\helper;
 use local_dimensions\local\plaintext;
+use local_dimensions\local\template_structures;
 
 /**
  * Web service: framework-scoped competency browse (lazy children) and search, paginated.
@@ -78,7 +79,8 @@ class browse_competencies extends external_api {
      * @param string $query Search text; MIN_QUERY_LENGTH characters or more switch to search mode.
      * @param int $limitfrom Offset.
      * @param int $limitnum Page size.
-     * @return array Keys: items (list of {id, shortname, idnumber, haschildren, path}), total (int).
+     * @return array Keys: items (list of {id, shortname, idnumber, haschildren, path, bgcolor,
+     *     coursecount}), total (int).
      * @throws \moodle_exception noguest for the guest.
      */
     public static function execute(
@@ -141,6 +143,7 @@ class browse_competencies extends external_api {
                 $pathsbyid[(int) $record->id] = $record->path;
             }
             $breadcrumbs = helper::competency_breadcrumbs($pathsbyid, $context);
+            $marks = template_structures::marks(array_keys($pathsbyid));
             // Plain spelling: the tree browser writes names through textContent and aria-label.
             foreach ($records as $record) {
                 $items[] = [
@@ -149,7 +152,7 @@ class browse_competencies extends external_api {
                     'idnumber' => (string) $record->idnumber,
                     'haschildren' => !empty($haschildren[(int) $record->id]),
                     'path' => $breadcrumbs[(int) $record->id]['path'] ?? '',
-                ];
+                ] + $marks[(int) $record->id];
             }
         }
 
@@ -189,6 +192,14 @@ class browse_competencies extends external_api {
                 'idnumber' => new external_value(PARAM_RAW, 'Competency ID number'),
                 'haschildren' => new external_value(PARAM_BOOL, 'Whether the competency has child competencies'),
                 'path' => new external_value(PARAM_TEXT, 'Human-readable ancestor path (empty for roots/browse roots)'),
+                'bgcolor' => new external_value(PARAM_TEXT, 'Its colour, as #rrggbb or #rgb, empty for none'),
+                'coursecount' => new external_value(
+                    PARAM_INT,
+                    'Number of courses it is linked to that the caller manages, null for who is told of none',
+                    VALUE_REQUIRED,
+                    null,
+                    NULL_ALLOWED
+                ),
             ])),
             'total' => new external_value(PARAM_INT, 'Total matches for this query/parent across all pages'),
         ]);

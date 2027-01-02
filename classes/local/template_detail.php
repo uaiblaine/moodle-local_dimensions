@@ -209,7 +209,7 @@ final class template_detail {
             $place = \context::instance_by_id((int) $framework->get('contextid'), IGNORE_MISSING);
             return $place && competency_framework::can_manage_context($place);
         }, $frameworks);
-        $open = array_flip(template_order::open_structures($frameworks));
+        $standings = template_order::standings($frameworks);
         $coursecounts = $courses ? helper::count_manageable_courses_by_competency(array_keys($paths)) : null;
         $breadcrumbs = helper::competency_breadcrumbs($paths, $context);
         $metadata = competency_metadata_cache::get_many(array_keys($paths));
@@ -219,6 +219,7 @@ final class template_detail {
             $id = (int) $competency->get('id');
             $frameworkid = (int) $competency->get('competencyframeworkid');
             $framework = $frameworks[$frameworkid] ?? null;
+            $standing = $standings[$frameworkid] ?? template_order::GONE;
             $level = (int) $competency->get_level();
             $rows[] = [
                 'id' => $id,
@@ -231,8 +232,8 @@ final class template_detail {
                 'bgcolor' => (string) ($metadata[$id]['bgcolor'] ?? ''),
                 'canedit' => $editable[$frameworkid] ?? false,
                 'parentid' => (int) $competency->get('parentid'),
-                'structurehidden' => $framework && !$framework->get('visible'),
-                'canputback' => isset($open[$frameworkid]),
+                'structurehidden' => $standing === template_order::HIDDEN,
+                'canputback' => $standing === template_order::OPEN,
                 'coursecount' => $coursecounts[$id] ?? null,
                 'byrule' => (string) $competency->get('ruletype') !== ''
                     && (int) $competency->get('ruleoutcome') === competency::OUTCOME_COMPLETE,

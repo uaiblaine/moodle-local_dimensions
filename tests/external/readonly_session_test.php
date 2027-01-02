@@ -83,6 +83,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_dimensions\external\list_templates::class)]
 #[CoversClass(\local_dimensions\external\search_templates::class)]
 #[CoversClass(\local_dimensions\external\get_template::class)]
+#[CoversClass(\local_dimensions\external\list_template_structures::class)]
 #[CoversClass(\local_dimensions\external\get_competency_panel_sections::class)]
 final class readonly_session_test extends \advanced_testcase {
     /** @var string[] The plugin's application-mode cache definitions (db/caches.php), purged before every call. */
@@ -195,6 +196,7 @@ final class readonly_session_test extends \advanced_testcase {
             'local_dimensions_list_templates' => ['query' => 'Probe', 'competencyids' => (string) $f['childid']],
             'local_dimensions_search_templates' => ['query' => 'Probe'],
             'local_dimensions_get_template' => ['templateid' => $f['templateid']],
+            'local_dimensions_list_template_structures' => ['templateid' => $f['templateid']],
         ];
     }
 
@@ -259,7 +261,7 @@ final class readonly_session_test extends \advanced_testcase {
         $exercised = array_keys(self::read_only_calls(array_fill_keys(self::FIXTURE_KEYS, 0)));
         sort($exercised);
 
-        $this->assertCount(39, $declared);
+        $this->assertCount(40, $declared);
         $this->assertSame($exercised, $declared);
     }
 
@@ -410,6 +412,7 @@ final class readonly_session_test extends \advanced_testcase {
             case 'get_template':
                 $this->assertSame([$f['parentid'], $f['childid']], self::ids($data['competencies'], 'id'), $name);
                 break;
+            case 'list_template_structures':
             case 'list_frameworks':
                 $this->assertContains($f['frameworkid'], self::ids($data['items'], 'id'), $name);
                 break;
