@@ -87,7 +87,9 @@ const open = async(drawn: Name, hash = '', disabled = ''): Promise<void> => {
             >${name === drawn ? DRAWN[name] : ''}</div>`).join('')}</div></div>
         <div role="status" data-region="tab-status" data-loading="Loading"></div>`;
     const template = readFileSync(join(PLUGIN, 'templates/central/tab_hash.mustache'), 'utf8');
-    const [, script] = template.match(/<script>(.*)<\/script>/s) ?? [];
+    const holder = document.createElement('template');
+    holder.innerHTML = template;
+    const script = holder.content.querySelector('script')?.textContent ?? '';
     // eslint-disable-next-line no-new-func
     new Function(script.replace('{{activetab}}', drawn))();
 
