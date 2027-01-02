@@ -146,12 +146,13 @@ export const rowTools = (room: RowRoom, level: number): RowTools => {
 /**
  * Take the width this browser kept, once: it is gone from there after.
  *
+ * @param {string} key What it was kept under; the Learning plans tab's list had its own.
  * @returns {number} The width, 0 for none or for one out of the limits.
  */
-export const takeStoredWidth = (): number => {
+export const takeStoredWidth = (key: string = STORAGE_KEY): number => {
     try {
-        const stored = Number(window.localStorage.getItem(STORAGE_KEY));
-        window.localStorage.removeItem(STORAGE_KEY);
+        const stored = Number(window.localStorage.getItem(key));
+        window.localStorage.removeItem(key);
         return Number.isInteger(stored) && stored >= OUTLINE_WIDTH.minimum && stored <= OUTLINE_WIDTH.maximum ? stored : 0;
     } catch {
         // A browser may refuse storage; it then kept nothing.

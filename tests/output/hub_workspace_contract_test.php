@@ -16,6 +16,7 @@
 
 namespace local_dimensions\output;
 
+use local_dimensions\local\template_list;
 use local_dimensions\output\dynamictabs\structure;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
@@ -128,10 +129,10 @@ final class hub_workspace_contract_test extends \basic_testcase {
             $root = $document->getElementsByTagName('body')->item(0)->getElementsByTagName('div')->item(0);
             $this->assertSame($tree, $this->lines_of($root), $name);
         }
-        $this->assertStringContainsString(
-            '{{> local_dimensions/central/workspace_skeleton}}',
-            $this->source('templates/central/structure.mustache')
-        );
+        foreach (['structure', 'plans'] as $tab) {
+            $template = $this->source("templates/central/{$tab}.mustache");
+            $this->assertStringContainsString('{{> local_dimensions/central/workspace_skeleton}}', $template);
+        }
     }
 
     /**
@@ -146,10 +147,14 @@ final class hub_workspace_contract_test extends \basic_testcase {
     public function test_the_wait_is_ended_by_marks_the_stylesheet_reads(): void {
         $css = $this->source('styles.css');
         $context = $this->source('amd/src/central/context.js');
-        $this->assertStringContainsString(
-            'class="local-dimensions-central-structure" data-region="structure"',
-            $this->source('templates/central/structure.mustache')
-        );
+        // Each tab's region has the class, and the name by which the script finds it.
+        foreach (['structure', 'plans'] as $tab) {
+            $region = '/<div class="local-dimensions-central-structure[^"]*" data-region="' . $tab . '"/';
+            $this->assertMatchesRegularExpression($region, $this->source("templates/central/{$tab}.mustache"));
+        }
+        $regions = '[data-region="structure"], [data-region="plans"]';
+        $this->assertStringContainsString("tabRegion: '{$regions}',", $context);
+        $this->assertStringContainsString("TAB_REGION = '{$regions}';", $this->source('js/esm/src/hubv2/tabregion.ts'));
         $this->assertStringContainsString("region.dataset.slow = '1';", $context);
         $this->assertStringContainsString("region.dataset.stalled = '1';", $context);
         $marked = '.local-dimensions-central-structure[data-stalled] .local-dimensions-hubv2-';
@@ -269,6 +274,8 @@ final class hub_workspace_contract_test extends \basic_testcase {
         $this->assertStringContainsString("optional_param('lens', '', PARAM_ALPHA)", $central);
         $this->assertStringContainsString("['name' => 'lens', 'value' => \$lens]", $central);
         $this->assertStringContainsString("'lens' => \$lens,", $central);
+        // The orders of the templates' list are the server's too.
+        $this->assertSame(template_list::SORTS, $this->list_of($this->source('amd/src/central/preferences.js'), 'PLANS_SORTS'));
         // The workspace keeps the pane's data in step, so a reload of the pane opens the lens shown last.
         $this->assertStringContainsString('pane.dataset.lens = next;', $this->source('js/esm/src/hubv2/Hub.tsx'));
     }
@@ -1087,13 +1094,16 @@ final class hub_workspace_contract_test extends \basic_testcase {
         // It is drawn at that width from the first, by the frame that stood in its place: no map is made for one frame alone.
         $this->assertStringContainsString('setRoom(place.current?.clientWidth ?? 0);', $hub);
         $this->assertStringContainsString('useStackedRoom(rootRef, props.room);', $hub);
-        // The control: there are such blocks in the sheet.
-        $blocks = preg_split('/\n(?=@media)/', $css);
-        $wide = array_filter($blocks, static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)'));
-        $this->assertNotEmpty($wide);
-        foreach ($wide as $block) {
-            $this->assertStringNotContainsString('hubv2', substr($block, 0, (int) strpos($block, "\n}")));
-        }
+        // No block of the window's width holds a rule of the workspace.
+        $wide = static fn(string $sheet): array => array_values(array_filter(array_map(
+            static fn(string $block): string => substr($block, 0, (int) strpos($block, "\n}")),
+            preg_split('/\n(?=@media)/', $sheet)
+        ), static fn(string $block): bool => str_starts_with($block, '@media (max-width: 991.98px)')
+            && str_contains($block, 'hubv2')));
+        $this->assertSame([], $wide($css));
+        // The control: such a block would be found.
+        $made = "\n@media (max-width: 991.98px) {\n    .local-dimensions-hubv2-panes {\n        display: block;\n    }\n}\n";
+        $this->assertCount(1, $wide($css . $made));
     }
 
     /**

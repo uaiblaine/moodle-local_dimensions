@@ -248,7 +248,7 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And "Context: " "button" should not exist
     And I should not see "Behat framework"
 
-  Scenario: Another context is chosen in the bar, and the Learning plans tab follows it
+  Scenario: Another context is chosen in the bar, and the Learning plans tab keeps to the whole site
     Given I log in as "admin"
     And I visit "/local/dimensions/central.php"
     And I should see "Domain A" in the ".local-dimensions-hubv2-tree" "css_element"
@@ -262,9 +262,11 @@ Feature: Go from structure to structure, and from place to place, in the bar of 
     And I reload the page
     And I should see "Circuits" in the ".local-dimensions-hubv2-tree" "css_element"
     And "Context: Engineering. Change" "button" should exist
-    # The page's own line is back where the tab has no bar.
+    # The other tab opens on the whole site, in a bar of its own: the page's line stays covered.
     When I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
-    Then I should see "Engineering" in the "[data-region='contextbar']" "css_element"
+    Then "Context: Whole site. Change" "button" should exist
+    And "Context: Engineering. Change" "button" should not exist
+    And "[data-region='contextbar']" "css_element" should not be visible
     And I click on "Competencies" "link" in the "#dynamictabs-tabs" "css_element"
     And I should see "Circuits" in the ".local-dimensions-hubv2-tree" "css_element"
     And "[data-region='contextbar']" "css_element" should not be visible

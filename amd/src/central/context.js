@@ -16,9 +16,9 @@
 /**
  * Shared context selector for the Competency hub. Lives beside the dynamic tabs, under their
  * strip, and governs all of them: switching System / Course category (or picking a category)
- * pushes the context onto every tab pane and refreshes the active one — no page reload. The
- * workspace has a bar of its own, which covers this one and changes the context through it
- * (showContext()).
+ * pushes the context onto every tab pane and refreshes the active one — no page reload. Each
+ * tab's workspace has a bar of its own, which covers this one and changes the context through it
+ * (showContext(), keepContext()).
  * The category picker searches on demand (category_datasource) rather than listing every
  * category of the site; the headline counter adapts to the active tab (learning plans in
  * Plans, frameworks in the other tabs) from the counts each hit and the selected option carry.
@@ -33,7 +33,7 @@ import {getString} from 'core/str';
 import {enhance} from 'core/form-autocomplete';
 import {paneArgs, reloadPane} from 'local_dimensions/central/tabs';
 import * as Preferences from 'local_dimensions/central/preferences';
-import {setUrlParams} from 'local_dimensions/central/deeplink';
+import {nameTab, setUrlParams} from 'local_dimensions/central/deeplink';
 import * as Categories from 'local_dimensions/central/category_datasource';
 
 /**
@@ -55,7 +55,7 @@ const WORKSPACE_SLOW = 10000;
 let waiting = 0;
 let slowly = 0;
 
-/** @type {Boolean} Whether the Competencies tab was waited for in vain and has no region of its own to mark. */
+/** @type {Boolean} Whether the tab shown was waited for in vain and has no region of its own to mark. */
 let unread = false;
 
 const SELECTORS = {
@@ -72,7 +72,8 @@ const SELECTORS = {
     hiddenCatsToggle: '[data-action="toggle-hidden-cats"]',
     activePane: '.dynamictabs .tab-pane.active',
     structurePane: '.dynamictabs [data-tab-content="structure"]',
-    structureRegion: '[data-region="structure"]',
+    plansPane: '.dynamictabs [data-tab-content="plans"]',
+    tabRegion: '[data-region="structure"], [data-region="plans"]',
     workspaceBar: '[data-region="hub-bar"]',
     strip: '.dynamictabs > [role="tablist"]',
     pane: '.dynamictabs [data-tab-content]',
@@ -184,23 +185,44 @@ const showHiddenCats = (bar) => {
 };
 
 /**
+ * Whether the Learning plans tab shows the whole site, whatever the shared context is.
+ *
+ * @return {Boolean}
+ */
+const showsWholeSite = () => document.querySelector(SELECTORS.plansPane)?.dataset.wholesite === '1';
+
+/**
+ * Take the Learning plans tab out of the whole site for a context chosen in this bar while it is the tab shown: it would show
+ * nothing of the choice. A hub locked to its category has nothing to choose.
+ *
+ * @return {Object} What the saved preference learns of it.
+ */
+const leaveWholeSite = () => {
+    const pane = document.querySelector(SELECTORS.plansPane);
+    if (activeMode() !== 'plans' || !pane) {
+        return {};
+    }
+    pane.dataset.wholesite = '0';
+    return {wholesite: false};
+};
+
+/**
  * Push the shared context onto every tab pane, resetting the per-tab selection
  * (framework / template / the map's competency) that a context change invalidates. The
- * Competencies tab's view is not a selection: it stays.
+ * Competencies tab's view is not a selection: it stays. So does the template open over the whole
+ * site, which no context has anything to say of.
  *
  * @param {String} contexttype
  * @param {Number} categoryid
  */
 const applyContextToPanes = (contexttype, categoryid) => {
+    const whole = showsWholeSite();
     document.querySelectorAll(SELECTORS.pane).forEach((pane) => {
         pane.dataset.contexttype = contexttype;
         pane.dataset.categoryid = categoryid;
         pane.dataset.frameworkid = 0;
-        if ('templateid' in pane.dataset) {
+        if ('templateid' in pane.dataset && !whole) {
             pane.dataset.templateid = 0;
-        }
-        if ('competencyids' in pane.dataset) {
-            pane.dataset.competencyids = '';
         }
         if ('competencyid' in pane.dataset) {
             pane.dataset.competencyid = 0;
@@ -209,6 +231,20 @@ const applyContextToPanes = (contexttype, categoryid) => {
     // What the address named is of the context left behind; the Competencies tab writes the new place once it is drawn.
     setUrlParams({competencyid: null, frameworkid: null, contexttype: null, categoryid: null});
 };
+
+/**
+ * What the saved preference learns of a change of the shared context: the place, with no selection left of the one before.
+ *
+ * @param {String} contexttype
+ * @param {Number} categoryid
+ * @return {Object}
+ */
+const contextNav = (contexttype, categoryid) => ({
+    contexttype: contexttype,
+    categoryid: categoryid,
+    frameworkid: 0,
+    ...(showsWholeSite() ? {} : {templateid: 0}),
+});
 
 /**
  * Refresh the active tab pane from the server.
@@ -315,18 +351,35 @@ const drawContext = (bar, contexttype, category) => {
  * @param {String} contexttype
  */
 const setContext = (bar, contexttype) => {
+    const left = leaveWholeSite();
     // A switch starts the guided category flow afresh.
     drawContext(bar, contexttype, null);
     applyContextToPanes(contexttype, 0);
     renderCounter(bar);
     refreshActive();
-    Preferences.saveNav({contexttype: contexttype, categoryid: 0, frameworkid: 0, templateid: 0});
+    Preferences.saveNav({...contextNav(contexttype, 0), ...left});
 };
 
 /**
- * Go to a context from the workspace's bar, which covers this one: the Competencies tab is asked for it first, and only with
- * its answer is the new place written down, here, in every pane, in the address and in the saved preference. A context the
- * viewer may not read there rejects, and everything stays as it was.
+ * Write down the context both tabs share, here, in every pane, in the address and in the saved preference, for a place that is
+ * shown already: nothing is drawn.
+ *
+ * @param {String} contexttype 'system' or 'coursecat'.
+ * @param {Object|null} category The category, as local_dimensions_search_categories gives it; null for the site.
+ */
+export const keepContext = (contexttype, category) => {
+    const bar = document.querySelector(SELECTORS.bar);
+    const categoryid = category ? Number(category.id) : 0;
+    drawContext(bar, contexttype, category);
+    applyContextToPanes(contexttype, categoryid);
+    renderCounter(bar);
+    Preferences.saveNav(contextNav(contexttype, categoryid));
+};
+
+/**
+ * Go to a context from the bar of the Competencies tab's workspace, which covers this one: the tab is asked for it first, and
+ * only with its answer is the new place written down (keepContext()). A context the viewer may not read there rejects, and
+ * everything stays as it was.
  *
  * @param {String} contexttype 'system' or 'coursecat'.
  * @param {Object|null} category The category, as local_dimensions_search_categories gives it; null for the site.
@@ -334,15 +387,9 @@ const setContext = (bar, contexttype) => {
  */
 export const showContext = (contexttype, category) => {
     const pane = document.querySelector(SELECTORS.structurePane);
-    const bar = document.querySelector(SELECTORS.bar);
     const place = {contexttype: contexttype, categoryid: category ? Number(category.id) : 0, frameworkid: 0};
     return reloadPane(pane, {...paneArgs(pane), ...place, competencyid: 0}, {
-        commit: () => {
-            drawContext(bar, contexttype, category);
-            applyContextToPanes(contexttype, place.categoryid);
-            renderCounter(bar);
-            Preferences.saveNav({...place, templateid: 0});
-        },
+        commit: () => keepContext(contexttype, category),
     });
 };
 
@@ -360,8 +407,8 @@ export const keepHiddenCategories = (on) => {
 };
 
 /**
- * Cover this bar while the workspace has one of its own, or bring it back: for the Learning plans tab, for a workspace
- * that never came or broke (the tab's region is then marked), and for a tab that could not be read, which has no region.
+ * Cover this bar while the workspace has one of its own, or bring it back: for a workspace that never came or broke (the
+ * tab's region is then marked), and for a tab that could not be read, which has no region.
  *
  * The tab is the pane's to say: core empties a tab as it is left, and one that is come back to has no region until it is
  * drawn. Covered with a class, since `d-flex` beats the hidden attribute.
@@ -372,9 +419,9 @@ export const follow = () => {
     if (!bar || !pane) {
         return;
     }
-    const region = pane.querySelector(SELECTORS.structureRegion);
+    const region = pane.querySelector(SELECTORS.tabRegion);
     const stalled = region ? Boolean(region.dataset.stalled) : unread;
-    const covered = pane.dataset.tabContent === 'structure' && !stalled;
+    const covered = !stalled;
     const hadfocus = bar.contains(document.activeElement);
     bar.classList.toggle('d-none', covered);
     if (covered && hadfocus) {
@@ -383,13 +430,13 @@ export const follow = () => {
 };
 
 /**
- * The Competencies tab's pane while it is the one shown and no workspace came in it.
+ * The pane shown, while no workspace came in it.
  *
  * @return {HTMLElement|null}
  */
 const waitedPane = () => {
     const pane = document.querySelector(SELECTORS.activePane);
-    return pane && pane.dataset.tabContent === 'structure' && !pane.querySelector(SELECTORS.workspaceBar) ? pane : null;
+    return pane && !pane.querySelector(SELECTORS.workspaceBar) ? pane : null;
 };
 
 /**
@@ -399,7 +446,7 @@ const waitedPane = () => {
  * way to draw again a tab that never starts, or that was never read. The workspace's bar takes the mark away when it comes
  * after all (js/esm/src/hubv2/Bar.tsx).
  *
- * Begun again each time the tab is gone to and each time it is drawn (structure.js init()).
+ * Begun again each time a tab is gone to and each time it is drawn (init() of structure.js and of plans.js).
  */
 export const watchWorkspace = () => {
     window.clearTimeout(waiting);
@@ -407,7 +454,7 @@ export const watchWorkspace = () => {
     unread = false;
     follow();
     slowly = window.setTimeout(() => {
-        const region = waitedPane()?.querySelector(SELECTORS.structureRegion);
+        const region = waitedPane()?.querySelector(SELECTORS.tabRegion);
         if (region) {
             region.dataset.slow = '1';
         }
@@ -417,7 +464,7 @@ export const watchWorkspace = () => {
         if (!pane) {
             return;
         }
-        const region = pane.querySelector(SELECTORS.structureRegion);
+        const region = pane.querySelector(SELECTORS.tabRegion);
         if (region) {
             region.dataset.stalled = '1';
         } else {
@@ -438,6 +485,9 @@ const showTab = (bar) => {
     renderCounter(bar);
     renderOptionLabels(bar);
     const active = document.querySelector(SELECTORS.activePane);
+    if (active) {
+        nameTab(active.dataset.tabContent);
+    }
     if (active && active.dataset.tabContent !== Preferences.getNav().tab) {
         Preferences.saveNav({tab: active.dataset.tabContent});
     }
@@ -459,10 +509,11 @@ const setCategory = (bar, select) => {
         option.dataset.frameworkcount = hit.frameworks;
         option.dataset.templatecount = hit.plans;
     }
+    const left = leaveWholeSite();
     applyContextToPanes('coursecat', categoryid);
     renderCounter(bar);
     refreshActive();
-    Preferences.saveNav({contexttype: 'coursecat', categoryid: categoryid, frameworkid: 0, templateid: 0});
+    Preferences.saveNav({...contextNav('coursecat', categoryid), ...left});
 };
 
 /**

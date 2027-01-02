@@ -11,8 +11,7 @@ Feature: The Competency hub remembers the last visited tab
 
   Scenario: Reloading the hub restores the last active tab
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    Then I should see "New template"
-    And I wait "1" seconds
-    And I reload the page
-    Then I should see "New template"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    Then I should see "No plan template yet"
+    When I visit "/local/dimensions/central.php"
+    Then I should see "No plan template yet"

@@ -1,0 +1,1 @@
+s/        <div data-react-component="\@moodle\/lms\/local_dimensions\/bundle" data-react-props='\{\{\{(\w+)\}\}\}'>\n(.*?\n)        <\/div>\n/        {{#react}}\n        {"component": "\@moodle\/lms\/local_dimensions\/bundle", "props": {{{$1}}}}\n$2        {{\/react}}\n/s;

@@ -54,15 +54,17 @@ const updateAddButton = (modal, state) => {
  *
  * Core runs the calls of one request in order and stops at the first it refuses, and those after it, which never ran, end as
  * it did: they are asked for again without it. After a failure that is not the service's own refusal, such as a lost
- * connection, nothing more is asked.
+ * connection, nothing more is asked, and nobody knows what was added: the answer alone may have been lost.
  *
  * @param {Number} templateid The template.
  * @param {Number[]} competencyids What to add.
- * @return {Promise<Object>} How many were added, and what the others failed of: {added, errors}.
+ * @return {Promise<Object>} How many were added as far as is known, whether there may be more, and what the others failed of:
+ *     {added, unknown, errors}.
  */
 const addEach = async(templateid, competencyids) => {
     const errors = [];
     let added = 0;
+    let unknown = false;
     let waiting = competencyids;
     while (waiting.length > 0) {
         // One request after another: each begins at what the one before it left.
@@ -79,15 +81,16 @@ const addEach = async(templateid, competencyids) => {
         const {reason} = outcomes[failed];
         errors.push(reason);
         if (!reason?.errorcode) {
+            unknown = true;
             break;
         }
         waiting = waiting.slice(failed + 1);
     }
-    return {added, errors};
+    return {added, unknown, errors};
 };
 
 /**
- * Add the checked-and-enabled competencies to the template, tell of those that failed and have the others shown.
+ * Add the checked-and-enabled competencies to the template, tell of those that failed and have the template read again.
  *
  * @param {Object} state Browser state.
  * @param {Event} event The modal save event.
@@ -100,10 +103,10 @@ const addSelected = async(state, event) => {
         event.preventDefault();
         return;
     }
-    const {added, errors} = await addEach(state.templateid, competencyids);
+    const {added, unknown, errors} = await addEach(state.templateid, competencyids);
     // One dialogue for each reason, however many it stopped.
     new Map(errors.map((error) => [error?.message, error])).forEach((error) => notifyError(error));
-    if (added > 0) {
+    if (added > 0 || unknown) {
         await state.onadded();
     }
 };
@@ -115,7 +118,7 @@ const addSelected = async(state, event) => {
  * @param {Number} args.templateid
  * @param {Number} args.contextid The context whose structures are offered, with those above it.
  * @param {Array} args.excludeids The ids of the competencies already on the template.
- * @param {Function} args.onadded Called once competencies were added, were it only some of those chosen.
+ * @param {Function} args.onadded Called once competencies were added, were it only some of those chosen, or may have been.
  * @return {Promise<void>}
  */
 export const show = async({templateid, contextid, excludeids, onadded}) => {

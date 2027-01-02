@@ -1,1 +1,1 @@
-s/has_capability\('moodle\/competency:competencymanage', \$framework->get_context\(\)\)/has_capability('moodle\/competency:competencymanage', \$context)/;
+s/competency_framework::can_manage_context\(\$place\)/competency_framework::can_manage_context(\\context_system::instance())/;

@@ -72,15 +72,11 @@ final class hub_map {
     public const array PANE_WIDTHS = ['outlinewidth' => [200, 560], 'panelwidth' => [280, 640]];
 
     /**
-     * @var array The members of the display preference that only the classic hub read: a name at the top, or a section with its
-     *     names. No write stores them ({@see clean_display()}) and the repair on upgrade drops them
-     *     ({@see \local_dimensions\local\legacy_repair::forget_classic_hub()}).
+     * @var string[] The members of the display preference that nothing reads any more: the classic hub's, and those of the
+     *     Learning plans tab before its workspace. No write stores them ({@see clean_display()}) and the repairs on upgrade drop
+     *     them ({@see \local_dimensions\local\legacy_repair}).
      */
-    private const array RETIRED_DISPLAY = [
-        'classic',
-        'frameworksshowhidden',
-        'panels' => ['structure'],
-    ];
+    private const array RETIRED_DISPLAY = ['classic', 'frameworksshowhidden', 'panels', 'planslist', 'plansdetail'];
 
     /**
      * Every local_dimensions string the canvas reads, handed to the page with strings_for_js().
@@ -1231,26 +1227,20 @@ final class hub_map {
     }
 
     /**
-     * A stored or sent display preference without the members only the classic hub read.
+     * A stored or sent display preference without the members nothing reads any more.
      *
      * @param array $display The preference, decoded.
      * @return array It, every other member as it was.
      */
     public static function without_retired(array $display): array {
-        foreach (self::RETIRED_DISPLAY as $section => $names) {
-            if (is_string($names)) {
-                unset($display[$names]);
-            } else if (is_array($display[$section] ?? null)) {
-                $display[$section] = array_diff_key($display[$section], array_flip($names));
-            }
-        }
-        return $display;
+        return array_diff_key($display, array_flip(self::RETIRED_DISPLAY));
     }
 
     /**
      * Clean a client write of the display preference (core_user::clean_preference() calls it, lib.php): the lens, how the map
      * is arranged and what the workspace's panes are drawn at are the stored ones, each unless the write carries a valid one,
-     * and what only the classic hub read is dropped, which a page left open over the upgrade still sends.
+     * as is each choice of the Learning plans tab ({@see hub_plans::keep_display()}), and what nothing reads any more is
+     * dropped, which a page left open over the upgrade still sends.
      *
      * The mark that the classic view is gone (`classicgone`) is the upgrade's to make: a write takes it away by naming it
      * false, and no write makes it or, by leaving it out, loses it.
@@ -1293,6 +1283,11 @@ final class hub_map {
         $structure = array_diff_key($structure, $members) + $kept;
         if ($structure !== [] || array_key_exists('structure', $display)) {
             $display['structure'] = $structure;
+        }
+        $plans = hub_plans::keep_display($display['plans'] ?? null, $stored['plans']);
+        unset($display['plans']);
+        if ($plans !== []) {
+            $display['plans'] = $plans;
         }
         return (string) json_encode($display);
     }

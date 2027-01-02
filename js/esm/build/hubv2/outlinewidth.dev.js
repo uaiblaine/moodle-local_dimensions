@@ -35,10 +35,10 @@ const rowTools = /* @__PURE__ */ __name((room, level) => {
   const steps = room.stacked ? ["two"] : ["all", "three"];
   return steps.find((tools) => nameRoom(room, level, tools) >= NAME_LEAST && room.width - 16 - toolsWidth(tools, room.coarse) >= room.width / 2) ?? "more";
 }, "rowTools");
-const takeStoredWidth = /* @__PURE__ */ __name(() => {
+const takeStoredWidth = /* @__PURE__ */ __name((key = STORAGE_KEY) => {
   try {
-    const stored = Number(window.localStorage.getItem(STORAGE_KEY));
-    window.localStorage.removeItem(STORAGE_KEY);
+    const stored = Number(window.localStorage.getItem(key));
+    window.localStorage.removeItem(key);
     return Number.isInteger(stored) && stored >= OUTLINE_WIDTH.minimum && stored <= OUTLINE_WIDTH.maximum ? stored : 0;
   } catch {
     return 0;

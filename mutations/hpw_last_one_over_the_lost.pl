@@ -1,0 +1,1 @@
+s/\(lost \|\| stacked\)/stacked/

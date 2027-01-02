@@ -364,8 +364,8 @@ final class hub_map_test extends advanced_testcase {
     }
 
     /**
-     * No write brings back what the classic hub alone read, whatever is stored: a page left open over the upgrade sends all of
-     * it. The rest of the write is stored as it came.
+     * No write brings back what the classic hub alone read, nor what the Learning plans tab read before its workspace, whatever is
+     * stored: a page left open over the upgrade sends all of it. The rest of the write is stored as it came.
      *
      * @return void
      */
@@ -373,13 +373,14 @@ final class hub_map_test extends advanced_testcase {
         $this->resetAfterTest();
         $this->setUser($this->getDataGenerator()->create_user());
         $name = \local_dimensions\constants::PREF_CENTRAL_DISPLAY;
-        $kept = ['structure' => ['tax' => true, 'showhidden' => true], 'panels' => ['planslist' => true],
-            'plansshowdisabled' => true];
+        $kept = ['structure' => ['tax' => true, 'showhidden' => true], 'plansshowdisabled' => true];
         $old = [
             'classic' => true,
             'frameworksshowhidden' => true,
             'structure' => ['tax' => true, 'showhidden' => true],
             'panels' => ['structure' => false, 'planslist' => true],
+            'planslist' => ['duedate' => true],
+            'plansdetail' => ['tax' => true],
             'plansshowdisabled' => true,
         ];
         foreach ([null, $old] as $stored) {
@@ -388,8 +389,6 @@ final class hub_map_test extends advanced_testcase {
             }
             $this->assertEquals($kept, json_decode(\core_user::clean_preference(json_encode($old), $name), true));
         }
-        // A section that is none is left as it came.
-        $this->assertSame(['panels' => 3], hub_map::without_retired(['classic' => true, 'panels' => 3]));
     }
 
     /**

@@ -657,6 +657,26 @@ final class structure_view_test extends advanced_testcase {
     }
 
     /**
+     * A name that looks like the tags of a helper core withholds loses nothing on its way to the mount.
+     *
+     * @return void
+     */
+    public function test_names_like_a_helpers_tags_lose_nothing(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $name = 'Aa #js one /js two';
+        $ccg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $frameworkid = (int) $ccg->create_framework(['shortname' => $name])->get('id');
+        $renderer = $PAGE->get_renderer('core');
+        $told = (new structure(['contexttype' => 'system', 'frameworkid' => $frameworkid]))->export_for_template($renderer);
+        $html = $renderer->render_from_template('local_dimensions/central/structure', $told);
+        $this->assertSame(1, preg_match("/data-react-props='([^']*)'/", $html, $attribute));
+        $props = json_decode(html_entity_decode($attribute[1], ENT_QUOTES | ENT_HTML5), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($name, $props['framework']['shortname']);
+    }
+
+    /**
      * The workspace's place on the page holds the mount and nothing else of the tab's, with a structure to show or without
      * one. What stands there until it starts leads to core's own page of the structures, for the context the tab resolved and
      * never the one the request names, and the workspace is handed the same address for the frames it draws itself.

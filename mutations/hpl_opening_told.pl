@@ -1,0 +1,1 @@
+s~\|\| opened\.current !== null\)~)~;

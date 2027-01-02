@@ -2749,6 +2749,8 @@ class helper {
             'categoryid' => (int) ($navraw['categoryid'] ?? 0),
             'frameworkid' => (int) ($navraw['frameworkid'] ?? 0),
             'templateid' => (int) ($navraw['templateid'] ?? 0),
+            // Whether the Learning plans tab shows the whole site, and not the context both tabs share.
+            'wholesite' => (bool) ($navraw['wholesite'] ?? true),
             'showhiddencats' => (bool) ($navraw['showhiddencats'] ?? false),
         ];
 
@@ -2756,9 +2758,6 @@ class helper {
             return array_key_exists($key, $src) ? (bool) $src[$key] : $default;
         };
         $structsrc = is_array($displayraw['structure'] ?? null) ? $displayraw['structure'] : [];
-        $listsrc = is_array($displayraw['planslist'] ?? null) ? $displayraw['planslist'] : [];
-        $detailsrc = is_array($displayraw['plansdetail'] ?? null) ? $displayraw['plansdetail'] : [];
-        $panelsrc = is_array($displayraw['panels'] ?? null) ? $displayraw['panels'] : [];
         $display = [
             'structure' => [
                 'tax' => $dispbool($structsrc, 'tax', false),
@@ -2783,19 +2782,10 @@ class helper {
             // The workspace's panes: 0 for a width nobody chose, which is each pane's first one.
             ] + \local_dimensions\output\hub_map::clean_panes($structsrc)
                 + ['outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => false],
-            'planslist' => [
-                'id' => $dispbool($listsrc, 'id', false),
-                'duedate' => $dispbool($listsrc, 'duedate', false),
-            ],
-            'plansdetail' => [
-                'tax' => $dispbool($detailsrc, 'tax', false),
-                'path' => $dispbool($detailsrc, 'path', false),
-                'id' => $dispbool($detailsrc, 'id', false),
-            ],
-            'panels' => [
-                'planslist' => $dispbool($panelsrc, 'planslist', true),
-                'plansdetail' => $dispbool($panelsrc, 'plansdetail', true),
-            ],
+            // The Learning plans tab's workspace: '' and 0 for what nobody chose, and null for a panel nobody hid nor showed.
+            'plans' => \local_dimensions\output\hub_plans::clean_display($displayraw['plans'] ?? null)
+                + ['sort' => '', 'outlinewidth' => 0, 'panelwidth' => 0, 'panelhidden' => null],
+            // Whether its list has the hidden templates.
             'plansshowdisabled' => $dispbool($displayraw, 'plansshowdisabled', false),
             'modalexpanded' => $dispbool($displayraw, 'modalexpanded', false),
             // Whether the viewer is still to be told that the classic view is gone: the upgrade's mark for whoever had it on

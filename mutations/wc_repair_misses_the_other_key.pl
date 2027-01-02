@@ -1,1 +1,1 @@
-s/'%"frameworksshowhidden"%'/'%"nothingofthat"%'/;
+s/\['classic', 'frameworksshowhidden'\], static/['classic'], static/;

@@ -57,8 +57,9 @@ Feature: Edit a structure in the workspace's window
     And the field "Name" in the "Edit structure" "dialogue" matches value "Renamed framework"
     And I set the field "ID number" in the "Edit structure" "dialogue" to "BF3"
     And I click on "Save changes" "button" in the "Edit structure" "dialogue"
-    And "Edit structure" "dialogue" should not exist
+    # Before the next step, which waits its whole time out: the message goes by itself.
     And I should see "Structure saved."
+    And "Edit structure" "dialogue" should not exist
     And I should see "Renamed framework" in the "//li[@role='treeitem'][@aria-level='1']" "xpath_element"
     And "Structure: Renamed framework" "button" should exist
     And the focused element is "//li[@role='treeitem'][@aria-level='1']" "xpath_element"

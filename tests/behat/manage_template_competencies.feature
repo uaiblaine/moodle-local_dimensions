@@ -15,39 +15,89 @@ Feature: Manage a learning plan template's competencies in the Competency hub
       | shortname         | idnumber | competencyframework |
       | Alpha competency  | AC1      | BF1                 |
       | Beta competency   | BC2      | BF1                 |
+      | Delta competency  | DC4      | BF1                 |
       | Gamma competency  | GC3      | OF2                 |
     And the following "core_competency > templates" exist:
       | shortname    |
       | Skills plan  |
+      | Other plan   |
     And the following "core_competency > template_competencies" exist:
       | template    | competency |
       | Skills plan | AC1        |
       | Skills plan | BC2        |
       | Skills plan | GC3        |
     And I log in as "admin"
+    # With less the panel stays hidden until it is asked for.
+    And I change window size to "1800x1000"
 
   Scenario: A template's competencies span frameworks and can be removed
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    Then I should see "Alpha competency"
-    And I should see "Beta competency"
-    And I should see "Gamma competency"
-    And I should see "OF2"
-    And I click on "Actions" "button" in the "Beta competency" "list_item"
-    And I click on "Remove competency" "button" in the "Beta competency" "list_item"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    Then "Alpha competency" "local_dimensions > Template competency" should exist
+    And "Beta competency" "local_dimensions > Template competency" should exist
+    # The one of another structure than most names it.
+    And I should see "Other framework" in the "Gamma competency" "local_dimensions > Template competency"
+    And I should not see "Behat framework" in the "Alpha competency" "local_dimensions > Template competency"
+    When I hover "Beta competency" "local_dimensions > Template competency"
+    And I click on "Actions of Beta competency" "button" in the "Beta competency" "local_dimensions > Template competency"
+    And I click on "Remove from the template…" "button" in the "Actions of Beta competency" "local_dimensions > Hub menu"
     And I click on "Remove" "button" in the "Remove competency" "dialogue"
-    Then I should not see "Beta competency"
+    Then "Beta competency" "local_dimensions > Template competency" should not exist
+    And "Alpha competency" "local_dimensions > Template competency" should exist
+    And "Gamma competency" "local_dimensions > Template competency" should exist
 
-  Scenario: The Add competency button opens the structure browser
+  Scenario: Competencies of a structure are added, and those the template has are not offered again
     When I visit "/local/dimensions/central.php"
-    And I click on "Learning plans" "link"
-    And I click on "Skills plan" "button"
-    And I click on "Add competency" "button"
-    Then I should see "Add selected"
-    And I should see "Alpha competency"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    And "Delta competency" "local_dimensions > Template competency" should not exist
+    And I click on "Add…" "button" in the "[data-region='template']" "css_element"
+    Then I should see "Alpha competency (Already on this plan)" in the "Browse structures" "dialogue"
+    And the "//input[@aria-label='Alpha competency']" "xpath_element" should be disabled
+    When I click on "//input[@type='checkbox'][@aria-label='Delta competency']" "xpath_element" in the "Browse structures" "dialogue"
+    And I click on "Add selected" "button" in the "Browse structures" "dialogue"
+    Then "Delta competency" "local_dimensions > Template competency" should exist
+    And "Delta competency" "text" should appear after "Gamma competency" "text" in the "[data-region='template']" "css_element"
+    # It is the server's: the page read again has it.
+    When I reload the page
+    Then "Delta competency" "local_dimensions > Template competency" should exist
 
-  Scenario: A competency's card says a dash, never a zero, to who has no access to its courses and activities
+  Scenario: A template without a competency offers to add the first one
+    When I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Other plan"
+    And I click on "Add competencies…" "button" in the "[data-region='template']" "css_element"
+    And I click on "//input[@type='checkbox'][@aria-label='Alpha competency']" "xpath_element" in the "Browse structures" "dialogue"
+    And I click on "Add selected" "button" in the "Browse structures" "dialogue"
+    Then "Alpha competency" "local_dimensions > Template competency" should exist
+    And "Add competencies…" "button" should not exist in the "[data-region='template']" "css_element"
+
+  Scenario: A competency is moved to a position, and a step up and down, from its menu
+    When I visit "/local/dimensions/central.php"
+    And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
+    And I open the learning plan template "Skills plan"
+    And "Alpha competency" "text" should appear before "Beta competency" "text" in the "[data-region='template']" "css_element"
+    And "Beta competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
+    And I hover "Alpha competency" "local_dimensions > Template competency"
+    And I click on "Actions of Alpha competency" "button" in the "Alpha competency" "local_dimensions > Template competency"
+    And I click on "Move to position…" "button" in the "Actions of Alpha competency" "local_dimensions > Hub menu"
+    And the field "New position" matches value "1. Alpha competency"
+    And I set the field "New position" to "3. Gamma competency"
+    And I click on "Save changes" "button" in the "Move to position…" "dialogue"
+    Then "Gamma competency" "text" should appear before "Alpha competency" "text" in the "[data-region='template']" "css_element"
+    And "Beta competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
+    When I hover "Alpha competency" "local_dimensions > Template competency"
+    And I click on "Actions of Alpha competency" "button" in the "Alpha competency" "local_dimensions > Template competency"
+    And I click on "Move up" "button" in the "Actions of Alpha competency" "local_dimensions > Hub menu"
+    Then "Alpha competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
+    And "Beta competency" "text" should appear before "Alpha competency" "text" in the "[data-region='template']" "css_element"
+    # It is the server's order.
+    When I reload the page
+    Then "Alpha competency" "text" should appear before "Gamma competency" "text" in the "[data-region='template']" "css_element"
+    And "Beta competency" "text" should appear before "Alpha competency" "text" in the "[data-region='template']" "css_element"
+
+  Scenario: The panel says no access, never a zero, to who has none to a competency's courses and activities
     Given the following "categories" exist:
       | name        | idnumber |
       | Engineering | ENG      |
@@ -72,16 +122,19 @@ Feature: Manage a learning plan template's competencies in the Competency hub
       | Workshop plan | BC2        |
     And I am on the "ENG" "local_dimensions > Competency hub" page logged in as "reader"
     And I click on "Learning plans" "link" in the "#dynamictabs-tabs" "css_element"
-    And I click on "Workshop plan" "button"
-    When I click on "Alpha competency" "button"
-    Then I should see "-" in the "[data-region='detail-activities']" "css_element"
-    And I should see "-" in the "[data-region='detail-courses']" "css_element"
-    # Not by its name: the dialogue's own header, which is not shown, has a "Close" too.
-    And I click on "[data-action='close-related-modal']" "css_element"
-    And ".modal.show" "css_element" should not exist
+    And I open the learning plan template "Workshop plan"
+    When I click on "Alpha competency" "local_dimensions > Template competency"
+    Then I should see "Alpha competency" in the "[data-region='panel']" "css_element"
+    And I should see "You have no access to the courses and activities that use it." in the "[data-region='usage']" "css_element"
+    And I should not see "Courses" in the "[data-region='usage']" "css_element"
+    And I should not see "Activities" in the "[data-region='usage']" "css_element"
+    # The number this reader has access to is the control.
+    And I should see "1 Plan template" in the "[data-region='usage']" "css_element"
     # The next one is not asked about: the word is the viewer's.
-    And I click on "Beta competency" "button"
-    # The first card is still in the page, hidden.
-    And I should see "Beta competency" in the ".modal.show [data-region='detail-title']" "css_element"
-    And I should see "-" in the ".modal.show [data-region='detail-activities']" "css_element"
-    And I should see "-" in the ".modal.show [data-region='detail-courses']" "css_element"
+    When I click on "Beta competency" "local_dimensions > Template competency"
+    Then I should see "Beta competency" in the "[data-region='panel']" "css_element"
+    And I should see "You have no access to the courses and activities that use it." in the "[data-region='usage']" "css_element"
+    And I should not see "Courses" in the "[data-region='usage']" "css_element"
+    And I should not see "Activities" in the "[data-region='usage']" "css_element"
+    # The number this reader has access to is the control.
+    And I should see "1 Plan template" in the "[data-region='usage']" "css_element"
