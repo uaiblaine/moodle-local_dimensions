@@ -113,6 +113,11 @@ final class guest_reads_test extends \advanced_testcase {
      * @return string The code of its refusal, '' when it answered.
      */
     private function refusal(string $service, array $args): string {
+        global $OUTPUT, $PAGE;
+
+        // Each request has a page of its own, which a tab draws the header of.
+        $PAGE = new \moodle_page();
+        $OUTPUT = new \bootstrap_renderer();
         $_POST['sesskey'] = sesskey();
         $answer = external_api::call_external_function($service, $args);
         return $answer['error'] ? $answer['exception']->errorcode : '';
@@ -128,7 +133,7 @@ final class guest_reads_test extends \advanced_testcase {
             'browse_competencies' => ['frameworkid' => 'frameworkid'],
             'browse_structure' => ['frameworkid' => 'frameworkid'],
             'competency_usage' => ['competencyid' => 'competencyid'],
-            'export_templates' => ['templateids' => ['templateid'], 'contextid' => 'contextid'],
+            'export_templates' => ['templateids' => 'templateid', 'contextid' => 'contextid'],
             'get_competency_links' => ['competencyid' => 'competencyid'],
             'get_competency_module_links' => ['competencyid' => 'competencyid', 'courseid' => 'courseid'],
             'get_structure_node' => ['competencyid' => 'competencyid'],
