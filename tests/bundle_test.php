@@ -138,7 +138,7 @@ final class bundle_test extends basic_testcase {
      */
     public function test_the_templates_mount_the_bundle_and_the_colour_fields(): void {
         $tab = (string) file_get_contents(self::ROOT . '/templates/central/structure.mustache');
-        $this->assertStringContainsString('"component": "@moodle/lms/local_dimensions/bundle"', $tab);
+        $this->assertStringContainsString('data-react-component="@moodle/lms/local_dimensions/bundle"', $tab);
         $this->assertFileDoesNotExist(self::ROOT . '/templates/hubv2.mustache');
 
         $mounted = [];

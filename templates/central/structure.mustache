@@ -71,12 +71,10 @@
      data-contexttype="{{contexttype}}" data-categoryid="{{selectedcategoryid}}" data-frameworkid="{{selectedframeworkid}}"
      data-view="{{view}}">
     <div class="local-dimensions-hubv2" data-region="hubv2">
-        {{#react}}
-        {
-            "component": "@moodle/lms/local_dimensions/bundle",
-            "props": {{{mapprops}}}
-        }
-        {{> local_dimensions/central/workspace_skeleton}}
-        {{/react}}
+        {{! Not core's react helper, which takes out of the props whatever lies between the names of two of its tags: two names somebody
+            wrote are enough. The JSON has no apostrophe, angle bracket nor ampersand of its own. }}
+        <div data-react-component="@moodle/lms/local_dimensions/bundle" data-react-props='{{{mapprops}}}'>
+            {{> local_dimensions/central/workspace_skeleton}}
+        </div>
     </div>
 </div>
