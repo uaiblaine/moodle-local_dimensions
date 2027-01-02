@@ -18044,6 +18044,321 @@ body.local-dimensions-hubv2-held {
 
 /* Learning plans: the middle and the panel end */
 
+/* Learning plans: the window that adds competencies */
+
+/* The window (js/esm/src/plans: AddWindow, AddTree, AddPicks) in the frame of the forms': what it searches by, its rows and the
+   line over its buttons. Only the rows scroll. */
+.local-dimensions-plans-add {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* In a window as low as a page at 200 per cent it is as tall as what it holds, and the window scrolls as a whole. */
+.local-dimensions-plans-add--low {
+    position: static;
+    margin: -1rem;
+}
+
+.local-dimensions-plans-addbar {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+    padding: 1rem 1rem 0.75rem;
+}
+
+.local-dimensions-plans-addbar > .local-dimensions-hubv2-usebar,
+.local-dimensions-plans-addof {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.local-dimensions-plans-addbar .form-control,
+.local-dimensions-plans-addbar .form-select {
+    width: 100%;
+    max-width: none;
+    min-height: 2.5rem;
+}
+
+/* A phone draws the page larger for a field whose words are smaller than its own. */
+@media (pointer: fine) {
+    .local-dimensions-plans-addbar .form-control,
+    .local-dimensions-plans-addbar .form-select {
+        font-size: 0.875rem;
+    }
+}
+
+.local-dimensions-hubv2-uselist.local-dimensions-plans-addlist {
+    padding: 0 1rem 0.5rem;
+}
+
+.local-dimensions-plans-add--low > .local-dimensions-plans-addlist {
+    flex: none;
+    overflow-y: visible;
+    background-image: none;
+}
+
+/* The rows of the text before, until the new one's replace them. */
+.local-dimensions-plans-addtree--old {
+    opacity: 0.6;
+}
+
+/* The structure of what a text found. */
+.local-dimensions-plans-addgroup {
+    padding: 0.75rem 0.5rem 0.25rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+}
+
+[role="group"]:first-child > .local-dimensions-plans-addgroup {
+    padding-top: 0;
+}
+
+/* A row: names are read whole, on as many lines as they take. */
+.local-dimensions-plans-addrow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
+    padding-inline: calc(0.5rem + 1.25rem * var(--local-dimensions-plans-add-level, 0)) 0.5rem;
+    border-radius: var(--local-dimensions-radius-sm);
+    color: var(--local-dimensions-ink);
+    cursor: pointer;
+    font-size: 0.875rem;
+    scroll-margin-block: 0.25rem;
+}
+
+.local-dimensions-plans-addrow--in,
+.local-dimensions-plans-addpick {
+    cursor: default;
+}
+
+@media (hover: hover) {
+    .local-dimensions-plans-addrow:hover:not(.local-dimensions-plans-addrow--in):not(.local-dimensions-plans-addpick) {
+        background-color: var(--local-dimensions-hover);
+    }
+}
+
+/* As heavy as what core draws on an item of a tree that has the focus, and later. */
+:root .local-dimensions-plans-addtree .local-dimensions-plans-addrow:focus,
+:root .local-dimensions-plans-addtree .local-dimensions-plans-addrow[aria-expanded="true"]:focus > :first-child {
+    box-shadow: none;
+    outline: none;
+}
+
+:root .local-dimensions-plans-addtree .local-dimensions-plans-addrow:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+/* A picture of what the row says: the press is the row's. */
+.local-dimensions-plans-addrow > .local-dimensions-plans-addbox {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    margin-inline-end: 0.375rem;
+    pointer-events: none;
+}
+
+/* What is at a row's end goes under its name where the two have no room beside each other: on a phone, and deep in a tree. */
+.local-dimensions-plans-addwords {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-addtext {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.local-dimensions-plans-addname {
+    font-weight: 600;
+    line-height: 1.25rem;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-plans-addfacts,
+.local-dimensions-plans-addreason {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+}
+
+.local-dimensions-plans-addreason {
+    color: var(--local-dimensions-warning-ink);
+    font-weight: 600;
+}
+
+.local-dimensions-plans-addend {
+    flex: 0 1 auto;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-plans-addrow--in .local-dimensions-plans-addname {
+    color: var(--local-dimensions-ink-muted);
+}
+
+.local-dimensions-plans-addmore {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+}
+
+.local-dimensions-plans-addway {
+    color: var(--local-dimensions-accent);
+    font-weight: 600;
+}
+
+.local-dimensions-plans-addlost {
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-addgrey {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding-block: 0.75rem;
+    padding-inline: calc(0.5rem + 1.25rem * var(--local-dimensions-plans-add-level, 0)) 0.5rem;
+}
+
+.local-dimensions-plans-addgrey > span {
+    width: 72%;
+    height: 1rem;
+    border-radius: var(--local-dimensions-radius-xs);
+}
+
+.local-dimensions-plans-addgrey > span:nth-child(even) {
+    width: 48%;
+}
+
+/* What is said over the buttons goes from one side of the window to the other, and its frame has a room of its own. */
+.local-dimensions-plans-addlines {
+    margin: -0.5rem -1rem -0.75rem;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-plans-addeffect,
+.local-dimensions-plans-addsaid {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--local-dimensions-info-edge);
+    background-color: var(--local-dimensions-info-tint);
+    color: var(--local-dimensions-info-ink);
+}
+
+.local-dimensions-plans-addsaid {
+    flex-wrap: wrap;
+    border-top-color: var(--local-dimensions-warning-edge);
+    background-color: var(--local-dimensions-warning-tint);
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-addsaid > span {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-addsaid > .btn {
+    --bs-btn-color: var(--local-dimensions-ink);
+    --bs-btn-bg: var(--local-dimensions-surface);
+
+    flex: none;
+}
+
+.local-dimensions-plans-addsaid--lost {
+    border-top-color: var(--local-dimensions-danger-edge);
+    background-color: var(--local-dimensions-danger-tint);
+    color: var(--local-dimensions-danger-ink);
+}
+
+/* At the other end from the buttons of the window. */
+.local-dimensions-plans-addchosen {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    margin-inline-end: auto;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--local-dimensions-radius-md);
+    background-color: transparent;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-dimensions-plans-addchosen > .fa {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-addchosen:hover {
+    background-color: var(--local-dimensions-hover);
+}
+
+:root .local-dimensions-plans-addchosen:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 0;
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-plans-addchosen,
+    .local-dimensions-plans-addbar .form-control,
+    .local-dimensions-plans-addbar .form-select,
+    .local-dimensions-plans-addlist .btn,
+    .local-dimensions-plans-addsaid > .btn {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-plans-addrow > .local-dimensions-hubv2-otoggle,
+    .local-dimensions-plans-addpick > .local-dimensions-hubv2-iconbtn {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+/* On a phone the field and the structure have a line each. */
+@media (max-width: 575.98px) {
+    .local-dimensions-plans-addbar {
+        flex-direction: column;
+        padding: 0.75rem 1rem 0.5rem;
+    }
+
+    .local-dimensions-plans-addbar > .local-dimensions-hubv2-usebar,
+    .local-dimensions-plans-addof {
+        flex: none;
+    }
+
+    .local-dimensions-hubv2-uselist.local-dimensions-plans-addlist {
+        padding-inline: 0.5rem;
+    }
+}
+
+/* Learning plans: the window that adds competencies ends */
+
 /* ============================================
    PLAN OVERVIEW: JOURNEY
    The third view of the overview (local_dimensions/plan_journey): the plan's evidence by month, newest
