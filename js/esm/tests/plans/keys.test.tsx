@@ -66,7 +66,8 @@ const works = (row: PlanKeyRow, chord: Chord, viewer: PlanViewer): boolean => {
             : fireEvent.keyDown(divider, press)));
     }
     if ('gesture' in chord) {
-        return {letters: isTypeAheadKey({key: 'a'}), rightclick: row.id === 'menu',
+        // What a drag does is rowdrag.test.tsx's.
+        return {letters: isTypeAheadKey({key: 'a'}), drag: row.id === 'drag', rightclick: row.id === 'menu',
             doubleclick: Object.values(EDITS).some((id) => id === row.id)}[chord.gesture as string] ?? false;
     }
     return row.heard === 'walk' ? WALKS.includes(chord.key)

@@ -9,11 +9,14 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * the pointer's (Toolbar.tsx): it comes as the row is pointed at, stays on the one the panel describes, and never takes the
  * focus. For a finger every row has its menu's button, and nothing else.
  *
+ * Whoever orders the competencies takes the row by any part of it that is no control (RowDrag.tsx). The grip that stands for its
+ * number under the pointer is the sign of it, and no handle.
+ *
  * @module     local_dimensions/plans/CompetencyRow
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isHexColour } from "../hubv2/html";
 import { Toolbar } from "../hubv2/Toolbar";
 import { rowTools } from "./commands";
@@ -24,6 +27,28 @@ const mainStructure = /* @__PURE__ */ __name((competencies) => {
   return [...counts].reduce((most, one) => one[1] > most[1] ? one : most, [0, 0])[0];
 }, "mainStructure");
 const bandOf = /* @__PURE__ */ __name((colour) => isHexColour(colour) ? { className: "local-dimensions-hubv2-mark local-dimensions-hubv2-band", style: { backgroundColor: colour } } : { className: "local-dimensions-hubv2-mark", style: void 0 }, "bandOf");
+const Numbered = /* @__PURE__ */ __name(({ place, grips }) => /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-plans-cplace", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-plans-cnumber", children: place }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
+    lineNumber: 102,
+    columnNumber: 9
+  }),
+  grips ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-grip-vertical local-dimensions-plans-cgrip" }, void 0, false, {
+    fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
+    lineNumber: 103,
+    columnNumber: 18
+  }) : null
+] }, void 0, true, {
+  fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
+  lineNumber: 101,
+  columnNumber: 5
+}), "Numbered");
+const looksOf = /* @__PURE__ */ __name(({ selected, grips, dragging, inhand }) => [
+  "local-dimensions-plans-crow",
+  ...selected ? ["local-dimensions-plans-crow--selected"] : [],
+  ...grips && !dragging ? ["local-dimensions-plans-crow--grips"] : [],
+  ...inhand ? ["local-dimensions-plans-crow--inhand"] : []
+].join(" "), "looksOf");
 const CompetencyRow = /* @__PURE__ */ __name((props) => {
   const {
     labels,
@@ -36,6 +61,9 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
     menuopen,
     coarse,
     rtl,
+    grips,
+    dragging,
+    onGrab,
     onPress,
     onDouble,
     onContext,
@@ -43,11 +71,16 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
   } = props;
   const { id, shortname, idnumber } = competency;
   const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    if (dragging) {
+      setHovered(false);
+    }
+  }, [dragging]);
   const structure = foreign ? competency.frameworkname : "";
   const described = idnumber !== "" || structure !== "";
   const band = bandOf(competency.bgcolor);
   const tools = rowTools(item);
-  const tooled = usable && (coarse || hovered || selected || menuopen);
+  const tooled = usable && !dragging && (coarse || hovered || selected || menuopen);
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -60,7 +93,8 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
       "aria-selected": selected,
       "aria-labelledby": `${ID}-${id}-name`,
       "aria-describedby": described ? `${ID}-${id}-facts` : void 0,
-      className: `local-dimensions-plans-crow${selected ? " local-dimensions-plans-crow--selected" : ""}`,
+      className: looksOf(props),
+      onPointerDown: grips ? (event) => onGrab(id, event) : void 0,
       onClick: (event) => {
         event.currentTarget.focus({ preventScroll: true });
         onPress(id);
@@ -70,20 +104,20 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
       onMouseEnter: () => setHovered(true),
       onMouseLeave: () => setHovered(false),
       children: [
-        /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-plans-cplace", "aria-hidden": "true", children: item.at + 1 }, void 0, false, {
+        /* @__PURE__ */ jsxDEV(Numbered, { place: item.at + 1, grips }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-          lineNumber: 115,
+          lineNumber: 154,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("span", { className: `${band.className} local-dimensions-plans-cband`, style: band.style, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-          lineNumber: 116,
+          lineNumber: 155,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "local-dimensions-plans-cwords", children: [
           /* @__PURE__ */ jsxDEV("span", { id: `${ID}-${id}-name`, className: "local-dimensions-plans-cname", title: shortname, children: shortname }, void 0, false, {
             fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-            lineNumber: 118,
+            lineNumber: 157,
             columnNumber: 17
           }),
           described ? /* @__PURE__ */ jsxDEV(
@@ -99,23 +133,23 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
                     " "
                   ] }, void 0, true, {
                     fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-                    lineNumber: 123,
+                    lineNumber: 162,
                     columnNumber: 31
                   }),
                   /* @__PURE__ */ jsxDEV("bdi", { children: idnumber }, void 0, false, {
                     fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-                    lineNumber: 123,
+                    lineNumber: 162,
                     columnNumber: 98
                   })
                 ] }, void 0, true, {
                   fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-                  lineNumber: 123,
+                  lineNumber: 162,
                   columnNumber: 29
                 }),
                 idnumber !== "" && structure !== "" ? " \xB7 " : null,
                 structure === "" ? null : /* @__PURE__ */ jsxDEV("bdi", { children: structure }, void 0, false, {
                   fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-                  lineNumber: 126,
+                  lineNumber: 165,
                   columnNumber: 52
                 })
               ]
@@ -124,13 +158,13 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-              lineNumber: 120,
+              lineNumber: 159,
               columnNumber: 21
             }
           ) : null
         ] }, void 0, true, {
           fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-          lineNumber: 117,
+          lineNumber: 156,
           columnNumber: 13
         }),
         tooled ? /* @__PURE__ */ jsxDEV(
@@ -149,7 +183,7 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-            lineNumber: 131,
+            lineNumber: 170,
             columnNumber: 17
           }
         ) : null
@@ -159,7 +193,7 @@ const CompetencyRow = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/local/dimensions/js/esm/src/plans/CompetencyRow.tsx",
-      lineNumber: 103,
+      lineNumber: 141,
       columnNumber: 9
     }
   );

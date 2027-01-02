@@ -107,6 +107,24 @@ const dropTarget = /* @__PURE__ */ __name((rows, tree, source, pointed) => {
   }
   return zone === "bottom" ? under(scene, ROOT, null, { row: 0, level: FIRST_LEVEL }) : under(scene, ROOT, "last", null);
 }, "dropTarget");
+const flatTarget = /* @__PURE__ */ __name((ids, source, pointed) => {
+  const own = ids.indexOf(source);
+  if (pointed === null || own < 0) {
+    return { kind: "none" };
+  }
+  const slot = pointed === "below" ? ids.length : pointed.row + (pointed.ratio < 0.5 ? 0 : 1);
+  if (slot === own || slot === own + 1) {
+    return { kind: "same" };
+  }
+  const position = slot > own ? slot - 1 : slot;
+  return {
+    kind: "place",
+    place: { parent: ROOT, position, after: ids[slot - 1] ?? null, before: ids[slot] ?? null },
+    line: { row: slot - 1, level: FIRST_LEVEL },
+    inside: null,
+    total: ids.length
+  };
+}, "flatTarget");
 const cueOf = /* @__PURE__ */ __name((rows, place) => {
   const inside = rows.findIndex((row2) => row2.key === parentKey(place.parent));
   const cue = { line: null, inside: inside < 0 ? null : inside };
@@ -159,6 +177,7 @@ export {
   cueOf,
   dropTarget,
   edgeStep,
+  flatTarget,
   meansEdge,
   opensOnRest,
   pointAt

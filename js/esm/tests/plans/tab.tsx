@@ -42,6 +42,9 @@ const FILLED = new RegExp('(_active|_count|_counthidden|_none_here|_search_(hidd
 
 /** The labels: a string is its key without its prefix, and what it is given; one the page does not bring throws. */
 export const LABELS = strictLabels((key) => {
+    if (key === 'hubplans_drag_at' || key === 'hubplans_position') {
+        return `${key === 'hubplans_position' ? 'competency' : 'at'} {$a->at} of {$a->of}`;
+    }
     const word = key.replace(/^(hubplans|hubv2|central_plans|managecompetencies)_/, '');
     return FILLED.test(key) ? `${word} {$a}` : word;
 });
