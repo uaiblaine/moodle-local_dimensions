@@ -168,6 +168,11 @@ final class every_door_test extends \basic_testcase {
         'list_related_competencies' => [self::NO_GUEST, 'api::list_related_competencies('],
         'set_course_link_outcome' => ['api::set_course_competency_ruleoutcome('],
         'set_framework_visibility' => ['api::update_framework('],
+        // The class asks for templatemanage where the template lives, and decides once it holds the template's lock.
+        'add_template_competencies' => [self::NO_GUEST, 'template_order::held($params[\'templateid\'])', 'template_order::add('],
+        'place_template_competency' => [self::NO_GUEST, 'template_order::held($params[\'templateid\'])', 'template_order::place('],
+        'remove_template_competencies' => [self::NO_GUEST, 'template_order::held($params[\'templateid\'])',
+            'template_order::remove('],
         'set_template_visibility' => [self::NO_GUEST, 'template_list::whole()->holds($template)', 'api::update_template('],
         'set_module_link_outcome' => ['api::set_course_module_competency_ruleoutcome('],
         'unlink_competency_course' => ['api::remove_competency_from_course('],

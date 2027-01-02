@@ -217,7 +217,7 @@ class competency_usage extends external_api {
         if ($scope === null) {
             return [[], ['total' => 0, 'matching' => 0]];
         }
-        $total = $matching = self::count_courses($competencyid, $scope);
+        $total = $matching = self::count_courses($competencyid);
         $search = '';
         $params = ['competencyid' => $competencyid] + $scope[1];
         if ($query !== '') {
@@ -236,7 +236,7 @@ class competency_usage extends external_api {
         $direction = $descending ? 'DESC' : 'ASC';
         $contextfields = \context_helper::get_preload_record_columns_sql('ctx');
         $records = $DB->get_records_sql(
-            "SELECT c.id, c.fullname, c.shortname, $contextfields
+            "SELECT c.id, c.fullname, c.shortname, c.visible, $contextfields
                FROM {competency_coursecomp} cc
                JOIN {course} c ON c.id = cc.courseid
                JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :ctxlevel
@@ -256,6 +256,7 @@ class competency_usage extends external_api {
                 'name' => plaintext::format($course->fullname, $coursecontext),
                 'shortname' => plaintext::format($course->shortname, $coursecontext),
                 'url' => (new moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
+                'hidden' => !$course->visible,
             ];
         }
         return [$rows, ['total' => $total, 'matching' => $matching]];
@@ -291,7 +292,7 @@ class competency_usage extends external_api {
         global $DB;
 
         $scope = helper::manageable_course_constraint('cc.courseid', 'mga');
-        $coursestotal = $scope === null ? 0 : self::count_courses($competencyid, $scope);
+        $coursestotal = self::count_courses($competencyid);
         if ($coursefrom >= $coursestotal) {
             return [[], ['total' => 0, 'matching' => 0, 'coursesread' => $coursestotal, 'coursestotal' => $coursestotal]];
         }
@@ -444,19 +445,13 @@ class competency_usage extends external_api {
     /**
      * How many of the courses using the competency the current user manages, whatever a query finds.
      *
+     * By the one count of the plugin, which a template's rows have too, so that the number and the list do not come apart.
+     *
      * @param int $competencyid Competency id.
-     * @param array $scope What helper::manageable_course_constraint() gave for cc.courseid.
      * @return int
      */
-    private static function count_courses(int $competencyid, array $scope): int {
-        global $DB;
-        return (int) $DB->count_records_sql(
-            "SELECT COUNT(1)
-               FROM {competency_coursecomp} cc
-               JOIN {course} c ON c.id = cc.courseid
-              WHERE cc.competencyid = :competencyid $scope[0]",
-            ['competencyid' => $competencyid] + $scope[1]
-        );
+    private static function count_courses(int $competencyid): int {
+        return helper::count_manageable_courses_by_competency([$competencyid])[$competencyid] ?? 0;
     }
 
     /**
@@ -543,6 +538,7 @@ class competency_usage extends external_api {
                 'name' => new external_value(PARAM_TEXT, 'Course full name'),
                 'shortname' => new external_value(PARAM_TEXT, 'Course short name'),
                 'url' => new external_value(PARAM_URL, 'Course view URL'),
+                'hidden' => new external_value(PARAM_BOOL, 'Whether the course is hidden from its learners'),
             ])),
             'activities' => new external_multiple_structure(new external_single_structure([
                 'cmid' => new external_value(PARAM_INT, 'Course module id'),

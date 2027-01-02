@@ -140,6 +140,11 @@ class get_template extends external_api {
                 'other' => new external_value(PARAM_INT, 'Number of those of any other status'),
                 'cohorts' => new external_value(PARAM_INT, 'Number of cohorts linked to it'),
             ], '', VALUE_OPTIONAL),
+            'courseaccess' => new external_value(
+                PARAM_ALPHA,
+                'What the caller may be told of courses, on any competency: none, some or all',
+                VALUE_OPTIONAL
+            ),
             'competencies' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Competency id'),
                 'shortname' => new external_value(PARAM_TEXT, 'Competency name'),
@@ -150,6 +155,21 @@ class get_template extends external_api {
                 'taxonomy' => new external_value(PARAM_TEXT, 'What its level of the framework is called'),
                 'bgcolor' => new external_value(PARAM_TEXT, 'Its colour, as #rrggbb or #rgb, empty for none'),
                 'canedit' => new external_value(PARAM_BOOL, 'Whether the caller manages competencies where its framework lives'),
+                'parentid' => new external_value(PARAM_INT, 'The competency right above it in the framework, 0 for none'),
+                'structurehidden' => new external_value(PARAM_BOOL, 'Whether its framework is hidden'),
+                'canputback' => new external_value(
+                    PARAM_BOOL,
+                    'Whether its framework is visible and one the caller reads, so that it can be added again once it is removed'
+                ),
+                'coursecount' => new external_value(
+                    PARAM_INT,
+                    'Number of courses it is linked to that the caller manages, as competency_usage lists them; null when '
+                        . 'courseaccess is none',
+                    VALUE_REQUIRED,
+                    null,
+                    NULL_ALLOWED
+                ),
+                'byrule' => new external_value(PARAM_BOOL, 'Whether a rule over those below it completes it'),
             ]), 'In the template\'s order', VALUE_OPTIONAL),
             'links' => new external_single_structure([
                 'canassignroles' => $link('core\'s page of roles'),
