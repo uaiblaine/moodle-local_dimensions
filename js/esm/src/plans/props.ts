@@ -30,7 +30,6 @@ import type {Start} from './types';
 
 /** The props. */
 export type PlansProps = {
-    app: 'plans',
     start: Start,
     /** The context both tabs share, which is the scope's own unless the whole site is shown. */
     context: HubContext,

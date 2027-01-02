@@ -137,9 +137,10 @@ js/esm/src/hubv2     the workspace (TypeScript): one store (Hub.tsx), the outlin
                      LinkCapsule.tsx, LinkKinds.tsx, LinkSearch.tsx), a map of thousands (MapCanvas.tsx, mapsize.ts,
                      keepdrawn.ts, uselastfocus.ts, usefingers.ts,
                      mapnodes.ts, LineCrowd.tsx), and what is left of a card from far away (cardstep.ts,
-                     cardopens.ts, footroom.ts); bundled from js/esm/src/Entry.tsx, which draws it or the Learning
-                     plans tab's (js/esm/src/plans, its rules below) by the prop `app`, into
-                     js/esm/build/bundle.js with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
+                     cardopens.ts, footroom.ts); bundled into js/esm/build/bundle.js
+                     with the vendored React Flow (js/esm/vendor/xyflow); Jest tests in js/esm/tests
+js/esm/src/plans     the Learning plans tab's workspace (its rules below), a bundle of its own, build/plans/bundle.js:
+                     js/esm/bundle.json names both, and each has its own copy of what the two share, its state included
 docs/design-kit, docs/learner-kit   design kits; tokens.html names core's --mds-* in DOCS only
 tests/                 PHPUnit incl. the file-scanner suites under tests/local/; behat/
 mutations/             one spec per area (plan_access, detail_access, sec_*, followups_*, enrolment_provider*)

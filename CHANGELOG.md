@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed: each tab of the hub loads its own script
+
+Version `2026100595`.
+
+- The Learning plans tab loads a file of its own (`js/esm/build/plans/bundle.js`), about a quarter of what it loaded with the Competencies tab's in it.
+
 ### Added: two people may change a template's competencies at once
 
 Version `2026100594`.
