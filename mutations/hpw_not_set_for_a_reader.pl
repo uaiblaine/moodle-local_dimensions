@@ -1,0 +1,1 @@
+s/ \|\| template\.canmanage//g

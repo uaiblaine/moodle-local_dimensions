@@ -18038,6 +18038,406 @@ body.local-dimensions-hubv2-held {
         display: none;
     }
 }
+/* Learning plans: the middle and the panel */
+
+/* The open template (Work.tsx): its title, the heading of its competencies and their rows, which scroll under both. */
+.local-dimensions-plans-work {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    height: var(--local-dimensions-hubv2-height);
+    min-height: var(--local-dimensions-hubv2-least);
+    background-color: var(--local-dimensions-surface);
+    color: var(--local-dimensions-ink);
+}
+
+.local-dimensions-hubv2-expanded:not(.local-dimensions-hubv2-stacked) .local-dimensions-plans-work {
+    height: auto;
+    min-height: 0;
+}
+
+.local-dimensions-plans-title {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem 0.5rem;
+}
+
+/* The narrowest middle has the buttons on a line of their own: beside them a long name would take a line for each of its words. */
+.local-dimensions-plans-titlehead {
+    display: flex;
+    flex: 1 1 11rem;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.local-dimensions-plans-titlealone {
+    flex: none;
+    padding: 1rem 0.5rem 0;
+}
+
+.local-dimensions-plans-titlewords {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+    min-height: 2rem;
+}
+
+/* A name is read whole here, on as many lines as it takes. */
+.local-dimensions-plans-name {
+    min-width: 0;
+    margin: 0;
+    color: var(--local-dimensions-ink);
+    cursor: pointer;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+}
+
+.local-dimensions-plans-name:focus-visible,
+.local-dimensions-plans-kicker:focus-visible {
+    border-radius: var(--local-dimensions-radius-xs);
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: 2px;
+}
+
+.local-dimensions-plans-statuses {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.local-dimensions-hubv2-mark.local-dimensions-plans-tband {
+    width: 0.375rem;
+    height: 1.5rem;
+    margin-block-start: 0.25rem;
+    margin-inline-end: 0.125rem;
+}
+
+.local-dimensions-plans-titletools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+/* As dark as the words beside them: core's grey reads as a button that cannot be pressed. */
+.local-dimensions-plans-work .btn-outline-secondary {
+    --bs-btn-color: var(--local-dimensions-ink);
+
+    min-height: 2rem;
+}
+
+.local-dimensions-plans-work .btn[aria-disabled="true"],
+.local-dimensions-plans-work .local-dimensions-hubv2-iconbtn[aria-disabled="true"] {
+    cursor: progress;
+}
+
+/* As tall as the strip of tabs that is to stand here. */
+.local-dimensions-plans-heading {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 0.25rem;
+    min-height: 3.0625rem;
+    padding-inline: 1.25rem 0.5rem;
+    border-bottom: 1px solid var(--local-dimensions-line);
+}
+
+.local-dimensions-plans-headingwords {
+    margin: 0;
+    color: var(--local-dimensions-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.local-dimensions-plans-headingwords > .local-dimensions-hubv2-count {
+    margin-inline-start: 0.125rem;
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-adds {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    padding: 0.75rem 1.25rem 0.25rem;
+}
+
+.local-dimensions-plans-stale {
+    padding: 0.25rem 1.25rem;
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-rows {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.25rem 0.75rem 0.75rem;
+    overflow: hidden auto;
+    scroll-padding-block: 0.5rem;
+}
+
+/* A competency (CompetencyRow.tsx), 52 px. Its line is the next one's edge, so the ground of the chosen one covers it. */
+.local-dimensions-plans-crow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--local-dimensions-radius-md);
+    color: var(--local-dimensions-ink);
+    cursor: pointer;
+    font-size: 0.875rem;
+    user-select: none;
+}
+
+.local-dimensions-plans-crow::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--local-dimensions-line);
+    content: "";
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    .local-dimensions-plans-crow:hover {
+        background-color: var(--local-dimensions-hover);
+    }
+}
+
+/* Core rings an item however it took the focus. This one is ringed for the keyboard, inside the list that would cut it. */
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus {
+    box-shadow: none;
+}
+
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow:focus-visible {
+    outline: var(--local-dimensions-focus-width) solid var(--local-dimensions-focus-ring);
+    outline-offset: calc(-1 * var(--local-dimensions-focus-width));
+}
+
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow--selected,
+:root .local-dimensions-plans-rows .local-dimensions-plans-crow--selected:focus {
+    background-color: var(--local-dimensions-brand-tint);
+    box-shadow: inset 0 0 0 1px var(--local-dimensions-brand-edge);
+}
+
+.local-dimensions-plans-crow--selected::after {
+    border-color: transparent;
+}
+
+.local-dimensions-plans-cplace {
+    flex: none;
+    min-width: 1.5rem;
+    color: var(--local-dimensions-ink-muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.local-dimensions-hubv2-mark.local-dimensions-plans-cband {
+    height: 1.75rem;
+    margin-inline: 0.5rem;
+}
+
+.local-dimensions-plans-cwords {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Cut at their own end, whatever language the page is in, and whole in their titles and in the panel. */
+.local-dimensions-plans-cname,
+.local-dimensions-plans-cfacts {
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
+}
+
+.local-dimensions-plans-cname {
+    font-weight: 600;
+}
+
+.local-dimensions-plans-cfacts {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+}
+
+.local-dimensions-plans-crow > .local-dimensions-hubv2-tools {
+    margin-inline-start: 0.5rem;
+}
+
+/* What stands for a template while it is read, in its shape. */
+.local-dimensions-plans-worksk {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+}
+
+.local-dimensions-plans-worksk > .local-dimensions-hubv2-sk-line {
+    width: 7.5rem;
+}
+
+.local-dimensions-plans-worksk > .local-dimensions-hubv2-sk-line:first-child {
+    width: 13rem;
+    height: 1.25rem;
+    margin-block-end: 0.75rem;
+}
+
+.local-dimensions-plans-workskrow {
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+}
+
+.local-dimensions-plans-panelsk {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.5rem 1.25rem;
+}
+
+.local-dimensions-plans-panelsk > .local-dimensions-sk-block:nth-child(2) {
+    height: 3.875rem;
+    border-radius: var(--local-dimensions-radius-md);
+}
+
+/* The panel's parts that the other tab's has not. */
+.local-dimensions-plans-place {
+    overflow-wrap: anywhere;
+}
+
+.local-dimensions-plans-late {
+    color: var(--local-dimensions-warning-ink);
+}
+
+.local-dimensions-plans-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    margin-inline-start: 1.25rem;
+    padding: 0.25rem 1.25rem 1rem;
+    font-size: 0.875rem;
+}
+
+.local-dimensions-plans-lines dt {
+    color: var(--local-dimensions-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.local-dimensions-plans-lines dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A narrow page: the page scrolls past the rows, and the foot sticks to the window's. */
+.local-dimensions-hubv2-stacked .local-dimensions-plans-work {
+    height: auto;
+    min-height: var(--local-dimensions-hubv2-mapheight);
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-rows {
+    overflow: visible;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-title {
+    padding-inline: 0.5rem;
+}
+
+.local-dimensions-hubv2-stacked .local-dimensions-plans-heading,
+.local-dimensions-hubv2-stacked .local-dimensions-plans-adds {
+    padding-inline: 1rem;
+}
+
+/* What the keyboard comes to stops over the foot. */
+.local-dimensions-hubv2-stacked .local-dimensions-plans-crow {
+    scroll-margin-block: 0.5rem calc(var(--local-dimensions-hubv2-coverroom) + 0.5rem);
+}
+
+/* Two lines, and no kind over them: lower than the other tab's. */
+.local-dimensions-hubv2-main .local-dimensions-hubv2-peek.local-dimensions-plans-foot {
+    min-height: 4.5rem;
+}
+
+/* Over the cover that makes the whole of the foot one button. */
+.local-dimensions-hubv2-peek .local-dimensions-plans-footmenu {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+/* In a low window the title and the headings would leave no row in sight: all of it scrolls. */
+@media (max-height: 30rem) {
+    .local-dimensions-plans-work {
+        overflow-y: auto;
+    }
+
+    .local-dimensions-plans-work > .local-dimensions-plans-rows {
+        flex: none;
+        overflow: visible;
+    }
+
+    .local-dimensions-hubv2-stacked .local-dimensions-plans-work {
+        overflow: visible;
+    }
+
+    .local-dimensions-hubv2-main .local-dimensions-hubv2-peek.local-dimensions-plans-foot {
+        min-height: 3rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .local-dimensions-plans-crow {
+        min-height: 3.75rem;
+    }
+
+    .local-dimensions-plans-title .btn,
+    .local-dimensions-plans-adds .btn,
+    .local-dimensions-plans-work > .local-dimensions-hubv2-oempty .btn,
+    .local-dimensions-hubv2-layout .local-dimensions-plans-work .local-dimensions-hubv2-quiet {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-plans-titlewords {
+        min-height: 2.75rem;
+    }
+
+    .local-dimensions-hubv2-mark.local-dimensions-plans-tband {
+        margin-block-start: 0.5rem;
+    }
+}
+
+/* Forced colours paint no ground: the chosen row has an outline, which the ring of the focus takes the place of. */
+@media (forced-colors: active) {
+    .local-dimensions-plans-rows .local-dimensions-plans-crow.local-dimensions-plans-crow--selected {
+        outline: 2px solid highlight;
+        outline-offset: -2px;
+    }
+}
+
+/* Learning plans: the middle and the panel end */
+
 /* ============================================
    PLAN OVERVIEW: JOURNEY
    The third view of the overview (local_dimensions/plan_journey): the plan's evidence by month, newest
